@@ -399,7 +399,7 @@ const RARE_PAY: Array[float] = [1.5, 2.0, 3.0]
 const RECORD_OWN: Array[int] = [3, 5, 8]
 const RECORD_CLEAN: Array[int] = [2, 4, 6]
 const RECORD_QUIRKS: Array[int] = [2, 3, 5]
-## Doppeltage: zwei besondere Tage auf einmal. Ab diesem Tag, dann alle so viele Tage ein neuer. Fast 200 passen zusammen.
+## Doppeltage: zwei besondere Tage auf einmal. Ab diesem Tag, dann alle so viele Tage ein neuer. Gut 200 Paare passen zusammen.
 const TWIN_AFTER := 88
 const TWIN_EVERY := 4
 ## An den Tagen dazwischen steht mit dieser Wahrscheinlichkeit einer zur Wahl, dem noch Marken fehlen.

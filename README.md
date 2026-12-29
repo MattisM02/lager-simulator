@@ -196,6 +196,8 @@ Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung 
 - Alles steht als Tabelle in `scripts/game/variety.gd`: `QUIRKS`, `PAIRS`, `DAYS`. Eine neue Zeile ist neuer Inhalt; nur eine ganz neue Art Besonderheit braucht dazu eine Prüfung in `quirk.gd`. Häufigkeit, Tageslänge und Schwellen: Abschnitt „Abwechslung“ in `balance.gd`
 - **Seltene Kunden** kommen ab dem 60. eigenen Auftrag, dann nach je acht: Tabelle `LIST` in `scripts/game/rarities.gd`, eine neue Zeile ist ein neuer Kunde. Gelingt alles zugleich, gibt es einen Stempel (Bronze, Silber, Gold)
 - **Tagesrekorde**: Jeder besondere Tag merkt sich das beste Ergebnis; was zählt und wie es heißt, steht in `scripts/game/day_records.gd`. Marken, Lohn und Häufigkeit: `RECORD_*` und `RARE_*` in `balance.gd`. Beides sieht man im Laden unter „Sammlung“
+- **Doppeltage**: Ab Tag `TWIN_AFTER` stehen zwei besondere Tage auf einmal zur Wahl, alle `TWIN_EVERY` Tage ein neues Paar (`Variety._twins_for`). Sie heißen im Code wie beide zusammen, etwa `ernte+glas`; `Variety.day_data()` liefert die gemeinsame Zeile.
+- **Einlagerer** (`scripts/staff/stower.gd`): räumt den Wareneingang in freie Fächer. Preis und Stufe in `UPGRADES`, Tempo und Geduld in `STOWER`. Bilder: `tools/stower_pictures.gd`.
 - Spätestens alle vier Tage (`NEW_DAY_LATEST`) steht ein Tag zur Wahl, den man noch nicht kennt
 - „Zu Gast“ ist ein Tag mit der Eigenheit eines anderen Standorts (`guest` in `DAYS`)
 - Geworfene Kisten: Trifft eine hart auf eine Palette, muss nur `pallet.jolted = true` gesetzt werden, dann ist „Zerbrechlich“ verspielt wie nach einem Anstoßen

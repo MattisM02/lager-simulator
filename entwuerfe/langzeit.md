@@ -31,30 +31,23 @@ Alle spielen mit dem, was es schon gibt. Kein Baustein bestraft, keiner läuft a
 | **Seltene Kunden** | Alle acht eigenen Aufträge kommt einer mit Namen (Zoo, Zirkus, Museum …) und verlangt mehreres zugleich. 18 Kunden, je Stempel in Bronze, Silber, Gold | klein | gebaut |
 | **Tagesrekorde** | Jeder der 27 besonderen Tage hat einen eigenen Rekord mit drei Marken. Die Ansage am Morgen wird zur Wahl: Welcher Rekord heute? | klein | gebaut |
 | Warenkunde zum Anfassen | Ab Stufe 5 einer Ware ein Kniff dazu, etwa „Gurken dürfen als Unterlage“ | mittel | Vorschlag |
-| Tagesregeln gemischt | Ab Tag 90 zwei besondere Tage auf einmal, beide zählen für ihren Rekord | klein | Vorschlag, als Nächstes |
-| Pinnwand-Wette | Freiwillig am Morgen: „heute ohne Anstoßen“, zahlt am Abend doppelt oder nichts extra | klein | Vorschlag |
+| **Doppeltage** | Ab Tag 88 zwei besondere Tage auf einmal. Beide zählen für ihren eigenen Rekord, das Paar hat drei Marken dazu: Dafür muss am selben Tag beides reichen, etwa acht selbst verladen und sechs saubere Fahrten. Alle vier Tage ein neues Paar, in jedem Spiel in anderer Reihenfolge; wer eins auslässt, bekommt es später | klein | gebaut |
+| Pinnwand-Wette | Freiwillig am Morgen: „heute ohne Anstoßen“, zahlt am Abend doppelt oder nichts extra | klein | baut der Zweig `arbeitstag` |
 | Fotowand im Flur | Jeder Goldstempel hängt ein Bild an die Pinnwand | klein, braucht Bilder | Vorschlag |
 
-Gerechnet, längste Strecke ohne etwas Neues, ohne und mit Stempeln und Marken:
+Gerechnet, längste Strecke ohne etwas Neues oder Schwereres (Startwert 1, Stempel und Marken nicht mitgezählt), vor und mit Doppeltagen und Einlagerer:
 
 | | ruhig | normal | geübt |
 |---|---|---|---|
-| Stunde 15 bis 25 | 191 → 147 min | 236 → 135 min | 338 → 96 min |
-| Stunde 25 bis 50 | 478 → 258 min | 758 → 237 min | 1125 → 413 min |
+| Stunde 15 bis 25 | 191 → 55 min | 236 → 49 min | 338 → 44 min |
+| Stunde 25 bis 50 | 478 → 55 min | 758 → 50 min | 1125 → 44 min |
 
-Wer geübt ist, hat nach etwa 40 Stunden fast alles. Für die Zeit danach fehlt weiterhin ein größerer Baustein; dafür ist der Vorschlag unten.
+Es passen gut 200 Paare zusammen: nur solche, bei denen Verschiedenes zählt. Bei einem neuen alle vier Tage reicht das rechnerisch bis etwa Stunde 190. Ob sich das fünfzigste Paar noch neu anfühlt, sagt die Rechnung nicht; das muss jemand spielen. Einstellen: `TWIN_*` in `balance.gd`.
 
-## Wareneingang als Ausbau (nur gerechnet)
-Beides steht als Probe in `tools/curve_model.gd` (`TRIALS`), nicht im Spiel. Der Einlagerer lief zusätzlich einmal in der echten Halle: 39 statt 28 Aufträge des Personals je Schicht (nur zwei Schichten, also grob). Für das Tor gilt die Obergrenze bei immer leerem Wareneingang (+38 %); solange er voll steht, bringt es weniger.
+## Wareneingang als Ausbau
+**Der Einlagerer ist gebaut** (`scripts/staff/stower.gd`, Stufe 12, 45.000 €, Fahrwerte `STOWER` in `balance.gd`). Er fährt mit seinem Stapler Paletten in freie Fächer, erst unten, dann neben gleiche Ware. Er lässt stehen, wovor man gerade steht und was dem angefangenen Auftrag sonst fehlt. Die Prämie gibt es weiter nur fürs eigene Einlagern. Sind alle Fächer voll, sagt er es und wartet.
 
-| Wirkung bis Stunde 15 (ruhig, normal, geübt) | Einlagerer (Stufe 12, 45.000 €) | Drittes Tor (Stufe 16, 250.000 €) |
-|---|---|---|
-| Eigene Aufträge | +26, +31, +39 % | unverändert |
-| Aufträge des Personals | +23, +35, +34 % | höchstens +19, +30, +37 % |
-| Fünfter Standort | 1,9 / 1,4 / 1,0 h früher | 0,8 / 0,4 / 0,3 h früher |
-| Längste Pause ohne Neues | gleich | gleich |
-
-Empfehlung: der Einlagerer. Er löst den Engpass, den die Läufe zeigen; das Tor bringt mehr Ware an eine Stelle, die schon voll ist.
+Das dritte Tor ist nur gerechnet (`TRIALS` in `tools/curve_model.gd`, Stufe 16, 250.000 €): höchstens +38 % für das Personal, solange der Wareneingang immer leer ist.
 
 ## Was andere Spiele lehren
 - Zuwachsspiele halten, solange sie nach und nach neue *Möglichkeiten* zeigen. Ein Neuanfang muss sich sofort schneller anfühlen ([Tutsplus](https://code.tutsplus.com/numbers-getting-bigger-what-are-incremental-games-and-why-are-they-fun--cms-23925a), [Wikipedia](https://en.wikipedia.org/wiki/Incremental_game)).
@@ -97,7 +90,7 @@ Kein Warten als Inhalt. Keine Käufe mit echtem Geld. Keine Strafe fürs Aufhör
 ## Nächste Schritte
 1. Eine Sonderschicht zum Ausprobieren: eine Run-Art, acht Gegenstände, fünf Runden. Erst wenn die Spaß macht, die übrigen.
 2. Standorte mit Eigenheiten: erste Fassung ist da (`Variety.PLACES`); nach dem fünften Standort zwei Eigenheiten zugleich.
-3. Zwei besondere Tage auf einmal ab Tag 90, siehe „Nach Stunde 15“.
+3. Doppeltage: erste Fassung ist da; danach drei Eigenheiten zugleich oder ein Paar aus Tag und Schwerpunkt.
 4. Mehr Besonderheiten: kurze Wege, punktgenau absetzen, bruchfrei.
 
 ## Anhang: die Sonderschicht im Einzelnen (Papier, noch nicht gebaut)

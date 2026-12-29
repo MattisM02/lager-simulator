@@ -395,3 +395,10 @@ func test_a_double_day_is_shown() -> void:
 	page.refresh(_game.progress)
 	check(page._twins[0].visible and not page._twins[1].visible and page._twins[0]._name.text == "Erntetag + Schontag", "Fehlt in der Sammlung")
 	page.queue_free()
+	var shop: Shop = (_game.get_node("Hud") as Hud)._shop
+	for number in range(100, 100 + 3 * Balance.TWIN_EVERY):
+		variety.begin_day(number, variety.offers(number, 4).filter(Variety.is_twin).front() if variety.offers(number, 4).any(Variety.is_twin) else &"ernte")
+	shop.open()
+	shop._show_page(3)
+	await physics_frames(5)
+	check_fits(shop)
