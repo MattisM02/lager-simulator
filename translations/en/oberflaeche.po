@@ -471,9 +471,6 @@ msgstr "%s: %s short"
 msgid "Verdienst je Minute"
 msgstr "Earnings per minute"
 
-msgid "Belegter Wareneingang"
-msgstr "Goods in, space used"
-
 msgid "Serie %d · noch %d s"
 msgstr "Streak %d · %d s left"
 
@@ -568,3 +565,90 @@ msgstr "Order what is missing"
 
 msgid "%d von %d"
 msgstr "%d of %d"
+
+msgid "Annahme"
+msgstr "Receiving"
+
+msgid "Sonstige ab"
+msgstr "Staging"
+
+msgid "Reserve"
+msgstr "Reserve"
+
+msgid "Greifplätze"
+msgstr "Pick slots"
+
+msgid "Versand"
+msgstr "Shipping"
+
+msgid "Abgabe"
+msgstr "Handover"
+
+msgid "Gänge"
+msgstr "Aisles"
+
+msgid "Mehr Regale, mehr Aufträge"
+msgstr "More racks, more orders"
+
+msgid "Kühle"
+msgstr "Cold store"
+
+msgid "Kühlware bringt mehr Geld"
+msgstr "Chilled goods pay more"
+
+msgid "Obst"
+msgstr "Fruit"
+
+msgid "Mehr Platz für Obst"
+msgstr "More room for fruit"
+
+msgid "Mehr Platz für Nachschub"
+msgstr "More room for restocking"
+
+msgid "Aktuell"
+msgstr "Specials"
+
+msgid "Aktionsware steht direkt am Versand"
+msgstr "Special offers right by shipping"
+
+msgid "Ladestation"
+msgstr "Charging"
+
+msgid "Lädt die Ameisen über Nacht"
+msgstr "Charges the pallet jacks overnight"
+
+msgid "Pappresse"
+msgstr "Baler"
+
+msgid "Aus Pappe wird Geld"
+msgstr "Turns cardboard into money"
+
+msgid "Rolltor"
+msgstr "Roller door"
+
+msgid "Öffnet von allein"
+msgstr "Opens by itself"
+
+msgid "Steht"
+msgstr "Built"
+
+msgid "Büro"
+msgstr "Office"
+
+msgid "Voll"
+msgstr "Full"
+
+msgid "wartet auf Ware"
+msgstr "waiting for goods"
+
+msgid "wartet auf ein Gerät"
+msgstr "waiting for a vehicle"
+
+msgid "wartet auf Aufträge"
+msgstr "waiting for orders"
+
+msgid "wartet auf Platz"
+msgstr "waiting for space"
+
+msgid "kommt nicht durch"
+msgstr "cannot get through"

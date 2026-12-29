@@ -78,6 +78,11 @@ var _collection: CollectionPage
 ## 0 = Ausbauten, 1 = Meilensteine, 2 = Boni.
 var _page := 0
 var _tabs: Array[Button] = []
+const HALL := 4
+const STAFF := 5
+const WAYS := {"ui_left": Vector2.LEFT, "ui_right": Vector2.RIGHT, "ui_up": Vector2.UP, "ui_down": Vector2.DOWN}
+var _hall: HallPage
+var _staff: StaffPage
 ## Wie man Karten wählt und kauft; auf der Seite der Meilensteine ausgeblendet, behält aber seinen Platz.
 var _hint: Control
 ## Der Umzug ist erst ein Thema, wenn er in Reichweite kommt.
@@ -118,15 +123,18 @@ func _init(game: Game) -> void:
 
 	var head := Ui.row(rows, 12)
 	var pages := Ui.row(head, 6)
-	for page in ["Ausbauten", "Meilensteine", "Boni", "Sammlung"]:
+	for page in ["Ausbauten", "Meilensteine", "Boni", "Sammlung", "Halle", "Personal"]:
 		var tab := Button.new()
 		tab.text = page
 		tab.focus_mode = FOCUS_NONE
 		# So breit wie ihr Wort, sonst drückt die Kopfzeile das Fenster auseinander.
-		tab.custom_minimum_size = Vector2([88, 104, 70, 88][_tabs.size()], 38)
+		tab.custom_minimum_size = Vector2([88, 104, 70, 88, 70, 88][_tabs.size()], 38)
 		tab.pressed.connect(_show_page.bind(_tabs.size()))
 		pages.add_child(tab)
 		_tabs.append(tab)
+	# Halle und Personal gehören zum Ausbau und stehen gleich daneben.
+	pages.move_child(_tabs[HALL], 1)
+	pages.move_child(_tabs[STAFF], 2)
 	Ui.key(pages, "seiten")
 	Ui.spring(head)
 	var hint := Ui.row(head, 6)
@@ -188,6 +196,13 @@ func _init(game: Game) -> void:
 	_content.add_child(_collection)
 	_bonuses = BonusPage.new()
 	_content.add_child(_bonuses)
+	_hall = HallPage.new()
+	_hall.wanted.connect(_buy)
+	_hall.picked.connect(func() -> void: picked.emit())
+	_content.add_child(_hall)
+	_staff = StaffPage.new()
+	_staff.wanted.connect(_change_staff)
+	_content.add_child(_staff)
 	_show_page(0)
 
 
@@ -272,6 +287,7 @@ func close() -> void:
 ## Schreibt nur neu, wenn sich Geld oder Fortschritt geändert haben.
 func refresh() -> void:
 	var progress := _game.progress
+	_refresh_hall()
 	if _milestones.visible or warm:
 		_milestones.refresh(progress)
 	if _bonuses.visible or warm:
@@ -323,7 +339,10 @@ func _show_page(page: int) -> void:
 	_bonuses.visible = page == 2
 	_collection.visible = page == 3
 	_skills.visible = page == 0
+	_hall.visible = page == HALL
+	_staff.visible = page == STAFF
 	_dress_tabs()
+	_refresh_hall()
 	if page == 1:
 		_milestones.refresh(_game.progress)
 	elif page == 2:
@@ -333,8 +352,43 @@ func _show_page(page: int) -> void:
 	_fit()
 
 
+## Beide Seiten gibt es erst, wenn das Spiel Bereiche und Einteilung kennt.
+func _refresh_hall() -> void:
+	var areas := HallPage.states_of(_game.progress)
+	var staff := FlowChain.part(_game, "staff")
+	_tabs[HALL].visible = not areas.is_empty()
+	_tabs[STAFF].visible = staff != null
+	if _hall.visible and areas:
+		_hall.refresh(areas, _game.money)
+	if _staff.visible and staff:
+		_staff.refresh(staff, _game.money)
+
+
+func _change_staff(id: StringName, way: int) -> void:
+	var staff := FlowChain.part(_game, "staff")
+	if staff:
+		bought.emit(staff.hire(id) if way > 0 else staff.dismiss(id), false)
+		_refresh_hall()
+
+
+## Öffnet gleich die Seite, die eine stehende Station wieder in Gang bringt, siehe FlowChain.
+func show_remedy(remedy: StringName) -> bool:
+	var parts := String(remedy).split(":")
+	var page := HALL if parts[0] == "bereich" else STAFF
+	_refresh_hall()
+	if parts.size() < 2 or not _tabs[page].visible:
+		return false
+	_show_page(page)
+	if page == HALL:
+		_hall.choose(parts[1])
+	else:
+		_staff.choose_role(parts[1])
+	_refresh_hall()
+	return true
+
+
 func _pages() -> Array[Control]:
-	return [_skills, _milestones, _bonuses, _collection]
+	return [_skills, _milestones, _bonuses, _collection, _hall, _staff]
 
 
 ## Höhe von Rand und Kopfzeile.
@@ -385,18 +439,31 @@ func take_key(event: InputEvent) -> bool:
 	elif event.is_action_pressed("fork_up") or event.is_action_pressed("fork_down"):
 		turn = 1 if event.is_action_pressed("fork_up") else -1
 	if turn:
-		_show_page(posmod(_page + turn, _tabs.size()))
+		var order := [0, HALL, STAFF, 1, 2, 3].filter(func(page: int) -> bool: return _tabs[page].visible)
+		_show_page(order[posmod(order.find(_page) + turn, order.size())])
 		return true
+	if _page in [HALL, STAFF]:
+		for action: String in WAYS:
+			if event.is_action_pressed(action, true):
+				if _page == HALL:
+					_hall.step(WAYS[action])
+				else:
+					_staff.step(WAYS[action])
+					_refresh_hall()
+				return true
+		if _page == HALL and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")):
+			_hall.buy()
+			return true
+		return false
 	if _page > 0:
 		for action: String in ["move_forward", "ui_up", "move_back", "ui_down"]:
 			if _scroll.clip_contents and event.is_action_pressed(action, true):
 				_glide.move(-1 if action in ["move_forward", "ui_up"] else 1)
 				return true
 		return false
-	var ways := {"ui_left": Vector2.LEFT, "ui_right": Vector2.RIGHT, "ui_up": Vector2.UP, "ui_down": Vector2.DOWN}
-	for action: String in ways:
+	for action: String in WAYS:
 		if event.is_action_pressed(action, true):
-			_step(ways[action])
+			_step(WAYS[action])
 			return true
 	# Leertaste und E gehören hier der Suche.
 	if event is InputEventKey and not event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
@@ -508,7 +575,8 @@ func _buy(id: StringName) -> void:
 		var still := _locked()
 		freed.assign(locked.filter(func(other: StringName) -> bool: return not other in still))
 		refresh()
-		_skills.tree.celebrate(id, _game.progress.idle_income() - before, freed)
+		if _skills.visible:
+			_skills.tree.celebrate(id, _game.progress.idle_income() - before, freed)
 	bought.emit(done, not freed.is_empty())
 
 

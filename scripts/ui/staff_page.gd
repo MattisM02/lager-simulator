@@ -1,0 +1,146 @@
+class_name StaffPage
+extends VBoxContainer
+## Das Personal im Laden: je Aufgabe und Gerät eine Zeile. Jeder Kopf ist einer, der da ist; gelb wartet er, daneben steht worauf.
+## Plus stellt ein, Minus entlässt. Oben steht, was alle zusammen kosten.
+
+## Einstellen (1) oder entlassen (-1).
+signal wanted(id: StringName, way: int)
+
+const SIGNS := {&"kommissionierer": &"tragen", &"stapler": &"stapler", &"bt": &"bt", &"kuehle": &"kuehle"}
+const WAITS := {&"ware": &"einkaeufer", &"geraet": &"bt", &"auftrag": &"auftraege", &"platz": &"fach", &"weg": &"schloss"}
+const WAIT_WORDS := {&"ware": "wartet auf Ware", &"geraet": "wartet auf ein Gerät", &"auftrag": "wartet auf Aufträge", &"platz": "wartet auf Platz", &"weg": "kommt nicht durch"}
+## Mehr Köpfe passen nicht in die Zeile, dann steht die Zahl da.
+const HEADS := 10
+
+var chosen := 0
+var _rows: Dictionary[StringName, Row] = {}
+var _wages: Label
+var _posts: Array[Dictionary] = []
+
+
+class Row extends PanelContainer:
+	var plus := Button.new()
+	var minus := Button.new()
+	var post := {}
+	var _sign: Glyph
+	var _name: Label
+	var _heads := Control.new()
+	var _wait: Glyph
+	var _wage: Label
+	var _on := false
+
+	func _init() -> void:
+		var line := Ui.row(self, 14)
+		_sign = Glyph.new(&"tragen", 28)
+		line.add_child(_sign)
+		_name = Ui.label(line, Ui.BODY, Ui.TEXT, Ui.BOLD)
+		_name.custom_minimum_size.x = 260
+		_heads.size_flags_horizontal = SIZE_EXPAND_FILL
+		_heads.custom_minimum_size = Vector2(HEADS * 24, 26)
+		_heads.size_flags_vertical = SIZE_SHRINK_CENTER
+		_heads.mouse_filter = MOUSE_FILTER_IGNORE
+		_heads.draw.connect(_draw_heads)
+		line.add_child(_heads)
+		_wait = Glyph.new(&"einkaeufer", 22, Ui.ACCENT)
+		_wait.mouse_filter = MOUSE_FILTER_STOP
+		line.add_child(_wait)
+		_wage = Ui.label(line, Ui.BODY, Ui.MUTED)
+		_wage.custom_minimum_size.x = 100
+		_wage.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		for button: Button in [minus, plus]:
+			button.focus_mode = FOCUS_NONE
+			button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+			button.size_flags_vertical = SIZE_SHRINK_CENTER
+			Ui.dress(button, button == plus)
+			line.add_child(button)
+		minus.custom_minimum_size = Vector2(40, 40)
+		minus.text = "−"
+		minus.add_theme_color_override("font_color", Ui.TEXT)
+		minus.add_theme_color_override("font_disabled_color", Ui.FAINT)
+		plus.custom_minimum_size = Vector2(130, 40)
+
+	func show_post(to: Dictionary, money: int, on: bool) -> void:
+		post = to
+		var locked: bool = to.level > 0
+		_sign.id = SIGNS.get(to.role, &"personal")
+		_sign.color = Ui.MUTED if locked else Ui.TEXT
+		_name.text = to.name
+		Ui.tint(_name, Ui.MUTED if locked else Ui.TEXT)
+		_wait.modulate.a = 1.0 if to.idle > 0 and WAITS.has(to.waits) else 0.0
+		_wait.id = WAITS.get(to.waits, &"einkaeufer")
+		_wait.tooltip_text = WAIT_WORDS.get(to.waits, "")
+		_wage.text = "−%s/min" % Ui.euro(to.wage)
+		_wage.modulate.a = 0.0 if locked else 1.0
+		minus.modulate.a = 0.0 if locked else 1.0
+		minus.disabled = to.count == 0
+		var full: bool = to.count >= to.most and not locked
+		plus.text = tr("Stufe %d") % to.level if locked else tr("Voll") if full else "+  " + Ui.euro(to.price)
+		plus.disabled = locked or full or money < to.price
+		if on != _on or not has_theme_stylebox_override("panel"):
+			_on = on
+			var style := Ui.box(Ui.RAISED, 8, 0, Color.WHITE if on else Ui.EDGE)
+			style.content_margin_left = 14
+			style.content_margin_right = 10
+			style.content_margin_top = 8
+			style.content_margin_bottom = 8
+			add_theme_stylebox_override("panel", style)
+		_heads.queue_redraw()
+
+	func _draw_heads() -> void:
+		if post.is_empty() or post.level > 0:
+			return
+		if post.most > HEADS:
+			_head(0, Ui.TEXT)
+			Ui.write(_heads, "%d / %d" % [post.count, post.most], Rect2(26, 0, 120, 26), HORIZONTAL_ALIGNMENT_LEFT, Ui.BODY, Ui.ACCENT if post.idle > 0 else Ui.TEXT, Ui.font(Ui.BOLD))
+			return
+		for i: int in post.most:
+			_head(i * 24, Color(1, 1, 1, 0.14) if i >= post.count else Ui.ACCENT if i >= post.count - post.idle else Ui.TEXT)
+
+	func _head(x: float, color: Color) -> void:
+		_heads.draw_circle(Vector2(x + 9, 8), 5.0, color, true, -1.0, true)
+		_heads.draw_style_box(Ui.box(color, 5), Rect2(x + 1, 15, 16, 9))
+
+
+func _init() -> void:
+	add_theme_constant_override("separation", 8)
+	var head := Ui.row(self, 8)
+	Ui.spring(head)
+	_wages = Ui.label(head, Ui.TITLE, Ui.TEXT, Ui.BOLD)
+
+
+func refresh(staff: Object, money: int) -> void:
+	_posts.assign(staff.posts())
+	_wages.text = "−%s/min" % Ui.euro(staff.wages())
+	chosen = clampi(chosen, 0, maxi(_posts.size() - 1, 0))
+	for i in _posts.size():
+		var id: StringName = _posts[i].id
+		if not _rows.has(id):
+			var row := Row.new()
+			_rows[id] = row
+			add_child(row)
+			row.plus.pressed.connect(func() -> void: wanted.emit(id, 1))
+			row.minus.pressed.connect(func() -> void: wanted.emit(id, -1))
+		_rows[id].show_post(_posts[i], money, i == chosen and Pad.active)
+
+
+func rows() -> Array[Row]:
+	return _rows.values()
+
+
+## Pfeile und Steuerkreuz: hoch und runter wählt die Zeile, links und rechts entlässt und stellt ein.
+func step(way: Vector2) -> void:
+	if absf(way.y) > 0.5:
+		chosen = clampi(chosen + int(signf(way.y)), 0, _posts.size() - 1)
+	elif _posts:
+		var row := _rows[_posts[chosen].id]
+		var button := row.plus if way.x > 0 else row.minus
+		if not button.disabled:
+			wanted.emit(_posts[chosen].id, 1 if way.x > 0 else -1)
+
+
+## Zeile dieser Aufgabe nach vorn holen, siehe FlowChain.
+func choose_role(role: StringName) -> void:
+	for i in _posts.size():
+		if _posts[i].role == role:
+			chosen = i
+			return
