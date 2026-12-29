@@ -317,7 +317,9 @@ class Stall extends Usable:
 		return false
 
 	func _changed() -> void:
-		_sound(&"shut_wood" if is_on() else &"handle_steel", -6.0, 1.25)
+		_sound(&"cubicle_bolt", 0.0, 1.0 if is_on() else 1.08)
+		if is_on():
+			_sound(&"shut_wood", -6.0, 1.25)
 		if _move:
 			_move.kill()
 		_move = create_tween()
@@ -333,11 +335,18 @@ class Switch extends Usable:
 
 	var _home: Entrance
 	var _area: Rect2
+	var _floor: float
+	var _high: float
+	var _tile: Vector2
 
-	func _init(home: Entrance, area: Rect2) -> void:
+	## floor: Höhe des Fußbodens, tile: Größe der Leuchtfelder an der Decke
+	func _init(home: Entrance, area: Rect2, floor := Entrance.FLOOR, high := Entrance.CEILING, tile := Vector2(0.6, 1.2)) -> void:
 		super()
 		_home = home
 		_area = area
+		_floor = floor
+		_high = high
+		_tile = tile
 		spot = Vector3(0, 1.1, 0.01)
 		radius = 0.13
 
@@ -353,34 +362,34 @@ class Switch extends Usable:
 	## Die Lampen des Raums. Sie hängen erst nach der Einrichtung, deshalb sucht er sie beim ersten Drücken.
 	func _find_lamps() -> void:
 		for lamp in _home._lamps:
-			if not _area.has_point(Vector2(lamp.position.x, lamp.position.z)) or lamp.position.y > Entrance.CEILING:
+			if not _area.has_point(Vector2(lamp.position.x, lamp.position.z)) or lamp.position.y < _floor or lamp.position.y > _floor + _high:
 				continue
 			lamps.append(lamp)
 			lamp.set_meta(&"energy", lamp.light_energy)
 			# Die Leuchtfelder aller Räume stecken in einem Netz, deshalb deckt eine matte Scheibe sie ab.
-			var cover := _show(Geo.new().box(Geo.material(Color(0.5, 0.52, 0.52), 0.6), Vector3(0.6, 0.012, 1.2), Vector3.ZERO))
+			var cover := _show(Geo.new().box(Geo.material(Color(0.5, 0.52, 0.52), 0.6), Vector3(_tile.x, 0.012, _tile.y), Vector3.ZERO))
 			cover.top_level = true
-			cover.global_transform = Transform3D(Basis.IDENTITY, Vector3(lamp.global_position.x, Entrance.FLOOR + Entrance.CEILING - 0.035, lamp.global_position.z))
+			cover.global_transform = Transform3D(Basis.IDENTITY, Vector3(lamp.global_position.x, _floor + _high - 0.035, lamp.global_position.z))
 			_covers.append(cover)
 		var middle := _area.get_center()
 		var shade := MeshInstance3D.new()
 		var room := BoxMesh.new()
-		room.size = Vector3(_area.size.x, Entrance.CEILING + 0.1, _area.size.y)
+		room.size = Vector3(_area.size.x, _high + 0.1, _area.size.y)
 		var look := ShaderMaterial.new()
 		look.shader = preload("res://assets/shaders/dark_room.gdshader")
-		look.set_shader_parameter("low", Vector3(_area.position.x, Entrance.FLOOR - 0.05, _area.position.y))
-		look.set_shader_parameter("high", Vector3(_area.end.x, Entrance.FLOOR + Entrance.CEILING + 0.05, _area.end.y))
+		look.set_shader_parameter("low", Vector3(_area.position.x, _floor - 0.05, _area.position.y))
+		look.set_shader_parameter("high", Vector3(_area.end.x, _floor + _high + 0.05, _area.end.y))
 		room.material = look
 		shade.mesh = room
 		shade.layers = Layers.INDOOR
 		add_child(shade)
-		shade.global_transform = Transform3D(Basis.IDENTITY, Vector3(middle.x, Entrance.FLOOR + Entrance.CEILING / 2, middle.y))
+		shade.global_transform = Transform3D(Basis.IDENTITY, Vector3(middle.x, _floor + _high / 2, middle.y))
 		_covers.append(shade)
 
 	func _changed() -> void:
 		if lamps.is_empty():
 			_find_lamps()
-		_sound(&"tap_turn", 2.0, 2.2)
+		_sound(&"light_switch", 0.0, 0.94 if is_on() else 1.0)
 		_rocker.rotation.x = -0.09 if is_on() else 0.09
 		for lamp in lamps:
 			lamp.light_energy = 0.0 if is_on() else lamp.get_meta(&"energy")
