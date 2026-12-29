@@ -334,6 +334,9 @@ msgstr "Keep the loading lane clear"
 msgid "Nur in der Halle"
 msgstr "Only inside the hall"
 
+msgid "Noch nicht freigeschaltet"
+msgstr "Not unlocked yet"
+
 msgid "Hier steht ein Regal"
 msgstr "There is a rack here"
 

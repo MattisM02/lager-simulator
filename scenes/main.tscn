@@ -7,10 +7,6 @@
 [ext_resource type="Texture2D" path="res://assets/textures/sky.hdr" id="SkyImage"]
 [ext_resource type="Texture2D" path="res://assets/textures/land.png" id="LandImage"]
 [ext_resource type="Shader" path="res://assets/shaders/sky.gdshader" id="SkyShader"]
-[ext_resource type="Texture2D" path="res://assets/textures/grass_diff.jpg" id="GrassColor"]
-[ext_resource type="Texture2D" path="res://assets/textures/grass_nor.jpg" id="GrassNormal"]
-[ext_resource type="Shader" path="res://assets/shaders/grass.gdshader" id="GrassShader"]
-[ext_resource type="Texture2D" path="res://assets/textures/floor_stains.jpg" id="Patches"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="Player"]
 
 [sub_resource type="ShaderMaterial" id="SkyMaterial"]
@@ -55,16 +51,6 @@ fog_depth_end = 460.0
 
 [sub_resource type="WorldBoundaryShape3D" id="GroundShape"]
 
-[sub_resource type="ShaderMaterial" id="GroundMaterial"]
-shader = ExtResource("GrassShader")
-shader_parameter/grass = ExtResource("GrassColor")
-shader_parameter/bumps = ExtResource("GrassNormal")
-shader_parameter/patches = ExtResource("Patches")
-
-[sub_resource type="PlaneMesh" id="GroundMesh"]
-material = SubResource("GroundMaterial")
-size = Vector2(1000, 1000)
-
 [node name="Main" type="Node3D"]
 script = ExtResource("Game")
 
@@ -96,15 +82,11 @@ shadow_normal_bias = 0.8
 directional_shadow_max_distance = 70.0
 
 [node name="Ground" type="StaticBody3D" parent="."]
-position = Vector3(0, -0.02, 0)
+position = Vector3(0, -3.1, 0)
 
 [node name="Shape" type="CollisionShape3D" parent="Ground"]
 position = Vector3(0, 0.016, 0)
 shape = SubResource("GroundShape")
-
-[node name="Mesh" type="MeshInstance3D" parent="Ground"]
-layers = 64
-mesh = SubResource("GroundMesh")
 
 [node name="Warehouse" type="Node3D" parent="."]
 script = ExtResource("Hall")
