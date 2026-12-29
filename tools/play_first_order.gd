@@ -383,7 +383,7 @@ func _walk(step: Dictionary) -> void:
 		_escape = 50
 		_bend = -0.9 if _bend > 0.0 else 0.9
 	_gets_on -= 1
-	if _gets_on > 0 and tr("%s fahren").trim_prefix("%s") in _player.prompt():
+	if _gets_on > 0 and tr("%s fahren").replace("%s", "") in _player.prompt():
 		_gets_on = 0
 		_tap("X" if _pad else "E", 3)
 		return
