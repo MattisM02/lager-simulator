@@ -618,7 +618,7 @@ func slot_in_reach() -> Dictionary:
 
 
 func _slot_under(pallet: Pallet) -> Dictionary:
-	var at := pallet.global_position
+	var at := load_point() if pallet == load_pallet else pallet.global_position
 	for rack: Store in get_tree().get_nodes_in_group("stores"):
 		if rack.global_position.distance_to(global_position) > 6.0 or not rack.takes(pallet):
 			continue

@@ -470,6 +470,8 @@ func test_forklift_stores_delivery_in_top_level() -> void:
 	check(_player.prompt().contains("Einlagern"), "kein Regalfach angeboten: '%s' bei %s" % [_player.prompt(), lift.global_position - slot])
 	await _hold([KEY_F], 10)
 	check(rack.slots[7] == pallet, "Palette steht nicht im Regal")
+	# Das letzte Stück rutscht sie.
+	await physics_frames(25)
 	check(pallet.global_position.distance_to(slot) < 0.01, "Palette sitzt schief")
 
 
