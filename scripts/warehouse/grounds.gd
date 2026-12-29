@@ -630,9 +630,7 @@ static func _neighbour(size: Vector3, color: Color) -> Geo:
 
 
 func _build_cars() -> void:
-	var models: Array[ArrayMesh] = []
-	for color: Color in [Color(0.55, 0.57, 0.6), Color(0.05, 0.06, 0.075), Color(0.08, 0.17, 0.36), Color(0.8, 0.81, 0.8), Color(0.42, 0.05, 0.05)]:
-		models.append(car(color, true, models.size() % 3))
+	const SORTS: Array[StringName] = [&"klein", &"limousine", &"kombi", &"klein", &"limousine", &"kombi", &"transporter"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
 	var shade := Geo.shade()
@@ -641,14 +639,14 @@ func _build_cars() -> void:
 		for i in 10:
 			if rng.randf() < 0.35:
 				continue
-			var parked := MeshInstance3D.new()
-			parked.mesh = models[rng.randi() % models.size()]
+			var sort := SORTS[rng.randi() % SORTS.size()]
+			var parked := CarModel.make(sort, CarModel.COLORS[rng.randi() % CarModel.COLORS.size()], rng.randf_range(0.1, 0.9))
 			parked.position = Vector3(PARKING.position.x + 2.55 + i * 2.7 + rng.randf_range(-0.12, 0.12), 0,
 					PARKING.get_center().y + side * 14.0 + rng.randf_range(-0.25, 0.25))
 			parked.rotation.y = (PI if rng.randf() < 0.3 else 0.0) + rng.randf_range(-0.02, 0.02)
 			add_child(parked)
 			_shade.sheet(shade, Vector2(3.0, 6.0), parked.position + Vector3(0, 0.012, 0), Vector3(-90, 0, 0))
-			Geo.collider(body, Vector3(1.8, 1.4, 4.4), parked.position + Vector3(0, 0.7, 0), "Car")
+			Geo.collider(body, Vector3(1.8, 1.4, CarModel.length_of(sort)), parked.position + Vector3(0, 0.7, 0), "Car")
 
 
 func _body() -> StaticBody3D:
@@ -853,7 +851,7 @@ static func _tree(variant: int) -> ArrayMesh:
 				tool.set_uv([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)][i])
 				tool.add_vertex(corners[i])
 	tool.commit(result)
-	result.surface_set_material(result.get_surface_count() - 1, _leaf_material())
+	result.surface_set_material(result.get_surface_count() - 1, leaf_material())
 	return result
 
 
@@ -901,7 +899,7 @@ static var _bark: ShaderMaterial
 static var _leaves: ShaderMaterial
 
 
-static func _leaf_material() -> ShaderMaterial:
+static func leaf_material() -> ShaderMaterial:
 	if _leaves:
 		return _leaves
 	_leaves = ShaderMaterial.new()

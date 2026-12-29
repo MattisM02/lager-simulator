@@ -21,6 +21,7 @@ func _run() -> void:
 	_game._saved = {}
 	(_game.get_node("Player") as Player).capture_mouse = false
 	root.add_child(_game)
+	_game.add_vehicle(LongJack.new(), Vector3(2.4, 0, 6.4), 0.6)
 	(_game.get_node("Hud") as CanvasLayer).hide()
 	root.add_child(_camera)
 	_camera.fov = 50.0

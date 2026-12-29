@@ -290,6 +290,8 @@ func append(mat: Material, arrays: Array, where: Transform3D, turned: Basis, lod
 	part.uvs.resize(part.points.size())
 	if arrays[Mesh.ARRAY_COLOR] != null:
 		part.colors.append_array(arrays[Mesh.ARRAY_COLOR])
+	if arrays[Mesh.ARRAY_TEX_UV2] != null:
+		part.marks.append_array(arrays[Mesh.ARRAY_TEX_UV2])
 	for index: int in arrays[Mesh.ARRAY_INDEX]:
 		part.indices.append(base + index)
 	for size: float in lods:
@@ -603,7 +605,7 @@ static func sign_text(parent: Node, text: String, at: Vector3, height: float, co
 		turn_y := 0.0) -> Label3D:
 	var label := Label3D.new()
 	label.text = text
-	label.font = Lettering.face()
+	label.font = Ui.hall_font()
 	label.font_size = 96
 	label.pixel_size = height / 96.0
 	label.modulate = color
