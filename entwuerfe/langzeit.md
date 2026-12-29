@@ -16,9 +16,9 @@ Jetzt sind es noch 44, 43 und 42 Minuten (ruhig, normal, geübt; gerechnet); die
 ## Was der lange Lauf gezeigt hat (Bot)
 Der Bot spielt mit `tools/play_long.gd` Stunden am Stück: bestellt, lagert ein, baut aus, stellt ein, zieht um. Dabei fielen Dinge auf, die keine Rechnung zeigt:
 - Ab etwa einer Stunde stand das Personal zur Hälfte still: Eine Sorte fehlte, die anderen belegten alle zwölf Plätze im Wareneingang. Behoben.
-- Der Lkw im Wareneingang brachte nur sechs Paletten. Jetzt zwölf.
+- Der Lkw im Wareneingang brachte nur sechs Paletten, jetzt achtzehn, und beide fuhren zugleich weg. Jetzt wird erst einer ganz leer.
 - Personal übernahm den Auftrag, dessen Palette man selbst schon halb voll hatte. Behoben.
-- Mehr als 56 Aufträge in zehn Minuten schafft der Wareneingang nicht, egal wie viele Leute da sind. Das steht jetzt in der Rechnung. **Offen:** Diese Grenze als Ausbau verkaufen (drittes Eingangstor), statt sie still wirken zu lassen.
+- Mehr als 56 Aufträge in zehn Minuten schafft der Wareneingang nicht, egal wie viele Leute da sind. Das steht jetzt in der Rechnung. **Offen:** Diese Grenze als Ausbau verkaufen (drittes Eingangstor, oder jemand, der einlagert), statt sie still wirken zu lassen.
 
 ## Was andere Spiele lehren
 - Zuwachsspiele halten, solange sie nach und nach neue *Möglichkeiten* zeigen. Ein Neuanfang muss sich sofort schneller anfühlen ([Tutsplus](https://code.tutsplus.com/numbers-getting-bigger-what-are-incremental-games-and-why-are-they-fun--cms-23925a), [Wikipedia](https://en.wikipedia.org/wiki/Incremental_game)).

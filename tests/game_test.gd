@@ -1895,8 +1895,9 @@ func test_hall_two_trucks_share_the_yard() -> void:
 func test_delivery_waits_for_the_truck() -> void:
 	await _start()
 	var truck := _game.hall.trucks[Hall.INBOUND_GATES.find(_game._inbound_gate(_game._free_inbound_slot()))]
-	truck.loads = Truck.CAPACITY
-	truck._leave()
+	for other: Truck in _game.hall.trucks.slice(0, Hall.INBOUND_GATES.size()):
+		other.loads = Truck.CAPACITY
+		other._leave()
 	var before := get_tree().get_node_count_in_group("pallets")
 	_game.order_goods(&"zitronen")
 	await physics_frames(int(Game.DELIVERY_TIME * 60) + 30)

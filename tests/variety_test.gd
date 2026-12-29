@@ -682,13 +682,13 @@ func test_buyer_orders_what_is_missing_most() -> void:
 	check(_game._reserved.values().back() == Goods.CATALOG.keys().back(), "Auf dem letzten Platz kommt %s" % [_game._reserved.values().back()])
 
 
-## Ware steht im Lkw zu zweit nebeneinander: zwölf Paletten, bis er neue holt.
-func test_inbound_truck_brings_two_pallets_per_row() -> void:
+## Paletten stehen im Lkw zu dritt nebeneinander: achtzehn, bis er neue holt.
+func test_inbound_truck_brings_three_pallets_per_row() -> void:
 	await _start()
 	var truck: Truck = _game.hall.trucks[0]
 	truck.loads = 0
-	truck._half_row = false
-	for i in Truck.CAPACITY * 2:
+	truck._row_left = 0
+	for i in Truck.CAPACITY * Truck.PER_ROW:
 		check(truck.has_room(), "Nach %d Paletten schon leer" % i)
 		truck.unload()
 	check(not truck.has_room(), "Er bringt immer weiter Ware")
@@ -719,3 +719,13 @@ func test_no_good_fills_the_whole_inbound() -> void:
 	var most := Report.INBOUND_SLOTS / Goods.CATALOG.size()
 	check(_game._reserved.values().count(&"aepfel") == most, "%d Plätze für eine Sorte, höchstens %d" % [_game._reserved.values().count(&"aepfel"), most])
 	check(_game._reserved.size() < Report.INBOUND_SLOTS, "Kein Platz mehr für anderes")
+
+
+## Bestelltes wartet nicht am leeren Tor, solange am anderen ein Lkw mit Ware steht.
+func test_goods_come_where_a_truck_stands() -> void:
+	await _start()
+	var gone: Truck = _game.hall.trucks[Hall.INBOUND_GATES.find(_game._inbound_gate(_game._free_inbound_slot()))]
+	gone.loads = Truck.CAPACITY
+	gone._leave()
+	var there: Truck = _game.hall.trucks[Hall.INBOUND_GATES.find(_game._inbound_gate(_game._free_inbound_slot()))]
+	check(there != gone and there.has_room(), "Die Bestellung wartet auf den Lkw, der weg ist")

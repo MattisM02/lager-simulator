@@ -1291,7 +1291,16 @@ func _roll_in(pallet: Pallet, slot: int) -> void:
 
 func _free_inbound_slot() -> int:
 	var free := free_inbound_slots()
-	return free[0] if free else -1
+	# Lieber an ein Tor, an dem gerade ein Lkw mit Ware steht: Am anderen hielte die Bestellung den Platz nur besetzt.
+	# Und erst den einen ganz ausladen, dann den anderen. Sonst sind beide zugleich unterwegs, und es kommt gar nichts.
+	var best := -1
+	var most := -1
+	for slot in free:
+		var truck := hall.trucks[Hall.INBOUND_GATES.find(_inbound_gate(slot))]
+		if truck.has_room() and truck.loads > most:
+			best = slot
+			most = truck.loads
+	return best if best >= 0 or free.is_empty() else free[0]
 
 
 func is_on_the_way(good: StringName) -> bool:
