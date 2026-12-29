@@ -701,6 +701,8 @@ static func _free_place(vehicle: Vehicle, kept := Vector3.INF, what: Pallet = nu
 		for index in rack.slots.size() if vehicle is Forklift else Store.PER_LEVEL:
 			if rack.slots[index] == null:
 				var at := rack.slot_transform(index).origin
+				if at.y > vehicle.fork_max:
+					break
 				var away := vehicle.global_position.distance_to(at) - (LOYALTY if at == kept else 0.0)
 				if away < least:
 					least = away

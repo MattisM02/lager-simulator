@@ -11,7 +11,7 @@ uniform float night = 0.0;
 // Höhenkarte aus window_view.gd: Farbe der Ware, im Alphakanal die Oberkante.
 uniform sampler2D stock : filter_nearest, repeat_disable, hint_default_transparent;
 const float CELL = 0.25;
-const float TALLEST = 7.0;
+const float TALLEST = 11.6;
 const float POST = 5.5;
 
 varying vec3 at;

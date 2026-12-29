@@ -64,6 +64,8 @@ func _draw() -> void:
 	var filled := tall * _shown.y / _vehicle.fork_max
 	draw_rect(Rect2(foot - Vector2(3, filled), Vector2(6, filled)), Ui.ACCENT)
 	for i in Rack.LEVELS.size():
+		if Rack.LEVELS[i] > _vehicle.fork_max:
+			break
 		var y := foot.y - tall * Rack.LEVELS[i] / _vehicle.fork_max
 		var color := Ui.ACCENT if absf(_shown.y - Rack.LEVELS[i]) < NEAR else Ui.MUTED
 		draw_line(Vector2(foot.x + 7, y), Vector2(foot.x + 13, y), color, 2)

@@ -94,8 +94,12 @@ static func rows(places: Array[Transform3D]) -> Array[Array]:
 
 static func _beside(from: Transform3D, side: float, others: Array[Transform3D]) -> int:
 	var spot := from * Vector3(side * Planner.ROW_STEP, 0, 0)
+	# In den Gängen läuft die Reihe über den Mittelweg weiter.
+	var across := from * Vector3(side * Areas.ACROSS, 0, 0)
+	if absf((from.origin.x + across.x) / 2 - Areas.AISLE_WAY) > SLACK or from.origin.z > Areas.AISLE_1.end.y:
+		across = spot
 	for i in others.size():
-		if others[i].origin.distance_to(spot) < SLACK and absf(others[i].basis.x.dot(from.basis.x)) > 0.99:
+		if minf(others[i].origin.distance_to(spot), others[i].origin.distance_to(across)) < SLACK and absf(others[i].basis.x.dot(from.basis.x)) > 0.99:
 			return i
 	return -1
 
@@ -115,7 +119,7 @@ func _draw(groups: Array[Array]) -> void:
 			turn += PI
 		var middle: Vector3 = (first.origin + (group[-1] as Transform3D).origin) / 2
 		var out := Vector3(0, 0, Rack.DEPTH / 2 + 0.8).rotated(Vector3.UP, turn)
-		var length := GROUP * Planner.ROW_STEP - 0.3
+		var length := first.origin.distance_to((group[-1] as Transform3D).origin) + Store.LENGTH - 0.2
 		var along := Vector3(length / 2 + 1.6, 0, 0).rotated(Vector3.UP, turn)
 		for side: float in [-1.0, 1.0]:
 			geo.box(gold, Vector3(length / 2 - 1.6, 0.012, 0.14), middle + out + side * along / 2 + Vector3.UP * 0.02, Vector3(0, rad_to_deg(turn), 0))

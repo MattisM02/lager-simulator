@@ -18,7 +18,7 @@ const FLOOR_AISLE := 3.8
 const FORK_AISLE := 3.4
 const JACK_AISLE := 2.4
 ## Höhe der Regalböden. Dazwischen müssen eine volle Palette, der Holm und das Anheben passen.
-const RACK_LEVELS: Array[float] = [0.0, 2.3, 4.6]
+const RACK_LEVELS: Array[float] = [0.0, 2.3, 4.6, 6.9, 9.2]
 const EXTENSION_PRICE := 3000
 ## Volle Regalreihe: so viele Regale nebeneinander heben alle Erlöse um diesen Anteil.
 const ROW_GROUP := 4

@@ -1695,14 +1695,17 @@ func _build_lights() -> void:
 		var rows := total * (part + 1) / parts - first
 		for i in LAMP_LINES:
 			var light := AreaLight3D.new()
-			light.area_size = Vector2(0.25, rows * 8.0 - 1.8)
+			# Die südlichste endet vor der Wand, sonst scheint sie dahinter in den Lagerraum.
+			var from := NORTH + first * 8.0 + 1.4
+			var to := minf(from + rows * 8.0 - 1.8, MAX_SOUTH - 0.3)
+			light.area_size = Vector2(0.25, to - from)
 			light.area_range = LAMP_RANGE
 			light.area_attenuation = 1.0
 			# Das Stück Halle darunter, siehe _show_open().
 			light.set_meta(&"rows", rows)
 			light.set_meta(&"area", Rect2(WEST + i * LAMP_STEP, NORTH + first * 8.0, LAMP_STEP, minf(rows * 8.0, MAX_SOUTH - NORTH - first * 8.0)))
 			light.light_color = Color(1.0, 0.975, 0.935)
-			light.position = Vector3(WEST + (i + 0.5) * LAMP_STEP, HEIGHT - 0.84, NORTH + 4.5 + first * 8.0 + (rows - 1) * 4.0)
+			light.position = Vector3(WEST + (i + 0.5) * LAMP_STEP, HEIGHT - 0.84, (from + to) / 2)
 			light.rotation_degrees.x = -90
 			light.shadow_enabled = true
 			light.shadow_blur = 0.8

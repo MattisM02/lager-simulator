@@ -93,7 +93,7 @@ func test_rack_age_survives_saving() -> void:
 	await physics_frames(3)
 	check(get_tree().get_nodes_in_group("racks").all(func(rack: Rack) -> bool: return rack.use == RackWear.USED), "Startausstattung ist nicht gebraucht")
 	var planner: Planner = game.get_node("Planner")
-	var spot := Vector3(16, 0, 0)
+	var spot := Vector3(4, 0, 30)
 	game.money = 100000
 	(game.get_node("Player") as Player).rig.toggle_plan()
 	await physics_frames(5)

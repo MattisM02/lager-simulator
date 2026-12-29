@@ -1,13 +1,13 @@
 class_name Rack
 extends Store
-## Palettenregal: 3 Ebenen mit je 3 Plätzen.
+## Palettenregal: 5 Ebenen mit je 3 Plätzen, unten Ware zum Packen, darüber Nachschub.
 
 const DEPTH := 1.1
 const LEVELS := Balance.RACK_LEVELS
 const PRICE := Balance.RACK_PRICE
-const TAG_HEIGHT := 6.4
+const TAG_HEIGHT := 11.0
 ## Höhe der Ständer.
-const POST := 5.6
+const POST := 10.2
 ## Mitte des Nummernschilds am unteren Holm.
 const PLATE_Y := LEVELS[1] - 0.118
 
@@ -101,9 +101,9 @@ static func _add_frames(geo: Geo) -> void:
 			geo.box(yellow, Vector3(0.11, 0.45, 0.11), Vector3(x, 0.225, z), Vector3.ZERO, 0.015)
 			# Fußplatte mit Ankern und Lochreihe der Ständer
 			geo.box(steel, Vector3(0.16, 0.012, 0.14), Vector3(x, 0.006, z))
-			for hole in 26:
+			for hole in 50:
 				geo.box(slot, Vector3(0.022, 0.045, 0.002), Vector3(x, 0.6 + hole * 0.19, z + signf(z) * 0.0405))
-		for i in 5:
+		for i in 9:
 			var y := 0.5 + i * 1.0
 			var flip := 0.5 if i % 2 == 0 else -0.5
 			geo.rod(steel, 0.016, Vector3(x, y, -flip), Vector3(x, y + 1.0, flip))
@@ -176,9 +176,9 @@ func assemble() -> void:
 	var parts := _show_parts()
 	var tween := create_tween().set_parallel()
 	for i in parts.size():
-		parts[i].position.y = -5.6 if i == 0 else 2.2
+		parts[i].position.y = -POST if i == 0 else 2.2
 		parts[i].visible = i == 0
-		var start := 0.0 if i == 0 else 0.12 + 0.18 * i
+		var start := 0.0 if i == 0 else 0.12 + 0.1 * i
 		tween.tween_callback(parts[i].show).set_delay(start)
 		tween.tween_property(parts[i], "position:y", 0.0, 0.32).set_delay(start) \
 				.set_trans(Tween.TRANS_CUBIC if i == 0 else Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
@@ -200,7 +200,7 @@ func dismantle() -> void:
 	var parts := _show_parts()
 	var tween := create_tween().set_parallel()
 	for i in parts.size():
-		var target := -5.7 if i == 0 else 2.2
+		var target := -POST - 0.1 if i == 0 else 2.2
 		var start := 0.12 * (parts.size() - 1 - i)
 		tween.tween_property(parts[i], "position:y", target, 0.3).set_delay(start).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		tween.tween_callback(parts[i].hide).set_delay(start + 0.3)

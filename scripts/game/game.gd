@@ -1871,7 +1871,7 @@ func send_off(pallet: Pallet, lane: int) -> void:
 	var spot := Hall.from_docks(Vector3(Hall.outbound_gates()[lane] + (side - 0.5) * 1.26, top, Hall.FRONT + 0.45 + row * 0.84))
 	var tween := pallet.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_trans(Tween.TRANS_SINE)
 	tween.tween_property(pallet, "global_position", Vector3(spot.x, top + 0.1, spot.z), 1.2)
-	tween.parallel().tween_property(pallet, "global_rotation", Vector3.ZERO, 1.2)
+	tween.parallel().tween_property(pallet, "global_rotation", Vector3(0, PI / 2, 0), 1.2)
 	tween.tween_property(pallet, "global_position:y", top, 0.2)
 	line.append({"pallet": pallet, "tween": tween})
 
