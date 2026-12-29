@@ -27,7 +27,7 @@ func _init(vehicle: Vehicle) -> void:
 	top_level = true
 	visible = false
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	# Beim BT liegt die Gabel hinten, beim Stapler das Gegengewicht.
+	# Bei der Ameise liegt die Gabel hinten, beim Stapler das Gegengewicht.
 	tail = vehicle.load_z + vehicle.reach + 0.6 if vehicle.load_z > 0.0 else 1.2
 	mesh = _lines
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

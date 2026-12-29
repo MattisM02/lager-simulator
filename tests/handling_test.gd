@@ -128,13 +128,13 @@ func test_handling_reaches_crates_on_top_of_goods() -> void:
 
 func test_handling_full_hands_only_say_so_where_it_helps() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, FREE, 0.0)
 	await _stand(FREE + Vector3(-1.4, 0, 0))
 	_player.rig.yaw = -PI / 2
 	_player.carry([&"aepfel"])
 	await physics_frames(3)
-	check(_player.prompt() == "put_down  Äpfel abstellen", "vor dem leeren BT: %s" % _player.prompt())
+	check(_player.prompt() == "put_down  Äpfel abstellen", "vor dem leeren Ameise: %s" % _player.prompt())
 	jack.grab(Pallet.create())
 	await physics_frames(20)
 	check(not _player.prompt().begins_with("F"), "schickt die Kiste auf den Boden statt auf die Palette: %s" % _player.prompt())
@@ -142,7 +142,7 @@ func test_handling_full_hands_only_say_so_where_it_helps() -> void:
 
 func test_handling_loads_from_the_floor_onto_the_own_pallet() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, FREE, 0.0)
 	var pallet := Pallet.create()
 	jack.grab(pallet)
@@ -176,14 +176,14 @@ func test_handling_loads_from_the_floor_onto_the_own_pallet() -> void:
 
 func test_handling_crates_never_block_and_never_get_lost() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, FREE, 0.0)
 	_player.enter(jack)
 	var crate := await _lay(FREE + Vector3(0, 0, -3.0))
 	var hits := [0]
 	jack.jolted.connect(func(_force: float) -> void: hits[0] += 1)
 	await _hold([KEY_W], 120)
-	check(jack.global_position.z < FREE.z - 4.0 and hits[0] == 0, "Kiste hält den BT auf: %s" % jack.global_position)
+	check(jack.global_position.z < FREE.z - 4.0 and hits[0] == 0, "Kiste hält die Ameise auf: %s" % jack.global_position)
 	check(crate.global_position.y > 0.0 and crate.global_position.y < 0.6, "Kiste nach dem Anstoß bei %s" % crate.global_position)
 	for lost: Vector3 in [Vector3(2, -5, 0), Vector3(2, 9, 0)]:
 		crate.sleeping = false
@@ -237,7 +237,7 @@ func test_handling_early_press_still_counts() -> void:
 func test_handling_gets_off_at_full_speed() -> void:
 	await _start()
 	for pad: bool in [false, true]:
-		var jack := _vehicle("BT")
+		var jack := _vehicle("Ameise")
 		_put(jack, FREE + Vector3(0, 0, 8), 0.0)
 		_player.enter(jack)
 		await _hold([KEY_W], 120)
@@ -249,7 +249,7 @@ func test_handling_gets_off_at_full_speed() -> void:
 
 func test_handling_nobody_gets_locked_in() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, FREE, 0.0)
 	_player.enter(jack)
 	for x: float in [-1.5, -0.65, 0.65, 1.5]:
@@ -268,7 +268,7 @@ func test_handling_nobody_gets_locked_in() -> void:
 
 func test_handling_docking_help_finds_the_pallet() -> void:
 	await _start()
-	for title: String in ["BT", "Gabelstapler"]:
+	for title: String in ["Ameise", "Gabelstapler"]:
 		var vehicle := _vehicle(title)
 		var way := signf(vehicle.load_z)
 		var pallet := _pallet(FREE, &"zitronen", 4)
@@ -597,8 +597,8 @@ func test_handling_ordered_goods_win_beside_others() -> void:
 	await _start()
 	_game.orders.resize(1)
 	_game.orders[0].lines = {&"aepfel": 8}
-	_put(_vehicle("BT"), FREE + Vector3(-4, 0, 3), 0.0)
-	_vehicle("BT").grab(Pallet.create())
+	_put(_vehicle("Ameise"), FREE + Vector3(-4, 0, 3), 0.0)
+	_vehicle("Ameise").grab(Pallet.create())
 	var other := _pallet(FREE + Vector3(-0.45, 0, -1.4), &"gurken", 12)
 	var wanted := _pallet(FREE + Vector3(0.45, 0, -1.4), &"aepfel", 12)
 	await _stand(FREE)
@@ -627,7 +627,7 @@ func test_handling_guide_after_ordering() -> void:
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 		if &"aepfel" in pallet.crates:
 			pallet.free()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, FREE, 0.0)
 	jack.grab(Pallet.create())
 	await _stand(FREE + Vector3(1.5, 0, 0))
@@ -659,7 +659,7 @@ func test_handling_second_key_is_named_for_the_pad() -> void:
 ## gebaut wird dort nichts.
 func test_handling_empty_pallets_wait_beside_the_gates() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	for side: float in [-1.0, 1.0]:
 		_put(jack, Hall.EMPTY_ASIDE + Vector3(side * jack.load_z, 0, 0), -side * PI / 2)
 		await physics_frames(2)
@@ -694,7 +694,7 @@ func test_handling_old_racks_keep_their_place_beside_the_gates() -> void:
 ## schon in der Kurve, wohl aber, wer darin hart bremst.
 func test_handling_only_held_curves_slow_down() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	jack.set_physics_process(false)
 	_put(jack, FREE, 0.0)
 	for i in 240:
@@ -748,7 +748,7 @@ func test_handling_full_stick_turns_faster() -> void:
 ## Schwere Ladung fährt träger an und bremst länger als leichte, und bei vollem Einschlag wird jedes Fahrzeug von selbst langsamer.
 func test_handling_load_and_curves_are_felt() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	jack.set_physics_process(false)
 	var speeds: Array[float] = []
 	var stops: Array[float] = []
@@ -820,8 +820,8 @@ func test_handling_calm_picture_keeps_the_view() -> void:
 func test_handling_sorts_a_mess_piece_by_piece() -> void:
 	await _start()
 	_order({&"aepfel": 4})
-	_put(_vehicle("BT"), FREE + Vector3(7, 0, 0), 0.0)
-	_vehicle("BT").grab(Pallet.create())
+	_put(_vehicle("Ameise"), FREE + Vector3(7, 0, 0), 0.0)
+	_vehicle("Ameise").grab(Pallet.create())
 	for pad: bool in [false, true]:
 		_player.carry([])
 		await _stand(FREE)
@@ -924,7 +924,7 @@ func test_handling_nothing_stays_behind_racks() -> void:
 
 func test_handling_takes_back_what_is_wrong() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, FREE, 0.0)
 	var pallet := Pallet.create()
 	jack.grab(pallet)
@@ -950,7 +950,7 @@ func test_handling_takes_back_what_is_wrong() -> void:
 
 func test_handling_early_tap_lifts_the_pallet() -> void:
 	await _start()
-	for title: String in ["BT", "Gabelstapler"]:
+	for title: String in ["Ameise", "Gabelstapler"]:
 		for aid: int in [1, 0]:
 			Settings.change(&"einfahren", aid)
 			var vehicle := _vehicle(title)
@@ -978,7 +978,7 @@ func test_handling_early_tap_lifts_the_pallet() -> void:
 
 func test_handling_feels_when_the_fork_sits() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_pallet(FREE, &"zitronen", 4)
 	await _approach(jack, 0.0, 0.0)
 	check(jack._seated, "sitzt und merkt es nicht")
@@ -988,7 +988,7 @@ func test_handling_feels_when_the_fork_sits() -> void:
 
 func test_handling_wedged_vehicles_come_free() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	for aid: int in [0, 1]:
 		Settings.change(&"einfahren", aid)
 		_put(jack, FREE, 0.3)
@@ -1012,7 +1012,7 @@ func test_handling_wedged_vehicles_come_free() -> void:
 
 func test_handling_a_wall_is_no_wedge() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, Vector3(Hall.WEST + 1.4, 0, -4), PI / 2)
 	_player.enter(jack)
 	await _hold([KEY_W], 240)
@@ -1021,7 +1021,7 @@ func test_handling_a_wall_is_no_wedge() -> void:
 
 func test_handling_waypoint_does_not_ask_to_get_off_while_loading() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, FREE, 0.0)
 	jack.grab(Pallet.create())
 	_player.enter(jack)
@@ -1206,7 +1206,7 @@ func test_handling_jack_follows_while_packing() -> void:
 	check(jack.pilot == null and not _game.summon.follows, "lässt sich nicht abschalten")
 	var saved := _game.to_save()
 	await _restart(saved)
-	check(_game.summon.jack == _vehicle("BT") and not _game.summon.follows, "Spielstand vergisst den BT oder die Wahl")
+	check(_game.summon.jack == _vehicle("Ameise") and not _game.summon.follows, "Spielstand vergisst die Ameise oder die Wahl")
 	saved.erase("call")
 	await _restart(saved)
 	check(_game.summon.follows, "alter Spielstand lädt nicht")
@@ -1227,15 +1227,15 @@ func test_handling_jack_drives_ahead_to_the_next_good() -> void:
 	check(_player.global_position.distance_to(Vector3(1.5, 0, 2)) < 0.1, "schiebt den Spieler")
 
 
-## Zwischen Regalwand und abgestelltem BT eingeklemmt: Wer laufen will, kommt heraus. Wer herumgehen kann, geht nicht hindurch.
+## Zwischen Regalwand und abgestelltem Ameise eingeklemmt: Wer laufen will, kommt heraus. Wer herumgehen kann, geht nicht hindurch.
 func test_handling_nobody_stays_shut_in() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, FREE, 0.0)
 	await _stand(FREE + Vector3(1.6, 0, 0))
 	_player.rig.yaw = PI / 2
 	await _hold([KEY_W], 90)
-	check(_player.global_position.x > FREE.x + 0.3, "läuft durch den BT: %s" % _player.global_position)
+	check(_player.global_position.x > FREE.x + 0.3, "läuft durch die Ameise: %s" % _player.global_position)
 	var walls: Array[StaticBody3D] = []
 	for side: Array in [[Vector3(1.7, 1, 0), Vector3(0.2, 2, 5)], [Vector3(0.9, 1, 0.5), Vector3(1.8, 2, 0.2)], [Vector3(0.9, 1, -1.0), Vector3(1.8, 2, 0.2)]]:
 		var wall := StaticBody3D.new()
@@ -1285,10 +1285,10 @@ func test_handling_nobody_is_walled_in() -> void:
 	check(_game.hall.floor_rect().has_point(Vector2(_player.global_position.x, _player.global_position.z)), "steht draußen")
 
 
-## In einer engen Durchfahrt steht der BT: Selbst geparkt prallt man ab, auf Ruf gekommen lässt er vorbei.
+## In einer engen Durchfahrt steht die Ameise: Selbst geparkt prallt man ab, auf Ruf gekommen lässt er vorbei.
 func test_handling_called_jack_never_bars_a_passage() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, FREE, 0.0)
 	for side: float in [-1.0, 1.0]:
 		var wall := StaticBody3D.new()
@@ -1303,8 +1303,8 @@ func test_handling_called_jack_never_bars_a_passage() -> void:
 		await _hold([KEY_W], 180)
 		check((_player.global_position.x < FREE.x - 0.5) == came, "auf Ruf %s: steht bei %s" % [came, _player.global_position])
 	await physics_frames(5)
-	check(_player.get_collision_exceptions().is_empty(), "geht weiter durch den BT")
-	# Steht ein Regal gleich dahinter, bleibt es beim Abprallen: Beim Packen lehnt man oft am BT.
+	check(_player.get_collision_exceptions().is_empty(), "geht weiter durch die Ameise")
+	# Steht ein Regal gleich dahinter, bleibt es beim Abprallen: Beim Packen lehnt man oft an der Ameise.
 	var rack := StaticBody3D.new()
 	rack.collision_layer = Layers.WORLD
 	_game.add_child(rack)
@@ -1313,19 +1313,19 @@ func test_handling_called_jack_never_bars_a_passage() -> void:
 	await _stand(FREE + Vector3(1.4, 0, 0))
 	_game.summon.came = jack
 	await _hold([KEY_W], 120)
-	check(_player.global_position.x > FREE.x + 0.3, "läuft durch den BT ins Regal: %s" % _player.global_position)
+	check(_player.global_position.x > FREE.x + 0.3, "läuft durch die Ameise ins Regal: %s" % _player.global_position)
 	# Im offenen Raum geht man außen herum, auch um den gerufenen.
 	_put(jack, Vector3(0, 0, 9), 0.0)
 	await _stand(Vector3(1.4, 0, 9))
 	_game.summon.came = jack
 	_player.rig.yaw = PI / 2
 	await _hold([KEY_W], 120)
-	check(_player.global_position.x > 0.3, "läuft im Freien durch den BT: %s" % _player.global_position)
+	check(_player.global_position.x > 0.3, "läuft im Freien durch die Ameise: %s" % _player.global_position)
 
 
-## Ein BT mit angefangener Palette, zuletzt gefahren.
+## Eine Ameise mit angefangener Palette, zuletzt gefahren.
 func _far_jack(at := Vector3(0, 0, 9), yaw := 0.0) -> Vehicle:
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, at, yaw)
 	if jack.load_pallet == null:
 		var crates: Array[StringName] = []
@@ -1533,3 +1533,120 @@ func _until(done: Callable, most := 300) -> void:
 		if done.call():
 			return
 		await physics_frames(1)
+
+
+## Der BT ist der hohe Quersitzer: Man sitzt oben, quer zur Fahrt, und steigt vorn über die Trittstufe wieder ab.
+func test_handling_truck_seats_you_sideways_up_high() -> void:
+	await _start()
+	var truck: LongJack = _game.add_vehicle(LongJack.new(), FREE + Vector3(0, 0, -2), 0.0)
+	check(truck.title == "BT" and _vehicle("Ameise") is PalletJack, "falsche Namen")
+	_player.enter(truck)
+	await _seconds(1.5)
+	var eye := _player.rig.global_position
+	check(eye.y > 1.85 and eye.y < 2.05, "Augen auf %.2f m" % eye.y)
+	var facing := -_player._avatar.global_basis.z
+	check(absf(facing.dot(-truck.global_basis.z)) < 0.1, "sitzt nicht quer")
+	check((-_player.rig.global_basis.z).dot(-truck.global_basis.z) > 0.8, "schaut nicht in Fahrtrichtung")
+	_player.leave()
+	await _seconds(0.3)
+	check(_player.vehicle == null and truck.to_local(_player.global_position).z < BtModel.FRONT - 0.2, "steigt nicht vorn ab: %s" % truck.to_local(_player.global_position))
+
+
+## Beim Zurücksetzen geht der Blick einmal zur Gabel mit und nach vorn wieder zurück. Wer selbst schaut, behält seinen Blick.
+func test_handling_truck_view_follows_the_way_once() -> void:
+	await _start()
+	var truck: LongJack = _game.add_vehicle(LongJack.new(), FREE + Vector3(0, 0, -2), 0.0)
+	_player.enter(truck)
+	await _seconds(1.0)
+	Input.action_press("move_back")
+	await _seconds(1.2)
+	check(absf(_player.rig.yaw) > 2.8, "schaut nicht zur Gabel: %.2f" % _player.rig.yaw)
+	_player.look(Vector2(700, 0))
+	var chosen := _player.rig.yaw
+	await _seconds(0.5)
+	Input.action_release("move_back")
+	check(absf(angle_difference(_player.rig.yaw, chosen)) < 0.01, "nimmt einem den Blick weg")
+	Input.action_press("move_forward")
+	await _seconds(2.5)
+	Input.action_release("move_forward")
+	check(absf(_player.rig.yaw) < 0.3, "schaut nicht wieder nach vorn: %.2f" % _player.rig.yaw)
+	Settings.change(&"einfahren", 0)
+	Input.action_press("move_back")
+	await _seconds(1.5)
+	Input.action_release("move_back")
+	Settings.change(&"einfahren", 1)
+	check(absf(_player.rig.yaw) < 0.3, "dreht trotz ausgeschalteter Hilfe")
+
+
+## Spielstände nennen die Ameise noch BT und den BT noch Großer BT.
+func test_handling_old_saves_keep_both_trucks() -> void:
+	await _start()
+	_game.add_vehicle(LongJack.new(), FREE, 0.0)
+	_game.progress.practice["BT"] = 500.0
+	var saved := _game.to_save()
+	var names: Array = saved.vehicles.map(func(entry: Array) -> String: return entry[0])
+	check("BT" in names and "Großer BT" in names and "Ameise" not in names, "Schlüssel geändert: %s" % [names])
+	await _restart(saved)
+	check(_vehicle("Ameise") is PalletJack and _vehicle("Ameise") is not LongJack and _vehicle("BT") is LongJack, "vertauscht")
+	check(_game.progress.practice_level(_vehicle("Ameise").key) > 1 and Vehicle.shown("BT") == "Ameise" and Vehicle.shown("Großer BT") == "BT", "Übung verloren")
+
+
+## „Ameise rufen“ holt nie den BT, auch wenn man ihn zuletzt gefahren hat.
+func test_handling_call_never_brings_the_truck() -> void:
+	await _start()
+	_game.progress.owned[&"ruf"] = 2
+	var truck: LongJack = _game.add_vehicle(LongJack.new(), FREE + Vector3(0, 0, -3), 0.0)
+	_player.enter(truck)
+	await _seconds(0.3)
+	_player.leave()
+	await _tap(KEY_C)
+	await _seconds(0.5)
+	check(truck.pilot == null, "der BT fährt von allein")
+
+
+## Wo der Rumpf hindurchpasst, stößt auch der Fahrer oben nicht an: Gänge, Tore und Rampen sind hoch genug für den BT.
+func test_handling_truck_fits_wherever_its_hull_fits() -> void:
+	await _start()
+	var space := _player.get_world_3d().direct_space_state
+	var low := PhysicsShapeQueryParameters3D.new()
+	var high := PhysicsShapeQueryParameters3D.new()
+	for query: PhysicsShapeQueryParameters3D in [low, high]:
+		query.shape = BoxShape3D.new()
+		query.collision_mask = Layers.WORLD
+	(low.shape as BoxShape3D).size = Vector3(0.82, 1.2, 0.82)
+	(high.shape as BoxShape3D).size = Vector3(0.6, 0.76, 0.6)
+	var free := 0
+	var shut: Array[Vector3] = []
+	for x in range(-40, 41):
+		for z in range(-30, 61):
+			var at := Vector3(x * 0.5, 0, z * 0.5)
+			low.transform.origin = at + Vector3.UP * 0.75
+			high.transform.origin = at + Vector3.UP * 1.72
+			if space.intersect_shape(low, 1).is_empty():
+				free += 1
+				if not space.intersect_shape(high, 1).is_empty():
+					shut.append(at)
+	check(free > 1000, "nur %d freie Stellen geprüft" % free)
+	check(shut.is_empty(), "zu niedrig bei %s" % [shut.slice(0, 8)])
+
+
+## Rückwärts gerade auf eine Palette zu, etwas daneben und ohne zu lenken: Die lange Gabel trifft trotzdem.
+func test_handling_truck_fork_finds_the_pallet() -> void:
+	await _start()
+	for aside: float in [-0.15, 0.0, 0.15]:
+		var truck: LongJack = _game.add_vehicle(LongJack.new(), Vector3(0, 0, 3), 0.0)
+		var pallet := Pallet.create()
+		_game.add_child(pallet)
+		pallet.global_position = Vector3(aside, 0, 3.0 + truck.load_z + truck.reach + 3.5)
+		_player.enter(truck)
+		await _seconds(0.9)
+		Input.action_press("move_back")
+		for i in 600:
+			await physics_frames(1)
+			if truck.pallet_in_reach() == pallet:
+				break
+		Input.action_release("move_back")
+		check(truck.pallet_in_reach() == pallet, "Gabel verfehlt die Palette bei %.2f m Versatz" % aside)
+		_player.leave()
+		truck.free()
+		pallet.free()

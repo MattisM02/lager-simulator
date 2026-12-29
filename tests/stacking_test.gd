@@ -37,7 +37,7 @@ func _piece(good: StringName, x: float, z: float, count := 0) -> Stack.Piece:
 	return piece
 
 
-## Ein Auftrag aus dem Regal, der als einziger offen ist, und eine leere Palette auf dem abgestellten BT.
+## Ein Auftrag aus dem Regal, der als einziger offen ist, und eine leere Palette auf dem abgestellten Ameise.
 ## Mehr davon laufen mit der Umgebungsvariablen SAATEN.
 static var SEEDS := int(OS.get_environment("SAATEN")) if OS.has_environment("SAATEN") else 8
 
@@ -785,7 +785,7 @@ func test_the_guide_orders_what_is_short_first() -> void:
 	check(step.good == &"rotwein", "Danach nicht zum Schweren: %s" % step)
 
 
-## Liegt noch viel weit weg vom BT, holt man ihn erst nach; für einen Gang nicht.
+## Liegt noch viel weit weg von der Ameise, holt man ihn erst nach; für einen Gang nicht.
 func test_the_guide_sends_for_the_jack_when_it_saves_the_walk() -> void:
 	await _start()
 	var pallet := _shelf_order({&"rotwein": 30})
@@ -863,7 +863,7 @@ func _follow(pallet: Pallet, chance: int) -> String:
 		elif "aufheben" in step.text:
 			_player._pick_up_heap(_group("lying").filter(func(heap: Node3D) -> bool: return heap.good == step.good and heap.global_position.is_equal_approx(step.at))[0])
 		elif order.lines.has(step.good) or step.sign == &"bt":
-			# Den BT nachzuholen spart nur Weg: Hier wird stattdessen gleich geholt.
+			# Die Ameise nachzuholen spart nur Weg: Hier wird stattdessen gleich geholt.
 			var good: StringName = step.good if step.good else Stack.in_order(order.lines).filter(func(each: StringName) -> bool:
 					return pallet.contents().get(each, 0) < order.lines[each])[0]
 			if clumsy and rng.randf() < 0.3:
@@ -1552,10 +1552,10 @@ func test_begun_order_stays_own_on_the_forklift() -> void:
 	_player.stored_in_row = Balance.STORE_IN_ROW
 	fork.global_position = jack.global_position + Vector3(20, 0, 0)
 	_player.global_position = fork.global_position
-	check(Guide.next_step(_game).sign == &"bt" and not Guide.next_step(_game).has("key"), "Zurück zum BT: %s" % Guide.next_step(_game))
+	check(Guide.next_step(_game).sign == &"bt" and not Guide.next_step(_game).has("key"), "Zurück zur Ameise: %s" % Guide.next_step(_game))
 	fork.global_position = jack.global_position + Vector3(3, 0, 0)
 	_player.global_position = fork.global_position
-	check(Guide.next_step(_game).get("key") == "E", "Vor dem BT steht nicht, dass man absteigt")
+	check(Guide.next_step(_game).get("key") == "E", "Vor der Ameise steht nicht, dass man absteigt")
 	_game.progress.owned[&"personal"] = 2
 	_game._let_staff_work(0.1)
 	check(order.helper < 0, "Das Personal nimmt den angefangenen Auftrag weg")

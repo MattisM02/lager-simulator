@@ -70,8 +70,8 @@ msgstr "DONE"
 msgid "Alle Fahrzeuge haben jetzt Zierstreifen."
 msgstr "All vehicles now have racing stripes."
 
-msgid "Stapler und BT glänzen in Chrom, das Fahrrad ist jetzt ein E-Bike."
-msgstr "Forklift and pallet jack shine in chrome, the bike is now an e-bike."
+msgid "Stapler, BT und Ameise glänzen in Chrom, das Fahrrad ist jetzt ein E-Bike."
+msgstr "Forklift, ride-on truck and pallet jack shine in chrome, the bike is now an e-bike."
 
 msgid "Alle Fahrzeuge haben jetzt Unterbodenlicht."
 msgstr "All vehicles now have underglow."
@@ -79,14 +79,14 @@ msgstr "All vehicles now have underglow."
 msgid "Die Förderbahn läuft: Kisten fahren jetzt über der Fahrgasse."
 msgstr "The conveyor is running: crates now travel above the aisle."
 
-msgid "Stapler und BT haben jetzt goldene Hydraulik."
-msgstr "Forklift and pallet jack now have golden hydraulics."
+msgid "Stapler, BT und Ameise haben jetzt goldene Hydraulik."
+msgstr "Forklift, ride-on truck and pallet jack now have golden hydraulics."
 
-msgid "Stapler und BT haben jetzt Lichtkanten an der Gabel."
-msgstr "Forklift and pallet jack now have light strips on the fork."
+msgid "Stapler, BT und Ameise haben jetzt Lichtkanten an der Gabel."
+msgstr "Forklift, ride-on truck and pallet jack now have light strips on the fork."
 
-msgid "Stapler und BT haben jetzt eine goldene Gabel."
-msgstr "Forklift and pallet jack now have a golden fork."
+msgid "Stapler, BT und Ameise haben jetzt eine goldene Gabel."
+msgstr "Forklift, ride-on truck and pallet jack now have a golden fork."
 
 msgid "VERDIENST JE MINUTE"
 msgstr "EARNINGS PER MINUTE"

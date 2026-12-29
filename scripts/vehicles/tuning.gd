@@ -3,9 +3,9 @@ class_name Tuning
 
 ## [Ausbau, Stufe, was dazukommt]
 const STEPS := [
-	[&"antrieb", 1, "Alle Fahrzeuge haben jetzt Zierstreifen."], [&"antrieb", 3, "Stapler und BT glänzen in Chrom, das Fahrrad ist jetzt ein E-Bike."], [&"antrieb", 5, "Alle Fahrzeuge haben jetzt Unterbodenlicht."],
+	[&"antrieb", 1, "Alle Fahrzeuge haben jetzt Zierstreifen."], [&"antrieb", 3, "Stapler, BT und Ameise glänzen in Chrom, das Fahrrad ist jetzt ein E-Bike."], [&"antrieb", 5, "Alle Fahrzeuge haben jetzt Unterbodenlicht."],
 	[&"bahn", 1, "Die Förderbahn läuft: Kisten fahren jetzt über der Fahrgasse."],
-	[&"hydraulik", 2, "Stapler und BT haben jetzt goldene Hydraulik."], [&"hydraulik", 4, "Stapler und BT haben jetzt Lichtkanten an der Gabel."], [&"hydraulik", 6, "Stapler und BT haben jetzt eine goldene Gabel."],
+	[&"hydraulik", 2, "Stapler, BT und Ameise haben jetzt goldene Hydraulik."], [&"hydraulik", 4, "Stapler, BT und Ameise haben jetzt Lichtkanten an der Gabel."], [&"hydraulik", 6, "Stapler, BT und Ameise haben jetzt eine goldene Gabel."],
 ]
 const ICE := Color(0.25, 0.65, 1.0)
 

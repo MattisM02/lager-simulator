@@ -333,7 +333,7 @@ func _pack(order: Order, span: float) -> void:
 	if order.rare != &"" and met == order.quirks.size():
 		order.bond *= Balance.RARE_PAY[order.rare_tier]
 		variety.win_rare(order.rare, order.rare_tier)
-	_game.progress.drive("BT", 45.0)
+	_game.progress.drive("Ameise", 45.0)
 	_game._settle_order(order, MAIN_WAY, true)
 
 

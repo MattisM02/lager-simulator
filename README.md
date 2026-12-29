@@ -4,17 +4,17 @@ Ein 3D-Spiel mit **Lagerbau** und **First-Person-Modus**, gebaut mit **Godot 4.8
 
 ## Vision
 Simulator eines Zentrallagers: Ware kommt rein, wird gepackt und geht wieder raus. Man baut das
-Lager nach und nach aus und erledigt die Aufträge selbst - kommissionieren, Stapler, BT und
+Lager nach und nach aus und erledigt die Aufträge selbst - kommissionieren, Stapler, Ameise und
 Fahrrad fahren. Das Besondere: ein nahtloser Übergang von der Planung aus der Vogelperspektive
 in die dritte Person und die Ich-Perspektive.
 
 ## Stand
 Spielbarer Prototyp mit einem kompletten Ablauf:
-1. Leere Palette mit dem BT vom Stapel „Leerpaletten" holen (rückwärts einfahren, R). Ein zweiter Stapel steht quer zwischen den Warenausgängen: nach dem Verladen kurz ausfahren und gerade zurücksetzen.
-2. Mit dem BT die Obstreihen in Schlangenlinie abfahren, absteigen und Kisten laut Auftrag auf die Palette packen (E, bis zu vier auf einen Griff). Zettel und Wegweiser folgen dem Weg.
+1. Leere Palette mit der Ameise vom Stapel „Leerpaletten" holen (rückwärts einfahren, R). Ein zweiter Stapel steht quer zwischen den Warenausgängen: nach dem Verladen kurz ausfahren und gerade zurücksetzen.
+2. Mit der Ameise die Obstreihen in Schlangenlinie abfahren, absteigen und Kisten laut Auftrag auf die Palette packen (E, bis zu vier auf einen Griff). Zettel und Wegweiser folgen dem Weg.
 3. In der Bahn des Auftrags (WA 1 oder WA 2) absetzen (F) - es gibt Geld.
 4. In der Planung (Tab) Ware nachbestellen, Bodenreihen und Fahrzeuge kaufen, die Halle erweitern.
-5. Lieferungen aus dem Wareneingang mit BT oder Stapler auf freie Plätze in den Reihen stellen.
+5. Lieferungen aus dem Wareneingang mit Ameise oder Stapler auf freie Plätze in den Reihen stellen.
 
 Ein Tag im Lager: Um kurz vor sechs steht man am Auto, geht über die Außentreppe hinein, zieht sich um (E am gelben Spind) und
 stempelt ein. Erst dann laufen Aufträge, Fristen und Personal. Um 15 Uhr ist Feierabend: Angefangenes fertig machen, ausstempeln,
@@ -23,15 +23,15 @@ nach Hause fahren (knapp eine Minute am Steuer, wer ruhig fährt, bekommt 2 % de
 Rundherum:
 - Ausbauten im Laden (U), Lagerstufen, Ziele, Meilensteine und endlose Aufgaben
 - Ladeanzeige über jedem Ausgangstor: je Palette im Lkw ein Feld. Ist er voll, gibt es 10 % Prämie auf den Lohn der Ladung
-- Pickzettel am Klemmbrett des BT: hakt gepackte Ware ab, zeigt Falsches in Rot, dazu Tor und Lohn. Solange man ihn vor sich hat, verschwindet die Karte oben rechts
-- Bildschirme an den Fahrzeugen: Packfortschritt am BT, Ladung am Großen BT, Gabelhöhe mit Regalebenen am Stapler
+- Pickzettel am Klemmbrett der Ameise: hakt gepackte Ware ab, zeigt Falsches in Rot, dazu Tor und Lohn. Solange man ihn vor sich hat, verschwindet die Karte oben rechts
+- Bildschirme an den Fahrzeugen: Packfortschritt an der Ameise, Ladung am BT, Gabelhöhe mit Regalebenen am Stapler
 - Fahrrad aus der Ich-Ansicht: Lenker und Hände im Bild, am Lenker ein Wegweiser mit Pfeil und Entfernung
 - Personal: weicht einander und dir aus und trinkt in der Pause Kaffee
 - Ware suchen: Zeigt man in der Planung auf eine Ware, leuchten die Reihen auf, in denen sie liegt, mit Stückzahl; volle sind orange
 - Aufstieg in die nächste Lagerstufe: Konfettikanonen, eine goldene Welle durch die Halle, die Belegschaft jubelt, und das Banner nennt den neuen Bonus
 - Kaufberater im Laden: Jede Karte sagt, nach welcher Zeit sich der Ausbau geschätzt lohnt; der beste Kauf ist grün markiert und schon angewählt
 - Der Laden zeigt je Spalte, was frei ist, und die nächste gesperrte Karte; der Rest kommt mit der Lagerstufe
-- Obst und Gemüse stehen auf Paletten in Reihen am Boden, nie im Regal. Darüber hängen die Platznummern, dazwischen fährt der BT hindurch
+- Obst und Gemüse stehen auf Paletten in Reihen am Boden, nie im Regal. Darüber hängen die Platznummern, dazwischen fährt die Ameise hindurch
 - Jeder Auftrag füllt eine ganze Palette: sieben Lagen, samt Holz 1,82 m hoch
 - Regalware: 63 Artikel, jeder in seiner eigenen Verpackung, liegt im Regal und kommt mit der Lagerstufe ins Sortiment (`scripts/warehouse/packs.gd`). Ein Auftrag ist entweder Obst oder Regalware, das Zeichen auf der Karte sagt es
 - Regalware stapelt man selbst: Vorschau in Grün, Gelb oder Rot mit eigener Form, Q dreht, E setzt, mit leeren Händen nimmt E sie wieder. Es zählen Auflage, Belastbarkeit, Schwerpunkt und Überstand; die ersten drei Paletten sind nachsichtig
@@ -41,9 +41,9 @@ Rundherum:
 - Aufträge mischen mit der Lagerstufe mehr Formen und Sorten und weniger Gleiches
 - Lagerart je Ware: `"store"` in `scripts/warehouse/goods.gd` steht auf `&"boden"` oder `&"regal"`. Regale gibt es zu kaufen, sobald eine Ware hineingehört
 - Lagen, Kisten je Griff, Gangbreite, Sorten und Löhne: benannte Werte in `scripts/game/balance.gd`
-- Die Planung beginnt mit Bodenreihe, BT und Ware; nach dem ersten Auftrag kommen die übrigen Kacheln dazu
+- Die Planung beginnt mit Bodenreihe, Ameise und Ware; nach dem ersten Auftrag kommen die übrigen Kacheln dazu
 - Zielhilfe am Stapler: Pfeile an der Gabel zeigen, wohin die Last muss; ein Haken heißt Punktlandung
-- Großer BT: fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware
+- BT: Quersitz-Niederhubwagen, rund 2 m hoch. Man sitzt oben quer zur Fahrtrichtung; er fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware. Wechselt die Fahrtrichtung, geht der Blick einmal mit (Einstellung „Einfahrhilfe“). „Ameise rufen“ holt ihn nicht
 - Abrechnung am Tor: Beim eigenhändigen Verladen zählen Lohn, Serie und Eilauftrag sichtbar zur Summe hoch
 - Einlager-Tour: Die nächste Palette innerhalb von 35 Sekunden bringt das 1,5-Fache, jede weitere das Doppelte
 - Schilder in der Planung: Wo an einem Ausgang Aufträge warten oder ein Lkw lädt, stehen Zeichen und Betrag. Reihen und Regale zeigen einen Balken je Platz; Worte, Zahlen und Verdienst je Ausgang kommen mit F1
@@ -51,7 +51,7 @@ Rundherum:
 - Blauer Warnpunkt: Er eilt dem fahrenden Stapler auf dem Boden voraus, vorwärts wie rückwärts
 - Rückfahrhilfe: Eine leuchtende Spur am Boden zeigt beim Zurücksetzen den Weg und wird rot, wo man anstößt; der Bildschirm nennt den Platz hinter dem Heck
 - Regenschauer ziehen durch: nasser Hof mit Tropfenringen, graues Licht, danach trocknet es ab; solange es schüttet, zahlt jeder Auftrag 25 % mehr, und Räder und Sohlen tragen das Wasser in die Halle
-- Vier Zeichen führen durch den ersten Auftrag: BT, Palette, Kiste, Lkw. Der Wegweiser zeigt dieselben Zeichen, dazu Bild und Zahl der Ware, und die Taste, wenn sie dran ist
+- Vier Zeichen führen durch den ersten Auftrag: Ameise, Palette, Kiste, Lkw. Der Wegweiser zeigt dieselben Zeichen, dazu Bild und Zahl der Ware, und die Taste, wenn sie dran ist
 - Personal lässt sich anspornen: hingehen und E, oder in der Planung anklicken; es arbeitet dann 25 s doppelt so schnell
 - Ab und zu liegen verlorene Päckchen in der Halle: einsammeln bringt Finderlohn, mit dem Fahrrad doppelt; jede dritte Runde liegt auf dem Hof
 - Tafeln über den Toren sagen, wie viele Paletten bis zur Prämie für den vollen Lkw fehlen und wann er unterwegs ist
@@ -64,7 +64,7 @@ Rundherum:
 - Gamepad: Voller Ausschlag dreht nach kurzer Zeit schneller, der Griff daneben und das Einrasten beim Stapeln reichen etwas weiter (`BOOST` in `pad.gd`, `…_PAD` in `assist.gd`)
 - Aufräumen: Stück für Stück, Heiles in die Hände, Kaputtes in den Sack an der Hüfte; der ist schnell voll und wird am Behälter mit einem Griff leer. Zeichen darüber sagen, was wohin gehört, und was hinter Regalen landet, rutscht heraus
 - Falsch Gepacktes kommt mit einem Griff wieder heraus, auch wenn es unten im Stapel steckt
-- BT auf Ruf: Ausbau ab Lagerstufe 7, 12 und 17 (1.200, 5.000, 25.000 €), sobald der Tragegurt voll ausgebaut ist. Der zuletzt gefahrene BT kommt samt Palette; in der letzten Stufe fährt er beim Packen mit und mit leeren Händen schon zur nächsten Ware voraus. Das ist Bequemlichkeit: Man steigt seltener auf, der Auftrag dauert gleich lang
+- Ameise auf Ruf: Ausbau ab Lagerstufe 7, 12 und 17 (1.200, 5.000, 25.000 €), sobald der Tragegurt voll ausgebaut ist. Die zuletzt gefahrene Ameise kommt samt Palette; in der letzten Stufe fährt sie beim Packen mit und mit leeren Händen schon zur nächsten Ware voraus. Das ist Bequemlichkeit: Man steigt seltener auf, der Auftrag dauert gleich lang
 - Bedienhilfen, einzeln abschaltbar: großzügiges Greifen, Lenkhilfe beim Einfahren mit leerer Gabel, Antippen statt Halten, ruhiges Bild. E bremst das Fahrzeug und steigt ab
 - Weiterspielen genau dort, wo man stand oder saß
 - Titelbild mit Weiterspielen, Neu anfangen (der alte Stand bleibt als `spielstand.dat.vorher` liegen), Einstellungen und Beenden
@@ -83,11 +83,11 @@ Rundherum:
 | E | einsteigen, absteigen, Kiste nehmen, Kiste abstellen |
 | R / F | Gabel heben (aufnehmen) / senken (absetzen); zu Fuß stellt F die Kiste auf den Boden |
 | Q | Packung drehen, beim Fahrzeug die oberste wieder nehmen |
-| C | BT rufen und wieder anhalten (Ausbau) |
+| C | Ameise rufen und wieder anhalten (Ausbau) |
 | Rechte Maustaste | Oberste Kiste werfen: kurz legt sie vor die Füße, länger halten wirft weiter (Gamepad: Steuerkreuz rechts) |
 | 1 2 3 | Stapler: Gabel auf Regalebene |
 | Leertaste | springen, im Fahrzeug bremsen |
-| G | Hupe von BT und Stapler (Gamepad: LB und RB zusammen) |
+| G | Hupe von Ameise und Stapler (Gamepad: LB und RB zusammen) |
 | U | Laden mit Ausbauten, Meilensteinen und Umzug |
 | Strg+Z | in der Planung: letzten Kauf oder Abriss zurücknehmen |
 | F1 | Hinweise in Worten statt in Zeichen, in der Planung dazu Ziffern auf den Kacheln und Zahlen je Ausgang |
@@ -141,8 +141,8 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 | `sweep` | Besenstrich beim Zusammenkehren |
 | `bin_throw`, `bin_glass` | Karton oder Scherben in die Tonne |
 | `jack_answer` | `Summon._answer`, statt `horn`; ohne −13 dB, Absage mit Tonhöhe 0,7 |
-| `jack_drive` | Schleife am BT, solange `vehicle.pilot` gesetzt ist, statt `motor`; Tonhöhe und Pegel mit dem Tempo |
-| `jack_stop` | der gerufene BT ist da und hält |
+| `jack_drive` | Schleife an der Ameise, solange `vehicle.pilot` gesetzt ist, statt `motor`; Tonhöhe und Pegel mit dem Tempo |
+| `jack_stop` | die gerufene Ameise ist da und hält |
 | `clank` | Gabelklick unter der Palette in `Vehicle` (Einrasten), statt `wood`: −14 dB, Tonhöhe 1,4 |
 | `pallet_up` | `Vehicle.grab`, statt `wood`: −4 dB |
 | `door_open`, `door_close` | `SwingDoor` geht auf, fällt zu (Holz, Stahl mit Tonhöhe 0,85) |
@@ -221,7 +221,7 @@ Begriffe, damit alles gleich heißt:
 
 | Deutsch | Englisch | Deutsch | Englisch |
 | --- | --- | --- | --- |
-| BT / Großer BT | pallet jack / long pallet jack | Auftrag / Eilauftrag | order / rush order |
+| Ameise / BT | pallet jack / ride-on truck | Auftrag / Eilauftrag | order / rush order |
 | Gabelstapler | forklift | Kommissionierer | order picker |
 | Regal / Fach | rack / slot | Personal | staff |
 | Gang | aisle | Erlös / Lohn | revenue / pay |

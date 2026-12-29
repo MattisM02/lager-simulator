@@ -9,7 +9,7 @@ Stand Runde 3. **Gerechnet** heißt: `tools/curve.gd` mit den echten Preisen und
 | Längste Strecke ohne Neues bis Stunde 15 | 333 min | 543 min | 676 min |
 | Verdienst je Minute bei Stunde 15 | 1,7 Mio € | 36 Mio € | 132 Mio € |
 
-Danach wuchsen nur Zahlen. Die Arbeit am BT war in Stunde 100 dieselbe wie in Stunde 1.
+Danach wuchsen nur Zahlen. Die Arbeit an der Ameise war in Stunde 100 dieselbe wie in Stunde 1.
 
 Jetzt sind es höchstens rund 55, 51 und 44 Minuten (ruhig, normal, geübt; gerechnet mit ganzen Arbeitstagen samt Umziehen, Ansage und Heimfahrt); der fünfte Standort kommt nach rund 15, 11 und 7 Stunden.
 
@@ -103,7 +103,7 @@ Kein Warten als Inhalt. Keine Käufe mit echtem Geld. Keine Strafe fürs Aufhör
 ## Anhang: die Sonderschicht im Einzelnen (Papier, noch nicht gebaut)
 *Vom Nutzer am 28.12. erst einmal zurückgestellt: nicht bauen, bis ein neues Ja kommt.*
 
-**Ein Lauf.** Am Schreibtisch „Sonderschicht“ wählen, das eigene Lager wird gesichert und steht still. Start im fremden Lager mit BT, Stapler und Schuhen auf Grundstufe. Runde: Tafel mit drei Aufträgen, vier Minuten Uhr, Ziel in Paletten (2, 2, 3, 3, zuletzt eine Meisterpalette mit allem zugleich). Ziel erreicht: überzählige Zeit wird zu Punkten, dann ein Gegenstand aus dreien und einer von zwei Wegen (leichter: Punkte ×1; schwerer: eine Besonderheit auf jedem Auftrag, Punkte ×1,5 und ein seltener Gegenstand). Ziel verfehlt: der Lauf endet mit den Punkten bis dahin, ohne Verlust. Nach Runde 5: Wertung oder „weiter, solange es geht“. Dauer 20 bis 25 Minuten, Abbruch jederzeit, Zwischenstand nach jeder Runde gesichert.
+**Ein Lauf.** Am Schreibtisch „Sonderschicht“ wählen, das eigene Lager wird gesichert und steht still. Start im fremden Lager mit Ameise, Stapler und Schuhen auf Grundstufe. Runde: Tafel mit drei Aufträgen, vier Minuten Uhr, Ziel in Paletten (2, 2, 3, 3, zuletzt eine Meisterpalette mit allem zugleich). Ziel erreicht: überzählige Zeit wird zu Punkten, dann ein Gegenstand aus dreien und einer von zwei Wegen (leichter: Punkte ×1; schwerer: eine Besonderheit auf jedem Auftrag, Punkte ×1,5 und ein seltener Gegenstand). Ziel verfehlt: der Lauf endet mit den Punkten bis dahin, ohne Verlust. Nach Runde 5: Wertung oder „weiter, solange es geht“. Dauer 20 bis 25 Minuten, Abbruch jederzeit, Zwischenstand nach jeder Runde gesichert.
 
 | Gegenstand | Ändert das Vorgehen so |
 |---|---|

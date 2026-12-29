@@ -4,7 +4,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "BT auf Ruf"
+msgid "Ameise auf Ruf"
 msgstr "Pallet jack on call"
 
 msgid "Obst steht jetzt in Bodenreihen"
@@ -52,10 +52,10 @@ msgstr "Load 200 crates"
 msgid "Verlade 4.000 Kisten"
 msgstr "Load 4,000 crates"
 
-msgid "du holst ihn selbst"
+msgid "du holst sie selbst"
 msgstr "you fetch it yourself"
 
-msgid "BT kommt auf Tastendruck"
+msgid "Ameise kommt auf Tastendruck"
 msgstr "comes when you call"
 
 msgid "kommt von überall, fährt zügiger"
@@ -169,10 +169,10 @@ msgstr "back per storage spot. It must be empty."
 msgid "Belegte Lagerplätze"
 msgstr "Occupied storage spots"
 
-msgid "BT zu weit weg"
+msgid "Ameise zu weit weg"
 msgstr "Pallet jack too far away"
 
-msgid "BT kommt nicht durch"
+msgid "Ameise kommt nicht durch"
 msgstr "Pallet jack can't get through"
 
 msgid "Baustelle"
@@ -206,5 +206,5 @@ msgstr "Throw crate"
 msgid "%s unterwegs"
 msgstr "%s on the way"
 
-msgid "BT rufen"
+msgid "Ameise rufen"
 msgstr "Call pallet jack"

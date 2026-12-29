@@ -20,7 +20,7 @@ func test_words_nothing_is_missing() -> void:
 
 ## „selbst“ sieht aus wie eine Kennung und blieb deshalb schon einmal deutsch.
 func test_words_small_ones_are_noticed_too() -> void:
-	check(RegEx.create_from_string(_tool.GERMAN).search("BT rufen") != null, "„BT rufen“ gilt nicht als Text")
+	check(RegEx.create_from_string(_tool.GERMAN).search("Ameise rufen") != null, "„Ameise rufen“ gilt nicht als Text")
 	for row: String in ['for text: String in ["Aufträge", "selbst", "Kisten"]:', 'label.text = "selbst"']:
 		check(_tool.is_small_text(row, row.find('"selbst"')), "Nicht bemerkt: %s" % row)
 	for row: String in ['for side: String in ["left", "selbst", "top"]:', 'data.get("selbst")', '[["selbst", "Drehen"], ["B", "Weg"]]'.replace("selbst", "selbst_drehen")]:

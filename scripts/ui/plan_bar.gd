@@ -539,9 +539,9 @@ func _benefit() -> Array[String]:
 				tr(", es wird eng") if free < places else "", RackRows.GROUP, RackRows.percent(1), RackRows.percent(_game.progress.rows)]]
 	var title: String = Planner.ITEMS[_tools.find_key(_pointed)].name
 	var there := get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle.title == title).size()
-	if title == "Großer BT":
-		return ["+1 %s" % tr(title), "3 Paletten", tr("3 Paletten auf einmal, schneller als der BT. Du hast %d.") % there]
-	return ["+1 %s" % tr(title), tr("%d da") % there, tr("Du hast %d. Dein Personal braucht keinen.") % there]
+	if title == "BT":
+		return ["+1 %s" % tr(title), "3 Paletten", tr("3 Paletten auf einmal, schneller als die Ameise. Du hast %d.") % there]
+	return ["+1 %s" % tr(title), tr("%d da") % there, tr("Du hast %d. Dein Personal braucht nichts davon.") % there]
 
 
 func _rank_text(good: StringName) -> String:

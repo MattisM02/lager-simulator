@@ -9,7 +9,7 @@ const PLATE := 6.0
 const HORN_REACH := 12.0
 
 var motor: AudioStreamPlayer3D
-## Der BT, wenn er von allein kommt: leiser als mit Fahrer, aber unverwechselbar.
+## Die Ameise, wenn sie von allein kommt: leiser als mit Fahrer, aber unverwechselbar.
 var alone: AudioStreamPlayer3D
 var freewheel: AudioStreamPlayer3D
 var squeal: AudioStreamPlayer3D

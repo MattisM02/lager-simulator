@@ -95,7 +95,7 @@ const SQUEEZE_NEAR := 3.2
 ## Kommt man nicht einmal so weit (m), und Durchlassen hilft nicht: Umsetzen auf den nächsten freien Fleck, höchstens so weit weg.
 const SQUEEZE_TIGHT := 2.2
 const SQUEEZE_FAR := 8.0
-## Der BT auf Ruf lässt vorbei, wenn er in diesem Umkreis (m) etwas zustellt, das ungefähr in Laufrichtung liegt (1 = genau).
+## Die Ameise auf Ruf lässt vorbei, wenn sie in diesem Umkreis (m) etwas zustellt, das ungefähr in Laufrichtung liegt (1 = genau).
 const SQUEEZE_PAST := 3.5
 const SQUEEZE_AHEAD := 0.3
 ## Halbe Breite, mit der gerechnet wird: knapp unter der des Spielers (0,35).
@@ -122,6 +122,15 @@ const PAD_SLOW := 0.55
 const PAD_BOOST_FROM := 0.9
 const PAD_BOOST_TIME := 0.25
 const PAD_BOOST := 1.7
+
+
+# --- Quersitz (Einstellung „Einfahrhilfe“ für den Blick) ---
+
+## So lange dauert es, über die Trittstufe auf den Sitz zu steigen.
+const CLIMB_TIME := 0.7
+## Ab diesem Tempo (m/s) geht der Blick zur neuen Fahrtrichtung, so schnell (je Sekunde).
+const TURN_FROM := 0.25
+const TURN_PACE := 6.0
 
 
 static func aims() -> bool:

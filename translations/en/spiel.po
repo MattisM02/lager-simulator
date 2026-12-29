@@ -196,7 +196,7 @@ msgstr "%d more for +%s"
 msgid "Leere Palette aufnehmen"
 msgstr "Pick up an empty pallet"
 
-msgid "BT holen"
+msgid "Ameise holen"
 msgstr "Get the pallet jack"
 
 msgid "%s zurückstellen"
@@ -217,8 +217,8 @@ msgstr "%d× %s too many"
 msgid "%d× %s zu viel: daneben abstellen"
 msgstr "%d× %s too many: set down beside"
 
-msgid "Kisten auf den %s stellen"
-msgstr "Put the crates on the %s"
+msgid "Kisten auf %s stellen"
+msgstr "Put the crates on %s"
 
 msgid "%d× %s holen"
 msgstr "Get %d× %s"
@@ -232,8 +232,8 @@ msgstr "%s missing: order in planning"
 msgid "bestellen"
 msgstr "order"
 
-msgid "Palette einlagern: auf den %s"
-msgstr "Store the pallet: get on the %s"
+msgid "Palette einlagern: auf %s"
+msgstr "Store the pallet: get on %s"
 
 msgid "Hier einlagern"
 msgstr "Store here"
@@ -283,11 +283,11 @@ msgstr "Hall 2\n%s/min"
 msgid "Palettenregal"
 msgstr "Pallet rack"
 
-msgid "BT"
+msgid "Ameise"
 msgstr "Pallet jack"
 
-msgid "Großer BT"
-msgstr "Long pallet jack"
+msgid "BT"
+msgstr "Ride-on truck"
 
 msgid "Gabelstapler"
 msgstr "Forklift"

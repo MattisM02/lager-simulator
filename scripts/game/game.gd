@@ -1630,7 +1630,7 @@ func tour_factor() -> float:
 
 ## Was eine frische Palette beim Einlagern bringt, factor 2 für eine Punktlandung.
 func storing_pay(factor := 1.0) -> int:
-	var skill := progress.practice_factor(player.vehicle.title) if player.vehicle else 1.0
+	var skill := progress.practice_factor(player.vehicle.key) if player.vehicle else 1.0
 	return maxi(roundi(STORE_PAY * factor * tour_factor() * skill * progress.variety.effect(&"store") * progress.income_factor()), 1)
 
 
@@ -1688,13 +1688,13 @@ func _reward_grip(order: Order, pallet: Pallet) -> int:
 func _ride(vehicle: Vehicle, delta: float) -> void:
 	# Mehrere Paletten auf einmal sind trotzdem nur eine Fahrt.
 	if vehicle.has_fork and not vehicle.loads().is_empty():
-		progress.drive(vehicle.title, absf(vehicle.speed) * delta)
+		progress.drive(vehicle.key, absf(vehicle.speed) * delta)
 	for pallet: Pallet in vehicle.loads():
 		var before := pallet.rides_clean()
 		pallet.driven += absf(vehicle.speed) * delta
 		if vehicle.force > Balance.ROUGH_RIDE and absf(vehicle.speed) > 0.5:
 			pallet.shake(vehicle.force / Balance.ROUGH_RIDE * delta)
-		pallet.carrier = vehicle.title
+		pallet.carrier = vehicle.key
 		if pallet.rides_clean() and not before and _is_wanted(pallet):
 			_rise_text(tr("Saubere Fahrt  %s") % Ui.times(Progress.CLEAN_FACTOR * progress.variety.effect(&"clean")), pallet.global_position + Vector3.UP * 1.9, 0.2, CrewMember.GOLD)
 
@@ -2150,7 +2150,7 @@ func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 			hint_here["lines"] = order.lines
 		return hint_here
 	if puts:
-		# Was der Auftrag noch braucht, gehört auf den BT und nicht zurück auf den Vorrat.
+		# Was der Auftrag noch braucht, gehört auf die Ameise und nicht zurück auf den Vorrat.
 		if wanted > 0 and work.get("have", {}).get(good, 0) <= wanted:
 			return {"text": pallet.describe(), "tone": -1, "back": false}
 		# Fremde Ware auf einer Vorratspalette wäre ein Durcheinander.
@@ -2289,9 +2289,9 @@ func to_save() -> Dictionary:
 			return pallet.data() if pallet else null), rack.wear()])
 	var vehicles := []
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
-		vehicles.append([vehicle.title, vehicle.global_transform, vehicle.load_pallet.data() if vehicle.load_pallet else null,
+		vehicles.append([vehicle.key, vehicle.global_transform, vehicle.load_pallet.data() if vehicle.load_pallet else null,
 				vehicle.load_pallet != null and vehicle.load_pallet.fresh,
-				# Nur der große BT trägt mehr als eine.
+				# Nur der BT trägt mehr als eine.
 				vehicle.loads().slice(0, -1).map(func(pallet: Pallet) -> Array: return [pallet.data(), pallet.fresh]), vehicle.worn, vehicle.to_save()])
 	# Je Ausgang die Ladung samt angesammeltem Lohn. Ist der Lkw voll oder unterwegs, zählt,
 	# was am Tor auf den nächsten wartet.

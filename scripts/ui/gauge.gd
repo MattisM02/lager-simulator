@@ -24,7 +24,7 @@ func show_vehicle(vehicle: Vehicle, progress: Progress = null) -> void:
 	var now := Vector2(roundf(absf(vehicle.speed) * 3.6), snappedf(vehicle.fork_height, 0.02))
 	var practice := Vector2.ZERO
 	if progress and vehicle.has_fork:
-		practice = Vector2(progress.practice_level(vehicle.title), snappedf(progress.practice_part(vehicle.title), 0.01))
+		practice = Vector2(progress.practice_level(vehicle.key), snappedf(progress.practice_part(vehicle.key), 0.01))
 	if vehicle != _vehicle or now != _shown or practice != _practice:
 		_practice = practice
 		_vehicle = vehicle

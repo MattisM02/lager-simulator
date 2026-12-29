@@ -1,6 +1,6 @@
 class_name PalletJack
 extends Vehicle
-## BT: Niederhubwagen mit Standplattform. Gelbe Haube auf grauer Schürze vorn, dahinter der Stand
+## Ameise: Niederhubwagen mit Standplattform. Gelbe Haube auf grauer Schürze vorn, dahinter der Stand
 ## mit Lehne und Schutzbügel, Gabel hinter dem Fahrer.
 
 var fork_color := Color(0.36, 0.37, 0.39)
@@ -22,7 +22,8 @@ var _display := VehicleScreen.create(Vector2(0.105, 0.14))
 
 
 func _build() -> void:
-	title = "BT"
+	title = "Ameise"
+	key = "BT"
 	_set_drive(Balance.PALLET_JACK)
 	wheelbase = 1.75
 	axle_z = 1.05
