@@ -1,7 +1,7 @@
 class_name TwinJack
 extends LongJack
 ## Lange Ameise: Man steht im offenen Stand hinter dem Antrieb und lenkt wie an der Ameise. Zwei Paletten liegen hintereinander,
-## und die Scheren heben sie bis auf Hüfthöhe, damit man sich beim Packen nicht bückt.
+## und die Schere hebt sie bis auf Hüfthöhe, damit man sich beim Packen nicht bückt.
 
 var model: TwinJackModel
 

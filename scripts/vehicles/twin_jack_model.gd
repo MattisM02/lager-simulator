@@ -1,7 +1,7 @@
 class_name TwinJackModel
 extends Node3D
 ## Aussehen der Langen Ameise: vorn der Antrieb mit Akku, dahinter ein offener, niedriger Stand zum Durchsteigen, ein Gitter zur
-## Ladung und die lange Gabel auf zwei Scheren. Auch ohne Vehicle zu gebrauchen: create(), dann point(). −z ist vorn.
+## Ladung und die lange Gabel auf einer großen Schere. Auch ohne Vehicle zu gebrauchen: create(), dann point(). −z ist vorn.
 
 const LOAD_Z := 0.86
 const FORK_TIP := 2.72
@@ -12,16 +12,18 @@ const AXLE_Z := 2.3
 const WHEEL := Vector3(0, 1.15, -0.66)
 const WHEEL_TILT := 42.0
 const STAND := Vector3(0, 0.12, -0.3)
-## Schere: Länge eines Arms und die festen unteren Gelenke der beiden Paare.
-const ARM := 1.12
-const JOINTS: Array[float] = [0.42, 1.5]
-const JOINT_Y := 0.05
+## Schere: ein Kreuz über die Länge der Gabel. Länge eines Arms und sein festes Ende am Rahmen.
+const ARM := 2.1
+const JOINT := Vector3(0.19, 0.05, 0.4)
 
 var fork := Node3D.new()
 var tiller := Tiller.new()
 var tail_look: Material
 var _drive := Node3D.new()
+## Je Seite zwei Arme: Der erste ist unten am Rahmen gelagert, der zweite oben an der Gabel.
 var _arms: Array[Node3D] = []
+## Querstangen: Drehbolzen in der Mitte, die laufenden Enden unten und oben.
+var _bars: Array[Node3D] = []
 
 
 static func create(number := "38") -> TwinJackModel:
@@ -36,15 +38,21 @@ func point(high: float, swing: float) -> void:
 	var angle := asin(clampf(high / ARM, 0.0, 0.95))
 	for i in _arms.size():
 		var arm := _arms[i]
-		var joint := JOINTS[i / 4]
-		if i % 4 < 2:
+		if i % 2 == 0:
 			# Unten fest, oben läuft die Rolle in der Gabel.
-			arm.position.z = joint
+			arm.position.z = JOINT.z
 			arm.rotation.x = -angle
 		else:
 			# Oben fest, unten läuft die Rolle auf der Schiene.
-			arm.position.z = joint + ARM * cos(angle)
+			arm.position.z = JOINT.z + ARM * cos(angle)
 			arm.rotation.x = PI + angle
+	var far := JOINT.z + ARM * cos(angle)
+	_bars[0].position = Vector3(0, JOINT.y + high / 2.0, (JOINT.z + far) / 2.0)
+	_bars[1].position = Vector3(0, JOINT.y, far)
+	_bars[2].position = Vector3(0, JOINT.y + high, far)
+	for bar in _bars:
+		# Flach liegt alles in den Zinken.
+		bar.visible = high > 0.05
 
 
 func _build(number: String) -> void:
@@ -104,7 +112,7 @@ func _build(number: String) -> void:
 	hull.sheet(Geo.material(Color(0.93, 0.93, 0.9), 0.8), Vector2(0.23, 0.31), board().origin, Vector3(-35, 0, 0))
 	hull.rod(steel, 0.014, Vector3(-0.3, 0.93, -1.02), Vector3(-0.3, 1.08, -1.02))
 	hull.box(dark, Vector3(0.13, 0.19, 0.03), display().translated_local(Vector3(0, 0, -0.018)).origin, Vector3(-25, 0, 0), 0.01)
-	# Schienen am Boden: Sie bleiben unten, wenn die Gabel steigt, und tragen Scheren und Lastrollen.
+	# Schienen am Boden: Sie bleiben unten, wenn die Gabel steigt, und tragen Schere und Lastrollen.
 	for side: float in [-0.19, 0.19]:
 		for edge: float in [-0.062, 0.062]:
 			hull.box(steel, Vector3(0.014, 0.024, FORK_TIP - 0.42), Vector3(side + edge, 0.034, (FORK_TIP + 0.12) / 2.0))
@@ -124,18 +132,25 @@ func _build(number: String) -> void:
 	add_child(column)
 	column.add_child(tiller)
 
-	for joint in JOINTS:
+	for side: float in [-1.0, 1.0]:
 		for falls: bool in [false, true]:
-			for side: float in [-0.19, 0.19]:
-				var arm := Node3D.new()
-				arm.position = Vector3(side + (0.022 if falls else -0.022), JOINT_Y, joint)
-				add_child(arm)
-				var bar := Geo.new()
-				bar.box(grey, Vector3(0.026, 0.03, ARM), Vector3(0, 0, ARM / 2.0), Vector3.ZERO, 0.008)
-				for z: float in [0.0, ARM / 2.0, ARM]:
-					bar.cylinder(steel, 0.012, 0.034, Vector3(0, 0, z), Vector3(0, 0, 90), -1.0, 12)
-				bar.instance(arm)
-				_arms.append(arm)
+			var arm := Node3D.new()
+			arm.position = Vector3(side * (JOINT.x + (0.026 if falls else -0.026)), JOINT.y, JOINT.z)
+			add_child(arm)
+			var strut := Geo.new()
+			strut.box(yellow, Vector3(0.036, 0.042, ARM - 0.02), Vector3(0, 0, ARM / 2.0), Vector3.ZERO, 0.012)
+			strut.cylinder(steel, 0.034, 0.044, Vector3(0, 0, ARM / 2.0), Vector3(0, 0, 90), -1.0, 24)
+			for z: float in [0.0, ARM]:
+				strut.cylinder(steel, 0.021, 0.046, Vector3(0, 0, z), Vector3(0, 0, 90), -1.0, 20)
+			strut.instance(arm)
+			_arms.append(arm)
+	for i in 3:
+		var bar := Node3D.new()
+		add_child(bar)
+		var rod := Geo.new()
+		rod.cylinder(steel, 0.02 if i == 0 else 0.014, JOINT.x * 2.0 + 0.1, Vector3.ZERO, Vector3(0, 0, 90), -1.0, 18)
+		rod.instance(bar)
+		_bars.append(bar)
 
 	var forks := Geo.new()
 	var paint := Wear.lacquer(Color(0.36, 0.37, 0.39), 0.0, {"reach": 0.3, "tender": 1.2, "salt": salt})

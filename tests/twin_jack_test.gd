@@ -43,11 +43,12 @@ func test_twin_lifts_to_the_hip_on_its_scissors() -> void:
 	var fast := await _pace()
 	await _press("fork_up", 120)
 	check(absf(_jack.fork_height - Balance.TWIN_LIFT) < 0.01, "Hebt nur auf %.2f m" % _jack.fork_height)
+	check(_jack.model._arms.size() == 4, "Mehr als ein Kreuz: %d Arme" % _jack.model._arms.size())
 	for i in _jack.model._arms.size():
 		var end := _jack.to_local(_jack.model._arms[i].global_transform * Vector3(0, 0, TwinJackModel.ARM))
-		# Beide Arme eines Paars enden oben unter der Gabel, und unten steht jeder auf der Schiene.
-		var high := TwinJackModel.JOINT_Y + _jack.fork_height
-		check(absf(_jack.to_local(_jack.model._arms[i].global_position).y - TwinJackModel.JOINT_Y) < 0.03, "Arm %d hebt vom Boden ab" % i)
+		# Beide Arme einer Seite enden oben unter der Gabel, und unten steht jeder auf der Schiene.
+		var high := TwinJackModel.JOINT.y + _jack.fork_height
+		check(absf(_jack.to_local(_jack.model._arms[i].global_position).y - TwinJackModel.JOINT.y) < 0.03, "Arm %d hebt vom Boden ab" % i)
 		check(absf(end.y - high) < 0.06, "Arm %d endet auf %.2f statt %.2f m" % [i, end.y, high])
 	var slow := await _pace()
 	check(fast > slow * 1.4 and slow < Balance.TWIN_JACK.forward * 0.5 and slow > 0.5, "Gehoben %.1f, unten %.1f m/s" % [slow, fast])
