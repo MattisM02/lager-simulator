@@ -220,11 +220,14 @@ msgstr "Every %d racks side by side: +%s"
 msgid "Jeder Stern +%d %%, ab Lagerstufe %d umziehen"
 msgstr "+%d%% per star, move from level %d"
 
-msgid "%s Stufe %d. Jede verkaufte Kiste zählt"
-msgstr "%s level %d. Every crate sold counts"
+msgid "%s Stufe %d. %s"
+msgstr "%s level %d. %s"
 
-msgid "%s Stufe %d. Mit Palette fahren"
-msgstr "%s level %d. Drive with a pallet"
+msgid "Jede verkaufte Kiste zählt"
+msgstr "Every crate sold counts"
+
+msgid "Mit Palette fahren"
+msgstr "Drive with a pallet"
 
 msgid "Selbst verladen, bis ×2 ohne lange Pause"
 msgstr "Load it yourself, up to ×2 without a long break"
@@ -247,8 +250,8 @@ msgstr "All tiers reached"
 msgid "+%d %% Erlös"
 msgstr "+%d%% revenue"
 
-msgid "Zählt alles, was du und dein Personal schaffen. Bleibt auch nach einem Umzug."
-msgstr "Counts everything you and your staff get done. Stays after a move."
+msgid "Jede Stufe bringt +%d %%. Dein Personal zählt mit, und alles bleibt nach einem Umzug."
+msgstr "Each tier adds +%d%%. Your staff counts too, and it all stays after a move."
 
 msgid "Umzug: neuer Standort %s"
 msgstr "Move: new site %s"

@@ -225,10 +225,13 @@ func _step_back(event: InputEvent) -> bool:
 	if _shop.is_open or _game.get_children().any(func(node: Node) -> bool: return node is Curtain):
 		return false
 	if _game.player.rig.is_plan():
-		# B auf dem Gamepad ist dort die rechte Maustaste.
-		if event is InputEventJoypadButton:
-			return false
 		var planner: Planner = _game.get_node("Planner")
+		if event is InputEventJoypadButton:
+			# B ist dort die rechte Maustaste: weglegen, abbestellen. Gibt es nichts abzubrechen, führt es zurück in die Halle.
+			if planner.tool == &"" and not planner.holds() and not _plan.can_take_back():
+				_game.player.rig.toggle_plan()
+				return true
+			return false
 		if planner.tool != &"":
 			planner.tool = &""
 			return true

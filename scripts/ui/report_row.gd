@@ -113,14 +113,24 @@ const FULL := 0.9
 func _show_use(label: Label, use: Vector2i) -> void:
 	label.text = "%d / %d" % [use.x, use.y]
 	var share := float(use.x) / maxi(use.y, 1)
-	Ui.tint(label, Ui.BAD if share > FULL else Ui.ACCENT if share > TIGHT else Ui.TEXT)
+	var color := Ui.BAD if share > FULL else Ui.ACCENT if share > TIGHT else Ui.TEXT
+	Ui.tint(label, color)
+	# Dasselbe noch einmal als Form am Zeichen: umrandet heißt eng, gefüllt heißt voll.
+	var seat: PanelContainer = label.get_parent().get_child(0)
+	if seat.get_meta(&"color", Color.TRANSPARENT) != color:
+		seat.set_meta(&"color", color)
+		seat.add_theme_stylebox_override("panel", Ui.flag(color))
+		(seat.get_child(0) as Glyph).color = Ui.INK if color == Ui.BAD else color
 
 
 func _field(sign: StringName, title: String, width: float) -> Label:
-	var line := Ui.row(self, 7)
+	var line := Ui.row(self, 10)
 	line.mouse_filter = MOUSE_FILTER_STOP
 	line.tooltip_text = title
-	line.add_child(Glyph.new(sign, 22))
+	var seat := Ui.panel(line, Ui.box(Color.TRANSPARENT, 5))
+	seat.size_flags_vertical = SIZE_SHRINK_CENTER
+	seat.mouse_filter = MOUSE_FILTER_IGNORE
+	seat.add_child(Glyph.new(sign, 22))
 	var value := Ui.label(line, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	value.custom_minimum_size.x = width
 	return value

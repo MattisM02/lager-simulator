@@ -181,7 +181,11 @@ class Line extends Control:
 			look = Ui.box(Color(Ui.BAD, 0.25), 5, 0, Ui.BAD, 2)
 		draw_style_box(look, cap)
 		Ui.write_sign(self, text, cap, Ui.SMALL, Ui.INK if waits or fresh else Ui.TEXT)
-		Ui.write(self, Keymap.title(action), Rect2(CAP + 4, 0, size.x - CAP - 6, size.y), HORIZONTAL_ALIGNMENT_LEFT, Ui.SMALL, Ui.TEXT if chosen else Color(Ui.TEXT, 0.82))
+		if clash:
+			var spot := Vector2(size.x - 12, size.y / 2)
+			draw_circle(spot, 8.0, Ui.BAD, true, -1.0, true)
+			Ui.write_sign(self, "!", Rect2(spot - Vector2(8, 8), Vector2(16, 16)), Ui.SMALL, Ui.INK)
+		Ui.write(self, Keymap.title(action), Rect2(CAP + 4, 0, size.x - CAP - (26 if clash else 6), size.y), HORIZONTAL_ALIGNMENT_LEFT, Ui.SMALL, Ui.TEXT if chosen else Color(Ui.TEXT, 0.82))
 
 
 func _init() -> void:
@@ -380,7 +384,7 @@ func refresh() -> void:
 	for cap in _caps:
 		cap.show_actions(Keymap.on_key(device, cap.key))
 	if twice and _message.text == "":
-		_say("Doppelt belegt: rot", Ui.BAD)
+		_say("Doppelt belegt: !", Ui.BAD)
 	_mark()
 
 
@@ -512,6 +516,9 @@ func take(event: InputEvent) -> bool:
 		left.emit()
 	elif event.is_action_pressed("ui_accept"):
 		_press()
+	elif event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		# Wie in den Einstellungen: Die Schultertasten wechseln den Reiter.
+		show_device(1 - device)
 	elif event.is_action_pressed("ui_up", true):
 		_step(Vector2i.UP)
 	elif event.is_action_pressed("ui_down", true):

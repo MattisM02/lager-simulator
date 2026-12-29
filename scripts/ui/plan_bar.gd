@@ -26,6 +26,7 @@ class Tile extends Button:
 	var _name := ""
 	## Läuft ab, solange man noch zurücknehmen kann.
 	var _countdown: ColorRect
+	var _urgency := Color.TRANSPARENT
 	## Zifferntaste, die dasselbe tut wie ein Klick.
 	var _cap: KeyCap
 	var _flash: Tween
@@ -54,7 +55,6 @@ class Tile extends Button:
 			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			line.clip_text = true
 		_badge = Ui.label(self, Ui.TINY, Ui.MUTED, Ui.BOLD)
-		_badge.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 5)
 		_badge.grow_horizontal = GROW_DIRECTION_BEGIN
 
 	func show_key(text: String) -> void:
@@ -105,8 +105,15 @@ class Tile extends Button:
 		_sub.text = text
 
 	func show_badge(text: String, color: Color) -> void:
+		if text == _badge.text and color == _urgency:
+			return
 		_badge.text = text
-		Ui.tint(_badge, color)
+		if color != _urgency:
+			_urgency = color
+			Ui.tint(_badge, Ui.INK if color == Ui.BAD else color)
+			_badge.add_theme_stylebox_override("normal", Ui.flag(color))
+		# Genau so groß wie die Zahl, damit sie in ihrem Rahmen mittig steht.
+		_badge.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 8)
 
 	## Zu teuer: roter Preis, blasses Bild.
 	func show_dear(dear: bool) -> void:
@@ -196,8 +203,8 @@ func _init(game: Game, pictures: Pictures) -> void:
 		line.custom_minimum_size.y = 24
 	strip.minimum_size_changed.connect(_place_strip)
 	over.resized.connect(_place_strip)
+	# Beginnt an derselben Kante wie die Zeile darüber.
 	_row = Ui.row(rows, 14)
-	_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	var planner: Planner = game.get_node("Planner")
 	var blue := Color(0.08, 0.22, 0.85)
 	var red := Color(0.9, 0.1, 0.06)
@@ -436,6 +443,12 @@ func _show_way_back(tile: Tile, good: StringName) -> void:
 func _take_back(event: InputEvent, good: StringName) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and _game.take_back(good):
 		refresh()
+
+
+## Nähme die rechte Maustaste gerade eine Bestellung zurück?
+func can_take_back() -> bool:
+	var good: Variant = _goods.find_key(_pointed) if _pointed else null
+	return good != null and not _game.open_delivery(good).is_empty()
 
 
 func report_row() -> ReportRow:

@@ -343,6 +343,11 @@ func grab(rack: Rack, at: Vector3) -> void:
 	_shown_yaw = _yaw
 
 
+## Hängt gerade ein Regal am Zeiger?
+func holds() -> bool:
+	return _held != null
+
+
 func _let_go() -> void:
 	_held = null
 	_moving = false

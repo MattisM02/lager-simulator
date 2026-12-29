@@ -153,6 +153,60 @@ func test_scale_welcome_stands_alone() -> void:
 	check(_hud._status.visible and _hud._orders.visible and _hud._notices.banner().visible, "Nach der Begrüßung fehlt etwas")
 
 
+## Was noch nichts bringt, tritt zurück, und was für alle gilt, steht nur einmal da.
+func test_shop_pages_do_not_repeat_themselves() -> void:
+	await _start()
+	_hud.toggle_shop()
+	await _frames(20)
+	var shop := _hud._shop
+	shop._show_page(1)
+	await _frames(3)
+	var texts := shop._milestones.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	check(texts.filter(func(text: String) -> bool: return "+2 %" in text).size() == 1, "Der Lohn einer Stufe steht nicht genau einmal da: %s" % [texts])
+	check(not texts.has("Stufe 0") and texts.has("0 / 10"), "Stufe 0 steht da oder das Ziel fehlt: %s" % [texts])
+	shop._show_page(2)
+	await _frames(3)
+	var lines: Dictionary = shop._bonuses._lines
+	for id: StringName in lines:
+		var line: BonusPage.Line = lines[id]
+		check(line.value.text != "×1,00" and line.how.text != "", "%s: „%s“, „%s“" % [id, line.value.text, line.how.text])
+	var place: Vector2 = lines[&"level"].how.global_position
+	_game.progress.level = 6
+	shop._bonuses.refresh(_game.progress)
+	await _frames(3)
+	check(lines[&"level"].value.text == "×1,25" and lines[&"level"].meter.modulate.a == 1.0, "Lagerstufe: %s" % lines[&"level"].value.text)
+	check(lines[&"level"].how.global_position.is_equal_approx(place), "Die Zeile springt, sobald sie etwas bringt")
+
+
+func test_plan_bar_has_one_left_edge() -> void:
+	await _start()
+	_game.get_node("Player").rig.toggle_plan()
+	for goal: int in [0, 5]:
+		_game.progress.goal = goal
+		await _frames(30)
+		var top := _hud._plan.report_row().get_global_rect().position.x
+		var tile := _hud._plan.tiles().map(func(each: Control) -> float: return each.global_position.x if each.is_visible_in_tree() else INF)
+		check(absf(tile.min() - top) < 0.6, "Ziel %d: Kacheln beginnen bei %.1f, die Zeile darüber bei %.1f" % [goal, tile.min(), top])
+
+
+## Fehlt, knapp und da unterscheiden sich auch ohne Farbe, und keine Zahl rückt dabei.
+func test_urgency_has_a_shape() -> void:
+	await _start()
+	_game.get_node("Player").rig.toggle_plan()
+	await _frames(10)
+	var tile: PlanBar.Tile = _hud._plan._goods.values()[0]
+	var looks := []
+	var places := []
+	for color: Color in [Ui.MUTED, Ui.ACCENT, Ui.BAD]:
+		tile.show_badge("4", color)
+		var look := tile._badge.get_theme_stylebox("normal") as StyleBoxFlat
+		looks.append([look.bg_color == Ui.BAD, look.border_color.a > 0.5 and look.get_border_width(SIDE_LEFT) > 0])
+		places.append(tile._badge.get_global_rect())
+		check(tile.get_global_rect().encloses(tile._badge.get_global_rect().grow(4)), "Der Rahmen ragt aus der Kachel")
+	check(looks == [[false, false], [false, true], [true, false]], "Formen: %s" % [looks])
+	check(places[0] == places[1] and places[1] == places[2], "Die Zahl rückt: %s" % [places])
+
+
 ## Macht die Schriften der Oberfläche um ein Fünftel breiter und gibt die alten zurück.
 func _widen() -> Dictionary:
 	Ui.font()
