@@ -8,6 +8,8 @@ const HAND_HEIGHT := 0.6
 const LOYALTY := 5.0
 ## So nah an der Ware lohnt es, vom Fahrzeug abzusteigen.
 const GET_OFF := 5.0
+## So viel Platz braucht ein Stapler vor der Palette.
+const IN_FRONT := 4.5
 ## Wer so nah an der Palette noch etwas trägt, stapelt es erst ab.
 const AT_PALLET := 2.2
 
@@ -44,11 +46,13 @@ static func own_work(game: Game) -> Dictionary:
 
 
 ## Ist das Ware zum Einlagern und keine angefangene Auftragspalette? Frisch geliefert oder sortenrein und
-## um mehr als einen Griff voller, als der Auftrag davon will.
+## um mehr als einen Griff voller, als der Auftrag davon will. Angebrochene Ware, die er gar nicht will, zählt ab vier dazu.
 static func is_stock(pallet: Pallet, order: Order) -> bool:
 	if pallet.fresh:
 		return true
 	var contents := pallet.contents()
+	if contents.size() == 1 and pallet.stack == null and pallet.crates.size() >= 4 and not order.lines.has(pallet.crates[0]):
+		return true
 	return contents.size() == 1 and pallet.crates.size() > order.lines.get(pallet.crates[0], 0) + Goods.grip(pallet.crates[0])
 
 
@@ -78,10 +82,19 @@ static func next_step(game: Game) -> Dictionary:
 		return ahead
 	if carrier == null:
 		# Auf dem Stapler liegt Einlagern näher als Packen.
-		if player.vehicle is Forklift:
+		if player.vehicle is Forklift or player.vehicle and player.vehicle.has_fork and game.free_inbound_slots().is_empty() and game.reserved_slots().is_empty():
 			var storing := _store(game)
 			if storing:
 				return storing
+		# Ein BT mit angefangener Palette wartet schon: zurück zu ihm, statt eine neue anzufangen.
+		var begun := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
+				func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle.load_pallet != null))
+		if player.vehicle and player.vehicle.has_fork and begun:
+			return _step("BT holen", begun.global_position, 1.2, &"", &"bt")
+		# Oder sie steht abgesetzt am Boden, weil man zum Einlagern die Gabel brauchte.
+		var left := _started(player, open)
+		if player.vehicle and player.vehicle.has_fork and left:
+			return _step("Angefangene Palette aufnehmen", left.global_position, 1.0, &"", &"palette")
 		if player.vehicle and player.vehicle.has_fork:
 			return _step("Leere Palette aufnehmen", Hall.EMPTY_STACK, 1.0, &"", &"palette")
 		var jack := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
@@ -92,7 +105,7 @@ static func next_step(game: Game) -> Dictionary:
 		return _step("Bruch wegwerfen", player.tidy.nearest_bin().global_position, 1.2, &"", &"tonne")
 	var pallet := carrier.load_pallet
 	var order := Order.best_for(open, pallet, player.carried)
-	if is_stock(pallet, order):
+	if is_stock(pallet, order) or player.vehicle == carrier and _is_spare(player, open, pallet):
 		# Volle Ware auf der Gabel: Hier wird eingelagert, nicht kommissioniert.
 		return _store(game)
 	# Mit einer Kiste in der Hand steigt man nicht auf: Was niemand braucht, muss erst zurück.
@@ -251,9 +264,10 @@ static func _pack(game: Game, carrier: Vehicle, order: Order, hand: bool) -> Dic
 		if game.reserved_good(slot) == fetch:
 			return _step(Words.of("%s unterwegs") % Goods.title(fetch), Hall.inbound_slot(slot), 1.5, fetch, &"", "kommt")
 	if game.free_inbound_slots().is_empty():
-		var waiting := _nearest(player, player.get_tree().get_nodes_in_group("pallets").filter(func(each: Pallet) -> bool: return each.fresh and each.rack == null))
-		if waiting:
-			return _step("Wareneingang voll: einlagern", waiting.global_position, 1.2, &"", &"fach", "voll")
+		# Bestellen geht erst wieder, wenn im Wareneingang Platz ist.
+		var room := _make_room(game, carrier)
+		if room:
+			return room
 	return _order_more(fetch)
 
 
@@ -341,7 +355,7 @@ static func finish() -> void:
 
 
 ## Merkt sich die letzte Antwort: Der Wegweiser fragt in jedem Bild, gerechnet wird nur, wenn sich etwas geändert hat.
-static func _asked(what: String, key: Array, answer: Callable) -> bool:
+static func _asked(what: String, key: Array, answer: Callable) -> Variant:
 	key = key.map(func(each: Variant) -> Variant: return each.get_instance_id() if each is Object else each)
 	if _answers.get(what, [[]])[0] != key:
 		_answers[what] = [key, answer.call()]
@@ -366,20 +380,114 @@ static func _on_way(player: Player, sources: Array[Pallet], from: Pallet = null)
 	return best
 
 
+## Die nächste Palette zum Einlagern, an die man auch herankommt: Im vollen Wareneingang versperrt die vordere Reihe die hintere.
+static func _to_store(player: Player, full := true) -> Pallet:
+	var all := player.get_tree().get_nodes_in_group("pallets")
+	var fresh := all.filter(func(other: Pallet) -> bool: return other.brings_bonus())
+	if fresh.is_empty() and full:
+		# Angebrochene Ware belegt den Wareneingang genauso.
+		fresh = all.filter(func(other: Pallet) -> bool:
+				return other.rack == null and other.collision_layer != 0 and _blocks_inbound(other))
+	var open := fresh.filter(func(pallet: Pallet) -> bool:
+			return not all.any(func(other: Pallet) -> bool:
+				var off := other.global_position - pallet.global_position
+				return other != pallet and absf(off.x) < 1.0 and off.z > 0.5 and off.z < IN_FRONT and absf(off.y) < 1.0))
+	return _nearest(player, open if open else fresh) as Pallet
+
+
+static func _blocks_inbound(pallet: Pallet) -> bool:
+	return Hall.INBOUND_AREA.has_point(Vector2(pallet.global_position.x, pallet.global_position.z))
+
+
+## Wareneingang voll: mit einem leeren Gabelfahrzeug einlagern, die angefangene Auftragspalette bleibt, wo sie ist.
+## Gibt es nur das Fahrzeug, das sie trägt, setzt man sie so lange ab.
+static func _make_room(game: Game, carrier: Vehicle) -> Dictionary:
+	var player := game.player
+	var pallet := _to_store(player)
+	if pallet == null:
+		return {}
+	if player.carried:
+		return _step(Words.of("Packungen auf den %s stellen" if Goods.is_pack(player.carried.back()) else "Kisten auf den %s stellen") % Words.inside(carrier.title),
+				carrier.load_pallet.global_position, 1.0, &"", &"abstellen")
+	var forks := player.get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool:
+			return vehicle.has_fork and (vehicle.load_pallet == null or vehicle == carrier))
+	var fits := forks.filter(func(vehicle: Vehicle) -> bool: return _free_place(vehicle, Vector3.INF, pallet) != Vector3.INF)
+	if fits.is_empty():
+		var shelf := Goods.store(pallet.crates[0]) if pallet.crates else &"boden"
+		if game.money >= Planner.ITEMS[shelf].price:
+			var build := _step(Words.of("Kein Platz mehr: %s bauen") % Words.of(Planner.ITEMS[shelf].name), Vector3.INF, 0.0, &"", &"fach", "bauen")
+			build["key"] = "Tab"
+			return build
+		fits = forks
+	var empty := fits.filter(func(vehicle: Vehicle) -> bool: return vehicle != carrier)
+	if empty.is_empty() and carrier in fits:
+		if player.vehicle != carrier:
+			return _step(Words.of("Wareneingang voll: %s holen und einlagern") % Words.inside(carrier.title), carrier.global_position, 1.2, &"", _sign_of(carrier))
+		var down := _step("Angefangene Palette hier absetzen, dann einlagern", carrier.global_position, 3.0, &"", &"abstellen", "absetzen")
+		down["key"] = "put_down"
+		return down
+	var free := _nearest(player, empty) as Vehicle
+	if free == null:
+		return {}
+	return _step(Words.of("Wareneingang voll: %s holen und einlagern") % Words.inside(free.title), free.global_position, 1.2, &"", _sign_of(free))
+
+
+## Eine angefangene Auftragspalette, die jemand abgesetzt hat.
+static func _started(player: Player, open: Array[Order]) -> Pallet:
+	return _nearest(player, player.get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool:
+			return pallet.rack == null and pallet.collision_layer != 0 and not _blocks_inbound(pallet) and _is_begun(pallet, open))) as Pallet
+
+
+## Liegt nur darauf, was einer der Aufträge will?
+static func _is_begun(pallet: Pallet, open: Array[Order]) -> bool:
+	if pallet.fresh or pallet.crates.is_empty():
+		return false
+	var there := pallet.contents()
+	return open.any(func(order: Order) -> bool:
+			return not is_stock(pallet, order) and there.keys().all(func(good: StringName) -> bool: return there[good] <= order.lines.get(good, 0)))
+
+
+## Angebrochene Ware auf der Gabel, während der Auftrag schon auf einem anderen Fahrzeug weiter ist: Die wird eingelagert.
+static func _is_spare(player: Player, open: Array[Order], pallet: Pallet) -> bool:
+	return pallet.stack == null and pallet.contents().size() == 1 and player.get_tree().get_nodes_in_group("vehicles").any(func(vehicle: Vehicle) -> bool:
+			return vehicle != player.vehicle and vehicle.load_pallet != null and vehicle.load_pallet.crates.size() > pallet.crates.size() and _is_begun(vehicle.load_pallet, open))
+
+
+## Ein freies Stück Hallenboden, auf dem eine Palette niemandem im Weg steht. Gesucht wird selten, der Ort hält bis dahin.
+static func _aside(game: Game, vehicle: Vehicle) -> Vector3:
+	return _asked("abseits", [vehicle, vehicle.load_pallet], func() -> Vector3:
+		var planner: Planner = game.get_node("Planner")
+		var area := game.hall.floor_rect().grow(-2.5)
+		var best := Vector3.INF
+		for x in range(int(area.position.x), int(area.end.x), 2):
+			for z in range(int(area.position.y), int(area.end.y), 2):
+				var at := Vector3(x, 0, z)
+				if at.distance_squared_to(vehicle.global_position) < best.distance_squared_to(vehicle.global_position) and planner.problem(&"boden", at, 0.0) == "":
+					best = at
+		return best)
+
+
 ## Packt das Personal alles, bleibt das Einlagern: frische Palette holen und in ein freies Fach stellen.
 static func _store(game: Game) -> Dictionary:
 	var player := game.player
 	var carrier := _carrier(player)
 	if carrier and not carrier.load_pallet.crates.is_empty():
 		# Selbst gepackt und wenig drauf: wartet auf den nächsten Auftrag, nicht auf ein Fach.
-		if not carrier.load_pallet.fresh and carrier.load_pallet.crates.size() < Goods.per_pallet(carrier.load_pallet.crates[0]) / 2:
+		# Packt das Personal alles, drängt nichts.
+		var idle := game.orders.all(func(order: Order) -> bool: return order.helper >= 0)
+		if idle and not carrier.load_pallet.fresh and carrier.load_pallet.crates.size() < Goods.per_pallet(carrier.load_pallet.crates[0]) / 2:
 			return {}
 		if player.vehicle != carrier:
 			return _step(Words.of("Palette einlagern: auf den %s") % Words.inside(carrier.title), carrier.global_position, 1.2, &"", _sign_of(carrier))
 		var place := _free_place(carrier, _aimed)
 		_aimed = place
 		if place == Vector3.INF:
-			return {}
+			var spot := _aside(game, carrier) if not idle else Vector3.INF
+			if spot == Vector3.INF:
+				return {}
+			var aside := _step("Kein Fach frei: hier zur Seite stellen", spot, 1.5, &"", &"abstellen", "absetzen")
+			aside["key"] = "put_down"
+			return aside
 		var ready := not carrier.slot_in_reach().is_empty()
 		var pay := "+" + Ui.euro(game.storing_pay()) if carrier.load_pallet.fresh else ""
 		var way := _step(Words.of("Hier einlagern" if ready else "Auf den Platz stellen") + (" · " + pay if pay else ""), place, 1.0, &"", &"fach", pay)
@@ -387,26 +495,27 @@ static func _store(game: Game) -> Dictionary:
 		return way
 	if carrier or player.vehicle and not player.vehicle.has_fork:
 		return {}
-	var pallet := _nearest(player, player.get_tree().get_nodes_in_group("pallets").filter(
-			func(other: Pallet) -> bool: return other.brings_bonus())) as Pallet
+	var pallet := _to_store(player, game.free_inbound_slots().is_empty())
 	if pallet == null:
 		return {}
 	if player.vehicle:
-		if _free_place(player.vehicle) == Vector3.INF:
+		# Ohne freies Fach nimmt man nur etwas auf, wenn der Wareneingang sonst voll bliebe.
+		if _free_place(player.vehicle, Vector3.INF, pallet) == Vector3.INF and game.free_inbound_slots():
 			return {}
 		return _step("Palette aufnehmen", pallet.global_position, 1.0, &"", &"palette")
 	var truck := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
-			func(vehicle: Vehicle) -> bool: return vehicle.has_fork and _free_place(vehicle) != Vector3.INF))
+			func(vehicle: Vehicle) -> bool: return vehicle.has_fork and _free_place(vehicle, Vector3.INF, pallet) != Vector3.INF))
 	return _step(Words.of("Einlagern: %s holen") % Words.inside((truck as Vehicle).title), truck.global_position, 1.2, &"", _sign_of(truck)) if truck else {}
 
 
 ## Das nächste freie Fach, das dieses Fahrzeug erreicht, oder INF. Nur der Stapler hebt über den Boden.
 ## An kept hält es fest, solange dort frei ist und kein anderes deutlich näher liegt.
-static func _free_place(vehicle: Vehicle, kept := Vector3.INF) -> Vector3:
+static func _free_place(vehicle: Vehicle, kept := Vector3.INF, what: Pallet = null) -> Vector3:
+	what = what if what else vehicle.load_pallet
 	var best := Vector3.INF
 	var least := INF
 	for rack: Store in vehicle.get_tree().get_nodes_in_group("stores"):
-		if vehicle.load_pallet and not rack.takes(vehicle.load_pallet):
+		if what and not rack.takes(what):
 			continue
 		for index in rack.slots.size() if vehicle is Forklift else Store.PER_LEVEL:
 			if rack.slots[index] == null:

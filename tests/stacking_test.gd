@@ -902,6 +902,142 @@ func _set_grip(pallet: Pallet, stack: Stack, lines: Dictionary, rng: RandomNumbe
 		pallet.put_piece(piece)
 
 
+## Voller Wareneingang, und dem angefangenen Auftrag fehlt etwas: Von jedem Stand aus gibt es einen Schritt, den man wirklich
+## tun kann, und am Ende lässt sich das Fehlende bestellen, mit der angefangenen Palette wieder auf der Gabel.
+func test_a_full_goods_in_always_has_a_next_step() -> void:
+	for chance in range(int(OS.get_environment("SAAT")), int(OS.get_environment("SAAT")) + mini(SEEDS, 4)):
+		await _start()
+		_game.set_process(false)
+		_player.set_physics_process(false)
+		var trouble := await _make_way(chance)
+		check(trouble == "", "Startwert %d: %s" % [chance, trouble])
+		_player.vehicle = null
+		_game.free()
+
+
+func _make_way(chance: int) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 900 + chance
+	var fruit := rng.randf() < 0.4
+	var short := &"nektarinen" if fruit else &"penne"
+	var begun: Array = [&"aepfel", 8] if fruit else [&"rotwein", 5]
+	for pallet: Pallet in _group("pallets"):
+		if short in pallet.crates:
+			if pallet.rack:
+				pallet.rack.slots[pallet.rack.slots.find(pallet)] = null
+			pallet.free()
+	var pallet := _shelf_order({begun[0]: begun[1], short: 8})
+	if fruit:
+		for i: int in begun[1]:
+			pallet.add_crate(begun[0])
+	else:
+		pallet.put_piece(Stack.new().place(begun[0], begun[1]))
+	# Mal steht noch ein Stapler bereit, mal nicht, mal ist jedes Fach belegt, mal fehlt das Geld zum Bauen.
+	var jack: Vehicle = _group("vehicles").filter(func(each: Vehicle) -> bool: return each.load_pallet == pallet)[0]
+	if rng.randf() < 0.6:
+		for vehicle: Vehicle in _group("vehicles"):
+			if vehicle.has_fork and vehicle != jack:
+				vehicle.free()
+	var packed := rng.randf() < 0.5
+	if packed:
+		for store: Store in _group("stores"):
+			for index in store.slots.size():
+				if store.slots[index] == null:
+					var full := Pallet.create(&"aepfel" if store.kind() == &"boden" else &"mehl", 9)
+					_game.add_child(full)
+					store.put(full, index)
+	_game.money = 5000 if rng.randf() < 0.5 else 60
+	var tired := rng.randf() < 0.25
+	for slot in _game.free_inbound_slots():
+		var goods: Array[StringName] = []
+		goods.resize(4)
+		goods.fill([&"aepfel", &"mehl", &"wasser"][rng.randi_range(0, 2)])
+		_game._add_pallet(goods, Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = not tired
+	if rng.randf() < 0.5:
+		_player.enter(jack)
+	elif rng.randf() < 0.3:
+		_player.carried.assign([begun[0]])
+		_game.orders[0].lines[begun[0]] += 1
+	await physics_frames(2)
+	var path := []
+	for turn in 80:
+		var step := Guide.next_step(_game)
+		if step.is_empty():
+			return "kein Schritt nach %s" % [path]
+		path.append(step.text)
+		if "bestellen" in step.text and _game.free_inbound_slots().is_empty():
+			return "bestellen bei vollem Wareneingang: %s" % [path]
+		if ("bestellen" in step.text or "unterwegs" in step.text) and _group("vehicles").any(func(each: Vehicle) -> bool:
+				return each.load_pallet != null and each.load_pallet.contents() == {begun[0]: _game.orders[0].lines[begun[0]]}):
+			return ""
+		# Auf dem Stapler geht es weiter mit Einlagern, bis alle zwölf weg sind.
+		if path.count(step.text) > Report.INBOUND_SLOTS + 1:
+			return "im Kreis: %s" % [path]
+		if step.get("key", "") == "Tab" and "bauen" in step.text:
+			var shelf := &"boden" if "Bodenreihe" in step.text else &"regal"
+			if _game.money < Planner.ITEMS[shelf].price:
+				return "zu wenig Geld: %s" % [path]
+			var spot := _free_floor(shelf)
+			(_game.get_node("Planner") as Planner).place(shelf, spot, 0.0)
+		elif step.get("key", "") == "Tab" and "bestellen" in step.text:
+			# Es ist wieder Platz: Jetzt die abgesetzte Palette holen, bestellt ist gleich.
+			_game.order_goods(short)
+		elif step.get("key", "") == "put_down":
+			if _player.vehicle == null or _player.vehicle.load_pallet == null:
+				return "nichts zum Absetzen: %s" % [path]
+			var spot: Vector3 = step.at if "Seite" in step.text else _player.vehicle.load_point() * Vector3(1, 0, 1)
+			_player.vehicle.global_position += spot - _player.vehicle.load_point() * Vector3(1, 0, 1)
+			_player.vehicle._drop(Transform3D(Basis.IDENTITY, spot), {})
+		elif step.sign == &"fach":
+			var slot := {}
+			for store: Store in _group("stores"):
+				for index in store.slots.size():
+					if store.slots[index] == null and store.slot_transform(index).origin.is_equal_approx(step.at) and store.takes(_player.vehicle.load_pallet):
+						slot = {"rack": store, "index": index}
+			if slot.is_empty():
+				return "Fach passt nicht: %s" % [path]
+			_player.vehicle._drop(slot.rack.slot_transform(slot.index), slot)
+		elif step.sign == &"palette":
+			if _player.vehicle == null or not _player.vehicle.has_fork or _player.vehicle.load_pallet:
+				return "Gabel nicht frei: %s" % [path]
+			var there := _group("pallets").filter(func(each: Pallet) -> bool: return each.rack == null and each.global_position.distance_to(step.at) < 0.1)
+			if there.is_empty():
+				return "keine Palette dort: %s" % [path]
+			_player.vehicle.grab(there[0])
+		elif "× " in step.text and "holen" in step.text:
+			var carrier: Array = _group("vehicles").filter(func(each: Vehicle) -> bool: return each.load_pallet != null)
+			if _player.vehicle:
+				_player.leave()
+			if not carrier[0].load_pallet.add_crates(step.good, step.text.to_int()):
+				return "passt nicht darauf: %s" % [path]
+		elif step.sign == &"abstellen":
+			if _player.carried.is_empty():
+				return "nichts in der Hand: %s" % [path]
+			_player.carried.clear()
+		elif step.sign in [&"bt", &"stapler", &"langer_bt"]:
+			if _player.carried:
+				return "mit vollen Händen aufsteigen: %s" % [path]
+			if _player.vehicle:
+				_player.leave()
+			var ride: Array = _group("vehicles").filter(func(each: Vehicle) -> bool: return each.global_position.distance_to(step.at) < 0.1)
+			if ride.is_empty():
+				return "kein Fahrzeug dort: %s" % [path]
+			_player.enter(ride[0])
+		else:
+			return "unerwartet: %s" % step
+		await physics_frames(20)
+	return "nicht fertig: %s" % [path]
+
+
+func _free_floor(shelf: StringName) -> Vector3:
+	var planner: Planner = _game.get_node("Planner")
+	for x in range(-20, 30):
+		for z in range(-10, 20):
+			if planner.problem(shelf, Vector3(x, 0, z), 0.0) == "":
+				return Vector3(x, 0, z)
+	return Vector3.INF
+
+
 ## Ein Sturz macht eine Lache, keinen See.
 func test_a_collapse_spills_a_bounded_amount() -> void:
 	await _start()

@@ -1099,6 +1099,40 @@ func test_whole_first_crate_picks_the_right_order() -> void:
 	pallet.queue_free()
 
 
+## Voller Wareneingang: „bestellen“ ginge nicht, also erst Platz schaffen und danach zurück zur angefangenen Palette.
+func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
+	await _start(true)
+	var order := _game.orders[0]
+	order.lines = {&"nektarinen": 3}
+	_game.orders.assign([order])
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+		if &"nektarinen" in pallet.crates:
+			pallet.queue_free()
+	var jack := _vehicle("BT")
+	jack.grab(Pallet.create())
+	await physics_frames(3)
+	check(Guide.next_step(_game).get("key") == "Tab", "Ohne Ware wird bestellt: %s" % Guide.next_step(_game))
+	for slot in _game.free_inbound_slots():
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.text == "Wareneingang voll: Gabelstapler holen und einlagern", "Voll: %s" % step)
+	var truck := _vehicle("Gabelstapler")
+	_player.enter(truck)
+	step = Guide.next_step(_game)
+	check(step.text == "Palette aufnehmen", "Auf dem Stapler: %s" % step)
+	truck.global_position = Vector3(-15, 0, -17.5)
+	truck.reset_physics_interpolation()
+	await physics_frames(2)
+	check(Guide.next_step(_game).at.z > -13.5, "Führt zu einer Palette in der hinteren Reihe, vor der eine andere steht: %s" % Guide.next_step(_game))
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+		if Guide._blocks_inbound(pallet):
+			pallet.free()
+	check(Guide.next_step(_game).text == "BT holen", "Danach geht es an der angefangenen Palette weiter: %s" % Guide.next_step(_game))
+
+
 func test_whole_guide_leads_through_an_order() -> void:
 	await _start()
 	var order := _game.orders[0]
