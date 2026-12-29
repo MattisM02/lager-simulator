@@ -109,21 +109,22 @@ static func _hand(grip: StringName, side: float, held: AABB) -> Dictionary:
 	match grip:
 		&"griff":
 			# Finger im Griffloch an der Stirnseite.
-			return _rest(Vector3(edge, held.position.y + minf(HANDLE.x, held.size.y / 2), middle.z + HANDLE.y), Vector3(side, 0, 0), Vector3.FORWARD, 0.8)
+			return _rest(Vector3(edge, held.position.y + minf(HANDLE.x, held.size.y / 2), middle.z + HANDLE.y), Vector3(side, 0, 0), Vector3(0, -0.4, -1), 0.8)
 		&"seite":
 			# Flach an der Seite, bei Hohem weiter oben, die Fingerspitzen etwas nach unten um die Kante.
 			return _rest(Vector3(edge, held.position.y + clampf(held.size.y * 0.55, 0.03, 0.26), middle.z + minf(held.size.z * 0.2, 0.06)), Vector3(side, 0, 0), Vector3(0, -0.25, -1), 0.0)
 		&"kante":
 			# Daumenballen an der Seite, Finger unter der unteren Kante.
-			return _rest(Vector3(edge, held.position.y, middle.z + minf(held.size.z * 0.2, 0.06)), Vector3(side, -0.9, 0), Vector3(-side * 0.35, -0.3, -1), 0.0)
+			return _rest(Vector3(edge, held.position.y, middle.z + minf(held.size.z * 0.2, 0.06)), Vector3(side, -0.9, 0), Vector3(-side * 0.5, -0.5, -1), 0.0)
 		&"unten":
 			var x := middle.x + side * maxf(held.size.x / 2 - INSET, minf(held.size.x / 4, 0.06))
-			return _rest(Vector3(x, held.position.y, middle.z + minf(held.size.z * 0.2, 0.08)), Vector3.DOWN, Vector3(-side * 0.7, 0, -1), 0.0)
+			return _rest(Vector3(x, held.position.y, middle.z + minf(held.size.z * 0.2, 0.08)), Vector3.DOWN, Vector3(-side * 0.15, 0, -1), 0.0)
 		&"mitte":
 			# Eine Hand trägt allein.
 			return _rest(Vector3(middle.x + side * 0.02, held.position.y, middle.z), Vector3.DOWN, Vector3(-side * 0.5, 0, -1), 0.0)
 		&"oben":
-			return _rest(Vector3(middle.x, held.end.y, middle.z), Vector3.UP, Vector3(0, 0, -1), 0.8)
+			# Hängt am gestreckten Arm, die Finger haken sich ein.
+			return _rest(Vector3(middle.x, held.end.y, middle.z), Vector3(side, 0, 0), Vector3.DOWN, 0.9)
 	return {}
 
 

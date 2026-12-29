@@ -7,6 +7,7 @@ extends Node3D
 const PLATE := 6.0
 ## So weit dreht sich das Personal nach der Hupe um.
 const HORN_REACH := 12.0
+var _honked := -1000
 ## Der BT ist doppelt so schwer wie die Ameise und klingt überall tiefer. Wie laut, steht in Noises unter bt_*.
 const SMALL := {"motor": &"motor", "roll": &"roll", "pump": &"fork", "joint": &"joint", "brake": &"brake", "empty": &"clank",
 		"load": &"rattle_hit", "honk": &"honk"}
@@ -171,7 +172,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			for member in _vehicle.driver.crew.members():
 				if member.global_position.distance_to(global_position) < HORN_REACH:
 					member.hear_horn(global_position)
+		_honked = Time.get_ticks_msec()
 		Noises.play(self, _kit.honk, global_position + Vector3.UP, 0.0, 1.0 if _big else lerpf(1.0, _vehicle.hum_pitch, 0.4))
+
+
+## Gerade eben gehupt? Danach greift der Daumen zur Taste.
+func is_honking() -> bool:
+	return Time.get_ticks_msec() - _honked < 60
 
 
 ## Auf dem Gamepad ist jede Taste belegt; Gabel hoch und runter zugleich ergibt sonst nichts, also hupt das.

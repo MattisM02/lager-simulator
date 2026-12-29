@@ -280,12 +280,12 @@ const HOLDS: Array[Dictionary] = [
 	{"id": &"tragegriff", "forms": ["sechser"], "most": 1, "kg": 14.0, "wide": 0.42, "height": 0.5, "gap": 0.1, "side": 0.36, "left": &"", "right": &"oben", "lean": 0.0, "sway": 1.4, "bob": 0.7},
 	{"id": &"kiste", "forms": ["obst"], "most": 2, "kg": 40.0, "wide": 1.0, "height": 0.95, "gap": 0.325, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.0, "sway": 1.0, "bob": 1.0},
 	{"id": &"kisten", "forms": ["obst"], "most": 99, "kg": 999.0, "wide": 1.0, "height": 0.95, "gap": 0.325, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.1, "sway": 1.6, "bob": 1.5},
-	{"id": &"kasten", "forms": ["kasten"], "most": 2, "kg": 45.0, "wide": 1.0, "height": 0.86, "gap": 0.24, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.05, "sway": 1.0, "bob": 1.2},
+	{"id": &"kasten", "forms": ["kasten"], "most": 2, "kg": 45.0, "wide": 1.0, "height": 0.9, "gap": 0.24, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.05, "sway": 1.0, "bob": 1.2},
 	{"id": &"unterarme", "forms": ["sack"], "most": 2, "kg": 60.0, "wide": 1.0, "height": 1.04, "gap": 0.2, "side": 0.0, "left": &"unten", "right": &"unten", "lean": 0.08, "sway": 0.8, "bob": 1.4},
 	{"id": &"locker", "forms": [], "most": 1, "kg": 7.0, "wide": 0.42, "height": 1.04, "gap": 0.32, "side": 0.12, "left": &"", "right": &"mitte", "lean": 0.0, "sway": 0.6, "bob": 0.7},
 	{"id": &"seitlich", "forms": [], "most": 1, "kg": 20.0, "wide": 1.0, "height": 0.95, "gap": 0.24, "side": 0.0, "left": &"kante", "right": &"kante", "lean": 0.0, "sway": 0.8, "bob": 1.0},
-	{"id": &"gestapelt", "forms": [], "most": 4, "kg": 42.0, "wide": 1.0, "height": 0.94, "gap": 0.22, "side": 0.0, "left": &"unten", "right": &"seite", "lean": 0.04, "sway": 1.0, "bob": 1.1},
-	{"id": &"brust", "forms": [], "most": 999, "kg": 9999.0, "wide": 9.0, "height": 0.88, "gap": 0.19, "side": 0.0, "left": &"unten", "right": &"unten", "lean": 0.11, "sway": 1.8, "bob": 1.7},
+	{"id": &"gestapelt", "forms": [], "most": 4, "kg": 42.0, "wide": 1.0, "height": 0.94, "gap": 0.22, "side": 0.0, "left": &"kante", "right": &"seite", "lean": 0.04, "sway": 1.0, "bob": 1.1},
+	{"id": &"brust", "forms": [], "most": 999, "kg": 9999.0, "wide": 9.0, "height": 0.9, "gap": 0.19, "side": 0.0, "left": &"kante", "right": &"kante", "lean": 0.11, "sway": 1.8, "bob": 1.7},
 ]
 ## Höher (m über dem Boden) ragt die Ware nicht: Obstkisten hängen dafür tiefer, höchstens bis HOLD_LOWEST, und man greift eine
 ## höhere Lage. Regalware wird kleiner gezeigt (HoldPose.MOST_HIGH).
@@ -325,6 +325,30 @@ const RAISED_PACE := 0.45
 ## Die Handbremse greift so viel stärker, das Lenkrad geht so viel schneller zurück als hinein.
 const HARD_BRAKE := 1.5
 const STEER_BACK := 1.35
+## So lange (s) braucht das Lenkrad bis zu seinem vollen Lenktempo und wieder heraus: klein = zackig, groß = weich.
+const STEER_SOFT := 0.07
+## Fahrschalter unter dem Daumen: Wege von der Mitte bis zum Anschlag je Sekunde beim Drücken und beim Zurückfedern (Tastatur;
+## Trigger und Stick geben den Winkel direkt vor), und wie weit er dabei sichtbar dreht.
+const THUMB_PUSH := 6.0
+const THUMB_BACK := 9.0
+const THUMB_TURN := deg_to_rad(34.0)
+## So schnell (s) geht der linke Daumen zur Taste für Gabel oder Hupe, und so lange (s) bleibt er mindestens darauf.
+const THUMB_TIME := 0.13
+const THUMB_STAY := 0.3
+## So viel von der Drehung der Griffe machen die Schultern mit, und wie weit höchstens (rad).
+const BODY_TURNS := 0.7
+const BODY_TURN_MOST := deg_to_rad(24.0)
+## Dabei beugt er sich so viel vor, bezogen auf die Drehung.
+const BODY_BOWS := 0.4
+## Umdrehungen der Lenkkurbel von geradeaus bis zum Anschlag, am BT und am Gabelstapler.
+const CRANK_TURNS := 1.25
+## So weit gehen Pedale und Gabelhebel (rad).
+const PEDAL_DOWN := deg_to_rad(21.0)
+const LEVER_TILT := deg_to_rad(16.0)
+## Wie weit die Handrücken am Lenkgriff nach oben gedreht sind (0 = genau nach außen), und welcher Anteil vom Einschlag
+## des Antriebsrads am Griff zu sehen ist.
+const HAND_TILT := 0.85
+const TILLER_TURN := 0.55
 ## Scheuersaugmaschine: schwerfällig. Wendekreis über den Einschlag (Grad), Saugbreite und Tank in m und l.
 ## Ladung: ab so viel Kilo ist sie voll zu spüren, und was dann vom leeren Fahrzeug übrig bleibt.
 const LOAD_FULL := 450.0

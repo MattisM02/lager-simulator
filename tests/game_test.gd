@@ -2877,14 +2877,16 @@ func test_hands_and_feet_stay_on_the_controls() -> void:
 				worst[0] = maxf(worst[0], hand.distance_to(vehicle.hands[i].global_position))
 				var index := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Finger1" % side)).origin
 				var little := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Finger4" % side)).origin
-				backs.append((index - hand).cross(little - index).normalized().dot(vehicle.global_basis.y) * (1.0 if side == "L" else -1.0))
+				# An einem Rohr oder Knauf dreht sich die Hand mit dem Griff, siehe hands_test.
+				if vehicle.hands[i] is not HandGrip:
+					backs.append((index - hand).cross(little - index).normalized().dot(vehicle.global_basis.y) * (1.0 if side == "L" else -1.0))
 				if vehicle.feet.size() == 2:
 					var foot := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Foot" % side)).origin
 					worst[0] = maxf(worst[0], foot.distance_to(vehicle.feet[i].global_position) - 0.03)
 		skeleton.skeleton_updated.connect(measure, CONNECT_ONE_SHOT)
 		await physics_frames(3)
 		check(worst[0] > 0.0 and worst[0] < 0.22, "%s: Hand oder Fuß %.2f m daneben" % [vehicle.title, worst[0]])
-		check(backs.min() > 0.6, "%s: Handfläche zeigt nicht nach unten: %s" % [vehicle.title, backs])
+		check(backs.is_empty() or backs.min() > 0.6, "%s: Handfläche zeigt nicht nach unten: %s" % [vehicle.title, backs])
 		_leave()
 		_put(vehicle, Vector3(20, 0, -5), 0.0)
 		vehicle.position.y = 50.0
