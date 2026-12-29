@@ -12,7 +12,8 @@ const TILE := Vector2(114, 90 + HEAD)
 const UNDO := "Strg+Z"
 ## Tasten stehen nur da, solange man etwas in der Hand hat.
 const TOOL_HINTS := [["turn_object", "Drehen"], [UNDO, "Rückgängig"], ["Rechtsklick", "Weglegen"]]
-const PAD_TOOL_HINTS := [["A", "Setzen"], ["turn_object", "Drehen"], ["B", "Weglegen"]]
+## Tasten der Vorgabe wie überall: Am Gamepad heißen sie A und B.
+const PAD_TOOL_HINTS := [["Enter", "Setzen"], ["turn_object", "Drehen"], ["Esc", "Weglegen"]]
 
 
 class Tile extends Button:

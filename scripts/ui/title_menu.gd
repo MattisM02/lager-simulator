@@ -65,8 +65,11 @@ func _init(game: Game, begun: bool) -> void:
 	_button(1, "Abbrechen", _turn.bind(0), true)
 	_button(1, "Neu anfangen", _restart)
 
-	var version := Ui.label(self, Ui.SMALL, Ui.MUTED)
+	var version := Ui.label(self, Ui.SMALL, Ui.TEXT)
+	# Dahinter steht mal Himmel, mal ein heller Lkw.
+	version.add_theme_stylebox_override("normal", Ui.box(Ui.GLASS, Ui.RADIUS_SMALL, 7))
 	version.text = "Version %s" % ProjectSettings.get_setting("application/config/version")
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	version.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, int(Ui.MARGIN))
 	version.grow_horizontal = GROW_DIRECTION_BEGIN
 	version.grow_vertical = GROW_DIRECTION_BEGIN

@@ -70,7 +70,7 @@ class Card extends PanelContainer:
 			_signs.append(Glyph.new(&"folge", 15, Ui.ACCENT))
 			top.add_child(_signs[i])
 		for i in Order.MOST_KINDS:
-			var mini := Ui.row(top, 1)
+			var mini := Ui.row(top, 3)
 			mini.add_child(_picture(18))
 			Ui.label(mini, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 			_minis.append(mini)
@@ -84,7 +84,7 @@ class Card extends PanelContainer:
 		grid.mouse_filter = MOUSE_FILTER_IGNORE
 		lines.add_child(grid)
 		for i in Order.MOST_KINDS:
-			var cell := Ui.row(grid, 2)
+			var cell := Ui.row(grid, 5)
 			cell.custom_minimum_size.x = (WIDTH - 24.0) / 2
 			cell.add_child(_picture(18))
 			# Zweistellige Mengen und der längste Name müssen in die halbe Karte passen.

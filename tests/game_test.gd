@@ -1236,6 +1236,16 @@ func test_plan_warns_of_tight_aisles() -> void:
 	var close := first + Vector3(0, 0, 1.2 + 1.1 + 2.5)
 	check(planner.tight_for(&"regal", close, 0.0) == &"regal", "2,5 m sind zu eng für den Nachbarn")
 	check(planner.tight_for(&"boden", first + Vector3(6, 0, 0), 0.0) == &"", "Daneben stört nichts")
+	# Am Zeiger stehen höchstens zwei Zeilen, die Warnung oben.
+	planner._advise("+9 Plätze", &"regal", close, 0.0)
+	check(planner._note.text == "Zu eng für den Gabelstapler\n+9 Plätze", "Warnung: %s" % planner._note.text)
+	planner._advise("+9 Plätze", &"regal", first + Vector3(6, 0, 0), 0.0)
+	check(planner._note.text == "+9 Plätze\nZiehen baut eine Reihe", "Erster Bau: %s" % planner._note.text)
+	_game.progress.learned[&"reihe"] = 0.0
+	planner._advise("+9 Plätze", &"regal", first + Vector3(6, 0, 0), 0.0)
+	check(planner._note.text == "+9 Plätze", "Ein Regal allein ist keine Reihe: %s" % planner._note.text)
+	planner._advise("+9 Plätze", &"regal", first + Vector3(Planner.ROW_STEP, 0, 0), 0.0)
+	check(planner._note.text == "+9 Plätze\nReihe 2 von 4", "Zweites Regal: %s" % planner._note.text)
 	check(planner.place(&"regal", close, 0.0), "Bauen muss erlaubt bleiben")
 
 

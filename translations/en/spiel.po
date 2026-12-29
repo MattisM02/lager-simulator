@@ -304,14 +304,14 @@ msgstr "%s short"
 msgid "+%d Plätze"
 msgstr "+%d spots"
 
-msgid "\nZiehen baut eine Reihe"
-msgstr "\nDrag to build a row"
+msgid "Ziehen baut eine Reihe"
+msgstr "Drag to build a row"
 
-msgid "\nReihe voll: +%s Erlös"
-msgstr "\nRow complete: +%s revenue"
+msgid "Reihe voll: +%s Erlös"
+msgstr "Row complete: +%s revenue"
 
-msgid "\nReihe %d von %d"
-msgstr "\nRow %d of %d"
+msgid "Reihe %d von %d"
+msgstr "Row %d of %d"
 
 msgid "Das Geld ist alle"
 msgstr "Out of money"

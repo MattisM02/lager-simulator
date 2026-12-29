@@ -16,6 +16,9 @@ msgstr "Continue"
 msgid "Spielen"
 msgstr "Play"
 
+msgid "Spiel"
+msgstr "Game"
+
 msgid "Neu anfangen"
 msgstr "Start over"
 

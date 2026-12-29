@@ -110,7 +110,7 @@ msgid "Zu Gast: Autobahnkreuz"
 msgstr "Guest day: Interchange"
 
 msgid "Eile mit Weile"
-msgstr "More haste, less speed"
+msgstr "Slow and steady"
 
 msgid "Großmarkt"
 msgstr "Wholesale day"
