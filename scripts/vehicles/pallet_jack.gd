@@ -128,7 +128,8 @@ func _build() -> void:
 		handle.box(dark, Vector3(0.05, 0.03, 0.05), Vector3(side * 0.105, 0.02, 0.01), Vector3(0, 0, side * -10), 0.008)
 		handle.box(steel, Vector3(0.018, 0.014, 0.034), Vector3(side * 0.115, 0.042, 0.02), Vector3(18, 0, side * -10), 0.005)
 	handle.instance(_wheel)
-	hands = [_grip(_wheel, Vector3(-0.16, 0.02, 0)), _grip(_wheel, Vector3(0.16, 0.02, 0))]
+	hands = [_grip(body, Vector3.ZERO), _grip(body, Vector3.ZERO)]
+	_hold_wheel(_wheel, 38.0, 0.0, 0.163, 0.022, 0.2)
 
 	var forks := Geo.new()
 	var paint := Wear.lacquer(fork_color, 0.0, {"reach": 0.3, "tender": 1.2, "salt": salt, "rubbed": Vector2(0.75 + reach, 1.45 + reach)})
@@ -267,3 +268,4 @@ func show_orders(orders: Array[Order], pay := Callable()) -> void:
 
 func _animate(_delta: float) -> void:
 	_wheel.rotation.y = steer * 0.9
+	_hold_wheel(_wheel, 38.0, steer * 0.9, 0.163, 0.022, 0.2)

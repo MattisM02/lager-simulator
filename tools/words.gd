@@ -13,7 +13,9 @@ const SILENT := "(&|\\^|\\$|%|@\\w+\\(|\\b(instance|collider|get_node\\w*|has_no
 ## Was in der Halle steht, bleibt deutsch: Das Lager steht in Deutschland. Auch Namen von Leuten, Firmen und Tasten im Code.
 const STAYS: Array[String] = ["Sauber fahren zahlt %s", "%d m ohne Anstoßen", "NORDHUB", "WA 3 EXPRESS", "Lager Simulator", "Lager ", "Version %s",
 	"Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Deutsch", "English", "WASD", "€/s", "Bold", "Medium", "TooltipPanel", "TooltipLabel",
-	"ALPHA", "VERTEX +=", "VERTEX.", "Spielstand", "Pick’n Pack"]
+	"ALPHA", "VERTEX +=", "VERTEX.", "Spielstand", "Pick’n Pack",
+	# Knochen im Gesicht
+	"EyeBlinkTop", "EyeBlinkBottom", "Eye", "MouthCorner", "Cheek", "InnerEyebrow", "OuterEyebrow"]
 ## Gemalte Schilder, Gebäude und Lkw stehen in Großbuchstaben unter warehouse/.
 const PAINTED := "res://scripts/warehouse"
 ## Aufdrucke auf den Verpackungen, von erfundenen Marken.

@@ -235,7 +235,7 @@ func _ready() -> void:
 	for level in LEVELS.slice(1):
 		Geo.collider(self, Vector3(LENGTH, 0.11, DEPTH), Vector3(0, level - 0.055, 0))
 	for side: float in [-1.0, 1.0]:
-		Geo.sign_text(self, _place, Vector3(side * -0.06, PLATE_Y, side * 0.5405), 0.145, Color(0.08, 0.1, 0.16), 0.0 if side > 0 else 180.0)
+		Geo.sign_text(self, _place, Vector3(side * -0.06, PLATE_Y, side * 0.5405), Lettering.RACK, Color(0.08, 0.1, 0.16), 0.0 if side > 0 else 180.0)
 	var plate := MeshInstance3D.new()
 	plate.mesh = _plate_mesh()
 	plate.layers = Layers.INDOOR

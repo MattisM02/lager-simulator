@@ -69,6 +69,8 @@ const CRUSH_CHANCE := 0.15
 ## dazwischen steigt die Gefahr gleichmäßig. Was überhaupt bricht, steht in Packs.BREAKS.
 const BREAK_GLASS := Vector2(2.0, 7.0)
 const BREAK_SOFT := Vector2(4.0, 12.0)
+## Was heil bleibt, sieht man trotzdem an: ab so viel Tempo (m/s) verbeult, ab so viel aufgerissen. Nur Aussehen, verkauft wird es normal.
+const PACK_DENT := Vector2(4.5, 6.0)
 ## Trifft eine Packung schneller als x (m/s) einen Stapel, wackelt er, ab y kippt er um.
 const HIT_STACK := Vector2(2.5, 6.0)
 ## Davon läuft dieser Anteil des Inhalts aus, je Haufen höchstens so viele Liter.

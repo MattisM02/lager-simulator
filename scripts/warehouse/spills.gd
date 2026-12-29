@@ -19,6 +19,8 @@ const SPLASH := 0.06
 const DROPS := 26
 ## So lange läuft eine Flasche aus (s).
 const EMPTYING := 0.9
+## Anteil des Schaums, der nach je 0,2 s noch steht: Nach gut acht Sekunden ist er weg.
+const FOAM_KEEP := 0.93
 ## Fugen im Boden alle so viele Meter; darin steht die Flüssigkeit tiefer (mm).
 const JOINT_STEP := 6.0
 const JOINT_DEEP := 1.6
@@ -34,16 +36,16 @@ const WHEEL_STEP := 0.18
 const SOUNDS := {"smash": &"crate", "pour": &"step", "pick": &"crate"}
 
 ## Anzeigename, Farbe, Deckkraft bei 2 mm, Höhe in Ruhe (mm), Fließfreude 0 bis 1, Rauheit
-## (klein = spiegelt), wie rutschig und wie klebrig (0 bis 1), Schaum 0 bis 1, Glasfarbe der Scherben.
+## (klein = spiegelt), "cloudy": wie trüb (0 klar, 1 deckend), wie rutschig und wie klebrig (0 bis 1), Schaum 0 bis 1, Glasfarbe der Scherben.
 const KINDS := {
-	&"rotwein": {"title": "Rotwein", "color": Color(0.15, 0.008, 0.035), "dense": 0.93, "thick": 2.4, "flow": 0.9, "rough": 0.05, "slick": 0.55, "sticky": 0.5, "foam": 0.0, "glass": Color(0.03, 0.09, 0.04)},
-	&"weisswein": {"title": "Weißwein", "color": Color(0.5, 0.42, 0.16), "dense": 0.42, "thick": 2.4, "flow": 0.9, "rough": 0.04, "slick": 0.55, "sticky": 0.45, "foam": 0.0, "glass": Color(0.2, 0.28, 0.1)},
-	&"wasser": {"title": "Wasser", "color": Color(0.16, 0.17, 0.17), "dense": 0.4, "thick": 2.2, "flow": 1.0, "rough": 0.03, "slick": 0.6, "sticky": 0.0, "foam": 0.0, "glass": Color(0.5, 0.6, 0.62)},
-	&"limo": {"title": "Limo", "color": Color(0.5, 0.27, 0.06), "dense": 0.5, "thick": 2.6, "flow": 0.85, "rough": 0.05, "slick": 0.45, "sticky": 0.9, "foam": 0.35, "glass": Color(0.5, 0.6, 0.62)},
-	&"bier": {"title": "Bier", "color": Color(0.5, 0.29, 0.05), "dense": 0.6, "thick": 2.5, "flow": 0.9, "rough": 0.06, "slick": 0.5, "sticky": 0.55, "foam": 1.0, "glass": Color(0.2, 0.08, 0.02)},
-	&"milch": {"title": "Milch", "color": Color(0.86, 0.85, 0.8), "dense": 0.98, "thick": 2.9, "flow": 0.75, "rough": 0.12, "slick": 0.6, "sticky": 0.3, "foam": 0.12, "glass": Color(0.5, 0.6, 0.62)},
-	&"oel": {"title": "Öl", "color": Color(0.6, 0.45, 0.06), "dense": 0.55, "thick": 3.6, "flow": 0.4, "rough": 0.02, "slick": 1.0, "sticky": 0.2, "foam": 0.0, "glass": Color(0.16, 0.22, 0.08)},
-	&"saft": {"title": "Saft", "color": Color(0.6, 0.35, 0.08), "dense": 0.8, "thick": 2.7, "flow": 0.8, "rough": 0.08, "slick": 0.45, "sticky": 0.8, "foam": 0.0, "glass": Color(0.5, 0.6, 0.62)},
+	&"rotwein": {"title": "Rotwein", "color": Color(0.16, 0.008, 0.022), "dense": 0.93, "cloudy": 0.04, "thick": 2.4, "flow": 0.9, "rough": 0.05, "slick": 0.55, "sticky": 0.5, "foam": 0.0, "glass": Color(0.03, 0.09, 0.04)},
+	&"weisswein": {"title": "Weißwein", "color": Color(0.5, 0.42, 0.16), "dense": 0.42, "cloudy": 0.0, "thick": 2.4, "flow": 0.9, "rough": 0.04, "slick": 0.55, "sticky": 0.45, "foam": 0.0, "glass": Color(0.2, 0.28, 0.1)},
+	&"wasser": {"title": "Wasser", "color": Color(0.16, 0.17, 0.17), "dense": 0.4, "cloudy": 0.0, "thick": 2.2, "flow": 1.0, "rough": 0.03, "slick": 0.6, "sticky": 0.0, "foam": 0.0, "glass": Color(0.5, 0.6, 0.62)},
+	&"limo": {"title": "Limo", "color": Color(0.5, 0.27, 0.06), "dense": 0.5, "cloudy": 0.12, "thick": 2.6, "flow": 0.85, "rough": 0.05, "slick": 0.45, "sticky": 0.9, "foam": 0.35, "glass": Color(0.5, 0.6, 0.62)},
+	&"bier": {"title": "Bier", "color": Color(0.5, 0.29, 0.05), "dense": 0.6, "cloudy": 0.08, "thick": 2.5, "flow": 0.9, "rough": 0.06, "slick": 0.5, "sticky": 0.55, "foam": 1.0, "glass": Color(0.2, 0.08, 0.02)},
+	&"milch": {"title": "Milch", "color": Color(0.74, 0.73, 0.68), "dense": 0.98, "cloudy": 0.97, "thick": 2.9, "flow": 0.75, "rough": 0.12, "slick": 0.6, "sticky": 0.3, "foam": 0.12, "glass": Color(0.5, 0.6, 0.62)},
+	&"oel": {"title": "Öl", "color": Color(0.6, 0.45, 0.06), "dense": 0.55, "cloudy": 0.06, "thick": 3.6, "flow": 0.4, "rough": 0.02, "slick": 1.0, "sticky": 0.2, "foam": 0.0, "glass": Color(0.16, 0.22, 0.08)},
+	&"saft": {"title": "Saft", "color": Color(0.6, 0.35, 0.08), "dense": 0.8, "cloudy": 0.6, "thick": 2.7, "flow": 0.8, "rough": 0.08, "slick": 0.45, "sticky": 0.8, "foam": 0.0, "glass": Color(0.5, 0.6, 0.62)},
 }
 
 ## Gemeldet, sobald irgendwo etwas ausläuft.
@@ -74,6 +76,7 @@ var _dice := RandomNumberGenerator.new()
 var _thick := PackedFloat32Array()
 var _flow := PackedFloat32Array()
 var _rough := PackedFloat32Array()
+var _cloudy := PackedFloat32Array()
 
 var _colors: Image
 var _shape: Image
@@ -85,6 +88,7 @@ var _foamy := {}
 var _foam_wait := 0.0
 var _tiles := {}
 var _look := ShaderMaterial.new()
+var _tint := ShaderMaterial.new()
 var _sheet := MultiMeshInstance3D.new()
 ## Wer durch eine Lache kam -> [Meter, die noch nass sind, letzte Punkte, Farbe]
 var _soaked := {}
@@ -103,6 +107,7 @@ func _init() -> void:
 		_thick.append(KINDS[kind].thick)
 		_flow.append(KINDS[kind].flow)
 		_rough.append(KINDS[kind].rough)
+		_cloudy.append(KINDS[kind].cloudy)
 
 
 func _enter_tree() -> void:
@@ -116,11 +121,14 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	_look.shader = load("res://assets/shaders/spill.gdshader")
-	_look.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 	_look.render_priority = -1
+	# Erst schluckt die Lache Licht vom Boden, dann kommen Spiegel und Schaum darüber.
+	_tint.shader = load("res://assets/shaders/spill_tint.gdshader")
+	_tint.render_priority = -2
+	_tint.next_pass = _look
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * TILE * CELL
-	plane.material = _look
+	plane.material = _tint
 	_sheet.multimesh = MultiMesh.new()
 	_sheet.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	_sheet.multimesh.mesh = plane
@@ -143,7 +151,9 @@ static func smash(at: Vector3, kind: StringName, liters: float, direction := Vec
 		return
 	pour(at, kind, liters, direction)
 	Noises.play(_here, SOUNDS.smash, at, 0.0, 1.9)
-	Shards.scatter(_here, at + Vector3(direction.x, 0, direction.z) * 0.06, KINDS[kind].glass)
+	var middle := at + Vector3(direction.x, 0, direction.z) * 0.06
+	Shards.scatter(_here, middle, KINDS[kind].glass, _here._landing)
+	GlassDust.put(_here, _here._landing(at, middle), KINDS[kind].glass)
 
 
 ## Höhe der Flüssigkeit in mm.
@@ -241,10 +251,11 @@ func _allocate() -> void:
 	_shape = Image.create(_wide, _deep, false, Image.FORMAT_RGBA8)
 	_color_map = ImageTexture.create_from_image(_colors)
 	_shape_map = ImageTexture.create_from_image(_shape)
-	_look.set_shader_parameter("color_map", _color_map)
-	_look.set_shader_parameter("shape_map", _shape_map)
-	_look.set_shader_parameter("origin", _origin)
-	_look.set_shader_parameter("map_size", Vector2(_wide, _deep) * CELL)
+	for look: ShaderMaterial in [_look, _tint]:
+		look.set_shader_parameter("color_map", _color_map)
+		look.set_shader_parameter("shape_map", _shape_map)
+		look.set_shader_parameter("origin", _origin)
+		look.set_shader_parameter("map_size", Vector2(_wide, _deep) * CELL)
 
 
 ## Nummer des Feldes oder -1 außerhalb der Halle.
@@ -285,6 +296,19 @@ func _pour(at: Vector3, kind: StringName, liters: float, direction: Vector3) -> 
 	version += 1
 	Noises.play(self, SOUNDS.pour, at, -6.0, 0.7)
 	spilled.emit(at, kind, liters)
+
+
+## Wo ein Bruchstück liegen bleibt: möglichst bei to, aber nie unter einer Palette oder hinter einer Wand.
+func _landing(from: Vector3, to: Vector3) -> Vector3:
+	var start := _open_spot(from)
+	if start < 0:
+		return Vector3(from.x, 0, from.z)
+	for part: float in [1.0, 0.5]:
+		var at := _place(start).lerp(to, part)
+		var cell := _cell(at)
+		if cell >= 0 and _is_free(cell) and _line_is_free(start, cell):
+			return Vector3(at.x, 0, at.z)
+	return _place(start) * Vector3(1, 0, 1)
 
 
 ## Das nächste freie Feld: Bricht die Flasche auf der Palette, läuft es daneben auf den Boden.
@@ -478,9 +502,9 @@ func _settle_foam(delta: float) -> void:
 	_foam_wait -= delta
 	if _foam_wait > 0.0 or _foamy.is_empty():
 		return
-	_foam_wait = 0.4
+	_foam_wait = 0.2
 	for cell: int in _foamy.keys():
-		_foam[cell] *= 0.985
+		_foam[cell] *= FOAM_KEEP
 		if _foam[cell] < 0.05 or _high[cell] <= 0.0:
 			_foam[cell] = 0.0
 			_foamy.erase(cell)
@@ -550,7 +574,7 @@ func _paint(cell: int) -> void:
 	var x := cell % _wide
 	var y := cell / _wide
 	var high := _high[cell]
-	_shape.set_pixel(x, y, Color(sqrt(minf(high / 12.0, 1.0)), _foam[cell], _rough[_sort[cell]], 1.0))
+	_shape.set_pixel(x, y, Color(sqrt(minf(high / 12.0, 1.0)), _foam[cell], _rough[_sort[cell]], _cloudy[_sort[cell]]))
 	if high <= 0.0:
 		return
 	var tone := _tone[cell]
@@ -560,6 +584,7 @@ func _paint(cell: int) -> void:
 		var near := Vector2i(x, y) + side
 		if near.x >= 0 and near.y >= 0 and near.x < _wide and near.y < _deep and _high[near.y * _wide + near.x] <= 0.0:
 			_colors.set_pixel(near.x, near.y, tone)
+			_shape.set_pixel(near.x, near.y, Color(0, 0, _rough[_sort[cell]], _cloudy[_sort[cell]]))
 	# Der Rand ragt ein wenig in die Nachbarkachel.
 	for corner: Vector2i in [Vector2i(-2, -2), Vector2i(2, -2), Vector2i(-2, 2), Vector2i(2, 2)]:
 		var tile := Vector2i(clampi(x + corner.x, 0, _wide - 1), clampi(y + corner.y, 0, _deep - 1)) / TILE
@@ -654,13 +679,19 @@ func to_save() -> Dictionary:
 		more.append(_sort[cell])
 		more.append(int(_foam[cell] * 255.0))
 	return {"cells": cells, "high": high, "tones": tones, "more": more,
-			"shards": Shards.to_save(self)}
+			"shards": Shards.to_save(self), "dust": GlassDust.to_save(self)}
 
 
 func from_save(data: Dictionary) -> void:
 	_clear()
 	for entry: Array in data.get("shards", []):
-		Shards.put(self, entry[0], entry[1])
+		if entry.size() > 2:
+			Shards.put(self, entry[0], entry[1], entry[2])
+		else:
+			# Alter Spielstand: ein Haufen statt einzelner Teile
+			Shards.scatter(self, entry[0].origin, entry[1])
+	for entry: Array in data.get("dust", []):
+		GlassDust.put(self, entry[0], entry[1], entry[2])
 	if data.get("cells", PackedInt32Array()).is_empty():
 		return
 	_allocate()

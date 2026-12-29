@@ -106,7 +106,7 @@ func _sign_on(area: String) -> void:
 
 func _build_tag() -> void:
 	# Schwebt nur in der Planung darüber und schaut immer zur Kamera.
-	tag = Geo.sign_text(self, "", Vector3(0, tag_height(), 0), 0.53, Color.WHITE)
+	tag = Geo.sign_text(self, "", Vector3(0, tag_height(), 0), Lettering.HALL, Color.WHITE)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.no_depth_test = true
 	tag.name = "Tag"

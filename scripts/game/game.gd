@@ -31,6 +31,8 @@ signal paid(amount: int, at: Vector3, by_hand: bool)
 enum Quality { HIGH, MEDIUM, LOW }
 ## Voreinstellung der Kamera: alle 20 Sichtebenen.
 const EVERYTHING := 0xFFFFF
+## Was im Grundlicht Schatten wirft, wie in main.tscn.
+const SUN_CASTERS := ~(Layers.SUN_SHIELD | Layers.TREES) & 0xFFFFFFFF
 const QUALITY_NAMES: Array[String] = ["Hoch", "Mittel", "Niedrig"]
 
 const START_MONEY := Balance.START_MONEY
@@ -239,7 +241,7 @@ func _ready() -> void:
 	player.desk_hint = call_hint
 	player.desk_used.connect(call_customer)
 	_board = ScoreBoard.new(self)
-	_board.position = Vector3(0, 5.93, Hall.NORTH + 0.1)
+	_board.position = Vector3(0, 6.06, Hall.NORTH + 0.1)
 	add_child(_board)
 	var screens := DeskScreens.new(self)
 	screens.position = Vector3(Hall.OFFICE_X, 0, Hall.NORTH)
@@ -466,6 +468,15 @@ func wing_rect() -> Rect2:
 func _skip_outside() -> void:
 	var camera := player.rig.camera
 	camera.cull_mask = EVERYTHING if hall.sees_outside(camera) else EVERYTHING & ~Layers.OUTSIDE
+	spare_inside(hall.hides_inside(camera))
+
+
+## Vom Hof aus: Was die Hallenwand verdeckt, wird nicht gezeichnet, und Einrichtung wirft im Grundlicht keinen Schatten.
+func spare_inside(on: bool) -> void:
+	if get_viewport().use_occlusion_culling == on:
+		return
+	get_viewport().use_occlusion_culling = on
+	($Sun as Light3D).shadow_caster_mask = SUN_CASTERS & ~Layers.INDOOR if on else SUN_CASTERS
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1728,6 +1739,7 @@ func land(crate: LooseCrate, velocity: Vector3) -> void:
 		Breakage.pour(foot * Vector3(1, 0, 1), good, 1, Vector3(velocity.x, 0, velocity.z).normalized())
 		_replace(good)
 		return
+	crate.damage = maxi(crate.damage, Breakage.damage(velocity.length()))
 	if pallet == null or not pallet.accepts(good):
 		return
 	var into := pallet.to_local(foot)
@@ -1998,7 +2010,7 @@ func to_save() -> Dictionary:
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "hurt": player.hurt.duplicate(), "scraps": player.tidy.scraps.duplicate(), "guide": guide_on,
-		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate)]),
+		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate), crate.damage]),
 		"fallen": _lying(true).map(func(heap: Fallen) -> Array: return [heap.good, heap.count, heap.hurt, heap.position, heap.broken, heap.neat]),
 		"call": summon.to_save(),
 		# Wo man steht oder sitzt und wohin man blickt.
@@ -2047,6 +2059,8 @@ func from_save(data: Dictionary) -> void:
 		var crate := LooseCrate.drop(self, entry[1], entry[0])
 		if entry.size() > 2 and entry[2]:
 			crate.crush()
+		if entry.size() > 3:
+			crate.damage = entry[3]
 	player.tidy.fill(data.get("scraps", []))
 	var seats: Array[Vehicle] = []
 	var has_scrubber := false

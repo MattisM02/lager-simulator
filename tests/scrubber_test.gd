@@ -118,6 +118,16 @@ func test_brushes_sweep_litter() -> void:
 	check(litter.places[kind][0].origin.y < 0.0, "Bleibt liegen")
 
 
+func test_it_sweeps_glass_splinters() -> void:
+	_set_up()
+	var floor_here := Node3D.new()
+	add_child(floor_here)
+	GlassDust.put(floor_here, Vector3(0, 0, -1.0), Color(0.2, 0.5, 0.2))
+	_scrubber.working = true
+	await _drive(5.0)
+	check(get_tree().get_nodes_in_group("glass_dust").is_empty(), "Splitter liegen noch")
+
+
 func test_the_game_has_one_and_saves_it() -> void:
 	var game: Game = add_scene("res://scenes/main.tscn")
 	await get_tree().process_frame
@@ -166,6 +176,7 @@ func test_shards_are_picked_up_by_hand() -> void:
 	await physics_frames(3)
 	check(player.find_target() is Shards, "Scherben nicht erkannt")
 	check("Scherben" in player.prompt(), "Kein Hinweis: %s" % player.prompt())
+	var left := get_tree().get_nodes_in_group("shards").size()
 	player.interact()
 	await physics_frames(2)
-	check(get_tree().get_nodes_in_group("shards").is_empty(), "Scherben liegen noch")
+	check(get_tree().get_nodes_in_group("shards").size() == left - 1, "Ein Griff hebt nicht genau ein Teil auf")

@@ -114,11 +114,17 @@ func test_shards_protect_their_spot() -> void:
 	Spills.smash(AT, &"rotwein", 0.75)
 	await _calm()
 	var shards := get_tree().get_nodes_in_group("shards")
-	check(shards.size() == 1, "Keine Scherben")
+	check(shards.size() == Shards.Part.size(), "%d Scherben" % shards.size())
 	for i in 5:
 		Spills.soak_up(AT, Vector3.RIGHT, 4.0, 4.0)
 	check(Spills.total() > 0.0, "Unter den Scherben ist es trocken")
-	(shards[0] as Shards).pick_up()
+	for i in shards.size():
+		var before := get_tree().get_nodes_in_group("shards").size()
+		(shards[i] as Shards).pick_up()
+		check(get_tree().get_nodes_in_group("shards").size() == before - 1, "Ein Griff nimmt mehr als ein Teil")
+		if i == 0:
+			Spills.soak_up(AT, Vector3.RIGHT, 4.0, 4.0)
+			check(Spills.total() > 0.0, "Ein Teil aufgehoben, und schon ist alles trocken")
 	Spills.soak_up(AT, Vector3.RIGHT, 4.0, 4.0)
 	check(Spills.total() < 0.001, "Nach dem Aufheben bleibt etwas liegen")
 
@@ -132,19 +138,41 @@ func test_saving_and_loading() -> void:
 	var data: Dictionary = bytes_to_var(var_to_bytes(_spills.to_save()))
 	_near(Spills.total(), 2.0, "Menge nach dem Speichern")
 	var tone := _spills._tone[_spills._cell(AT)]
+	var places := get_tree().get_nodes_in_group("shards").map(func(piece: Shards) -> Vector3: return piece.global_position)
 	_spills.free()
-	for node in get_tree().get_nodes_in_group("shards"):
+	for node in get_tree().get_nodes_in_group("shards") + get_tree().get_nodes_in_group("glass_dust"):
 		node.free()
 	_set_up()
 	_spills.from_save(data)
 	_near(Spills.total(), 2.0, "Menge nach dem Laden")
 	check(Spills.kind_at(AT) == &"bier", "Sorte ist weg")
 	check(_spills._tone[_spills._cell(AT)].is_equal_approx(tone) or absf(_spills._tone[_spills._cell(AT)].r - tone.r) < 0.01, "Farbe ist anders")
-	check(get_tree().get_nodes_in_group("shards").size() == 1, "Scherben fehlen")
+	var pieces := get_tree().get_nodes_in_group("shards")
+	check(pieces.size() == Shards.Part.size(), "Scherben fehlen")
+	check(get_tree().get_nodes_in_group("glass_dust").size() == 1, "Splitter fehlen")
+	for piece: Shards in pieces:
+		check(places.any(func(at: Vector3) -> bool: return at.is_equal_approx(piece.global_position)), "Scherbe liegt woanders")
 	await _calm()
 	_near(Spills.total(), 2.0, "Menge in Ruhe nach dem Laden")
 	_spills.from_save({})
 	check(Spills.total() == 0.0, "Alter Spielstand bringt Lachen mit")
+
+
+func test_an_old_save_with_heaps_still_loads() -> void:
+	_set_up()
+	_spills.from_save({"shards": [[Transform3D(Basis.IDENTITY, AT), Color(0.2, 0.5, 0.2)]]})
+	check(get_tree().get_nodes_in_group("shards").size() == Shards.Part.size(), "Alter Haufen wird nicht zu Teilen")
+
+
+func test_beer_foam_is_gone_after_some_seconds() -> void:
+	_set_up()
+	Spills.pour(AT, &"bier", 1.0)
+	await physics_frames(10)
+	var most := Array(_spills._foam).max() as float
+	check(most > 0.1, "Bier schäumt nicht: %.2f" % most)
+	await physics_frames(60 * 12)
+	most = Array(_spills._foam).max() as float
+	check(most < 0.05, "Schaum steht noch: %.2f" % most)
 
 
 func test_calls_without_a_hall_do_nothing() -> void:

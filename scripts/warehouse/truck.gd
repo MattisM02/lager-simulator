@@ -102,11 +102,11 @@ func _init(index: int, gate: float) -> void:
 	_on_tractor(front_shade.instance(_tractor_unit, "TractorShade")).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	shade.instance(self, "TruckShade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	for side: float in [-1.0, 1.0]:
-		Geo.sign_text(self, name_and_color[0], Vector3(side * 1.43, 1.98, -5.45), 0.95, ink, side * 90.0).shaded = true
+		Geo.sign_text(self, name_and_color[0], Vector3(side * 1.43, 1.98, -5.45), Lettering.GROUND, ink, side * 90.0).shaded = true
 	# Firmenname am Hochdach (es ist um 36 Grad geneigt) und Kennzeichen
-	var roof := Geo.sign_text(_tractor_unit, name_and_color[0], Vector3(0, 3.46, -15.255), 0.225, ink, 180.0)
+	var roof := Geo.sign_text(_tractor_unit, name_and_color[0], Vector3(0, 3.46, -15.255), Lettering.GATE, ink, 180.0)
 	roof.rotation_degrees.x = -36.0
-	var plate := Geo.sign_text(_tractor_unit, name_and_color[1], Vector3(0, 0.86, -15.887), 0.1, Color(0.05, 0.05, 0.06), 180.0)
+	var plate := Geo.sign_text(_tractor_unit, name_and_color[1], Vector3(0, 0.86, -15.887), Lettering.NOTICE, Color(0.05, 0.05, 0.06), 180.0)
 	for text: Label3D in [roof, plate]:
 		_on_tractor(text)
 		text.shaded = true
@@ -162,7 +162,7 @@ func _build_door(plate_text: String) -> void:
 		geo.box(red, Vector3(0.4, 0.09, 0.02), Vector3(x * 0.95, -2.3, 0.045))
 		geo.box(dark, Vector3(0.08, 0.4, 0.05), Vector3(x * 0.7, -2.1, -0.005))
 	geo.box(dark, Vector3(0.3, 0.05, 0.05), Vector3(0, -1.62, 0.02), Vector3.ZERO, 0.01)
-	var number := Geo.sign_text(_door, plate_text, Vector3(0, -2.08, 0.031), 0.1, Color(0.05, 0.05, 0.06))
+	var number := Geo.sign_text(_door, plate_text, Vector3(0, -2.08, 0.031), Lettering.NOTICE, Color(0.05, 0.05, 0.06))
 	number.shaded = true
 	number.visibility_range_end = 45.0
 	geo.instance(_door, "Door").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

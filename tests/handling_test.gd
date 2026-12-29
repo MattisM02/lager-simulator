@@ -535,6 +535,24 @@ func test_handling_thrown_wine_breaks_and_gets_cleaned_up() -> void:
 	check(Spills.total() < spilled * 0.7 and scrubber.dirty > 0.0, "Maschine wischt nicht: %.2f von %.2f l" % [Spills.total(), spilled])
 
 
+## Beule, Riss, geplatzt: Je härter der Aufprall, desto schlimmer sieht die Packung aus, und so bleibt sie nach dem Laden.
+func test_handling_hard_landings_leave_marks() -> void:
+	await _start()
+	var crate := await _lay(FREE, &"toilettenpapier")
+	var whole := crate._look.mesh
+	_game.land(crate, Vector3(0, -2, 0))
+	check(crate.damage == PackModels.Damage.WHOLE and crate._look.mesh == whole, "sanft aufgesetzt und verbeult")
+	_game.land(crate, Vector3(0, -Balance.PACK_DENT.x - 0.1, 0))
+	check(crate.is_queued_for_deletion() or crate.damage == PackModels.Damage.DENTED and crate._look.mesh != whole, "keine Beule: %d" % crate.damage)
+	crate.free()
+	crate = await _lay(FREE, &"toilettenpapier")
+	crate.damage = PackModels.Damage.TORN
+	_game.land(crate, Vector3(0, -1, 0))
+	check(crate.damage == PackModels.Damage.TORN, "der Riss heilt von selbst")
+	await _restart(_game.to_save())
+	check(_lying().size() == 1 and _lying()[0].damage == PackModels.Damage.TORN, "der Riss ist nach dem Laden weg")
+
+
 ## Ausholen: Schweres dauert länger, Punkte zeigen den Anfang der Bahn, und im Lauf fliegt es weiter.
 func test_handling_throw_shows_its_way_and_weight() -> void:
 	await _start()

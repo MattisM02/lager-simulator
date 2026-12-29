@@ -1,5 +1,6 @@
 extends SceneTree
 ## Fotografiert das Sortiment aus Packs und nennt je Packung die Dreiecke:
+## "-- <Ordner> schaden [Kennung ...]" zeigt je Packung alle Schadensstufen nebeneinander.
 ##   godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080 -s res://tools/pack_show.gd -- <Ordner> [Kennung ...]
 ## Mit Kennungen nur diese aus Augenhöhe, sonst: ganzes Sortiment, Gruppen, eingedrückte, eine Palette und
 ## ein Lager mit 40 Paletten samt Draw Calls und Grafikzeit.
@@ -23,6 +24,11 @@ func _run() -> void:
 	Wear.apply()
 	_build_room()
 	var all := Packs.CATALOG.keys()
+	if &"schaden" in wanted:
+		wanted.erase(&"schaden")
+		await _damage(folder + "/schaden.png", wanted if not wanted.is_empty() else [&"waschpulver", &"rotwein", &"wasser", &"hundefutter", &"schokolade", &"bierkasten"])
+		quit()
+		return
 	if not wanted.is_empty():
 		await _photo(folder + "/nah.png", wanted, 5, 0.62, false, 0.2)
 		quit()
@@ -161,3 +167,23 @@ func _shoot(file: String) -> void:
 		await process_frame
 	root.get_texture().get_image().save_png(file)
 	_stage.free()
+
+
+## Je Packung eine Vierergruppe: heil, verbeult, aufgerissen, geplatzt; drei Packungen in einer Reihe.
+func _damage(file: String, ids: Array) -> void:
+	_stage = Node3D.new()
+	root.add_child(_stage)
+	for i in ids.size():
+		var size: Vector3 = Packs.CATALOG[ids[i]].size
+		for stage: PackModels.Damage in PackModels.Damage.values():
+			var node := MeshInstance3D.new()
+			node.mesh = Packs.damaged(ids[i], stage)
+			node.position = Vector3((stage - 1.5) * 0.62 + (i % 2 - 0.5) * 2.7, 0, (i / 2) * 0.85)
+			node.rotation.y = -0.3
+			_stage.add_child(node)
+			if i == 0 or stage == PackModels.Damage.BURST:
+				print("%s Stufe %d: %d Dreiecke statt %d" % [ids[i], stage, node.mesh.surface_get_array_index_len(0) / 3, Packs.mesh(ids[i]).surface_get_array_index_len(0) / 3])
+	_camera.position = Vector3(0, 2.6, 5.4)
+	_camera.look_at(Vector3(0, 0.05, 0.9))
+	_camera.fov = 39.0
+	await _shoot(file)

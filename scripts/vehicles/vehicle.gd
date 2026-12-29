@@ -138,6 +138,7 @@ func _ready() -> void:
 	if worn < 0:
 		worn = int(Wear.is_medium(Vector2(position.x, position.z), hash(title)))
 	Wear.build(worn == 1, _build)
+	Geo.far_twins(self, FAR_LOOK)
 	Geo.join_shadows(self)
 	if not shades.is_empty():
 		var spots := Geo.new()
@@ -530,6 +531,21 @@ func _grip(parent: Node3D, at: Vector3) -> Node3D:
 	node.position = at
 	parent.add_child(node)
 	return node
+
+
+## Ab so vielen Metern ist ein Fahrzeug nur noch ein Netz je bewegtem Teil.
+const FAR_LOOK := 24.0
+## So weit führen die Hände ein Lenkrad mit, dann greifen sie nach und bleiben dort (Bogenmaß).
+const WHEEL_FOLLOW := 0.35
+
+
+## Beide Hände auf den Kranz: tilt ist die Neigung des Lenkrads in Grad, up die Höhe über dem Kranz,
+## ahead wie weit vor der Mitte sie greifen (Bogenmaß).
+func _hold_wheel(wheel: Node3D, tilt: float, turned: float, radius: float, up: float, ahead: float) -> void:
+	turned = clampf(turned, -WHEEL_FOLLOW, WHEEL_FOLLOW)
+	for i in 2:
+		var angle := turned + (ahead if i else PI - ahead)
+		hands[i].position = wheel.position + Basis(Vector3.RIGHT, deg_to_rad(tilt)) * Vector3(cos(angle) * radius, up, -sin(angle) * radius)
 
 
 ## Vom Fahrzeug-Typ gebaut: Maße, Modell und Kollision.
