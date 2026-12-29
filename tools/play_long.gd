@@ -1,4 +1,4 @@
-extends "res://tools/play_first_order.gd"
+extends "res://tools/play_day.gd"
 ## Spielt Stunden am Stück im echten Spiel: packt und verlädt selbst, bestellt nach, baut aus, stellt Personal ein,
 ## zieht um. Gekauft wird wie in tools/curve_model.gd, damit sich Rechnung und Spiel vergleichen lassen.
 ##   godot --headless --fixed-fps 60 --path . -s res://tools/play_long.gd -- <Ordner> stunden=4 typ=normal saat=1
@@ -13,7 +13,7 @@ const MAIN_WAY := Vector3(5.5, 0, 7)
 const GIVE_UP := 60 * 300
 
 var _means_of: Dictionary
-var _days := 0
+var _days_done := 0
 var _off_since := 0
 var _kind := &"normal"
 var _clock := 0
@@ -28,7 +28,7 @@ var _crew_waits := 0
 var _begun := 0
 var _sold_out := 0
 var _hung := 0
-var _still := 0
+var _moved_at := 0
 var _stood := Vector3.INF
 var _shipped := 0
 var _spans: Array[float] = []
@@ -81,7 +81,7 @@ func _open(progress: Dictionary) -> void:
 	_player = _game.get_node("Player")
 	_player.capture_mouse = false
 	if progress:
-		_game._saved = {"progress": progress, "day": {"number": _days + 1}}
+		_game._saved = {"progress": progress, "day": {"number": _days_done + 1}}
 	root.add_child(_game)
 	_hud = _game.get_node("Hud")
 	_game.rng.seed = _seed + _game.progress.site * 100
@@ -119,9 +119,9 @@ func _between_shifts() -> bool:
 			var around := roundi(float(_means_of.around) * 60.0) - (_clock - _off_since)
 			_clock += maxi(around, 0)
 			_off_since = 0
-			_days = day.number
+			_days_done = day.number
 			_begun = _clock
-			_still = _clock
+			_moved_at = _clock
 			_goal = Vector3.INF
 			print("TAG %d um %.3f h: %s" % [day.number, _clock / 216000.0, _game.progress.variety.today])
 		return false
@@ -130,10 +130,15 @@ func _between_shifts() -> bool:
 		_release()
 	if _hud._meeting.is_open:
 		_key(KEY_ENTER, false)
+		# Mal dies, mal das, wie jemand, der alles einmal sehen will.
+		if _clock % 60 == 30:
+			_hud._meeting._pick(day.number)
 		if _clock % 60 == 0:
 			_tap("E", 3)
 	elif day.phase == Day.Phase.HOME:
-		day.go_on()
+		_key(KEY_ENTER, false)
+		if _clock % 60 == 0:
+			_tap("E", 3)
 	else:
 		_key(KEY_ENTER, true)
 	if _clock - _off_since > GIVE_UP:
@@ -161,7 +166,7 @@ func _turn() -> void:
 		_release()
 	if _pause > 0 and not _game.day.is_over():
 		_pause -= 1
-		_still = _clock
+		_moved_at = _clock
 		if _player.vehicle and absf(_player.vehicle.speed) > 0.05:
 			_move(&"brake")
 		else:
@@ -183,7 +188,7 @@ func _turn() -> void:
 	var mover: PhysicsBody3D = _player.vehicle if _player.vehicle else _player
 	if step.is_empty() or not (step.at as Vector3).is_finite() or mover.global_position.distance_to(_stood) > 2.0:
 		_stood = mover.global_position
-		_still = _clock
+		_moved_at = _clock
 	if _clock - _begun > GIVE_UP and _player.vehicle == null:
 		_hung += 1
 		print("AUFGEGEBEN %.3f h, Schritt %s" % [_clock / 216000.0, step.get("text", "-")])
@@ -199,14 +204,14 @@ func _turn() -> void:
 		mover.global_position = MAIN_WAY
 		mover.reset_physics_interpolation()
 		_begun = _clock
-	if _clock - _still > STUCK:
+	if _clock - _moved_at > STUCK:
 		_hung += 1
 		print("HÄNGT %.3f h bei %s, Schritt %s %s, in der Hand %s" % [_clock / 216000.0, mover.global_position, step.text, step.at, _player.carried])
 		_tell_around()
 		_release()
 		mover.global_position = MAIN_WAY
 		mover.reset_physics_interpolation()
-		_still = _clock
+		_moved_at = _clock
 		_goal = Vector3.INF
 
 
