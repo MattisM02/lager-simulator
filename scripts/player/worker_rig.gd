@@ -118,8 +118,8 @@ func _process_modification_with_delta(delta: float) -> void:
 			_grab(skeleton, side, _hand_points[i], smoothstep(0.0, 1.0, _weight))
 		if _weight < 1.0:
 			_loosen(skeleton, side, 0.45 * (1.0 - _weight))
-		if stance and stance.weight > 0.0 and _weight < 1.0:
-			_rest_hand(skeleton, side, stance.hand(i), smoothstep(0.0, 1.0, stance.weight) * (1.0 - _weight))
+		if stance and stance.share(i) > 0.0 and _weight < 1.0:
+			_rest_hand(skeleton, side, stance.hand(i), smoothstep(0.0, 1.0, stance.share(i)) * (1.0 - _weight))
 		if feet.size() == 2:
 			var foot := skeleton.find_bone("Bip01 %s Foot" % side)
 			var at := to_skeleton * feet[i].get_global_transform_interpolated().origin
@@ -155,7 +155,7 @@ func _shift_weight(skeleton: Skeleton3D, weight: float) -> void:
 		var sole := soles[i]
 		sole.origin += Vector3(out * WorkerStance.FOOT_OUT, 0, WorkerStance.FOOT_FORWARD) * free
 		_reach(skeleton, "Bip01 %s Thigh" % name, "Bip01 %s Calf" % name, foot, sole.origin, Vector3(out * (0.12 + 0.35 * free), 0.0, 1.0))
-		sole.basis = Basis(Vector3.UP, out * 0.28 * free) * sole.basis
+		sole.basis = Basis(Vector3.UP, out * 0.28 * free) * Basis(Vector3.RIGHT, -stance.toe() * free) * sole.basis
 		skeleton.set_bone_global_pose(foot, Transform3D(sole.basis, skeleton.get_bone_global_pose(foot).origin))
 
 

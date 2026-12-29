@@ -131,6 +131,7 @@ func _add_gear(item: StringName) -> void:
 	var dark := Geo.material(Color(0.05, 0.055, 0.06), 0.6)
 	var bone := "Bip01 Head"
 	var woman: bool = (outfit.body as String).begins_with("f")
+	var place := Transform3D.IDENTITY
 	match item:
 		&"gehoerschutz":
 			var shell := Geo.material(Color(0.8, 0.07, 0.05), 0.4)
@@ -175,6 +176,54 @@ func _add_gear(item: StringName) -> void:
 			geo.box(Geo.material(Color(0.93, 0.93, 0.9), 0.4), Vector3(0.054, 0.082, 0.003), Vector3(0.095, 1.27, 0.142), Vector3(-8, 14, 0), 0.001)
 			geo.box(Geo.material(Color(0.05, 0.2, 0.5), 0.5), Vector3(0.054, 0.02, 0.004), Vector3(0.095, 1.3, 0.1385), Vector3(-8, 14, 0))
 			geo.box(dark, Vector3(0.02, 0.024, 0.004), Vector3(0.083, 1.268, 0.146), Vector3(-8, 14, 0))
+		&"schnauzbart":
+			# Buschig über die Oberlippe: viele Strähnen, außen länger und nach unten
+			var tint: Color = outfit.get("hair", Color(0.4, 0.4, 0.4))
+			for side: float in [-1.0, 1.0]:
+				for i in 40:
+					var out := i / 39.0
+					var x := side * lerpf(0.0008, 0.028, out)
+					var deep := 0.1425 - 15.0 * x * x
+					for layer in 3:
+						# Goldener Schnitt statt Zufall: ungleichmäßig, aber jedes Mal gleich
+						var odd := fposmod(i * 0.618 + layer * 0.37, 1.0)
+						var shade := Color(tint.r, tint.g, tint.b) * (0.8 + 0.07 * floorf(odd * 5.0))
+						geo.rod(Geo.material(Color(shade, 1.0), 0.85), 0.0012, Vector3(x * 0.8, 1.6325 - 0.005 * out - layer * 0.004, deep - 0.002),
+								Vector3(x * 1.08 + side * 0.006 * (odd - 0.2), 1.617 - 0.009 * out * out - 0.005 * odd, deep + 0.0005 + layer * 0.0012 - 0.005 * out), 4)
+		&"klemmbrett":
+			# Klemmt unter dem linken Arm
+			bone = "Bip01 Spine1"
+			var lean := Vector3(8, 82, 0)
+			geo.box(Geo.textured("wood", Color(0.5, 0.33, 0.2), 3.0), Vector3(0.23, 0.32, 0.005), Vector3(0.236, 1.2, 0.03), lean, 0.002)
+			geo.box(Geo.material(Color(0.93, 0.92, 0.87), 0.95), Vector3(0.21, 0.28, 0.004), Vector3(0.241, 1.19, 0.031), lean)
+			geo.box(Geo.material(Color(0.6, 0.62, 0.65), 0.35, 0.8), Vector3(0.1, 0.028, 0.012), Vector3(0.241, 1.345, 0.052), lean, 0.003)
+		&"schluessel":
+			# Großer Bund am Gürtel, viel mehr Schlüssel, als die Halle Türen hat
+			bone = "Bip01 Pelvis"
+			var steel := Geo.material(Color(0.62, 0.63, 0.65), 0.3, 0.9)
+			var brass := Geo.material(Color(0.72, 0.52, 0.2), 0.35, 0.9)
+			geo.box(dark, Vector3(0.012, 0.05, 0.02), Vector3(-0.212, 0.925, 0.06), Vector3(0, -25, 0), 0.003)
+			geo.ring(steel, 0.026, 0.0022, Vector3(-0.222, 0.885, 0.064), Vector3(0, 0, 80))
+			for i in 7:
+				var swing := (i - 3) * 0.2
+				var tip := Vector3(-0.225, 0.865, 0.064) + Vector3(-0.004 * (i % 3), -cos(swing), sin(swing)) * Vector3(1, 0.062, 0.062)
+				geo.rod(steel if i % 2 else brass, 0.0024, Vector3(-0.225, 0.867, 0.064 + swing * 0.02), tip, 5)
+				geo.box(steel if i % 2 else brass, Vector3(0.0025, 0.016, 0.018), Vector3(-0.225, 0.865, 0.064).lerp(tip, 0.25), Vector3(rad_to_deg(-swing), 0, 0))
+				geo.box(steel if i % 2 else brass, Vector3(0.0025, 0.012, 0.009), tip + Vector3(0, 0.006, 0.004), Vector3(rad_to_deg(-swing), 0, 0))
+		&"becher":
+			# In der linken Hand, gebaut in ihrem Raum: x die Finger, y zum Daumen, z aus der Handfläche
+			bone = "Bip01 L Hand"
+			var china := Geo.material(outfit.get("cup", Color(0.85, 0.83, 0.76)), 0.3)
+			geo.cylinder(china, 0.038, 0.1, Vector3(0.085, 0.01, 0.052), Vector3.ZERO, 0.041, 20)
+			geo.cylinder(Geo.material(Color(0.09, 0.04, 0.015), 0.25), 0.036, 0.002, Vector3(0.085, 0.0605, 0.052))
+			geo.ring(china, 0.026, 0.0055, Vector3(0.125, 0.01, 0.06), Vector3(90, 0, 0))
+			var hand := skeleton.get_bone_global_rest(skeleton.find_bone(bone)).origin
+			var index := skeleton.get_bone_global_rest(skeleton.find_bone("Bip01 L Finger1")).origin
+			var little := skeleton.get_bone_global_rest(skeleton.find_bone("Bip01 L Finger4")).origin
+			var along := ((index + little) / 2 - hand).normalized()
+			var up := index - little
+			up = (up - along * up.dot(along)).normalized()
+			place = Transform3D(Basis(along, up, along.cross(up)), hand)
 		_:
 			push_error("Unbekannte Ausrüstung: %s" % item)
 			return
@@ -184,7 +233,7 @@ func _add_gear(item: StringName) -> void:
 	var piece := geo.instance(holder, "Gear")
 	# Die Frauen sind kleiner, ihr Kopf sitzt tiefer und weiter hinten.
 	var shift := Vector3(0, -0.073, -0.064) if woman and bone == "Bip01 Head" else Vector3.ZERO
-	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * Transform3D(Basis.IDENTITY, shift)
+	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * place.translated(shift)
 	# Was statt des Helms auf dem Kopf sitzt, bleibt auch von weitem.
 	if item != outfit.get("hat", &""):
 		piece.visibility_range_end = GEAR_RANGE
@@ -294,6 +343,25 @@ func stand(habit: StringName) -> void:
 		_rig.stance.name = habit
 
 
+## Zeigt mit der rechten Hand dorthin (Ort in der Welt), INF nimmt sie wieder herunter.
+func point_at(at: Vector3) -> void:
+	if _rig.stance:
+		var way := to_local(at) - Vector3(0, 1.4, 0)
+		# Das Skelett blickt andersherum als die Figur.
+		_rig.stance.point = Vector3(-way.x, way.y, -way.z).normalized() if at.is_finite() else Vector3.INF
+
+
+## Wippt mit dem Fuß, solange er steht.
+func tap(on: bool) -> void:
+	if _rig.stance:
+		_rig.stance.taps = on
+
+
+## Was die linke Hand hält, behält sie auch im Gehen oben.
+func keep_left_hand_up() -> void:
+	_rig.stance.holds = 0
+
+
 ## Bewegt den Mund, etwa für das Team-Meeting.
 func talk(on: bool) -> void:
 	if _rig.face:
@@ -392,7 +460,7 @@ func _material(look: String, part: String) -> ShaderMaterial:
 		material.set_shader_parameter("plaid", outfit.get("plaid", Color(0, 0, 0, 0)))
 	elif part == "head":
 		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
-		for feature: String in ["age", "freckles"]:
+		for feature: String in ["age", "freckles", "cropped"]:
 			material.set_shader_parameter(feature, outfit.get(feature, 0.0))
 		material.set_shader_parameter("hair_tint", outfit.get("hair", Color(0, 0, 0, 0)))
 		material.set_shader_parameter("hairline", HAIRLINE if outfit.get("hat", &"") == &"ohne" else 0.0)

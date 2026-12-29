@@ -60,6 +60,8 @@ uniform float beard = 0.0;
 uniform vec4 hair_tint : source_color = vec4(0.0);
 /** Haaransatz über der Stirn (Höhe in der Ruhepose), für Köpfe ohne Kopfbedeckung. 0 = wie im Kopfmodell. */
 uniform float hairline = 0.0;
+// Kurz geschoren, oben kahl: 0 = nein, sonst wie dicht die Stoppeln stehen.
+uniform float cropped = 0.0;
 /** Alter: 0 glatt, 1 tiefe Falten an Stirn, Augen und Mund. */
 uniform float age = 0.0;
 uniform float freckles = 0.0;
@@ -299,6 +301,21 @@ void fragment() {
 			vec3 lock = (hair_tint.a > 0.0 ? hair_tint.rgb : vec3(0.022, 0.015, 0.011)) * mix(0.5, 1.9, 0.5 * comb + 0.5 * fine);
 			color = mix(color, lock, grown);
 			hair = max(hair, grown);
+			if (cropped > 0.0) {
+				// Rasierte Haut mit Stoppeln, an den Seiten dichter als oben.
+				float bare = max(grown, smoothstep(0.004, 0.02, rest.y) * smoothstep(1.6, 1.64, rest.z) * (1.0 - smoothstep(0.066, 0.074, side) * smoothstep(0.03, 0.018, rest.y) * smoothstep(1.715, 1.7, rest.z)));
+				// Um das Ohr entscheidet die Farbe, was Haar ist und was Haut.
+				bare = max(bare, (1.0 - smoothstep(0.25, 0.42, high)) * smoothstep(0.05, 0.058, side) * smoothstep(-0.055, -0.04, rest.y) * smoothstep(1.595, 1.615, rest.z));
+				float speck = texture(stains, rest.xz * 46.0 + rest.y * 31.0).r;
+				float crown = max(smoothstep(1.745, 1.785, rest.z + (fine - 0.5) * 0.03), smoothstep(-0.01, -0.06, rest.y + (fine - 0.5) * 0.03) * smoothstep(0.07, 0.055, side));
+				vec3 scalp = vec3(0.52, 0.285, 0.2) * skin * mix(0.85, 1.12, texture(stains, rest.xy * 6.0).r);
+				vec3 stubble = mix(scalp * 0.55, hair_tint.rgb, 0.75) * mix(0.55, 1.45, speck);
+				color = mix(color, mix(scalp, stubble, cropped * mix(0.95, 0.06, crown)), bare);
+				vec2 tuft = abs(vec2(side - 0.036, rest.z - 1.706)) / vec2(0.026, 0.009);
+				color = mix(color, hair_tint.rgb * mix(0.4, 1.1, comb), (1.0 - smoothstep(0.7, 1.1, max(tuft.x, tuft.y))) * smoothstep(0.0, -0.05, rest.y) * (1.0 - smoothstep(0.2, 0.4, high)) * 0.8);
+				NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), bare * 0.8);
+				strand = mix(strand, 0.4, bare);
+			}
 		}
 		ROUGHNESS = mix(ROUGHNESS, mix(0.36, 0.6, strand), hair);
 	}
