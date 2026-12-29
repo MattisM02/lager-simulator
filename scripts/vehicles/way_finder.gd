@@ -4,6 +4,8 @@ extends RefCounted
 ## ein kurzer Kreisbogen der starren Achse, geprüft mit dem echten Umriss samt Ladung. Ziel ist ein Stand, bei dem die
 ## Palette griffbereit neben der Person steht. Rechnet häppchenweise, siehe search().
 
+## So viel Platz braucht man an einer Längsseite der Palette zum Packen.
+const SIDE_ROOM := Vector3(0.68, 1.4, 0.7)
 const STEP := 0.5
 ## Krümmungen (1/m), nach links und rechts.
 const BENDS: Array[float] = [0.0, 0.35, -0.35, 0.8, -0.8, 1.4, -1.4]
@@ -44,6 +46,7 @@ var _open := {}
 var _lowest := 0
 var _looked := 0
 var _boxes: Array[CollisionShape3D] = []
+var _stand := PhysicsShapeQueryParameters3D.new()
 var _query := PhysicsShapeQueryParameters3D.new()
 var _box := BoxShape3D.new()
 var _start := Vector3.ZERO
@@ -68,6 +71,11 @@ func _init(jack: Vehicle, to: Vector3, gaze: Vector3, grid: WalkGrid, then := Ve
 	_query.shape = _box
 	_query.collision_mask = Layers.SOLID
 	_query.exclude = [jack.get_rid()]
+	var room := BoxShape3D.new()
+	room.size = SIDE_ROOM
+	_stand.shape = room
+	_stand.collision_mask = Layers.SOLID
+	_stand.exclude = [jack.get_rid()]
 	_start = jack.to_global(Vector3(0, 0, jack.axle_z))
 	_start.y = 0.0
 	var nearest := 4.0
@@ -150,9 +158,18 @@ func _bother(at: Vector3, yaw: float) -> float:
 		cost += OFF_PLACE
 	if not (_fits(at + nose * 0.7, yaw) and _fits(at + nose * 1.4, yaw)):
 		cost += WAY_OUT
+	for side: float in [-1.0, 1.0]:
+		if not _can_stand(load + nose.cross(Vector3.UP) * side * (Pallet.SIZE.x / 2 + SIDE_ROOM.x / 2 + 0.02), yaw):
+			cost += Balance.CALL_SIDES
 	if _then.is_finite():
 		cost += (1.0 - nose.dot((_then - at).normalized())) / 2.0 * TURNED
 	return cost + absf(nose.dot(_out)) * ACROSS
+
+
+## Passt jemand dort neben die Palette? Gepackt wird von beiden Längsseiten.
+func _can_stand(at: Vector3, yaw: float) -> bool:
+	_stand.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * (SIDE_ROOM.y / 2 + 0.1))
+	return _space.intersect_shape(_stand, 1).is_empty()
 
 
 func _is_goal(at: Vector3, yaw: float) -> bool:

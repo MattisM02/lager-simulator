@@ -1055,7 +1055,7 @@ func test_a_good_gap_pulls_softly_with_the_pad() -> void:
 			var got := Vector2(stacker.piece.at.x, stacker.piece.at.z)
 			places[got.snapped(Vector2.ONE * 0.01)] = true
 			if soft:
-				check(got.distance_to(seat + off) < Assist.PAD_SNAP + 0.03 and stacker.verdict.state == Stack.GOOD, "Springt zu weit: %s statt %s" % [got, seat])
+				check(got.distance_to(seat + off) < Stack.rules().snap * Assist.PAD_SNAP + 0.03 and stacker.verdict.state == Stack.GOOD, "Springt zu weit: %s statt %s" % [got, seat])
 				check(Stack._spots(Stack.shape(&"rotwein").tile).any(func(each: Vector2) -> bool: return each.distance_to(got) < 0.01), "Nicht im Raster: %s" % got)
 		check(places.size() > 2, "Der Blick entscheidet nicht mehr: %s" % [places.keys()])
 	Settings.change(&"zielhilfe", 0)

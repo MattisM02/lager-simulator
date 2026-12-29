@@ -12,6 +12,8 @@ const GET_OFF := 5.0
 const IN_FRONT := 4.5
 ## Wer so nah an der Palette noch etwas trägt, stapelt es erst ab.
 const AT_PALLET := 2.2
+## Anlauf vor einem Stapel leerer Paletten (m).
+const STACK_RUN := 4.0
 
 ## Das zuletzt gezeigte Fach. Sonst spränge das Ziel beim Fahren ständig zwischen gleich nahen hin und her.
 static var _counted := []
@@ -96,7 +98,7 @@ static func next_step(game: Game) -> Dictionary:
 		if player.vehicle and player.vehicle.has_fork and left:
 			return _step("Angefangene Palette aufnehmen", left.global_position, 1.0, &"", &"palette")
 		if player.vehicle and player.vehicle.has_fork:
-			return _step("Leere Palette aufnehmen", Hall.EMPTY_STACK, 1.0, &"", &"palette")
+			return _step("Leere Palette aufnehmen", _handiest_stack(game.hall, player.vehicle), 1.0, &"", &"palette")
 		var jack := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
 				func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle != player.vehicle))
 		return _step("BT holen", jack.global_position, 1.2, &"", &"bt") if jack else {}
@@ -550,6 +552,23 @@ static func first_order(game: Game) -> Vector2:
 
 
 ## Das Fahrzeug mit der eigenen Palette: das, worauf man steht, sonst das nächste mit Last.
+## Der Stapel, vor dem man schneller mit der Gabel steht: gemessen wird bis ein Stück davor, nicht bis zur Palette.
+static func _handiest_stack(hall: Hall, vehicle: Vehicle) -> Vector3:
+	var best := Hall.EMPTY_STACK
+	var least := INF
+	for stack in hall.empty_stacks():
+		# An den ersten kommt man nur von Süden, an den zweiten von beiden Enden.
+		var ends: Array[float] = [1.0]
+		if stack.origin == Hall.EMPTY_ASIDE:
+			ends.append(-1.0)
+		for end in ends:
+			var away := vehicle.global_position.distance_to(stack.origin + stack.basis.z * STACK_RUN * end)
+			if away < least:
+				least = away
+				best = stack.origin
+	return best
+
+
 static func _carrier(player: Player) -> Vehicle:
 	if player.vehicle:
 		return player.vehicle if player.vehicle.load_pallet else null

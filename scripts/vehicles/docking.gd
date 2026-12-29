@@ -22,7 +22,7 @@ static func steer(vehicle: Vehicle, throttle: float, turn: float) -> float:
 
 ## Die Palette, auf die die Gabel zeigt, im Raum des Fahrzeugs: {at, along} oder leer. along zeigt in Fahrtrichtung.
 static func _goal(vehicle: Vehicle) -> Dictionary:
-	var places: Array[Transform3D] = [Transform3D(Basis.IDENTITY, Hall.EMPTY_STACK)]
+	var places := vehicle.empty_stacks()
 	for pallet in Pallet.near(vehicle.get_tree(), vehicle.load_point(), Assist.DOCK_RANGE):
 		if pallet.collision_layer != 0:
 			places.append(pallet.global_transform)
