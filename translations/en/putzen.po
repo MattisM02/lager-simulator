@@ -4,17 +4,8 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "Scheuersaugmaschine"
-msgstr "ride-on scrubber"
-
-msgid "WA 3 offen, +%d %% je Auftrag"
-msgstr "Dispatch 3 open, +%d %% per order"
-
 msgid "mit Gabel"
 msgstr "with a fork"
-
-msgid "auf der Scheuersaugmaschine"
-msgstr "on the scrubber"
 
 msgid "Bürsten"
 msgstr "Brushes"
