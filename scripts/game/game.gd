@@ -1812,6 +1812,7 @@ func land(crate: LooseCrate, velocity: Vector3) -> void:
 			pallet.collapse(null)
 			pallet = null
 		elif velocity.length() >= Balance.HIT_STACK.x:
+			pallet.jolted = true
 			pallet.shake(inverse_lerp(Balance.HIT_STACK.x, Balance.HIT_STACK.y, velocity.length()))
 	if rng.randf() < Breakage.chance(good, velocity.length()):
 		crate.take()

@@ -69,8 +69,8 @@ const SET_DOWN := 0.5
 const HEAP_FIRST := 0.6
 ## So viele Griffe trägt man ohne Tragegurt; er bringt je zwei Kisten einen dazu.
 const CARRIED_GRIPS := 2
-## Der Wegweiser schickt erst das Fahrzeug nachholen, wenn die Ware so weit davon weg liegt (m) und man sonst
-## zusammen so weit liefe (m, je Gang einmal gezählt).
+## Der Wegweiser schickt erst das Fahrzeug nachholen, wenn die Ware so weit davon weg liegt (m) und es bei allem,
+## was noch fehlt, zusammen so viel Weg spart (m, je Gang einmal gezählt).
 const RIDE_FROM := 12.0
 const RIDE_WORTH := 45.0
 ## Höher als das (m, ab Holzfläche) lässt sich nichts stellen, und so hoch (m, ab Boden) sind Aufträge geplant.

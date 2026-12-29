@@ -348,3 +348,9 @@ msgstr "UHT milk"
 
 msgid "Weiter weg: %s mitnehmen"
 msgstr "Further away: bring %s"
+
+msgid "%s kommt später: daneben abstellen"
+msgstr "%s goes on later: put it down beside"
+
+msgid "später"
+msgstr "later"

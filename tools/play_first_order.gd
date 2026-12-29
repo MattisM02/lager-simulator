@@ -190,7 +190,7 @@ func _play() -> void:
 		# Bestellt wird sonst mit einem Klick in der Planung.
 		print("%5.1f s      bestellt %s" % [_frame / 60.0, step.good])
 		_game.order_goods(step.good)
-	if step.get("note", "") == "umstapeln" and step.key == "put_down" and _player.carried:
+	if step.get("key", "") == "put_down" and _player.carried:
 		print("%5.1f s      stellt ab" % (_frame / 60.0))
 		_tap("LB" if _pad else "F", 20)
 		return

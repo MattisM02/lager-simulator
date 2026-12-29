@@ -38,6 +38,10 @@ func _piece(good: StringName, x: float, z: float, count := 0) -> Stack.Piece:
 
 
 ## Ein Auftrag aus dem Regal, der als einziger offen ist, und eine leere Palette auf dem abgestellten BT.
+## Mehr davon laufen mit der Umgebungsvariablen SAATEN.
+static var SEEDS := int(OS.get_environment("SAATEN")) if OS.has_environment("SAATEN") else 8
+
+
 func _shelf_order(lines := {}) -> Pallet:
 	var order := Order.random(Balance.FRUIT_FIRST + 1, _game.rng, &"", _game._packs_there(_game.stock()))
 	if lines:
@@ -779,6 +783,123 @@ func test_the_guide_orders_what_is_short_first() -> void:
 	await physics_frames(20)
 	step = Guide.next_step(_game)
 	check(step.good == &"rotwein", "Danach nicht zum Schweren: %s" % step)
+
+
+## Liegt noch viel weit weg vom BT, holt man ihn erst nach; für einen Gang nicht.
+func test_the_guide_sends_for_the_jack_when_it_saves_the_walk() -> void:
+	await _start()
+	var pallet := _shelf_order({&"rotwein": 30})
+	var jack: Vehicle = _game.get_tree().get_nodes_in_group("vehicles").filter(func(each: Vehicle) -> bool: return each.load_pallet == pallet)[0]
+	var source := _group("pallets").filter(func(each: Pallet) -> bool: return each.rack and each.contents().has(&"rotwein"))[0] as Pallet
+	jack.global_position = Vector3(source.global_position.x, 0, source.global_position.z - 25.0)
+	await physics_frames(20)
+	check(Guide.next_step(_game).sign == &"bt", "Schickt zu Fuß: %s" % Guide.next_step(_game))
+	_game.orders[0].lines = {&"rotwein": 5}
+	check(Guide.next_step(_game).good == &"rotwein", "Holt für einen Gang das Fahrzeug: %s" % Guide.next_step(_game))
+
+
+## Viele Startwerte: Wer erst ungeschickt packt und dann dem Wegweiser folgt, wird fertig. Denselben Stand sieht
+## man höchstens dreimal: Bei jedem Mal wird tiefer abgeräumt. Sonst schickte er im Kreis, etwa „abstellen“ und gleich wieder „herunternehmen“.
+func test_the_guide_never_goes_in_circles() -> void:
+	await _start()
+	_game.set_process(false)
+	_player.set_physics_process(false)
+	for chance in range(int(OS.get_environment("SAAT")), int(OS.get_environment("SAAT")) + SEEDS):
+		_game.rng.seed = 500 + chance
+		for heap in _group("lying"):
+			heap.free()
+		_player.carried.clear()
+		_player.hurt.clear()
+		var pallet := _shelf_order()
+		# Von allem genug gleich nebenan: Hier geht es ums Stapeln, nicht um Wege und Lieferungen.
+		var near: Array[Pallet] = []
+		for good: StringName in _game.orders[0].lines:
+			var source := Pallet.create(good, _game.orders[0].lines[good] * 2)
+			_game.add_child(source)
+			source.global_position = Vector3(-8.0 + 1.6 * near.size(), 0, 10)
+			near.append(source)
+		var trouble := _follow(pallet, chance)
+		check(trouble == "", "Startwert %d: %s" % [chance, trouble])
+		for source in near:
+			source.free()
+
+
+## Folgt dem Wegweiser bis zum fertigen Auftrag. Gibt zurück, woran es hängt.
+func _follow(pallet: Pallet, chance: int) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = chance
+	var order := _game.orders[0]
+	var been := {}
+	var path := []
+	for turn in 400:
+		var clumsy := turn < 25
+		_player.global_position = _player.global_position if path else pallet.global_position + Vector3(1.3, 0, 0)
+		var step := Guide.next_step(_game)
+		if order.matches(pallet):
+			return ""
+		if step.is_empty():
+			return "kein Schritt nach %s" % [path.slice(-6)]
+		path.append(step.text)
+		if not clumsy:
+			var lying := _group("lying").map(func(heap: Node3D) -> Array: return [heap.good, heap.count])
+			lying.sort()
+			var state := [pallet.stack.mark() if pallet.stack else 0, _player.carried.duplicate(), lying, step.text].hash()
+			been[state] = been.get(state, 0) + 1
+			if been[state] > 3:
+				return "im Kreis: %s, Auftrag %s" % [path.slice(-6), order.lines]
+		_player.global_position = step.at + Vector3(1.3, 0, 0)
+		var stack := pallet.stack if pallet.stack else Stack.new()
+		if step.get("wrong") and step.sign == &"abstellen":
+			# Zurück ins Regal.
+			_player.carried.resize(_player.carried.size() - (mini(_player.carried.count(step.good), Stack.grip(step.good))))
+		elif step.get("key", "") == "put_down":
+			_player.put_down()
+		elif step.get("key", "") == "turn_pack":
+			var piece: Stack.Piece = stack.pieces.filter(stack.is_free).back()
+			pallet.take_piece(piece)
+			_player._receive(piece.good, piece.count, 0, [Transform3D.IDENTITY] as Array[Transform3D])
+		elif step.sign == &"abstellen":
+			_set_grip(pallet, stack, order.lines, rng if clumsy else null)
+		elif "aufheben" in step.text:
+			_player._pick_up_heap(_group("lying").filter(func(heap: Node3D) -> bool: return heap.good == step.good and heap.global_position.is_equal_approx(step.at))[0])
+		elif order.lines.has(step.good) or step.sign == &"bt":
+			# Den BT nachzuholen spart nur Weg: Hier wird stattdessen gleich geholt.
+			var good: StringName = step.good if step.good else Stack.in_order(order.lines).filter(func(each: StringName) -> bool:
+					return pallet.contents().get(each, 0) < order.lines[each])[0]
+			if clumsy and rng.randf() < 0.3:
+				good = order.lines.keys()[rng.randi_range(0, order.lines.size() - 1)]
+			var open: int = order.lines[good] - pallet.contents().get(good, 0) - _player.carried.count(good)
+			var count := mini(open, _player.room_for(good))
+			if count > 0:
+				_player._receive(good, count, 0, [Transform3D.IDENTITY] as Array[Transform3D])
+		else:
+			return "unerwartet: %s" % step
+	return "nicht fertig: %s, Auftrag %s" % [path.slice(-6), order.lines]
+
+
+## Stellt den obersten Griff ab: mit Zufall irgendwohin, wo er gut steht, sonst dorthin, wo danach der Rest noch passt.
+func _set_grip(pallet: Pallet, stack: Stack, lines: Dictionary, rng: RandomNumberGenerator) -> void:
+	var good: StringName = _player.carried.back()
+	var count := mini(_player.carried.count(good), Stack.grip(good))
+	var piece: Stack.Piece = null
+	if rng:
+		var tries := stack.tries_for(good, count).filter(func(each: Stack.Piece) -> bool: return stack.check(each).state == Stack.GOOD)
+		piece = tries[rng.randi_range(0, tries.size() - 1)] if tries else null
+	for each in stack.pieces:
+		if piece == null and each.good == good and each.count + count <= Stack.grip(good) and stack.is_free(each):
+			each.count += count
+			var fits := stack.takes_rest(lines)
+			each.count -= count
+			if not fits:
+				continue
+			pallet.take_piece(each)
+			piece = Stack.Piece.from_data(each.to_data())
+			piece.count += count
+	if piece == null:
+		piece = stack.copy().place(good, count, 0, lines)
+	if piece:
+		_player.carried.resize(_player.carried.size() - count)
+		pallet.put_piece(piece)
 
 
 ## Ein Sturz macht eine Lache, keinen See.

@@ -556,7 +556,7 @@ func _let_go(push: Vector3) -> LooseCrate:
 ## Regalware kommt griffweise auf den Boden, sauber gestapelt.
 func _put_down_grip() -> void:
 	var good: StringName = carried.back()
-	var count := (carried.count(good) - 1) % Goods.grip(good) + 1
+	var count := mini(carried.count(good), Goods.grip(good))
 	var facing := Basis(Vector3.UP, rig.yaw) * Vector3.FORWARD
 	var at := global_position + facing * 0.75
 	if not _has_room(Transform3D(Basis.IDENTITY, at)):

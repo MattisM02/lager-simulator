@@ -421,15 +421,11 @@ static func _overlap(a: Rect2, b: Rect2) -> float:
 ## corner: Von dieser Ecke aus füllt es sich, 0 bis 3.
 func place(good: StringName, count: int, hurt_packs := 0, lines := {}, corner := 0) -> Piece:
 	if lines:
-		var next: Piece = plan_rest(lines, true).get("next")
-		if next and next.good == good:
-			var piece := Piece.new(good, count)
-			piece.turned = next.turned
-			piece.at = next.at
-			if check(piece).state != BAD:
-				piece.hurt = hurt_packs
-				add(piece)
-				return piece
+		var kept := place_for(good, count, lines)
+		if kept:
+			kept.hurt = hurt_packs
+			add(kept)
+			return kept
 	var best: Piece = null
 	var least := INF
 	var tries := tries_for(good, count)
@@ -477,6 +473,48 @@ func copy() -> Stack:
 func has_room(good: StringName, count: int) -> bool:
 	return pieces.any(func(piece: Piece) -> bool: return piece.good == good and piece.count + count <= grip(good) and is_free(piece)) \
 			or copy().place(good, count) != null
+
+
+## Wohin dieser Griff kann, sodass danach auch der Rest des Auftrags noch passt. null, wenn er jetzt nirgends hin soll:
+## Dann kommt erst etwas anderes dran. Geprüft wird jeder Platz mit takes_rest, damit Wegweiser und Stapel nie
+## Verschiedenes sagen.
+func place_for(good: StringName, count: int, lines: Dictionary) -> Piece:
+	var next: Piece = plan_rest(lines, true).get("next")
+	var tries: Array[Piece] = []
+	if next and next.good == good:
+		var piece := Piece.new(good, count)
+		piece.turned = next.turned
+		piece.at = next.at
+		tries.append(piece)
+	for corner in CORNERS.size():
+		var found := copy().place(good, count, 0, {}, corner)
+		if found and not tries.any(func(piece: Piece) -> bool: return piece.at.is_equal_approx(found.at)):
+			tries.append(found)
+	for piece in tries:
+		if check(piece).state == BAD:
+			continue
+		var after := copy()
+		after.add(Piece.from_data(piece.to_data()))
+		if after.takes_rest(lines):
+			return piece
+	return null
+
+
+## Findet dieser Griff einen Platz, nach dem der Rest noch passt? Ein angebrochener Griff derselben Ware zählt mit.
+func takes_next(good: StringName, count: int, lines: Dictionary) -> bool:
+	for i in pieces.size():
+		if pieces[i].good == good and pieces[i].count + count <= grip(good) and is_free(pieces[i]):
+			var after := copy()
+			after.pieces[i].count += count
+			after.settle()
+			if after.takes_rest(lines):
+				return true
+	return place_for(good, count, lines) != null
+
+
+## Woran man erkennt, ob sich der Stapel geändert hat.
+func mark() -> int:
+	return pieces.map(func(piece: Piece) -> Array: return [piece.good, piece.count, piece.at.snapped(Vector3.ONE * 0.01), piece.turned]).hash()
 
 
 ## Passt alles, was vom Auftrag noch fehlt, darauf, wenn man es ordentlich weiterpackt?
