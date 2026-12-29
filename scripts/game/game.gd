@@ -363,6 +363,8 @@ func _greet() -> void:
 func _exit_tree() -> void:
 	_ahead.finish()
 	Guide.finish()
+	Packs.finish()
+	LodStore.save()
 	_finish_saving()
 	RenderingServer.frame_pre_draw.disconnect(_skip_outside)
 

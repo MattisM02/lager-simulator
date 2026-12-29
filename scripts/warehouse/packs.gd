@@ -91,6 +91,9 @@ const BREAKS := {
 static var _listing: Array[StringName] = []
 static var _prepared := {}
 static var _waiting: Array[Array] = []
+static var _task := -1
+## [Ware, Größe, Stufe, fertiges Netz] zur laufenden Arbeit
+static var _made := []
 static var _pause := 0.0
 
 
@@ -162,11 +165,31 @@ static func prepare(id: StringName) -> void:
 		_waiting.append([id, stage])
 
 
-## Baut höchstens ein Modell, mit etwas Abstand zum letzten.
+## Baut höchstens ein Modell auf einmal, im Hintergrund. Ohne Fenster gleich, dort stockt nichts.
 static func prepare_next(delta: float) -> void:
 	_pause -= delta
-	if _waiting.is_empty() or _pause > 0.0:
+	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+		finish()
+	if _waiting.is_empty() or _pause > 0.0 or _task >= 0:
 		return
 	_pause = 0.15
 	var next: Array = _waiting.pop_front()
-	damaged(next[0], next[1])
+	var size: Vector3 = CATALOG[next[0]].size
+	if PackModels.knows(next[0], size, next[1]):
+		return
+	if DisplayServer.get_name() == "headless":
+		damaged(next[0], next[1])
+		return
+	var work := PackModels.break_up(next[0], size, next[1])
+	var made := [next[0], size, next[1], null]
+	_made = made
+	_task = WorkerThreadPool.add_task(func() -> void: made[3] = work.call())
+
+
+## Holt das Modell aus dem Hintergrund ab und wartet notfalls darauf, etwa vor dem Beenden.
+static func finish() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		PackModels.keep.callv(_made)
+		_made = []

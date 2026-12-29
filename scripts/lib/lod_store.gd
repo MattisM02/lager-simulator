@@ -8,6 +8,8 @@ const EDITION := 1
 
 ## Schlüssel -> je Fläche {Kantenlänge: Punktnummern}
 static var _known := {}
+## Beschädigte Packungen entstehen in einem anderen Faden.
+static var _lock := Mutex.new()
 static var _used := {}
 static var _read := false
 static var _grown := false
@@ -21,21 +23,26 @@ static func key(steps: ImporterMesh) -> int:
 
 
 static func find(id: int) -> Array:
+	_lock.lock()
 	if not _read:
 		_read = true
 		_known = _load(PATH)
-	if _known.has(id):
-		_used[id] = _known[id]
-	return _known.get(id, [])
+	var found: Array = _known.get(id, [])
+	if found:
+		_used[id] = found
+	_lock.unlock()
+	return found
 
 
 static func keep(id: int, lods: Array) -> void:
+	_lock.lock()
 	_known[id] = lods
 	_used[id] = lods
 	_grown = true
+	_lock.unlock()
 
 
-## Nach dem Start: schreibt, was dazugekommen ist, und lässt weg, was dieser Start nicht brauchte.
+## Nach dem Start und beim Beenden: schreibt, was dazugekommen ist, und lässt weg, was dieser Start nicht brauchte.
 static func save() -> void:
 	if not _grown:
 		return

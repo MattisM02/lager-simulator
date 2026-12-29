@@ -1494,6 +1494,14 @@ func test_damage_is_modelled_before_anything_falls() -> void:
 		check(PackModels._meshes.has([&"mehl", size, "s%d" % stage]), "Stufe %d entsteht erst beim Einsturz" % stage)
 
 
+func test_a_damaged_pack_leaves_the_whole_one_alone() -> void:
+	var size: Vector3 = Packs.CATALOG[&"mehl"].size
+	var before: PackedVector3Array = Geo.parts(Packs.mesh(&"mehl"))[0][Mesh.ARRAY_VERTEX].duplicate()
+	var broken: ArrayMesh = PackModels.break_up(&"mehl", size, PackModels.Damage.BURST).call()
+	check(Geo.parts(Packs.mesh(&"mehl"))[0][Mesh.ARRAY_VERTEX] == before, "Das heile Modell ist mit verbeult")
+	check(Geo.parts(broken)[0][Mesh.ARRAY_VERTEX] != before, "Nichts verbeult")
+
+
 ## Im Fenster rechnet der Rest des Auftrags im Hintergrund. Die Vorschau muss am Ende dort liegen, wo sie auch sofort läge.
 func test_the_preview_ends_up_in_the_same_place_when_it_takes_its_time() -> void:
 	Stack.easy = true

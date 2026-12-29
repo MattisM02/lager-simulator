@@ -7,7 +7,10 @@ func test_a_known_mesh_comes_back_the_same() -> void:
 		var geo := Geo.new()
 		geo.cylinder(Geo.material(Color(0.31, 0.7, 0.2)), 0.5, 1.0, Vector3.ZERO, Vector3.ZERO, -1.0, 64)
 		return geo.mesh_with_lods()
-	var known := LodStore._known.size()
+	# Aus der Datei kennt er es vielleicht schon.
+	LodStore._read = true
+	LodStore._known = {}
+	var known := 0
 	var first: ArrayMesh = build.call()
 	check(LodStore._known.size() == known + 1, "Neues Netz nicht gemerkt")
 	var again: ArrayMesh = build.call()
