@@ -3,11 +3,16 @@ extends Node
 ## Einteilung des Personals: wer welche Rolle hat (Balance.ROLES), welche Aufgabe, welches Gerät, und warum jemand wartet.
 ## Die Köpfe je Rolle zählt progress (count), gekauft wird wie ein Ausbau. Hier steht, wer davon wer ist.
 ## Umteilen geht jederzeit: move() und assign() wechseln die Rolle, set_task() legt innerhalb der Rolle fest, was jemand tut.
-## Ohne feste Aufgabe ist man Springer und hilft, wo es klemmt, in der Reihenfolge von Balance.STAFF[rolle].tasks.
-## Geräte gehören dem Betrieb: Wer eingestellt wird, bringt seines mit; fehlt beim Umteilen eines, wird es gekauft.
+## Jede Person hat genau eine Rolle und ein Gerät. Niemand wechselt von selbst; wer nichts zu tun hat, wartet und sagt,
+## warum. Ohne feste Aufgabe macht man alles, was zum Gerät gehört, in der Reihenfolge von Balance.STAFF[rolle].tasks.
+## Wer eingestellt wird, bringt sein Gerät mit. Umteilen in eine teurere Rolle kostet einmalig den Aufpreis zur direkten
+## Einstellung, Gerät inklusive (price_to); zurück ist frei.
 
 ## Zahlen oder Einteilung haben sich geändert.
 signal changed
+## Ein Wechsel kostet etwas: Die Personalseite soll aufgehen, mit dieser Rolle gewählt. Dort steht der Preis, dort wird
+## umgeteilt und bezahlt.
+signal page_wanted(role: StringName)
 
 const NAMES: Array[String] = ["Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Isabella", "Tarek", "Greta", "Milan",
 		"Hanna", "Deniz", "Ronja", "Oskar", "Yara", "Bruno", "Elif", "Karl", "Smilla", "Anton", "Leyla", "Fiete", "Noor", "Henri"]
@@ -27,8 +32,8 @@ const GEAR_NAMES := {&"hand": "Hand-Ameise", &"bt": "Ameise", &"lange_ameise": "
 ## Zwischen diesen Arbeiten wechselt, wen man anspricht; Packer bleiben bei ihrer Art zu packen.
 const CHOICES: Array[StringName] = [&"personal", &"fahrer_stapler", &"fahrer_bt"]
 
-## Je Person {post, task, name, transit, home, idle_for}; task &"" = Springer. Die Reihenfolge bleibt, solange niemand geht.
-## home: die Rolle, in die man sie gestellt hat. Ein Springer, der woanders aushilft, kehrt dorthin zurück.
+## Je Person {post, task, name, transit, worth}; task &"" = alles, was zur Rolle gehört. Die Reihenfolge bleibt, solange
+## niemand geht. worth: was für sie schon bezahlt wurde, Einstellung und Aufpreise zusammen.
 ## transit: Wer die Rolle wechselt, ist noch unterwegs – der CrewMember, der zum neuen Gerät geht, oder der Stower, der
 ## seinen Stapler erst abstellt. Bis dahin zählt die Person in der neuen Rolle noch nicht mit.
 var _people: Array[Dictionary] = []
@@ -63,6 +68,9 @@ var _marks: Array[Label3D] = []
 func _ready() -> void:
 	name = "Staff"
 	_game.day.ended.connect(_pay_wages)
+	var hud := _game.get_node_or_null("Hud")
+	if hud and hud.has_method(&"show_staff"):
+		page_wanted.connect(Callable(hud, &"show_staff"))
 
 
 func _physics_process(delta: float) -> void:
@@ -158,10 +166,11 @@ func move(from: StringName, to: StringName) -> bool:
 	return false
 
 
-## Diese Person wechselt die Rolle. Sie beendet ihren Handgriff und geht zum neuen Gerät. Ist keines frei, wird es gekauft;
-## reicht das Geld nicht, wartet sie ohne Gerät (waits = &"geraet"), bis buy_gear() eines bringt.
-## buy = false: nur, wenn ein Gerät frei ist. own = false: Sie hilft nur aus und kehrt als Springer von selbst zurück.
-func assign(index: int, post: StringName, buy := true, own := true) -> bool:
+## Diese Person wechselt die Rolle. Sie beendet ihren Handgriff, stellt ihr Gerät ab und geht zum neuen; danach gilt nur
+## noch die neue Rolle. Was es kostet, sagt price_to(): den Aufpreis zur teureren Rolle samt Gerät, sonst das Gerät, wenn
+## nur das fehlt. Reicht das Geld für den Aufpreis nicht, bleibt alles, wie es ist; fehlt nur das Gerät, wartet sie ohne
+## (waits = &"geraet"), bis buy_gear() eines bringt. buy = false: nur, wenn es nichts kostet.
+func assign(index: int, post: StringName, buy := true) -> bool:
 	_sync()
 	if index < 0 or index >= _people.size() or not Balance.ROLES.has(post):
 		return false
@@ -172,9 +181,17 @@ func assign(index: int, post: StringName, buy := true, own := true) -> bool:
 	if not _is_open(post) or count_of(post) >= int(Balance.ROLES[post].max):
 		return false
 	var kind := device_of(post)
-	if kind != device_of(person.post) and spare(kind) <= 0:
-		if not buy:
+	var lacking := kind != device_of(person.post) and spare(kind) <= 0
+	var cost := _surcharge(person, post)
+	if (cost > 0 or lacking) and not buy:
+		return false
+	if cost > 0:
+		if not _game.pay(cost):
 			return false
+		person.worth = int(person.worth) + cost
+		if lacking:
+			gear[kind] = int(gear.get(kind, 0)) + 1
+	elif lacking:
 		buy_gear(kind)
 	progress.owned[person.post] = count_of(person.post) - 1
 	progress.owned[post] = count_of(post) + 1
@@ -182,16 +199,16 @@ func assign(index: int, post: StringName, buy := true, own := true) -> bool:
 	if not _in_transit(person):
 		if was_picker and post not in PICKERS:
 			# Legt ab und geht zu Fuß zum neuen Gerät; erst dort steigt er auf.
-			person.transit = _game.crew.send_away(_picker_number(index), Stower.homes()[-1])
+			# Wer gerade erst eingestellt ist, hat noch keine Figur in der Halle: Dann geht auch niemand.
+			var number := _picker_number(index)
+			var there := _game.crew.members().size() - _game.crew.haulers().size()
+			person.transit = _game.crew.send_away(number, Stower.homes()[-1]) if number >= 0 and number < there else null
 		elif person.post == &"fahrer_stapler":
 			# Stellt erst seinen Stapler ab; von dort kommt er zu Fuß.
 			var drivers := _drivers(person.post)
 			person.transit = _stowers[drivers.size() - 1] if drivers.size() <= _stowers.size() else null
 	person.post = post
 	person.task = &""
-	person.idle_for = 0.0
-	if own:
-		person.home = post
 	# Wer wechselt, reiht sich hinten ein: So bleibt die Reihenfolge der Packer die ihrer Körper.
 	_people.remove_at(index)
 	_people.append(person)
@@ -202,7 +219,7 @@ func assign(index: int, post: StringName, buy := true, own := true) -> bool:
 	return true
 
 
-## Legt fest, was jemand innerhalb seiner Rolle tut; &"" macht ihn wieder zum Springer.
+## Legt fest, was jemand innerhalb seiner Rolle tut; &"" heißt wieder alles, was zum Gerät gehört.
 func set_task(index: int, task: StringName) -> bool:
 	_sync()
 	if index < 0 or index >= _people.size() or (task != &"" and task not in tasks_of(_people[index].post)):
@@ -213,14 +230,14 @@ func set_task(index: int, task: StringName) -> bool:
 	return true
 
 
-## Nächste Aufgabe innerhalb der Rolle: Springer, dann jede Aufgabe.
+## Nächste Aufgabe innerhalb der Rolle: alles, dann jede Aufgabe einzeln.
 func next_task(index: int) -> StringName:
 	var all: Array = [&""] + tasks_of(_people[index].post)
 	return all[(all.find(_people[index].task) + 1) % all.size()]
 
 
-## Was diese Person sofort übernehmen kann, ohne dass etwas gekauft wird: [[post, task]], task &"" = alles in der Rolle.
-## Geräte kauft man in der Personalübersicht (buy_gear) oder beim Umteilen dort (move).
+## Was diese Person sofort übernehmen kann, ohne dass es etwas kostet: [[post, task]], task &"" = alles in der Rolle.
+## Was kostet, teilt man in der Personalübersicht um (move); dort steht der Preis.
 func choices(index: int) -> Array:
 	var result := []
 	if index < 0 or index >= _people.size():
@@ -231,7 +248,7 @@ func choices(index: int) -> Array:
 		if post in PICKERS:
 			# Packen mit dem Gerät, das sie hat oder hatte, sonst mit einem, das frei ist.
 			post = &""
-			for candidate: StringName in [person.post, person.home, &"personal", &"kommi_hand", &"kommi_doppel"]:
+			for candidate: StringName in [person.post, &"personal", &"kommi_hand", &"kommi_doppel"]:
 				if post == &"" and candidate in PICKERS and _can_take(person, candidate):
 					post = candidate
 		if post == &"" or not _can_take(person, post):
@@ -243,20 +260,35 @@ func choices(index: int) -> Array:
 	return result
 
 
-## Die Wahl nach der jetzigen, leer, wenn es keine andere gibt.
+## Die Wahl nach der jetzigen: [post, task]. Kostet keine andere nichts, die billigste, die etwas kostet (price_to sagt,
+## wie viel); leer, wenn es keine andere gibt.
 func next_choice(index: int) -> Array:
 	var all := choices(index)
-	if all.size() < 2:
+	if all.size() >= 2:
+		return all[(all.find([_people[index].post, _people[index].task]) + 1) % all.size()]
+	if index < 0 or index >= _people.size():
 		return []
-	return all[(all.find([_people[index].post, _people[index].task]) + 1) % all.size()]
+	var person := _people[index]
+	var best := []
+	for choice in CHOICES:
+		for post: StringName in ([&"personal", &"kommi_hand", &"kommi_doppel"] if choice in PICKERS else [choice]):
+			if role_of(post) == role_of(person.post) or not _is_open(post) or count_of(post) >= int(Balance.ROLES[post].max):
+				continue
+			if best.is_empty() or _price(person, post) < _price(person, best[0]):
+				best = [post, &""]
+	return best
 
 
-## Stellt die Person auf die nächste Wahl um. Wahr, wenn sich etwas geändert hat.
+## Stellt die Person auf die nächste Wahl um. Wahr, wenn sich etwas geändert hat. Kostet die Wahl etwas, ändert sich
+## nichts und nichts wird abgebucht: Dann geht die Personalseite auf (page_wanted), dort steht der Preis.
 func choose_next(index: int) -> bool:
 	var next := next_choice(index)
 	if next.is_empty():
 		return false
 	var person := _people[index]
+	if _price(person, next[0]) > 0:
+		page_wanted.emit(role_of(next[0]))
+		return false
 	if not assign(index, next[0], false):
 		return false
 	# Wer die Rolle wechselt, steht danach hinten.
@@ -267,13 +299,15 @@ func title_of(post: StringName, task: StringName) -> String:
 	return tr(TASK_NAMES[task]) if task != &"" else tr(ROLE_NAMES[role_of(post)])
 
 
-## Zeile für den, der die Person anspricht: wer, was jetzt, was als Nächstes. Leer, wenn es nichts zu wählen gibt.
+## Zeile für den, der die Person anspricht: wer, was jetzt, was als Nächstes, und was es kostet, wenn es etwas kostet.
+## Leer, wenn es nichts zu wählen gibt.
 func offer(index: int) -> String:
 	var next := next_choice(index)
 	if next.is_empty():
 		return ""
 	var person := _people[index]
-	return tr("R  %s: %s  →  %s") % [person.name, title_of(person.post, person.task), title_of(next[0], next[1])]
+	var price := _price(person, next[0])
+	return tr("R  %s: %s  →  %s") % [person.name, title_of(person.post, person.task), title_of(next[0], next[1])] + ("   " + Ui.euro(price) if price > 0 else "")
 
 
 ## Wer vom Personal vor einem steht, -1 wenn niemand. Zählt jeden mit Körper, auch auf dem Stapler.
@@ -324,11 +358,83 @@ func buy_gear(kind: StringName) -> bool:
 	return true
 
 
-## Kann diese Person die Rolle sofort übernehmen, ohne dass etwas gekauft wird?
+## Was es kostet, die Person mit dieser Nummer in die Rolle zu stellen: der Aufpreis zur teureren Rolle samt Gerät, sonst
+## das Gerät, wenn nur das fehlt, sonst nichts. Genau das bucht assign() ab.
+func price_to(index: int, post: StringName) -> int:
+	_sync()
+	return _price(_people[index], post) if index >= 0 and index < _people.size() and Balance.ROLES.has(post) else 0
+
+
+## Was move(from, to) kostet. Ohne from: das Höchste, was es für irgendwen aus einer anderen Rolle kostet.
+func move_price(from: StringName, to: StringName) -> int:
+	var most := 0
+	for index in range(_people.size() - 1, -1, -1):
+		var person := _people[index]
+		if person.post == to or (from != &"" and person.post != from):
+			continue
+		if from != &"":
+			return _price(person, to)
+		most = maxi(most, _price(person, to))
+	return most
+
+
+func _move_prices(to: StringName) -> Dictionary:
+	var result := {}
+	for person in _people:
+		if person.post != to and not result.has(person.post):
+			result[person.post] = move_price(person.post, to)
+	return result
+
+
+func _price(person: Dictionary, post: StringName) -> int:
+	if post == person.post:
+		return 0
+	var cost := _surcharge(person, post)
+	if cost > 0:
+		return cost
+	var kind := device_of(post)
+	return price_of_gear(kind) if kind != device_of(person.post) and spare(kind) <= 0 else 0
+
+
+## Der Aufpreis, damit diese Person in der Rolle einen bezahlten Platz hat. Der erste Platz kostet, was die erste
+## Einstellung kostet, der zweite, was die zweite kostet, und so fort; wer dort schon mehr bezahlt hat, rückt auf den
+## teureren Platz. So ist billig einstellen und umteilen nie günstiger als direkt einstellen und nie teurer, und wer in
+## seine Rolle zurückkommt, zahlt nicht noch einmal, solange niemand anders den Platz bezahlt hat.
+func _surcharge(person: Dictionary, post: StringName) -> int:
+	if not Balance.STAFF_SWITCH_PAYS or post == person.post:
+		return 0
+	var paid: Array[int] = []
+	for other in _people:
+		if other.post == post:
+			paid.append(int(other.worth))
+	paid.sort()
+	var place := paid.size()
+	while place > 0 and _switch_price_at(post, place, paid[place - 1]) == 0:
+		place -= 1
+	return _switch_price_at(post, place, int(person.worth))
+
+
+## Was Progress fürs Umteilen in die Rolle nimmt, wenn dort schon so viele arbeiten und für die Person so viel bezahlt
+## ist. Die Preise bleiben dort; hier wird nur die Kopfzahl vorgegeben. Mit worth 0 ist es der Preis der Einstellung.
+func _switch_price_at(post: StringName, heads: int, worth: int) -> int:
+	var progress := _game.progress
+	var id := StringName(post)
+	var had: bool = progress.owned.has(id)
+	var real := count_of(id)
+	progress.owned[id] = heads
+	var cost := progress.switch_price(id, worth)
+	if had:
+		progress.owned[id] = real
+	else:
+		progress.owned.erase(id)
+	return cost
+
+
+## Kann diese Person die Rolle sofort übernehmen, ohne dass es etwas kostet?
 func _can_take(person: Dictionary, post: StringName) -> bool:
 	if post == person.post:
 		return true
-	return _is_open(post) and count_of(post) < int(Balance.ROLES[post].max) and (device_of(post) == device_of(person.post) or spare(device_of(post)) > 0)
+	return _is_open(post) and count_of(post) < int(Balance.ROLES[post].max) and _price(person, post) == 0
 
 
 ## So viele Geräte dieser Art stehen frei.
@@ -363,9 +469,10 @@ func wages() -> int:
 
 
 ## Je Rolle eine Zeile, in der Reihenfolge von Balance.ROLES:
-## {id, name, role, device, count, most, price, wage, idle, waits, level, tasks, move_price}
-## move_price: was das Gerät kostet, das beim Umteilen in diese Rolle neu gekauft würde, sonst 0.
-func posts() -> Array[Dictionary]:
+## {id, name, role, device, count, most, price, wage, idle, waits, level, tasks, move_price, move_prices}
+## move_price: was es kostet, den Letzten aus from in diese Rolle zu stellen (move_price(from, id)); ohne from das Höchste,
+## was es für irgendwen kostet. move_prices: dasselbe je Herkunft, {Rolle: Preis}, für jede Rolle, in der jemand arbeitet.
+func posts(from := &"") -> Array[Dictionary]:
 	_sync()
 	var result: Array[Dictionary] = []
 	var progress := _game.progress
@@ -381,22 +488,22 @@ func posts() -> Array[Dictionary]:
 		result.append({"id": post, "name": data.name, "role": role_of(post), "device": device_of(post), "count": count_of(post),
 				"most": data.max, "price": progress.price(post), "wage": progress.wage(post), "idle": idle, "waits": waits,
 				"level": 0 if _is_open(post) else int(data.level), "tasks": tasks_of(post),
-				"move_price": price_of_gear(device_of(post)) if spare(device_of(post)) <= 0 else 0})
+				"move_price": move_price(from, post), "move_prices": _move_prices(post)})
 	return result
 
 
-## Je Person: {index, name, post, home, role, device, task, fixed, doing, idle, waits, gear, member}.
-## task: feste Aufgabe oder &"springer". doing: was sie gerade tut, &"" = nichts.
+## Je Person: {index, name, post, role, device, task, fixed, doing, idle, waits, gear, worth, member}.
+## task: feste Aufgabe oder &"" (alles, was zur Rolle gehört). doing: was sie gerade tut, &"" = nichts.
 ## waits: &"" / &"ware" / &"geraet" / &"auftrag" (nichts zu tun) / &"platz" / &"weg".
-## member: der CrewMember oder der Stower, der sie darstellt, sonst null.
+## worth: was für sie schon bezahlt wurde. member: der CrewMember oder der Stower, der sie darstellt, sonst null.
 func people() -> Array[Dictionary]:
 	_sync()
 	var result: Array[Dictionary] = []
 	for index in _people.size():
 		var person := _people[index]
-		result.append({"index": index, "name": person.name, "post": person.post, "home": person.home, "role": role_of(person.post), "device": device_of(person.post),
-				"task": person.task if person.task != &"" else &"springer", "fixed": person.task != &"", "doing": _states[index].doing,
-				"idle": _states[index].idle, "waits": _states[index].waits, "gear": has_gear(index),
+		result.append({"index": index, "name": person.name, "post": person.post, "role": role_of(person.post), "device": device_of(person.post),
+				"task": person.task, "fixed": person.task != &"", "doing": _states[index].doing,
+				"idle": _states[index].idle, "waits": _states[index].waits, "gear": has_gear(index), "worth": int(person.worth),
 				"member": person.transit if _in_transit(person) else _body(index)})
 	return result
 
@@ -422,17 +529,25 @@ func stowers() -> Array[Stower]:
 
 
 func to_save() -> Dictionary:
-	return {"people": _people.map(func(person: Dictionary) -> Array: return [person.post, person.task, person.name, person.home]), "gear": gear.duplicate(),
+	return {"people": _people.map(func(person: Dictionary) -> Array: return [person.post, person.task, person.name, int(person.worth)]), "gear": gear.duplicate(),
 			"legacy": _legacy, "named": _named}
 
 
 ## Ältere Spielstände kennen nur Köpfe je Rolle: Daraus entstehen die Leute, der Einlagerer wird Gabelstaplerfahrer.
+## Stände mit Springern: Jede Person bleibt fest in der Rolle, in der sie gerade arbeitet. Wo der bezahlte Wert fehlt,
+## gilt ihr Platz in ihrer Rolle als bezahlt; niemand zahlt nach.
 func from_save(data: Dictionary) -> void:
 	_people.clear()
+	var places := {}
 	for entry: Array in data.get("people", []):
 		if Balance.STAFF.has(entry[0]):
-			_people.append({"post": entry[0], "task": entry[1] if entry[1] in tasks_of(entry[0]) else &"", "name": entry[2], "transit": null,
-					"home": entry[3] if entry.size() > 3 and Balance.STAFF.has(entry[3]) else entry[0], "idle_for": 0.0})
+			var post := StringName(entry[0])
+			var place := int(places.get(post, 0))
+			places[post] = place + 1
+			# An vierter Stelle stand früher die Rolle, in die ein Springer zurückkehrte.
+			var known: bool = entry.size() > 3 and typeof(entry[3]) in [TYPE_INT, TYPE_FLOAT]
+			_people.append({"post": post, "task": entry[1] if entry[1] in tasks_of(post) else &"", "name": entry[2], "transit": null,
+					"worth": int(entry[3]) if known else _switch_price_at(post, place, 0)})
 	gear = (data.get("gear", {}) as Dictionary).duplicate()
 	# Wer aus einem alten Spielstand schon einen Staplerfahrer mitbringt, bekommt für den Einlagerer keinen zweiten.
 	_legacy = data.get("legacy", mini(_game.progress.count(&"einlagerer"), count_of(&"fahrer_stapler")))
@@ -484,7 +599,8 @@ func _sync() -> void:
 			# Die Einlagerin von früher behält ihren Namen.
 			var old := post == &"fahrer_stapler" and _old_hands > 0
 			_old_hands -= 1 if old else 0
-			_people.append({"post": post, "task": &"", "name": Stower.NAME if old else NAMES[_named % NAMES.size()], "transit": null, "home": post, "idle_for": 0.0})
+			_people.append({"post": post, "task": &"", "name": Stower.NAME if old else NAMES[_named % NAMES.size()], "transit": null,
+						"worth": _switch_price_at(post, there, 0)})
 			_named += 0 if old else 1
 			there += 1
 			gear[device_of(post)] = maxi(int(gear.get(device_of(post), 0)), _needed(device_of(post)))
@@ -615,7 +731,6 @@ func _look() -> void:
 	for task: StringName in Flow.TASKS:
 		hands[task] = 0
 	_bodies.resize(_people.size())
-	var helper := -1
 	for index in _people.size():
 		var person := _people[index]
 		var post: StringName = person.post
@@ -657,10 +772,6 @@ func _look() -> void:
 		if not _in_transit(person) and (has_gear(index) or post in PICKERS):
 			for task: StringName in allowed:
 				hands[task] = int(hands.get(task, 0)) + 1
-		# Springer, die nichts zu tun haben, sehen sich nach einer Weile woanders um.
-		person.idle_for = float(person.idle_for) + WATCH if working and state.idle and person.task == &"" and state.waits in [&"auftrag", &"ware"] else 0.0
-		if helper < 0 and float(person.idle_for) >= Balance.STAFF_HELP_AFTER:
-			helper = index
 		if not working and state.idle:
 			state.waits = &""
 		_states[index] = state
@@ -676,33 +787,9 @@ func _look() -> void:
 			flow.people[task] = hands[task]
 	if before != _states:
 		changed.emit()
-	if helper >= 0:
-		_help(helper)
 
 
-## Ein Springer ohne Arbeit geht dorthin, wo am meisten liegt und ein Gerät frei ist; ist nirgends etwas zu tun, zurück
-## in seine eigene Rolle. Gekauft wird dabei nie etwas.
-func _help(index: int) -> void:
-	var person := _people[index]
-	person.idle_for = 0.0
-	var best := &""
-	var most := 0
-	for post: StringName in Balance.STAFF:
-		if post == person.post or (role_of(post) == role_of(person.post) and post != person.home) or not _can_take(person, post):
-			continue
-		var load := 0
-		for task: StringName in tasks_of(post):
-			load += _load(task)
-		if load > most or (load == most and load > 0 and post == person.home):
-			best = post
-			most = load
-	if best == &"" and person.post != person.home and tasks_of(person.post).all(func(task: StringName) -> bool: return _load(task) == 0):
-		best = person.home
-	if best != &"":
-		assign(index, best, false, false)
-
-
-## Wie viel für einen Springer zu tun wäre. Nachstellen zählt nach leeren Greifplätzen mit Reserve: Das ist, was ein
+## Wie viel in einer Aufgabe zu tun wäre. Nachstellen zählt nach leeren Greifplätzen mit Reserve: Das ist, was ein
 ## Staplerfahrer wirklich anfasst, auch wenn gerade kein Auftrag die Ware braucht.
 func _load(task: StringName) -> int:
 	if task == &"nachstellen":

@@ -45,14 +45,14 @@ func test_posts_list_every_role() -> void:
 		check(post.has_all(["id", "name", "role", "device", "count", "most", "price", "wage", "idle", "waits", "level", "tasks", "move_price"]), "Feld fehlt bei %s" % post.id)
 		check(post.count == 0 and post.wage > 0, "Falscher Anfang bei %s: %s" % [post.id, post])
 	check(posts[1].role == &"kommissionierer" and posts[1].device == &"bt" and posts[3].device == &"stapler" and posts[1].level == 0, "Rolle oder Gerät falsch")
-	check(posts[3].move_price == Balance.STAFF_GEAR[&"stapler"], "Umteilen nennt den Preis des Geräts nicht")
+	check(posts[3].move_price == 0, "Ohne Leute kostet das Umteilen etwas")
 	check(_staff.gear_rows().size() == Balance.STAFF_GEAR.size() and _staff.gear_rows()[0].has_all(["kind", "name", "count", "used", "price"]), "Geräteliste fehlt")
 	var money := _game.money
 	var price: int = posts[1].price
 	check(_staff.hire(&"personal") and _game.money == money - price, "Einstellen kostet nicht den Preis")
 	check(_staff.count_of(&"personal") == 1 and _staff.pickers() == 1 and _staff.gear.get(&"bt", 0) == 1, "Der Neue fehlt oder hat kein Gerät")
 	var people := _staff.people()
-	check(people.size() == 1 and people[0].post == &"personal" and people[0].task == &"springer" and not people[0].fixed and people[0].gear, "Person falsch: %s" % [people])
+	check(people.size() == 1 and people[0].post == &"personal" and people[0].task == &"" and not people[0].fixed and people[0].gear, "Person falsch: %s" % [people])
 	check(_staff.wages() == _game.progress.wage(&"personal"), "Lohn stimmt nicht")
 	check(_staff.dismiss(&"personal") and _staff.people().is_empty() and not _staff.dismiss(&"personal"), "Entlassen geht nicht")
 	check(_staff.gear.get(&"bt", 0) == 1, "Das Gerät geht mit")
@@ -65,11 +65,11 @@ func test_the_old_stower_becomes_a_forklift_driver() -> void:
 	check(_staff.count_of(&"fahrer_stapler") == 1 and _game.stower.truck != null, "Der Einlagerer ist weg")
 	var he := _person(&"fahrer_stapler")
 	check(he.role == &"stapler" and he.member == _game.stower and he.gear, "Er steht nicht in der Einteilung: %s" % [he])
-	check(_game.stower.tasks == [&"nachstellen", &"einlagern"], "Als Springer macht er nicht beides: %s" % [_game.stower.tasks])
+	check(_game.stower.tasks == [&"nachstellen", &"einlagern"], "Ohne feste Aufgabe macht er nicht beides: %s" % [_game.stower.tasks])
 	check(_staff.set_task(he.index, &"einlagern") and _game.stower.tasks == [&"einlagern"], "Feste Aufgabe greift nicht")
 	check(_person(&"fahrer_stapler").fixed and _person(&"fahrer_stapler").task == &"einlagern", "Feste Aufgabe steht nicht da")
 	check(not _staff.set_task(he.index, &"packen"), "Ein Staplerfahrer packt")
-	check(_staff.next_task(he.index) == &"" and _staff.set_task(he.index, &"") and _game.stower.tasks.size() == 2, "Zurück zum Springer geht nicht")
+	check(_staff.next_task(he.index) == &"" and _staff.set_task(he.index, &"") and _game.stower.tasks.size() == 2, "Zurück zu allem geht nicht")
 	# Der Spielstand behält Leute, Aufgaben und Geräte und macht aus dem alten Ausbau nicht noch einen Fahrer.
 	_staff.set_task(he.index, &"nachstellen")
 	var saved := _staff.to_save()
@@ -111,9 +111,13 @@ func test_moving_someone_walks_to_the_new_job() -> void:
 	_game.progress.owned[&"personal"] = 2
 	check(await _until(func() -> bool: return _game.crew.members().size() == 2, 600), "Zwei Packer kommen nicht")
 	var money := _game.money
+	# Der Aufpreis zur teureren Rolle steht vorher fest: was die Einstellung kostet, weniger was für ihn schon bezahlt ist.
+	var paid: int = _staff.people()[1].worth
+	var due := _staff.move_price(&"personal", &"fahrer_stapler")
+	check(paid == 1580 and due == _game.progress.price(&"fahrer_stapler") - paid and _staff.posts(&"personal")[3].move_price == due and _staff.posts()[3].move_prices == {&"personal": due}, "Aufpreis %d, bezahlt %d" % [due, paid])
 	check(_staff.move(&"personal", &"fahrer_stapler"), "Umteilen geht nicht")
 	check(_staff.count_of(&"personal") == 1 and _staff.count_of(&"fahrer_stapler") == 1, "Köpfe stimmen nicht")
-	check(_game.money == money - Balance.STAFF_GEAR[&"stapler"], "Das fehlende Gerät wird nicht gekauft")
+	check(_game.money == money - due and _staff.gear[&"stapler"] == 1, "Aufpreis mit Gerät stimmt nicht: %d" % (money - _game.money))
 	check(_staff.pickers() == 1 and _game.crew.members().size() == 1, "Er packt noch mit")
 	var he := _person(&"fahrer_stapler")
 	check(he.doing == &"wechselt" and he.member is CrewMember and _game.stower.truck == null, "Er sitzt sofort auf dem Stapler: %s" % [he])
@@ -165,25 +169,40 @@ func test_talking_to_someone_changes_the_job() -> void:
 	_game.progress.owned[&"personal"] = 1
 	check(await _until(func() -> bool: return _game.crew.members().size() == 1, 600), "Der Packer kommt nicht")
 	await physics_frames(40)
-	check(_staff.offer(0) == "" and not _staff.choose_next(0), "Ohne freies Gerät gibt es nichts zu wählen: %s" % [_staff.choices(0)])
-	_staff.gear[&"stapler"] = 1
-	check(_staff.choices(0) == [[&"personal", &""], [&"fahrer_stapler", &""], [&"fahrer_stapler", &"nachstellen"], [&"fahrer_stapler", &"einlagern"]], "Wahl: %s" % [_staff.choices(0)])
-	check(_staff.offer(0).contains("Ayla") and _staff.offer(0).contains("Stapler"), "Zeile: %s" % _staff.offer(0))
-	check(_staff.posts()[3].move_price == 0, "Das freie Gerät kostet beim Umteilen")
 	# Wer vor einem steht, den spricht man an.
 	var from := _game.crew.members()[0].global_position + Vector3(0, 0, 1.5)
 	check(_staff.person_in_reach(from, Vector3(0, 0, -1)) == 0 and _staff.person_in_reach(from, Vector3(0, 0, 1)) == -1, "Ansprechen trifft nicht")
+	# Der Wechsel zum Stapler kostet: Die Zeile nennt den Aufpreis, R bucht nichts ab und führt zur Personalseite.
+	var asked := []
+	_staff.page_wanted.connect(func(role: StringName) -> void: asked.append(role))
+	var hud: Hud = _game.get_node("Hud")
 	var money := _game.money
-	check(_staff.choose_next(0) and _game.money == money, "Umstellen kostet oder geht nicht")
+	var due := _staff.price_to(0, &"fahrer_stapler")
+	check(due == 2200 - 900 and _staff.choices(0) == [[&"personal", &""]], "Aufpreis %d, Wahl %s" % [due, _staff.choices(0)])
+	check(_staff.offer(0).contains("Ayla") and _staff.offer(0).contains("Stapler") and _staff.offer(0).contains(Ui.euro(due)), "Zeile: %s" % _staff.offer(0))
+	check(not _staff.choose_next(0) and _game.money == money and _staff.count_of(&"personal") == 1, "R teilt um oder bucht ab")
+	check(asked == [&"stapler"] and hud._shop.is_open, "R führt nicht zur Personalseite: %s" % [asked])
+	# Dort steht der Aufpreis an der Zeile, sobald man sie heraushebt.
+	var page: StaffPage = hud._shop._staff
+	page.take(&"personal")
+	check(page._rows.has(&"fahrer_stapler") and page._rows[&"fahrer_stapler"].plus.text.contains(Ui.euro(due)), "Die Personalseite zeigt den Aufpreis nicht")
+	page.take(&"personal")
+	hud._shop.close()
+	await physics_frames(3)
+	# Dort bezahlt, gilt nur noch die neue Rolle. Zurück und wieder hin kostet nichts mehr.
+	check(_staff.move(&"personal", &"fahrer_stapler") and _game.money == money - due, "Umteilen auf der Personalseite geht nicht")
 	var he := _person(&"fahrer_stapler")
-	check(he.get("name") == "Ayla" and he.home == &"fahrer_stapler" and not he.fixed, "Falsch umgestellt: %s" % [he])
-	check(_staff.choose_next(he.index) and _person(&"fahrer_stapler").task == &"nachstellen", "Feste Aufgabe fehlt")
+	check(he.get("name") == "Ayla" and he.worth == 2200 and not he.fixed, "Falsch umgestellt: %s" % [he])
+	check(_staff.choices(he.index) == [[&"personal", &""], [&"fahrer_stapler", &""], [&"fahrer_stapler", &"nachstellen"], [&"fahrer_stapler", &"einlagern"]], "Wahl: %s" % [_staff.choices(he.index)])
+	check(_staff.price_to(he.index, &"personal") == 0 and not _staff.offer(he.index).contains("€"), "Zurück kostet: %s" % _staff.offer(he.index))
+	money = _game.money
+	check(_staff.choose_next(he.index) and _person(&"fahrer_stapler").task == &"nachstellen" and _game.money == money, "Feste Aufgabe fehlt")
 	var saved := _staff.to_save()
 	_staff.from_save(saved)
-	check(_person(&"fahrer_stapler").task == &"nachstellen" and _person(&"fahrer_stapler").home == &"fahrer_stapler", "Spielstand verliert die Wahl")
+	check(_person(&"fahrer_stapler").task == &"nachstellen" and _person(&"fahrer_stapler").worth == 2200, "Spielstand verliert die Wahl")
 
 
-func test_a_free_hand_helps_where_work_piles_up() -> void:
+func test_nobody_switches_on_their_own() -> void:
 	await _start()
 	_game.day.phase = Day.Phase.WORK
 	_game.progress.owned[&"personal"] = 1
@@ -196,12 +215,69 @@ func test_a_free_hand_helps_where_work_piles_up() -> void:
 	below.crates.clear()
 	below._refresh()
 	_game._needs_at = -1
-	# Ohne freien Stapler bleibt der Packer, was er ist: Gekauft wird beim Aushelfen nichts.
-	var money := _game.money
-	await physics_frames(int(Balance.STAFF_HELP_AFTER * 60.0) + 90)
-	check(_staff.count_of(&"fahrer_stapler") == 0 and _game.money == money, "Er wechselt ohne Gerät")
+	# Ein Stapler steht frei, und für den Packer ist so viel bezahlt, dass ihn der Wechsel nichts kosten würde.
 	_staff.gear[&"stapler"] = 1
-	check(await _until(func() -> bool: return _staff.count_of(&"fahrer_stapler") == 1, 1200), "Er hilft nicht aus")
-	check(_game.money == money and _person(&"fahrer_stapler").home == &"personal", "Aushelfen kostet, oder er bleibt für immer")
-	check(await _until(func() -> bool: return rack.slots[0] == reserve), "Er stellt nicht nach")
-	check(await _until(func() -> bool: return _staff.count_of(&"personal") == 1 and _staff.count_of(&"fahrer_stapler") == 0, 3000), "Er kehrt nicht zurück")
+	_staff._people[0].worth = 100000
+	check(_staff.price_to(0, &"fahrer_stapler") == 0 and _staff.choices(0).has([&"fahrer_stapler", &""]), "Der Wechsel wäre nicht frei")
+	var money := _game.money
+	await physics_frames(60 * 25)
+	check(_staff.count_of(&"fahrer_stapler") == 0 and _staff.count_of(&"personal") == 1 and _game.money == money, "Er wechselt von selbst")
+	var he := _person(&"personal")
+	check(he.task == &"" and not he.has("home") and he.idle, "Er hat mehr als seine Rolle, oder er wartet nicht: %s" % [he])
+
+
+## Ein Stand aus der Zeit der Springer: Wer gerade woanders aushalf, bleibt fest in dieser Rolle, sein Platz dort gilt als
+## bezahlt, und niemand zahlt nach.
+func test_old_saves_keep_everyone_in_their_role() -> void:
+	await _start()
+	_game.progress.owned[&"personal"] = 1
+	_game.progress.owned[&"fahrer_stapler"] = 2
+	_staff.from_save({"people": [["personal", "", "Ayla", "personal"], ["fahrer_stapler", "", "Jonas", "personal"], ["fahrer_stapler", "einlagern", "Mira", "fahrer_stapler"]],
+			"gear": {"bt": 2, "stapler": 2}, "legacy": 0, "named": 3})
+	var money := _game.money
+	var people := _staff.people()
+	check(people.size() == 3 and people[1].post == &"fahrer_stapler" and people[1].get("name") == "Jonas" and people[2].task == &"einlagern", "Leute: %s" % [people])
+	check(people[0].worth == 900 and people[1].worth == 2200 and people[2].worth == 4400, "Bezahlt gilt nicht: %s" % [people.map(func(one: Dictionary) -> int: return one.worth)])
+	await physics_frames(60 * 12)
+	check(_staff.count_of(&"fahrer_stapler") == 2 and _staff.count_of(&"personal") == 1 and _game.money == money, "Jemand wechselt von selbst oder zahlt nach")
+	# Der zuerst Gekommene geht packen und kommt zurück: Sein Platz ist bezahlt, auch wenn ein zweiter Fahrer da ist.
+	check(_staff.assign(1, &"personal") and _game.money == money, "Vom Stapler zum Packen kostet")
+	var jonas: int = _staff.people().filter(func(one: Dictionary) -> bool: return one.get("name") == "Jonas")[0].index
+	check(_staff.price_to(jonas, &"fahrer_stapler") == 0 and _staff.assign(jonas, &"fahrer_stapler") and _game.money == money, "Zurück auf den eigenen Platz kostet")
+
+
+## Erst billig einstellen und später umteilen kostet zusammen genau so viel wie gleich die richtige Kraft: nie weniger,
+## nie mehr. In eine billigere Rolle kostet höchstens das Gerät, wenn es fehlt.
+func test_hiring_and_switching_costs_what_hiring_costs() -> void:
+	await _start()
+	_game.progress.owned[&"gang"] = 1
+	_game.progress.owned[&"kuehle"] = 1
+	var roles: Array = Balance.ROLES.keys()
+	for from: StringName in roles:
+		for to: StringName in roles:
+			for heads in 2:
+				if from == to:
+					continue
+				for role: StringName in roles:
+					_game.progress.owned.erase(role)
+				_staff.gear.clear()
+				_staff.from_save({})
+				# So viele arbeiten schon in der Zielrolle, direkt eingestellt.
+				_game.money = 10000000
+				for i in heads:
+					check(_staff.hire(to), "%s lässt sich nicht einstellen" % to)
+				var direct := _game.progress.price(to)
+				var money := _game.money
+				check(_staff.hire(from), "%s lässt sich nicht einstellen" % from)
+				var hired := money - _game.money
+				var index: int = _staff.people().filter(func(one: Dictionary) -> bool: return one.post == from)[-1].index
+				var shown := _staff.price_to(index, to)
+				check(_staff.assign(index, to), "%s zu %s geht nicht" % [from, to])
+				var spent := money - _game.money
+				check(spent - hired == shown, "%s zu %s: gezeigt %d, gebucht %d" % [from, to, shown, spent - hired])
+				if direct > hired:
+					check(spent == direct, "%s über %s kostet %d statt %d" % [to, from, spent, direct])
+				else:
+					check(shown <= Balance.STAFF_GEAR[Staffing.device_of(to)] and shown < direct, "%s zu %s kostet %d" % [from, to, shown])
+
+
