@@ -14,6 +14,8 @@ const SLIM_MOST := 4
 const SLIM_HALL := 3
 ## So viele Auffrischungen (zehn je Sekunde) darf das Klemmbrett aus dem Blick sein, bevor seine Karte wiederkommt.
 const GLANCE := 6
+## Bestand und Bedarf werden nur bei jeder wievielten Auffrischung neu gezählt.
+const LOOK_EVERY := 5
 
 
 class Card extends PanelContainer:
@@ -47,6 +49,8 @@ class Card extends PanelContainer:
 	var _rare_mini: Glyph
 	## Dieselben Zeichen in der einzeiligen Karte.
 	var _signs: Array[Glyph] = []
+	## Ware, die fehlt oder unterwegs ist, trägt dasselbe Zeichen wie in der Planung.
+	var supply := {}
 	var _work: Meter
 
 	func _init() -> void:
@@ -107,6 +111,34 @@ class Card extends PanelContainer:
 		_work = Meter.new(5, Ui.MONEY)
 		_work_row.add_child(_work)
 
+	func _mark(picture: Control, good: StringName, x: float) -> void:
+		var now: Dictionary = supply.get(good, {})
+		var sign_id := &""
+		if now and now.state == Supply.MISSING:
+			sign_id = &"einkaeufer"
+		elif now and now.state == Supply.COMING and now.need > now.have:
+			sign_id = &"unterwegs"
+		var mark: Glyph = picture.get_node_or_null("Mark")
+		if mark == null:
+			if sign_id == &"":
+				return
+			mark = Glyph.new(sign_id, 13)
+			mark.name = "Mark"
+			mark.show_behind_parent = false
+			var ground := Panel.new()
+			ground.mouse_filter = MOUSE_FILTER_IGNORE
+			ground.show_behind_parent = true
+			ground.position = Vector2(-2, -2)
+			ground.size = Vector2(17, 17)
+			mark.add_child(ground)
+			mark.position = Vector2(x, 7)
+			mark.size = Vector2(13, 13)
+			picture.add_child(mark)
+		mark.visible = sign_id != &""
+		mark.id = sign_id
+		mark.color = Ui.INK if sign_id == &"einkaeufer" else Ui.TEXT
+		(mark.get_child(0) as Panel).add_theme_stylebox_override("panel", Ui.box(Ui.ACCENT if sign_id == &"einkaeufer" else Ui.SOLID, 5))
+
 	func _picture(side: float) -> TextureRect:
 		var picture := TextureRect.new()
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -160,6 +192,9 @@ class Card extends PanelContainer:
 		_grid.columns = 1 if order.is_stacked() else 2
 		for cell: Control in _grid.get_children():
 			cell.custom_minimum_size.x = (WIDTH - 28.0) / _grid.columns
+		for row: Array in [_minis, _cells]:
+			for i in mini(row.size(), goods.size()):
+				_mark((row[i] as Control).get_child(0), goods[i], 2.0 if row == _minis else -4.0)
 		for i in _minis.size():
 			_minis[i].visible = slim and i < goods.size()
 			if _minis[i].visible:
@@ -248,6 +283,11 @@ var below := BELOW
 
 ## Seit so vielen Auffrischungen ist das Klemmbrett nicht im Blick.
 var _unseen := GLANCE
+## In der Halle: so viele Paletten fehlen, und wo man sie bestellt. Nur wenn wirklich etwas fehlt.
+var _lack: PanelContainer
+var _lack_text: Label
+var _supply := {}
+var _wait := 0
 var _more: PanelContainer
 ## Zeichen des heutigen Tages, links neben dem Zuschlag.
 var _more_text: Label
@@ -278,6 +318,13 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	_hot.mouse_filter = MOUSE_FILTER_IGNORE
 	_rain.add_child(_hot)
 	_rain_text = Ui.label(_rain, Ui.SMALL, RAIN, Ui.BOLD)
+	_lack = Ui.panel(self, Ui.glass(SLIM))
+	_lack.visible = false
+	_lack.size_flags_horizontal = SIZE_SHRINK_END
+	var line := Ui.row(_lack, 6)
+	line.add_child(Glyph.new(&"einkaeufer", 18))
+	_lack_text = Ui.label(line, Ui.BODY, Ui.ACCENT, Ui.BOLD)
+	Ui.key(line, "toggle_plan")
 	_more = Ui.panel(self, Ui.glass(SLIM))
 	_more_text = Ui.label(_more, Ui.SMALL, Ui.MUTED, Ui.BOLD)
 	_more_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -360,7 +407,20 @@ func refresh() -> void:
 	# Eine Uhr hat das Klemmbrett nicht: Läuft eine, bleibt sie als schmale Karte stehen.
 	if board and board.rush <= 0.0 and board.quirks.is_empty() and (board.seconds < 0.0 or own.get("order") != board):
 		orders = orders.filter(func(order: Order) -> bool: return order != board)
-	var now := [_game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have")]
+	_wait -= 1
+	if _wait <= 0:
+		_wait = LOOK_EVERY
+		_supply = Supply.of(_game)
+	var pallets := 0
+	var marks := []
+	for good: StringName in _supply:
+		pallets += _supply[good].pallets
+		marks.append(_supply[good].state if _supply[good].need > 0 else 0)
+	_lack.visible = pallets > 0 and not slim and _game.player.has_control()
+	_lack_text.text = str(pallets)
+	for card in _cards:
+		card.supply = _supply
+	var now := [marks, _game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have")]
 	var factor := _game.reward_factor(true)
 	for order in orders:
 		now.append([order.number, order.lane, _game.reward_for(order, true, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare])

@@ -465,9 +465,6 @@ msgstr[1] "%s more crates"
 msgid "Zurück: B"
 msgstr "Undo: B"
 
-msgid "kommt"
-msgstr "coming"
-
 msgid "%s: es fehlen %s"
 msgstr "%s: %s short"
 
@@ -565,3 +562,9 @@ msgstr "After the move"
 
 msgid "%s gewählt"
 msgstr "%s chosen"
+
+msgid "Fehlendes bestellen"
+msgstr "Order what is missing"
+
+msgid "%d von %d"
+msgstr "%d of %d"

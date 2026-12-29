@@ -414,7 +414,7 @@ func _offers() -> int:
 func _help_out(advice: Dictionary) -> void:
 	match advice.action:
 		&"order":
-			_game.order_goods(advice.good)
+			_plan.order_missing(advice.good)
 			_refresh()
 		&"rack":
 			var planner: Planner = _game.get_node("Planner")
