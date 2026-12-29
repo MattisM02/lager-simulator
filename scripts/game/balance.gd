@@ -24,7 +24,6 @@ const NEED_REFILL := Color(1.0, 0.62, 0.05, 0.95)
 const NEED_MISSING := Color(1.0, 0.16, 0.1, 0.95)
 ## Höhe der Regalböden. Dazwischen müssen eine volle Palette, der Holm und das Anheben passen.
 const RACK_LEVELS: Array[float] = [0.0, 2.3, 4.6, 6.9, 9.2]
-const EXTENSION_PRICE := 3000
 ## Volle Regalreihe: so viele Regale nebeneinander heben alle Erlöse um diesen Anteil.
 const ROW_GROUP := 4
 const ROW_BONUS := 0.02

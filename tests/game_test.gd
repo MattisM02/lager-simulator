@@ -3338,7 +3338,9 @@ func test_hall_fades_without_popping() -> void:
 
 
 func test_whole_hall_stands_and_can_be_walked() -> void:
+	starts_new = true
 	await _start()
+	starts_new = false
 	_game.money = 3000
 	var zone := _game.hall.next_zone()
 	check(zone == Hall.ZONE_ORDER[0], "Alles schon freigeschaltet")
@@ -3353,7 +3355,7 @@ func test_whole_hall_stands_and_can_be_walked() -> void:
 	check(_player.global_position.z < Hall.MAX_SOUTH and absf(_player.global_position.y) < 0.05, "Südwand hält nicht: %s" % _player.global_position)
 	# Gebaut wird erst, wenn die Fläche frei ist.
 	var planner: Planner = _game.get_node("Planner")
-	var spot := Areas.rack_spots(zone)[0]
+	var spot := Areas.rack_spots(zone)[-1]
 	check(planner.problem(&"regal", spot, 0.0) == "Noch nicht freigeschaltet", "Auf gesperrter Fläche darf gebaut werden")
 	check(_game.extend_hall(), "Erweiterung abgelehnt")
 	check(planner.problem(&"regal", spot, 0.0) == "", "Nach dem Kauf: %s" % planner.problem(&"regal", spot, 0.0))
@@ -3361,7 +3363,9 @@ func test_whole_hall_stands_and_can_be_walked() -> void:
 
 
 func test_every_step_opens_its_area_and_lights_its_floor() -> void:
+	starts_new = true
 	await _start()
+	starts_new = false
 	var hall := _game.hall
 	var lit := func() -> float: return hall._lamps.reduce(func(sum: float, lamp: Light3D) -> float: return sum + lamp.light_energy, 0.0)
 	var walls := hall._content
@@ -3636,7 +3640,9 @@ func test_gates_are_high_enough_for_the_biggest_truck() -> void:
 
 
 func test_unlocking_floor_is_celebrated_in_plan() -> void:
+	starts_new = true
 	await _start()
+	starts_new = false
 	_tap(KEY_TAB)
 	await physics_frames(60)
 	check(_player.rig.is_plan(), "nicht in der Planung")
@@ -4348,16 +4354,18 @@ func test_plan_zooms_out_to_the_aerial_view() -> void:
 
 
 func test_old_saves_load_at_every_hall_size() -> void:
+	starts_new = true
 	await _start()
+	starts_new = false
 	var save := _game.to_save()
 	check(save.zones == Hall.START_ZONES, "Gespeichert sind %s" % [save.zones])
 	save.erase("zones")
 	save.layout = 2
-	for step in 5:
+	for step in 4:
 		_game.hall.open_zones = Hall.START_ZONES.duplicate()
 		save.south = 12.0 + step * 10.0
 		_game.from_save(save)
-		check(_game.hall.open_zones == Hall.START_ZONES + Hall.ZONE_ORDER.slice(0, step), "Stufe %d: %s" % [step, _game.hall.open_zones])
+		check(_game.hall.open_zones == Hall.START_ZONES + Hall.ZONE_ORDER.slice(0, 2 + step), "Stufe %d: %s" % [step, _game.hall.open_zones])
 	# Wo schon etwas steht, ist offen.
 	_game.hall.open_zones = Hall.START_ZONES.duplicate()
 	save.south = 12.0
@@ -7006,22 +7014,26 @@ func test_plan_rack_rows_count_right_after_loading() -> void:
 
 
 func test_plan_hall_asks_before_building() -> void:
+	starts_new = true
 	await _start()
+	starts_new = false
 	_game.money = 9000
+	_game.progress.goal = 1
 	_player.rig.toggle_plan()
 	await _frames(90)
 	var bar := get_tree().get_first_node_in_group("plan_bar") as PlanBar
+	var price := _game.progress.price(&"gang")
 	var zone := _game.hall.next_zone()
 	bar._hall.push()
 	check(_game.hall.next_zone() == zone and _game.money == 9000, "Baut beim ersten Druck")
-	check(bar._hall._sub.text == "Nochmal: bauen", "Kachel: '%s'" % bar._hall._sub.text)
+	check(bar._hall._sub.text == "Bauen?", "Kachel: '%s'" % bar._hall._sub.text)
 	check_fits(bar)
 	bar._hall_ask = null
 	bar.refresh()
-	check(bar._hall._sub.text == Ui.euro(Game.EXTENSION_PRICE), "Frage bleibt stehen")
+	check(bar._hall._sub.text == Ui.euro(price), "Frage bleibt stehen")
 	bar._hall.push()
 	bar._hall.push()
-	check(_game.money == 9000 - Game.EXTENSION_PRICE, "Zweiter Druck baut nicht: %d €" % _game.money)
+	check(_game.money == 9000 - price, "Zweiter Druck baut nicht: %d €" % _game.money)
 
 
 func test_delivery_driving_practice_pays_more() -> void:
@@ -7710,3 +7722,22 @@ func test_whole_guide_puts_the_last_spare_goods_on_the_floor() -> void:
 	_player.global_position = lift.global_position + Vector3(1.5, 0, 0)
 	await physics_frames(3)
 	check(Guide.own_work(_game).get("pallet") == begun, "Neben der leeren Palette gilt die angefangene nicht mehr")
+
+
+## Gang 1 kommt mit Stapler, jeder Kauf im Hallenplan öffnet seinen Bereich, und nach dem Laden ist er noch offen.
+func test_buying_an_area_opens_it() -> void:
+	starts_new = true
+	await _start()
+	starts_new = false
+	_game.money = 1000000
+	_game.progress.level = 12
+	for zone in Hall.ZONE_ORDER:
+		check(zone not in _game.hall.open_zones, "%s ist schon offen" % zone)
+		check(_game.buy_upgrade(Areas.BOUGHT_AS[zone][0]), "%s nicht zu kaufen" % zone)
+		check(zone == _game.hall.open_zones[-1], "%s bleibt zu: %s" % [zone, _game.hall.open_zones])
+	check(_vehicle("Gabelstapler") != null, "Gang 1 ohne Stapler")
+	var save := _game.to_save()
+	save.erase("zones")
+	_game.hall.open_zones.clear()
+	_game.from_save(save)
+	check(_game.hall.open_zones == Hall.ZONE_ORDER, "Nach dem Laden offen: %s" % [_game.hall.open_zones])
