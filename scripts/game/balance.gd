@@ -657,6 +657,17 @@ const CREW_HANDLES := Vector2(1.4, 7.0)
 const CREW_TRIES := 4
 ## Dauert ein Auftrag so viel länger als gedacht, gilt er auch ohne die letzten Handgriffe.
 const CREW_LATE := 1.6
+## Sekunden für hinlangen, anheben, absetzen, loslassen, nach Grip.Phase.
+const CREW_GRIP: Array[float] = [1.0, 0.45, 0.55, 0.6, 0.25]
+## So weit auseinander (m) greifen die Hände höchstens.
+const CREW_SPAN := 0.62
+## So nah (m) tritt man an eine Palette heran, von ihrem Rand.
+const CREW_BESIDE := 0.36
+## Auf- und Absteigen (s).
+const CREW_CLIMB := 0.6
+## Fahren: pace = Teil des Höchsttempos, turn = Grad/s, ahead = so weit voraus (m) zielt man in die Kurve, patience = Sekunden
+## vor einem Hindernis bis zum nächsten Weg, tries = so viele Wege, bis man aufgibt.
+const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12}
 ## So viel später als der Vordermann geht jeder nach der Ansage oder zur Pause los (Sekunden).
 const CREW_STAGGER := 0.3
 ## Näher als so viele Meter sieht man das Team auch von draußen, etwa durch die Glastür.

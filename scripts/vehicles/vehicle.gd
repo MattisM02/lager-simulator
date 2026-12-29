@@ -82,6 +82,8 @@ var lifting := 0
 var fork_height := 0.0
 var load_pallet: Pallet
 var driver: Player
+## Wer vom Personal darauf sitzt, siehe StaffDrive.
+var worker: Node3D
 ## So viel vom Höchsttempo bleibt bei vollem Einschlag, siehe Balance.
 var curve := 1.0
 var _bend := 0.0

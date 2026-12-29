@@ -42,9 +42,9 @@ func take(pallet: Pallet, amount := 1, good := &"") -> Duty:
 	return _add([Step.TAKE, pallet, amount, good])
 
 
-## Alles aus den Händen auf diese Palette, auch wenn sie auf einer Gabel steht.
-func put(pallet: Pallet) -> Duty:
-	return _add([Step.PUT, pallet])
+## Alles aus den Händen auf diese Palette, auch wenn sie auf einer Gabel steht. plan: der fertige Stapel, wenn es einen gibt.
+func put(pallet: Pallet, plan: Stack = null) -> Duty:
+	return _add([Step.PUT, pallet, plan])
 
 
 func wait(seconds: float) -> Duty:

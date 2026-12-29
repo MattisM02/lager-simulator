@@ -3,7 +3,7 @@ extends TestCase
 
 
 class Part extends Order:
-	var flaws := {}
+	pass
 
 
 class Work extends RefCounted:

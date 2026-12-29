@@ -158,3 +158,116 @@ func test_crew_at_work_never_walks_through_anything() -> void:
 	await _look(60 * 45)
 	check(_watch.walked > 100.0, "Das Team ist nur %.0f m gelaufen" % _watch.walked)
 	check(_watch.total(BODIES + ["sprung", "drehung"]) == 0, "Verstöße: %s" % [_watch.events.filter(func(event: Dictionary) -> bool: return event.art in BODIES or event.art in ["sprung", "drehung"])])
+
+
+## Der Spieler steht sonst mitten auf der freien Fläche.
+func _send_player_away() -> void:
+	_game.player.global_position = FREE + Vector3(11, 0, 4)
+
+
+## Führt einen Auftrag aus und sieht dabei zu; was herauskam, oder leer nach so vielen Sekunden.
+func _run_duty(member: CrewMember, duty: Duty, seconds: float) -> StringName:
+	member.give(duty)
+	for i in int(seconds * 60.0):
+		await _look(1)
+		if duty.is_over():
+			return duty.reason
+	var step := duty.step()
+	print("hängt bei Schritt %d %s, steht %s, will %s, Weg %s" % [duty.at, step, member.position, member.wants, member.gait.way])
+	return &""
+
+
+func _pallet(at: Vector3, count: int) -> Pallet:
+	var pallet := Pallet.create(&"aepfel" if count else &"", count)
+	_game.add_child(pallet)
+	pallet.global_position = at
+	return pallet
+
+
+func test_duty_carries_every_crate_by_hand() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var from := _pallet(FREE + Vector3(3, 0, 0), 8)
+	var to := _pallet(FREE + Vector3(3, 0, 3), 0)
+	await _look(20)
+	var seen := 8
+	var duty := Duty.new().take(from, 4).put(to).take(from, 4).put(to)
+	member.give(duty)
+	for i in 60 * 40:
+		await _look(1)
+		var now := from.crates.size() + to.crates.size() + member.grip.goods.size()
+		check(now == seen, "Es sind %d statt %d Kisten" % [now, seen])
+		if duty.is_over() or now != seen:
+			break
+	check(duty.is_done(), "Endet mit „%s“ bei Schritt %d" % [duty.reason, duty.at])
+	check(to.crates.size() == 8 and from.crates.is_empty(), "Drüben stehen %d" % to.crates.size())
+	for kind: String in BODIES:
+		check(_watch.total([kind]) == 0, "%s: %d" % [kind, _watch.total([kind])])
+
+
+func test_duty_dropped_midway_brings_the_goods_back() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var from := _pallet(FREE + Vector3(2, 0, 0), 8)
+	var to := _pallet(FREE + Vector3(-6, 0, 0), 0)
+	await _look(20)
+	var duty := Duty.new().take(from, 2).put(to)
+	member.give(duty)
+	for i in 60 * 20:
+		await _look(1)
+		if duty.at == 1 and not member.grip.is_busy():
+			break
+	check(from.crates.size() == 6, "Nichts genommen")
+	member.drop_duty()
+	for i in 60 * 20:
+		if duty.is_over():
+			break
+		await _look(1)
+	check(duty.reason == Duty.REPLACED and from.crates.size() == 8, "„%s“, %d Kisten" % [duty.reason, from.crates.size()])
+
+
+func test_duty_restocks_from_above_with_the_forklift() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE + Vector3(4, 0, 3))
+	var truck := _vehicle("Gabelstapler")
+	truck.position = FREE + Vector3(6, 0, 4)
+	var rack := _game.add_rack(FREE + Vector3(0, 0, -2), 0.0)
+	var reserve := _pallet(rack.slot_transform(4).origin, 28)
+	rack.put(reserve, 4)
+	await _look(200)
+	var duty := Duty.new(&"nachstellen").mount(truck).grab(reserve).drop(rack, 1).dismount()
+	check(await _run_duty(member, duty, 90.0) == Duty.DONE, "Endet mit „%s“ bei Schritt %d" % [duty.reason, duty.at])
+	check(rack.slots[1] == reserve and rack.slots[4] == null, "Steht nicht unten")
+	check(truck.worker == null and truck.is_physics_processing(), "Der Stapler gehört ihr noch")
+	for kind: String in BODIES:
+		check(_watch.total([kind]) == 0, "%s: %d" % [kind, _watch.total([kind])])
+
+
+func test_duty_picks_with_the_jack_beside_the_goods() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE + Vector3(4, 0, 3))
+	var jack := _vehicle("Ameise")
+	jack.position = FREE + Vector3(6, 0, 4)
+	var empty := _pallet(FREE + Vector3(-4, 0, 6), 0)
+	var source := _pallet(FREE + Vector3(0, 0, -4), 8)
+	await _look(200)
+	var duty := Duty.new(&"kommissionieren").mount(jack).grab(empty).drive(FREE + Vector3(-1, 0, -2), FREE + Vector3(-5, 0, -2)) \
+			.take(source, 4).put(empty).take(source, 4).put(empty).set_down(Transform3D(Basis.IDENTITY, FREE + Vector3(-8, 0, 0))).dismount()
+	check(await _run_duty(member, duty, 120.0) == Duty.DONE, "Endet mit „%s“ bei Schritt %d" % [duty.reason, duty.at])
+	check(empty.crates.size() == 8 and empty.global_position.distance_to(FREE + Vector3(-8, 0, 0)) < 0.1, "%d Kisten bei %s" % [empty.crates.size(), empty.global_position])
+	for kind: String in BODIES:
+		check(_watch.total([kind]) == 0, "%s: %d" % [kind, _watch.total([kind])])
+
+
+func test_duty_ends_when_the_vehicle_is_taken() -> void:
+	await _start(1)
+	var member := await _only_one(FREE)
+	var jack := _vehicle("Ameise")
+	jack.position = FREE + Vector3(4, 0, 0)
+	_game.player.enter(jack)
+	var duty := Duty.new().mount(jack).dismount()
+	check(await _run_duty(member, duty, 5.0) == Duty.NO_GEAR, "„%s“" % duty.reason)

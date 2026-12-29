@@ -57,6 +57,8 @@ var _rooms := WalkGrid.new(Vector3(0.52, 1.2, 0.52))
 ## Was im Weg ist, für alle zusammen, und wer als Nächstes einen Weg bekommt.
 var _around := Surroundings.new()
 var _turn := 0
+## Wo Fahrzeuge durchkommen. Wird laufend neu abgetastet, solange jemand vom Personal fährt.
+var _lanes := WalkGrid.new(Vector3(1.4, 1.2, 1.4), Layers.SOLID | Layers.LOOSE, 200)
 var _checked := {}
 ## Dateien, die gerade im Hintergrund laden, und die fertigen: Sonst ruckelt es beim Einstellen.
 var _loading: Array[String] = []
@@ -70,6 +72,9 @@ func _ready() -> void:
 	_grid.roomy = true
 	add_child(_grid)
 	add_child(_rooms)
+	_lanes.avoid = _around
+	_lanes.margin = 0.75
+	add_child(_lanes)
 	_break_tag = CrewMember.make_tag(self, (TABLES[0] + TABLES[1]) / 2 + Vector3(0, 2.6, 0))
 	_break_tag.hide()
 	for i in LOOKS.size():
@@ -169,7 +174,15 @@ func _run(delta: float) -> void:
 		fresh.rotation.y = atan2(fresh.position.x - fresh.rest_look.x, fresh.position.z - fresh.rest_look.z)
 		fresh.around = _around
 		fresh.grid = _grid
+		fresh.lanes = _lanes
 		add_child(fresh)
+		fresh.lost_goods.connect(func(goods: Array[StringName], at: Vector3) -> void:
+			Fallen.drop(_game, goods[0], goods.size(), 0, at, [], false, true))
+		var index := _members.size()
+		fresh.duty_ended.connect(func(_duty: Duty, _reason: StringName) -> void:
+			# Kommt gleich nichts Neues, geht sie an den Stehtisch.
+			if fresh.duty == null and fresh.order == null:
+				_send_to_break(index, Balance.CREW_STAGGER))
 		fresh.show_rank(_rank)
 		_members.append(fresh)
 		if comes_in and not _game.day.is_before_work():
@@ -183,6 +196,7 @@ func _run(delta: float) -> void:
 	var seconds := _game.progress.work_time()
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, _game.player.rig.global_position.y) * (1.0 - _game.player.rig.aerial())
 	_around.refresh(_game, _members)
+	_watch_lanes()
 	_find_a_way()
 	for i in _members.size():
 		var member := _members[i]
@@ -202,6 +216,13 @@ func _run(delta: float) -> void:
 		member.show_tag(height)
 	_show_break(height)
 	_spread_tags(delta)
+
+
+func _watch_lanes() -> void:
+	if _lanes.is_scanning() or _game.hall.is_building:
+		return
+	if not _lanes.is_usable() or _members.any(func(member: CrewMember) -> bool: return member.errand.is_busy()):
+		_lanes.scan(_game.hall.floor_rect())
 
 
 ## Sucht je Bild höchstens einen Weg: Alle auf einmal hielten das Bild an. Steht einem inzwischen etwas im Weg, geht er

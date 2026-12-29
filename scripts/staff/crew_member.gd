@@ -3,6 +3,11 @@ extends Node3D
 ## Eine Arbeitskraft: geht mit eigenem Körper zu jedem Halt ihres Auftrags, siehe Gait, und packt dort. Der Auftrag kommt
 ## nur so weit voran, wie sie wirklich ist, siehe most_done().
 
+## Ein Auftrag ist zu Ende; reason siehe Duty.
+signal duty_ended(duty: Duty, reason: StringName)
+## Ware, die sie nicht zurückstellen konnte und jetzt hinlegt.
+signal lost_goods(goods: Array[StringName], at: Vector3)
+
 const BAR_LOOK := preload("res://assets/shaders/work_bar.gdshader")
 ## Bis hierhin ist das Namensschild voll zu sehen, ab dort gar nicht mehr (Meter).
 const BADGE_NEAR := 7.0
@@ -39,15 +44,24 @@ var _given := 1.0
 var _held := 0
 var _good := &""
 var gait: Gait
+## Der laufende Auftrag und wie sie ihn ausführt.
+var duty: Duty
+var errand: Errand
+var _next_duty: Duty
 ## Setzt Crew: was im Weg ist, und wo man gehen kann.
 var around := Surroundings.new()
 var grid: WalkGrid
+## Das Wegenetz für Fahrzeuge.
+var lanes: WalkGrid
+## Was sie in den Händen hat.
+var grip: Grip
 ## Wohin sie will und noch keinen Weg hat; unendlich heißt nichts. Crew sucht je Bild einen Weg.
 var wants := Vector3.INF
 var _walked := 0.0
 var _speed := 0.0
 ## Eigenes Tempo, damit niemand im Gleichschritt geht.
 var _own_pace := 1.0
+var _size := 1.0
 var _avatar := Avatar.new()
 ## So viele Kisten trägt man vom Personal zu sehen.
 const HANDFUL := Balance.GRIP_CRATES
@@ -89,10 +103,13 @@ func _init() -> void:
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_to_group("crew")
+	_size = scale.x
 	_own_pace = 1.0 + Balance.CREW_OWN_PACE * (hash(nickname) % 100 / 50.0 - 1.0)
 	gait.yaw = rotation.y
 	_avatar.outfit = outfit
 	add_child(_avatar)
+	grip = Grip.new(self, _avatar)
+	errand = Errand.new(self)
 	for i in HANDFUL:
 		var crate := MeshInstance3D.new()
 		crate.visible = false
@@ -134,6 +151,47 @@ func start(task: Order, stops: Array, seconds: float) -> void:
 	wants = _stops[0][0]
 
 
+## Gibt ihr einen Auftrag. Der laufende endet als abgelöst; der neue beginnt, sobald sie die Hände frei hat.
+func give(task: Duty) -> void:
+	drop_duty()
+	if duty:
+		_next_duty = task
+		return
+	_stops = []
+	_held = 0
+	_wait = 0.0
+	_late = false
+	_in_meeting = false
+	wants = Vector3.INF
+	gait.stop()
+	duty = task
+	errand.begin(task)
+
+
+## Legt den Auftrag nieder. Was sie in den Händen hat, bringt sie noch weg, vom Fahrzeug steigt sie ab. Solange bleibt
+## duty stehen.
+func drop_duty() -> void:
+	if duty:
+		errand.cancel()
+
+
+func end_duty(reason: StringName) -> void:
+	var over := duty
+	duty = null
+	over.reason = reason
+	var next := _next_duty
+	_next_duty = null
+	if next:
+		give(next)
+	duty_ended.emit(over, reason)
+
+
+## Hände an einen freien Handgriff legen.
+func reach_for(arms: Array[Dictionary], stoop: float) -> void:
+	_avatar.hold(arms)
+	_avatar.stoop = stoop
+
+
 ## Weiter als bis hier darf der Auftrag noch nicht sein: Er richtet sich nach dem, was wirklich getan ist. Wer lange
 ## festhängt, hält niemanden auf.
 func most_done() -> float:
@@ -149,6 +207,8 @@ func heading() -> float:
 
 ## Geht dorthin. wait: Sekunden bis zum ersten Schritt, damit nicht alle zugleich loslaufen.
 func rest(to: Vector3, wait := 0.0) -> void:
+	if errand.is_busy():
+		return
 	order = null
 	_wait = wait
 	_late = false
@@ -218,16 +278,16 @@ func hear_horn(at: Vector3) -> void:
 
 ## Hat gerade ein Stück Weg vor sich, sollte also vorankommen.
 func is_on_the_way() -> bool:
-	return _wait <= 0.0 and (not gait.is_there() or wants.is_finite())
+	return not errand.rides() and _wait <= 0.0 and (not gait.is_there() or wants.is_finite())
 
 
 ## Was man in den Händen trägt, sonst leer.
 func held_good() -> StringName:
-	return _good
+	return grip.goods[0] if grip.goods else _good if _held else &""
 
 
 func is_resting() -> bool:
-	return order == null and gait.is_there() and not wants.is_finite()
+	return order == null and not errand.is_busy() and gait.is_there() and not wants.is_finite()
 
 
 ## Den Weg, den Crew gefunden hat. Führt keiner näher heran, bleibt man, wo man ist.
@@ -310,6 +370,10 @@ func work(delta: float) -> void:
 		_spent += delta * pace()
 		_do_stop(delta)
 	var before := position
+	errand.step(delta)
+	if errand.rides():
+		_ride(delta)
+		return
 	gait.step(delta, _pace_now() if _wait <= 0.0 else 0.0, _looks_at(), around, grid)
 	_give_up_if_stuck()
 	rotation.y = gait.yaw
@@ -318,13 +382,31 @@ func work(delta: float) -> void:
 	if _walked > 0.75:
 		_walked = 0.0
 		Noises.play(self, Noises.step_at(global_position), global_position, -6.0, 0.96)
-	_show_hands()
+	if errand.reaches():
+		pass
+	elif errand.is_busy() or grip.uses_hands():
+		grip.step(delta, errand.haste())
+	else:
+		_show_hands()
 	_far_shadow.update()
 	# In der Besprechung steht jeder in seiner Haltung da, ohne Becher vor dem Gesicht.
 	_avatar.has_break = is_resting() and not _in_meeting
 	# Wer sich auf der Stelle dreht, setzt dabei die Füße um.
 	var strides := maxf(_speed, absf(gait.spin()) * 0.22)
-	_avatar.update(null, minf(strides / scale.x, 5.0), _held > 0, _head_turn(delta) if _in_meeting else 0.0, false)
+	_avatar.update(null, minf(strides / scale.x, 5.0), _held > 0 or grip.uses_hands() or errand.reaches(), _head_turn(delta) if _in_meeting else 0.0, false)
+
+
+## Auf dem Fahrzeug: Sie sitzt oder steht, wo es sie hinträgt.
+func _ride(_delta: float) -> void:
+	var vehicle := errand.drive.vehicle
+	var seat := vehicle.body.global_transform * Transform3D(Basis(Vector3.UP, vehicle.seat_turn), vehicle.seat)
+	global_transform = Transform3D(seat.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * _size), seat.origin)
+	gait.yaw = vehicle.rotation.y
+	_speed = 0.0
+	_far_shadow.update()
+	_avatar.has_break = false
+	_avatar.stoop = 0.0
+	_avatar.update(vehicle, 0.0, false, 0.0, false)
 
 
 ## Am Halt angekommen: hinstellen, in der Mitte der Zeit greifen oder ablegen, dann weiter.
@@ -367,6 +449,8 @@ func _time_left() -> float:
 
 func _pace_now() -> float:
 	var usual := Balance.CREW_WALK * _own_pace * (Balance.CREW_LADEN if _held else 1.0)
+	if errand.is_busy():
+		return usual * (0.94 if grip.goods else 1.0) * errand.haste()
 	if order == null:
 		return Balance.CREW_HURRY if _late else usual
 	if _stop >= _stops.size():
@@ -381,6 +465,8 @@ func _pace_now() -> float:
 func _looks_at() -> Vector3:
 	if _alarmed > 0.0:
 		return _alarm
+	if errand.is_busy():
+		return errand.look
 	if order and _stop < _stops.size():
 		return _stops[_stop][1]
 	if order and pallet:

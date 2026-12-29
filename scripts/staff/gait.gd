@@ -22,6 +22,11 @@ var body := AnimatableBody3D.new()
 ## So oft fand er schon keinen Durchgang; Crew sucht dann einen neuen Weg.
 var blocked := 0
 var wants_way := false
+## Will ganz nah an etwas heran, um zuzugreifen: Das letzte Stück geht er geradewegs, der Körper stößt trotzdem an.
+var docks := false
+var _docking := false
+var _steps_in := false
+const DOCK := 1.3
 
 var _velocity := Vector2.ZERO
 var _choice := Vector2.ZERO
@@ -104,6 +109,8 @@ func step(delta: float, pace: float, faces: Vector3, around: Surroundings, grid:
 	if _clock <= 0.0:
 		_choice = _choose(here, wish, around, grid)
 		_clock = 1.0 / (LOOKS_URGENT if _threat else LOOKS)
+	elif _docking and way.size() == 1:
+		_choice = wish
 	elif not _threat and _choice.length_squared() > 0.0001 and wish.length_squared() > 0.0001:
 		# Zwischen zwei Entscheidungen folgt die Richtung schon dem Bogen des Wegs.
 		_choice = _choice.lerp(wish.rotated(clampf(wish.angle_to(_choice), -1.2, 1.2)).limit_length(_choice.length()), minf(6.0 * delta, 1.0))
@@ -112,7 +119,9 @@ func step(delta: float, pace: float, faces: Vector3, around: Surroundings, grid:
 	var off := 0.0
 	if goal.length() > 0.05:
 		off = absf(angle_difference(yaw, atan2(-goal.x, -goal.y)))
-	if not _threat:
+	# Die letzten Schritte bis zum Griff schaut er schon auf die Ware und tritt nur noch heran.
+	_steps_in = _docking and not _threat and way.size() == 1 and here.distance_to(Surroundings.flat(way[0])) < 0.5
+	if not _threat and not _steps_in:
 		goal *= clampf(1.35 - off / 1.4, 0.0, 1.0)
 	_velocity = _velocity.move_toward(goal, (Balance.CREW_DODGE_START if _threat else Balance.CREW_START) * delta)
 	_turn(delta, faces, off)
@@ -135,7 +144,7 @@ func _wish(here: Vector2, pace: float) -> Vector2:
 	var to := Surroundings.flat(way[0]) - here
 	var far := to.length()
 	if way.size() == 1:
-		if far < 0.04:
+		if far < (0.07 if docks else 0.04):
 			way.clear()
 			return Vector2.ZERO
 		# Vor dem Ziel wird er langsamer und bleibt weich stehen.
@@ -149,6 +158,7 @@ func _choose(here: Vector2, wish: Vector2, around: Surroundings, grid: WalkGrid)
 	var near: Array[Surroundings.Block] = []
 	var others: Array[Surroundings.Walker] = []
 	_threat = false
+	_docking = false
 	for block in around.blocks:
 		var gap := block.gap(here)
 		if gap < 1.0 or block.drives and gap < Balance.CREW_SEES:
@@ -159,6 +169,10 @@ func _choose(here: Vector2, wish: Vector2, around: Surroundings, grid: WalkGrid)
 		if walker.thing != who and walker.at.distance_to(here) < 2.6 + walker.moves.length() * 0.6:
 			others.append(walker)
 	if near.is_empty() and others.is_empty():
+		return wish
+	if docks and not _threat and way.size() == 1 and here.distance_to(Surroundings.flat(way[0])) < DOCK \
+			and not others.any(func(walker: Surroundings.Walker) -> bool: return walker.at.distance_to(here) < 0.8):
+		_docking = true
 		return wish
 	var moving := wish.length() > 0.05
 	if not moving and not _threat:
@@ -235,7 +249,7 @@ func _comes(block: Surroundings.Block, here: Vector2) -> bool:
 ## Dreht den Körper zur Laufrichtung oder im Stehen zum Ziel, mit Anlauf und nie schneller, als Füße mitkommen.
 func _turn(delta: float, faces: Vector3, off: float) -> void:
 	var goal := yaw
-	if _choice.length() > 0.1 and not (_threat and off > 1.2):
+	if _choice.length() > 0.1 and not _steps_in and not (_threat and off > 1.2):
 		goal = atan2(-_choice.x, -_choice.y)
 	elif faces.is_finite() and Surroundings.flat(faces - who.position).length() > 0.05:
 		goal = atan2(who.position.x - faces.x, who.position.z - faces.z)

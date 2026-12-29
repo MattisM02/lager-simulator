@@ -24,7 +24,7 @@ const HAND_OFF := 0.13
 
 const KINDS := {
 	"fahrzeug": "Körper im Fahrzeug", "spieler": "Körper im Spieler", "kollege": "Körper im Kollegen",
-	"palette": "Körper in Palette", "wand": "Körper in Wand, Regal, Möbel", "ware_fest": "getragene Ware in etwas Festem",
+	"palette": "Körper in Palette", "wand": "Körper in Wand, Regal, Möbel", "wagen_fest": "gefahrenes Fahrzeug in etwas Festem", "ware_fest": "getragene Ware in etwas Festem",
 	"hand_fest": "Hand in etwas Festem", "sprung": "Sprung", "drehung": "Drehung ruckartig", "rutscht": "Füße rutschen",
 	"steht": "steht fest", "kiste_neu": "Kisten erscheinen", "kiste_weg": "Kisten verschwinden", "kiste_springt": "Kiste springt",
 	"hand_fern": "Hand neben der Kiste",
@@ -70,6 +70,9 @@ func look(delta: float) -> void:
 		if not _seen.has(member):
 			_start(member)
 		var last: Dictionary = _seen[member]
+		if member.errand.rides() or member.errand._climbs != 0:
+			_watch_vehicle(member, last, delta)
+			continue
 		_watch_body(member, last, delta)
 		for k in range(i + 1, members.size()):
 			_touch(member, "kollege", members[k].nickname, _flat(member.global_position - members[k].global_position) < TOUCH, delta)
@@ -116,6 +119,29 @@ func _watch_body(member: CrewMember, last: Dictionary, delta: float) -> void:
 			_touch(member, "hand_fest", _name(found[0])[1] if found else "", not found.is_empty(), delta)
 
 
+## Fährt sie: Dann zählt, woran das Fahrzeug stößt. Paletten darf die Gabel berühren.
+func _watch_vehicle(member: CrewMember, last: Dictionary, delta: float) -> void:
+	last.at = member.global_position
+	last.yaw = member.rotation.y
+	last.feet = {}
+	last.slides = 0.0
+	var vehicle := member.errand.drive.vehicle
+	if vehicle == null:
+		return
+	var step := _flat(vehicle.global_position - last.get("drove", vehicle.global_position))
+	last.drove = vehicle.global_position
+	if step > LEAP * delta + 0.05:
+		_note(member, "sprung", "%s %.2f m" % [vehicle.title, step], vehicle.global_position)
+	for shape in vehicle._shapes:
+		if shape.disabled or not shape.shape is BoxShape3D:
+			continue
+		var box := BoxShape3D.new()
+		box.size = ((shape.shape as BoxShape3D).size - Vector3.ONE * 0.08).maxf(0.02)
+		for body: Object in _inside(box, shape.global_transform, Layers.SOLID & ~Layers.GOODS | Layers.PLAYER | Layers.STAFF):
+			if body != vehicle and body != member.gait.body:
+				_touch(member, "wagen_fest", "%s an %s" % [vehicle.title, _name(body)[1]], true, delta)
+
+
 func _watch_way(member: CrewMember, last: Dictionary, delta: float) -> void:
 	var at := member.global_position
 	var step := _flat(at - last.at)
@@ -149,6 +175,9 @@ func _watch_crates(member: CrewMember, last: Dictionary, delta: float) -> void:
 	for crate in member._hands:
 		if crate.visible:
 			spots.append(crate.global_transform)
+	for crate in member.grip._nodes:
+		if crate.visible:
+			spots.append(crate.global_transform)
 	var held := spots.size()
 	var pallet: Pallet = member.pallet if is_instance_valid(member.pallet) else null
 	var packed := pallet.crates.size() if pallet else 0
@@ -160,6 +189,12 @@ func _watch_crates(member: CrewMember, last: Dictionary, delta: float) -> void:
 		for i in range(last.held, held):
 			if _off_shelf(spots[i].origin) > CRATE_OFF:
 				_note(member, "kiste_neu", "in der Hand", member.global_position)
+	elif held < last.held and member.grip.phase == Grip.Phase.RELEASE:
+		for i in range(held, last.held):
+			carried += 1
+			if _off_pallet(last.spots[i].origin, member.grip._pallet) > CRATE_OFF:
+				_note(member, "kiste_springt", "beim Ablegen", member.global_position)
+		grown = 0
 	elif held < last.held:
 		var gone: int = last.held - held
 		carried += mini(gone, maxi(grown, 0))

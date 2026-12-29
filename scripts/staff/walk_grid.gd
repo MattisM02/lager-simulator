@@ -30,6 +30,8 @@ var skip: Array[RID] = []
 ## Was herumsteht und sich verschieben lässt: Darum führt jeder Weg herum. Ohne das gelten nur lose Paletten.
 var avoid: Surroundings
 var _blocked := {}
+## So viel Abstand halten Wege von dem, was herumsteht.
+var margin := Balance.CREW_BODY + 0.05
 var _blocks_seen := -1
 ## Hält Abstand von Wänden und Regalen, wo Platz ist: Felder direkt daneben, und bis wohin sie bestimmt sind.
 var roomy := false
@@ -150,12 +152,12 @@ func _note_blocks() -> void:
 	for block in avoid.blocks:
 		if block.drives:
 			continue
-		var reach := ceili((block.half.length() + 0.3) / CELL)
+		var reach := ceili((block.half.length() + margin) / CELL)
 		var middle := _cell(Vector3(block.middle.x, 0, block.middle.y))
 		for x in range(-reach, reach + 1):
 			for y in range(-reach, reach + 1):
 				var cell := middle + Vector2i(x, y)
-				if block.gap(Vector2(cell) * CELL) < Balance.CREW_BODY + 0.05:
+				if block.gap(Vector2(cell) * CELL) < margin:
 					_blocked[cell] = true
 	for cell: Vector2i in old:
 		if not _blocked.has(cell):
@@ -163,6 +165,20 @@ func _note_blocks() -> void:
 	for cell: Vector2i in _blocked:
 		if not old.has(cell):
 			_weigh(cell)
+
+
+## Hier kam gerade jemand nicht durch: Bis sich das nächste Mal etwas verschiebt, führen Wege außen herum.
+func bar(at: Vector3, radius: float) -> void:
+	if avoid:
+		_note_blocks()
+	var middle := _cell(at)
+	var most := ceili(radius / CELL)
+	for x in range(-most, most + 1):
+		for y in range(-most, most + 1):
+			var cell := middle + Vector2i(x, y)
+			if _place(cell).distance_to(Vector3(at.x, 0, at.z)) < radius:
+				_blocked[cell] = true
+				_weigh(cell)
 
 
 ## Steht inzwischen etwas auf diesem Weg?
