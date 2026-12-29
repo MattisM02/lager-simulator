@@ -496,8 +496,8 @@ msgstr "Training day"
 msgid "Öfter %s"
 msgstr "Often %s"
 
-msgid "für eine Ware"
-msgstr "for one item"
+msgid "Lohn für eine Ware"
+msgstr "pay for one item"
 
 msgid "Heute zwei Vorfälle"
 msgstr "Two incidents today"

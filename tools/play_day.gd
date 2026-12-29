@@ -164,9 +164,10 @@ func _next_point(to: Vector3) -> Vector3:
 
 
 ## So viele Bilder sucht der Bot mit den Gabeln nach der Palette; ein Mensch braucht dafür höchstens so lange.
-const PATIENT := 25 * 60
+const PATIENT := 40 * 60
 const LIFTING := 12 * 60
 var _fumbles := 0
+var _had_load := false
 
 
 ## In engen Reihen rangiert der Bot schlechter als jeder Mensch: Dann steht die Palette nach der Zeit von selbst im Regal.
@@ -209,7 +210,10 @@ func _drive(step: Dictionary) -> void:
 		else:
 			_tap("F", 60)
 		return
-	_fumbles = _fumbles + 1 if storing or lowering else 0
+	# Aufnehmen und Abstellen zählen getrennt: Die Zeit misst ein Festhängen, nicht die ganze Fuhre.
+	var loaded := _player.vehicle.load_pallet != null
+	_fumbles = _fumbles + 1 if (storing or lowering) and loaded == _had_load else 0
+	_had_load = loaded
 	if _fumbles > PATIENT:
 		_fumbles = 0
 		_store_by_hand()

@@ -145,13 +145,13 @@ func _fill() -> void:
 		_cards.remove_child(card)
 		card.queue_free()
 	_rings.clear()
-	var high := CARD.y
+	var least := CARD
 	for i in ids.size():
 		var card := _card(i)
 		_cards.add_child(card)
-		high = maxf(high, (card.get_child(0) as Control).get_combined_minimum_size().y)
+		least = least.max((card.get_child(0) as Control).get_combined_minimum_size())
 	for card: Button in _cards.get_children():
-		card.custom_minimum_size.y = high
+		card.custom_minimum_size = least
 	_pick(0)
 
 

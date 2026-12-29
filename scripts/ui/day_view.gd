@@ -150,6 +150,8 @@ func _build_card() -> void:
 	_again.pressed.connect(switch_ride)
 	lines.add_child(_again)
 	var choice := Ui.row(_again, 9)
+	# So breit wie sein Inhalt, in jeder Sprache und Schriftgröße.
+	choice.minimum_size_changed.connect(func() -> void: _again.custom_minimum_size.x = choice.get_combined_minimum_size().x + 20)
 	choice.set_anchors_preset(PRESET_FULL_RECT)
 	choice.offset_left = 10
 	choice.offset_right = -10

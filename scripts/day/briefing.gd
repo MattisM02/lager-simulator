@@ -21,7 +21,7 @@ const DAY_REPLY := ["Alles klar, Chef!", "Geht klar.", "Na dann!", "Machen wir!"
 const EFFECTS := {
 	&"interval": ["Wartezeit auf Aufträge", false], &"pay": ["Lohn", true], &"own": ["Lohn für eigene Fuhren", true], &"staff": ["Tempo im Team", true],
 	&"store": ["Lohn fürs Einlagern", true], &"buy": ["Einkaufspreis", false], &"clean": ["Lohn für saubere Fahrt", true], &"haste": ["Lohn für flottes Packen", true],
-	&"demand": ["für eine Ware", true], &"truck": ["Prämie voller Lkw", true], &"rush": ["Eilaufträge", true], &"quirks": ["Besondere Aufträge", true], &"learn": ["Erfahrung im Team", true],
+	&"demand": ["Lohn für eine Ware", true], &"truck": ["Prämie voller Lkw", true], &"rush": ["Eilaufträge", true], &"quirks": ["Besondere Aufträge", true], &"learn": ["Erfahrung im Team", true],
 }
 
 
