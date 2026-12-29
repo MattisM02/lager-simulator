@@ -82,6 +82,24 @@ func test_tutorial_follows_whoever_runs_ahead() -> void:
 	check(_tour.matze.position.x < Hall.EAST, "Matze kommt nicht nach, steht bei %s" % _tour.matze.position)
 
 
+## Die erste Palette steht genau hinter der Gabel: gerade zurück und anheben, sonst nichts.
+func test_tutorial_first_pallet_takes_one_straight_drive() -> void:
+	await _start()
+	_day.changed = true
+	_day._stamp()
+	await _stand(Vector3(5.5, 0, 4.0))
+	_player.enter(_tour._jacks()[0])
+	await physics_frames(3)
+	Input.action_press("move_back", 0.6)
+	await _until(func() -> bool: return _id() != &"palette", 900)
+	Input.action_release("move_back")
+	check(_id() == &"anheben", "Geradeaus geht es nicht hinein: %s, %s" % [_id(), _player.vehicle.fork_task()])
+	Input.action_press("fork_up")
+	await _until(func() -> bool: return _id() == &"packen", 300)
+	Input.action_release("fork_up")
+	check(_id() == &"packen", "Sie hebt nicht an: %s" % _id())
+
+
 func test_tutorial_can_be_skipped() -> void:
 	await _start()
 	check(_day.can_skip(), "Kein Hinweis zum Überspringen")
@@ -155,7 +173,7 @@ func test_tutorial_gets_cross() -> void:
 func test_tutorial_ways_go_through_the_doors() -> void:
 	await _start()
 	var ends: Array[Vector3] = []
-	ends.assign(Tutorial.STEPS.filter(func(entry: Dictionary) -> bool: return entry.has("at")).map(func(entry: Dictionary) -> Vector3: return entry.at) + [Tutorial.SEAT])
+	ends.assign(Tutorial.STEPS.map(Tutorial.place).filter(func(at: Vector3) -> bool: return at.is_finite()) + [Tutorial.SEAT])
 	for from in ends:
 		for to in ends:
 			var way := _tour.path(from, to)

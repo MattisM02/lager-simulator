@@ -6,14 +6,14 @@ extends Node3D
 ## Was er sagt, steht in MatzeLines, Tempo und Geduld in Balance (TUTORIAL). Der Zustand sind einfache Werte, siehe to_save().
 
 ## Die Schritte der Reihe nach. id: auch der Topf in MatzeLines.
-## at: sein Platz, oder follow: &"ziel" neben das, worauf der Wegweiser zeigt, &"spieler" neben den Spieler.
+## at: sein Platz, oder room: im Flur neben der Tür dieses Raums, auf die er dann zeigt, oder follow: &"ziel" neben das, worauf der Wegweiser zeigt, &"spieler" neben den Spieler.
 ## points: dorthin zeigt er. until: fertig, sobald das stimmt, siehe _is(). stay: fertig so viele Sekunden, nachdem er es gesagt hat.
 ## way: dorthin zeigt so lange der Wegweiser. calm: Kein Missgeschick lenkt ihn ab.
 ## hail: so weit ruft er (Meter). now: sagt es gleich und nicht erst dort.
 const STEPS: Array[Dictionary] = [
 	{"id": &"empfang", "at": LANDING, "hail": 16.0, "near": 3.4},
-	{"id": &"kantine", "at": Vector3(Entrance.HALLWAY + 0.5, 0, Entrance.SOUTH - 1.6), "points": Vector3(Entrance.HALLWAY_EAST + 1.7, 1.1, Entrance.CANTEEN_DOOR), "stay": 0.3, "now": true},
-	{"id": &"umkleide", "at": Vector3(Entrance.HALLWAY_WEST + 1.0, 0, Entrance.MEN_DOOR - 2.7), "points": Vector3(Entrance.HALLWAY_WEST, 1.2, Entrance.MEN_DOOR), "until": &"umgezogen", "now": true},
+	{"id": &"kantine", "room": &"kantine", "stay": 0.3, "now": true},
+	{"id": &"umkleide", "room": &"herren", "until": &"umgezogen", "now": true},
 	{"id": &"uhr", "at": Vector3(Entrance.CLOCK.x - 1.9, 0, Entrance.CLOCK.z + 1.6), "points": Vector3(Entrance.WEST, 1.4, Entrance.CLOCK.z), "until": &"gestempelt", "now": true},
 	{"id": &"wareneingang", "at": Vector3(-2.2, 0, -5.6), "points": Vector3(-12.0, 0.8, -14.0), "stay": 2.4, "way": Vector3(-4.6, 0, -8.2)},
 	{"id": &"ameise", "follow": &"ziel", "until": &"ameise", "hail": 14.0, "now": true},
@@ -308,6 +308,8 @@ func _advance(done: int) -> void:
 
 
 func _pointing_at(now: Dictionary) -> Vector3:
+	if now.has("room"):
+		return Entrance._threshold(now.room, 0.0) + Vector3.UP * 1.2
 	if now.has("points"):
 		return now.points
 	if now.get("follow") == &"ziel" and _target.is_finite():
@@ -334,9 +336,19 @@ func _move(delta: float, now: Dictionary, gap: float) -> void:
 	matze.stroll = Balance.TUTORIAL_PACE[2 if ahead else 1 if gap < 2.6 else 0]
 
 
+## Der feste Platz eines Schritts, INF = er richtet sich nach dem Spieler. Türen kennt nur der Eingang: Zieht ein Raum um, zieht Matze mit.
+static func place(entry: Dictionary) -> Vector3:
+	if not entry.has("room"):
+		return entry.get("at", Vector3.INF)
+	var before := Entrance._threshold(entry.room, -1.0)
+	var out := (before - Entrance._threshold(entry.room, 0.0)).normalized()
+	# Neben der Tür, nicht davor
+	return before + (Vector3(0, 0, -2.4) if absf(out.x) > 0.5 else Vector3(1.9 * signf(Entrance.HALLWAY - before.x + 0.01), 0, 0))
+
+
 func _place_for(now: Dictionary) -> Vector3:
-	if now.has("at"):
-		return now.at
+	if now.has("at") or now.has("room"):
+		return place(now)
 	var player := _game.player
 	if now.get("follow") == &"spieler":
 		return _free_beside(player.global_position) if _gap() > 3.5 else Vector3.INF
@@ -507,4 +519,4 @@ func resume() -> void:
 	if _game.day.phase == Day.Phase.MORNING:
 		_appear(LANDING)
 	else:
-		_appear(STEPS[at].at if STEPS[at].has("at") else _near_player())
+		_appear(place(STEPS[at]) if place(STEPS[at]).is_finite() else _near_player())
