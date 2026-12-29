@@ -613,17 +613,13 @@ func test_the_team_stands_in_a_circle_and_goes_to_work() -> void:
 	check(members.any(func(member: CrewMember) -> bool: return Entrance.covers(member.position)), "Mittags sitzt niemand in der Kantine")
 
 
-func test_office_desk_and_board_open_planning_and_shop() -> void:
+func test_the_office_board_opens_the_shop_and_the_desk_no_planning() -> void:
 	await _start()
 	_day.arrive()
 	_begin()
 	await _stand(Office.DESK)
-	check(_day.offer() == "E  Planen", "Am Schreibtisch: %s" % _day.offer())
-	_tap(KEY_E)
-	await physics_frames(2)
-	check(_player.rig.zoom_target > CameraRig.THIRD_FAR, "Die Planung geht nicht auf")
-	_player.rig.toggle_plan()
-	await physics_frames(60)
+	# In die Planung geht es nur aus der Halle, siehe Balance.PLAN_ONLY_IN_HALL.
+	check(_day.offer() == "", "Am Schreibtisch: %s" % _day.offer())
 	await _stand(Office.BOARD - Vector3(0, 0, 1.4))
 	check(_day.offer() == "E  Ausbauen", "An der Tafel: %s" % _day.offer())
 	_tap(KEY_E)

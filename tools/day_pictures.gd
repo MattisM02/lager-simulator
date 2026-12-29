@@ -8,7 +8,7 @@ const VIEWS := {
 	"oben": [Vector3(32, 49, 12.0), -90.0, -90.0, 50.0, true],
 	"schraeg": [Vector3(20, 26, 40), -42.0, -28.0, 55.0, true],
 	"aussen": [Vector3(26.0, 2.4, 37.0), -8.0, -20.0, 70.0, false],
-	"auto": [Vector3(31.8, -1.35, 22.4), 4.0, 14.0, 75.0, false],
+	"auto": [Vector3(30.9, -1.35, 22.7), 9.0, 7.0, 75.0, false],
 	"treppe": [Vector3(28.4, -1.35, 25.0), 6.0, -22.0, 75.0, false],
 	"flur": [Vector3(33.2, 1.65, 17.0), -4.0, 0.0, 75.0, false],
 	"flur_sued": [Vector3(33.2, 1.65, 9.5), -2.0, 180.0, 75.0, false],

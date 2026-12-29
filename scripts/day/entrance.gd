@@ -83,8 +83,8 @@ const PLOT := Rect2(24.9, -6.0, 20.6, 65.6)
 
 ## Eigener Wagen und die Stelle neben der Fahrertür.
 const CAR := Vector3(32.75, PARKING_Y, BAYS_NORTH + BAY / 2)
-const CAR_SPOT := Vector3(32.4, PARKING_Y, BAYS_NORTH - 0.05)
-const CAR_YAW := 0.32
+const CAR_SPOT := Vector3(30.9, PARKING_Y, BAYS_NORTH + 0.1)
+const CAR_YAW := 0.12
 const MEN_LOCKER := Vector3(29.6, FLOOR, 12.6)
 const WOMEN_LOCKER := Vector3(37.6, FLOOR, -4.4)
 ## Die Stempeluhr hängt in der Halle neben der Öffnung: 1 = links, wenn man aus dem Flur hereinkommt, -1 = rechts.
