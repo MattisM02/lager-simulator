@@ -761,6 +761,53 @@ func test_plan_bar_puts_needed_goods_first() -> void:
 	check(bar._supply.get_children().find(bar._goods[last]) < 2 and bar._glide.at() == 0.0, "%s liegt auf Platz %d" % [last, bar._supply.get_children().find(bar._goods[last])])
 
 
+## Wagen und Zahl der Paletten; ein Klick holt alles davon, der Knopf alles für alle, und bei wenig Geld so viel wie geht.
+func test_plan_bar_orders_what_is_missing() -> void:
+	await _start()
+	_player.rig.toggle_plan()
+	await physics_frames(90)
+	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
+	var there := _game.stock()
+	var full := Goods.per_pallet(&"aepfel")
+	_game.orders.resize(1)
+	_game.orders[0].lines = {&"aepfel": there.get(&"aepfel", 0) + full + 1, &"gurken": there.get(&"gurken", 0) + 1}
+	_game.money = 5000
+	bar.refresh()
+	var tile: PlanBar.Tile = bar._goods[&"aepfel"]
+	check(tile._badge.text == "2" and tile._mark.id == &"einkaeufer", "Äpfel: %s" % tile._badge.text)
+	check(Supply.basket(_game, Supply.of(_game)).want == 3, "Der Korb zählt %s" % Supply.basket(_game, Supply.of(_game)))
+	tile.pressed.emit()
+	check(_game.crates_coming(&"aepfel") == 2 * full, "Ein Klick bestellt %d Kisten" % _game.crates_coming(&"aepfel"))
+	check(tile._mark.id == &"unterwegs" and not tile._needs, "Bestelltes warnt noch")
+	bar.order_missing()
+	check(_game.crates_coming(&"gurken") == Goods.per_pallet(&"gurken") and Supply.basket(_game, Supply.of(_game)).want == 0, "Es fehlt noch etwas")
+	while _game.take_back(&"aepfel") or _game.take_back(&"gurken"):
+		pass
+	_game.money = _game.delivery_price(&"aepfel") + 1
+	var basket := Supply.basket(_game, Supply.of(_game))
+	check(basket.goods.size() == 1 and basket.want == 3, "Wenig Geld: %s" % basket)
+	bar.order_missing()
+	check(_game.money >= 0 and _game.crates_coming(&"aepfel") == full, "Kauft nicht, was geht")
+
+
+## Gesperrte Ware steht am Ende, nennt ihre Stufe und lässt sich nicht bestellen; mit der Stufe wird sie normal.
+func test_plan_bar_shows_locked_goods_last() -> void:
+	await _start()
+	_player.rig.toggle_plan()
+	await physics_frames(90)
+	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
+	var good: StringName = Goods.locked()[0]
+	check(Goods.level_of(good) == Goods.level + 1 and not good in Goods.listed(), "%s ab Stufe %d" % [good, Goods.level_of(good)])
+	check(Goods.listed().all(func(one: StringName) -> bool: return Goods.level_of(one) <= Goods.level), "Gelistetes gilt als gesperrt")
+	var tile: PlanBar.Tile = bar._locked[good]
+	check(tile.disabled and tile._sub.text == tr("Stufe %d") % Goods.level_of(good) and tile._lock.visible, "Kachel: %s" % tile._sub.text)
+	check(tile.get_index() >= bar._goods.size() and not tile in bar.in_order(), "Gesperrtes steht zwischen dem Übrigen")
+	Goods.level += 1
+	_game.progress.changed.emit()
+	await physics_frames(30)
+	check(bar._goods.has(good) and not bar._locked.has(good), "%s bleibt gesperrt" % good)
+
+
 func _wheel(over: Control, factor: float) -> void:
 	for pressed: bool in [true, false]:
 		var event := InputEventMouseButton.new()

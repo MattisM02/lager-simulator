@@ -1885,7 +1885,7 @@ func test_plan_orders_can_be_taken_back() -> void:
 	check(not _game.take_back(&"aepfel"), "Ohne Bestellung gibt es Geld zurück")
 	check(_game.order_goods(&"aepfel") and _game.order_goods(&"aepfel"), "Bestellung abgelehnt")
 	await _frames(20)
-	check("Rechtsklick" in texts_of(tile) and "+ 56" in texts_of(tile), "Kachel sagt nichts: %s" % texts_of(tile))
+	check("Rechtsklick" in texts_of(tile) and tile._badge.text == "2" and tile._mark.id == &"unterwegs", "Kachel sagt nichts: %s" % texts_of(tile))
 	for label: Label in [tile._title, tile._sub]:
 		check(label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x <= label.size.x, "Text zu breit: %s" % label.text)
 	check("+%s" % Ui.euro(tile.price) == tile._sub.text, "Sagt nicht, was es zurückgibt: %s" % tile._sub.text)
@@ -2019,7 +2019,7 @@ func test_plan_help_button_solves_the_problem() -> void:
 	order.lines = {&"nektarinen": 900}
 	await _frames(20)
 	check(row.advice.action == &"order" and row._help_text.text == "Bestellen", "Kein Bestellknopf: %s" % row.advice)
-	check(row._picture.is_visible_in_tree() and row._note.text.begins_with("−") and not row._advice.visible, "Rat steht nicht als Bild da: %s" % row._note.text)
+	check(row._sign.is_visible_in_tree() and row._sign.id == &"einkaeufer" and "€" in row._note.text and not row._picture.is_visible_in_tree() and not row._advice.visible, "Rat steht nicht als Bild da: %s" % row._note.text)
 	_tap(KEY_F1)
 	await _frames(20)
 	check(row._advice.is_visible_in_tree() and not row._brief.visible, "F1 zeigt den Rat nicht als Satz")
@@ -4021,18 +4021,18 @@ func test_plan_shows_goods_by_colour_and_shortage() -> void:
 	_game.orders.resize(1)
 	_game.orders[0].lines = {&"gurken": _game.stock()[&"gurken"] + 3}
 	bar.refresh()
-	check(tile._badge.text == "−3", "Kachel: %s" % tile._badge.text)
+	check(tile._badge.text == "1" and tile._mark.id == &"einkaeufer" and tile._needs, "Kachel: %s" % tile._badge.text)
 	check(tile._badge.get_rect().position.x >= 0.0, "Hinweis ragt aus der Kachel")
 	_game.order_goods(&"gurken")
 	bar.refresh()
-	check(tile._badge.text == "kommt", "bestellt: %s" % tile._badge.text)
+	check(tile._badge.text == "1" and tile._mark.id == &"unterwegs" and not tile._needs, "bestellt: %s" % tile._badge.text)
 	_game.orders[0].lines = {&"gurken": 1}
 	bar.refresh()
 	var there: int = _game.stock()[&"gurken"]
-	check(tile._badge.text == "%d + %d" % [there, Game.DELIVERY_CRATES], "genug und unterwegs: %s" % tile._badge.text)
+	check(tile._badge.text == "1" and tile._mark.id == &"unterwegs", "genug und unterwegs: %s" % tile._badge.text)
 	_game.take_back(&"gurken")
 	bar.refresh()
-	check(tile._badge.text == str(there), "genug: %s" % tile._badge.text)
+	check(tile._badge.text == str(there) and not tile._mark.visible, "genug: %s" % tile._badge.text)
 
 
 func test_hud_gamepad_walks_looks_and_drives() -> void:

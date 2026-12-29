@@ -54,6 +54,26 @@ static func listed() -> Array[StringName]:
 	return result
 
 
+## Ab welcher Lagerstufe es die Ware gibt.
+static func level_of(good: StringName) -> int:
+	if not is_pack(good):
+		return 1
+	return 1 + maxi(ceili((Packs.listing().find(good) + 1 - Balance.FIRST_PACKS) / float(Balance.PACKS_PER_LEVEL)), 0)
+
+
+## Was es noch nicht gibt, das Nächste zuerst.
+static func locked() -> Array[StringName]:
+	var result: Array[StringName] = []
+	if not only_fruit:
+		result.assign(Packs.listing().filter(func(good: StringName) -> bool: return level_of(good) > level))
+	return result
+
+
+## Was beim Packen besonders ist: &"" oder das Zeichen dafür.
+static func trait_of(_good: StringName) -> StringName:
+	return &""
+
+
 ## So schwer ist eine Kiste oder Packung (kg).
 static func kilo(good: StringName) -> float:
 	return Packs.CATALOG[good].weight if is_pack(good) else Balance.LOAD_CRATE

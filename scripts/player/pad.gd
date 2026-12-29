@@ -229,7 +229,7 @@ func _on_tile() -> bool:
 ## Zur zuletzt gewählten Kachel oder von dort way Kacheln weiter.
 func _to_tiles(way: int) -> void:
 	# Was es noch nicht gibt, ist unsichtbar und liegt irgendwo unter den anderen.
-	var row := _bar().in_order().filter(func(tile: Control) -> bool: return tile.is_visible_in_tree())
+	var row := _bar().stops().filter(func(tile: Control) -> bool: return tile.is_visible_in_tree())
 	if row.is_empty():
 		return
 	if not _on_tile():

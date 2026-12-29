@@ -8,6 +8,13 @@ extends HBoxContainer
 signal helped(advice: Dictionary)
 
 var advice := {}
+## „Fehlendes bestellen“: Zeichen, wie viele Paletten, was es kostet. Reicht es nicht für alle, steht da, für wie viele.
+var missing := Button.new()
+## Siehe Supply.basket().
+var basket := {"goods": [], "price": 0, "want": 0}
+var _missing_text: Label
+var _missing_price: Label
+var _missing_sign: Glyph
 var _help: Button
 var _help_text: Label
 var _game: Game
@@ -53,6 +60,21 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	_advice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_advice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_advice.clip_text = true
+	missing.focus_mode = FOCUS_NONE
+	missing.custom_minimum_size = Vector2(190, 36)
+	missing.size_flags_vertical = SIZE_SHRINK_CENTER
+	Ui.dress(missing, false)
+	missing.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	missing.tooltip_text = "Fehlendes bestellen"
+	add_child(missing)
+	var cart := Ui.row(missing, 7)
+	cart.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	cart.alignment = BoxContainer.ALIGNMENT_CENTER
+	_missing_sign = Glyph.new(&"einkaeufer", 20)
+	cart.add_child(_missing_sign)
+	_missing_text = Ui.label(cart, Ui.BODY, Ui.ACCENT, Ui.BOLD)
+	_missing_price = Ui.label(cart, Ui.BODY, Ui.TEXT)
+	_show_missing()
 	_help = Button.new()
 	_help.focus_mode = FOCUS_NONE
 	_help.custom_minimum_size = Vector2(140, 36)
@@ -92,11 +114,32 @@ func refresh(stock: Dictionary, worded := false) -> void:
 	Ui.tint(_advice, tint)
 	Ui.tint(_note, tint)
 	_sign.color = tint
+	if advice.action == &"order" and basket.want > 0:
+		var now: int = basket.goods.size()
+		_picture.visible = false
+		_sign.visible = true
+		_sign.id = &"einkaeufer"
+		_note.text = "%s  %s" % [str(now) if now == basket.want else tr("%d von %d") % [now, basket.want], Ui.euro(basket.price)]
+		_sign.tooltip_text = missing.tooltip_text
+	_show_missing()
 	_help_text.text = advice.button
 	# Behält seinen Platz, damit nichts wandert.
 	_help.modulate.a = 1.0 if advice.action != &"" else 0.0
 	_help.mouse_filter = MOUSE_FILTER_STOP if advice.action != &"" else MOUSE_FILTER_IGNORE
 	_game.marks.point(advice)
+
+
+## Steht dasselbe schon neben F, reicht das einmal.
+func _show_missing() -> void:
+	var now: int = basket.goods.size()
+	var all: int = basket.want
+	var needed: bool = all > 0 and advice.get("action", &"") != &"order"
+	missing.modulate.a = 1.0 if needed else 0.0
+	missing.disabled = now == 0
+	missing.mouse_filter = MOUSE_FILTER_STOP if needed else MOUSE_FILTER_IGNORE
+	_missing_text.text = str(all) if now == all else tr("%d von %d") % [now, all]
+	_missing_price.text = Ui.euro(basket.price)
+	Ui.tint(_missing_price, Ui.TEXT if now == all else Ui.BAD)
 
 
 ## Löst, was unter "Lage" steht, oder zeigt, wo es klemmt.

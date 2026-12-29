@@ -13,7 +13,7 @@ func _init() -> void:
 
 ## Neu ins Sortiment Gekommenes bekommt sein Bild, eines je Bild, damit nichts stockt.
 func _process(_delta: float) -> void:
-	for good in Goods.listed():
+	for good: StringName in Goods.listed() + Goods.locked().slice(0, PlanBar.PREVIEW):
 		if not goods.has(good):
 			_take(good)
 			return
