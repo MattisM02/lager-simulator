@@ -58,6 +58,8 @@ func _ready() -> void:
 	_avatar.rotation.y = PI
 	_avatar.scale = Vector3.ONE * SIZE
 	add_child(_avatar)
+	# Sonst hielte er im Sitzen die Haustür offen, siehe SwingDoor.
+	_avatar.remove_from_group("avatars")
 	var feet: Array[Node3D] = []
 	for at in FEET:
 		var foot := Node3D.new()
@@ -266,7 +268,7 @@ func _nearest() -> Node3D:
 	var closest := WorkerFace.NOTICE
 	for other: Node3D in get_tree().get_nodes_in_group("avatars"):
 		var away := other.global_position.distance_to(global_position)
-		if other != _avatar and other.is_visible_in_tree() and away < closest:
+		if other.is_visible_in_tree() and away < closest:
 			closest = away
 			best = other
 	return best
