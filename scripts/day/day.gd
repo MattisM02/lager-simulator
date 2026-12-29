@@ -126,7 +126,6 @@ func sun_tint() -> Color:
 ## Neuer Tag am Auto.
 func arrive() -> void:
 	running = true
-	_game.progress.variety.clocked = false
 	phase = Phase.MORNING
 	minutes = Balance.DAY_ARRIVE
 	changed = false
