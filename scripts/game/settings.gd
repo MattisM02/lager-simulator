@@ -12,11 +12,11 @@ const FSR2 := 1
 ## Lautstärken und Maus in Prozent, Sichtfeld in Grad.
 const DEFAULTS := {&"gesamt": 100, &"welt": 100, &"oberflaeche": 100, &"maus": 100, &"umkehren": 0,
 		&"sichtfeld": 75, &"vollbild": 0, &"grafik": AUTO, &"glaettung": 0, &"groesse": AUTO,
-		&"zielhilfe": 1, &"einfahren": 1, &"tasten": 0, &"bewegung": 1, &"sprache": 0}
+		&"zielhilfe": 1, &"einfahren": 1, &"tasten": 0, &"ducken": 0, &"bewegung": 1, &"sprache": 0}
 ## Kleinster und größter Wert.
 const LIMITS := {&"gesamt": [0, 100], &"welt": [0, 100], &"oberflaeche": [0, 100], &"maus": [20, 300],
 		&"umkehren": [0, 1], &"sichtfeld": [60, 100], &"vollbild": [0, 1], &"grafik": [AUTO, 2], &"glaettung": [0, FSR2], &"groesse": [AUTO, 2],
-		&"zielhilfe": [0, 1], &"einfahren": [0, 1], &"tasten": [0, 1], &"bewegung": [0, 1], &"sprache": [0, 1]}
+		&"zielhilfe": [0, 1], &"einfahren": [0, 1], &"tasten": [0, 1], &"ducken": [0, 1], &"bewegung": [0, 1], &"sprache": [0, 1]}
 const BUSES := {&"gesamt": &"Master", &"welt": &"Welt", &"oberflaeche": &"Oberflaeche"}
 
 static var _values := DEFAULTS.duplicate()

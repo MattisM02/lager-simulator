@@ -211,3 +211,12 @@ msgstr "Call pallet jack"
 
 msgid "Weiter einfahren: Die Gabel ist noch nicht weit genug drin"
 msgstr "Drive in further: the forks are not deep enough yet"
+
+msgid "Ducken, rutschen"
+msgstr "Crouch, slide"
+
+msgid "Ducken"
+msgstr "Crouch"
+
+msgid "Umschalten"
+msgstr "Toggle"

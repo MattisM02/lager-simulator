@@ -114,6 +114,10 @@ var _shapes: Array[CollisionShape3D] = []
 var contact := ForkContact.new(self)
 ## Z-Lage der Gabelspitze.
 var fork_tip := 0.0
+## So schnell (m/s) darf es noch sein, wenn man absteigt. Darüber bremst es zuerst.
+var leave_speed := Assist.STEP_OFF
+## Rollt ohne Fahrer aus: So stark bremst es dabei (m/s²), 0 = tut es nicht.
+var rolling := 0.0
 ## So lange kippelt es nach einem zu frühen Hub nicht noch einmal.
 var _slipping := 0.0
 var _fork_target := -1.0
@@ -198,9 +202,7 @@ func _physics_process(delta: float) -> void:
 	drive(throttle, turn, brake, delta)
 	if path:
 		var steers := driver != null and driver.has_control()
-		path.update(steers and (speed < -0.05 or throttle < 0.0), delta)
-		if not steers:
-			path.hide()
+		path.update(speed, throttle if steers else 1.0, delta)
 	refresh_screen()
 	if has_fork:
 		_move_fork(lift, delta)
@@ -245,7 +247,12 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	# Mit hoher Gabel fährt man langsam.
 	var lifted := remap(clampf(fork_height, 0.6, 2.5), 0.6, 2.5, 1.0, Balance.RAISED_PACE)
 	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor * (lerpf(1.0, curve, _bend) if throttle > 0.0 else 1.0)
-	if brake:
+	if rolling > 0.0 and (driver or pilot or is_zero_approx(speed)):
+		rolling = 0.0
+	if rolling > 0.0:
+		speed = move_toward(speed, 0.0, rolling * (1.0 if _way_is_clear() else 8.0) * delta)
+		turn = steer / maxf(max_steer, 0.01)
+	elif brake:
 		speed = move_toward(speed, 0.0, braking * Balance.HARD_BRAKE * hold * delta)
 	elif is_zero_approx(throttle):
 		speed = move_toward(speed, 0.0, coasting * delta)
@@ -305,6 +312,39 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var slide := clampf(absf(speed) / 3.0, 0.0, 1.0) if hard and absf(speed) > 0.8 else clampf(absf(lateral) / grip * 4.0 - 3.3, 0.0, 0.6)
 	_leave_marks(slide)
 	slip = slide
+
+
+## Ohne Fahrer rollt es aus, bei vollem Tempo höchstens Balance.ROLL_MOST weit, auch mit schnellerem Antrieb.
+func roll_out() -> void:
+	var full := max_forward if speed > 0.0 else max_reverse
+	var most := Balance.ROLL_MOST * 0.97 * minf(absf(speed) / maxf(full, 0.1), 1.0)
+	rolling = speed * speed / (2.0 * maxf(most * minf(absf(speed) / maxf(full, 0.1), 1.0), 0.05)) if absf(speed) > 0.05 else 0.0
+	if rolling == 0.0:
+		speed = 0.0
+
+
+## Wohin der Fahrerplatz in der Kurve quer wandert: über 0 nach rechts.
+func drifts_to() -> float:
+	return speed * tan(steer) * (seat.z - axle_z)
+
+
+## Rollt es gleich gegen jemanden, oder hört der Hallenboden auf?
+func _way_is_clear() -> bool:
+	var way := signf(speed)
+	var tip := 0.0
+	for shape in _shapes:
+		if not shape.disabled:
+			tip = maxf(tip, -shape.position.z * way + (shape.shape as BoxShape3D).size.z / 2.0)
+	if fork_tip * -way > 0.0:
+		tip = maxf(tip, absf(fork_tip))
+	for group: StringName in [&"player", &"crew"]:
+		for who: Node3D in get_tree().get_nodes_in_group(group):
+			var at := to_local(who.global_position)
+			var gap := -at.z * way - tip
+			if absf(at.y) < 1.0 and absf(at.x) < 0.75 and gap > -1.0 and gap < 0.6:
+				return false
+	var edge := to_global(Vector3(0, 0, -(tip + 0.3) * way))
+	return not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(edge + Vector3.UP * 0.3, edge + Vector3.DOWN * 0.3, Layers.WORLD)).is_empty()
 
 
 ## Wo das Fahrzeug nach diesem Schritt stünde.
