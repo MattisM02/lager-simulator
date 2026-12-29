@@ -64,7 +64,7 @@ func _process(delta: float) -> void:
 		return
 	var at := _collector().global_position
 	for parcel in _parcels.duplicate():
-		if Vector2(parcel.position.x - at.x, parcel.position.z - at.z).length() < REACH and absf(at.y) < 1.0:
+		if Vector2(parcel.position.x - at.x, parcel.position.z - at.z).length() < REACH and absf(at.y - parcel.position.y) < 1.0:
 			_collect(parcel)
 
 
@@ -150,6 +150,7 @@ func _free_places() -> Array[Vector3]:
 			break
 		var at := Vector3(_rng.randf_range(floor_area.position.x, floor_area.end.x), 0,
 				_rng.randf_range(floor_area.position.y, floor_area.end.y))
+		at.y = Hall.ground_at(at)
 		if at.distance_to(player) < APART or result.any(func(other: Vector3) -> bool: return other.distance_to(at) < APART):
 			continue
 		query.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.9)

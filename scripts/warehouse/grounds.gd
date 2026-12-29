@@ -52,6 +52,7 @@ static func ring_x(side: float) -> float:
 
 
 func _ready() -> void:
+	_build_lawn()
 	_build_roads()
 	_build_trailers()
 	_build_road_signs()
@@ -77,6 +78,44 @@ func _ready() -> void:
 		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 		probe.add_to_group("sky_probes")
 		add_child(probe)
+
+
+## Wiese bis zum Horizont und der Boden darunter, ausgespart um Parkplatz und Zufahrt: Die liegen tiefer.
+func _build_lawn() -> void:
+	var look := ShaderMaterial.new()
+	look.shader = load("res://assets/shaders/grass.gdshader")
+	look.set_shader_parameter("grass", load("res://assets/textures/grass_diff.jpg"))
+	look.set_shader_parameter("bumps", load("res://assets/textures/grass_nor.jpg"))
+	look.set_shader_parameter("patches", load("res://assets/textures/floor_stains.jpg"))
+	var geo := Geo.new()
+	var body := _body()
+	for part in _around(Rect2(-500, -500, 1000, 1000), [Entrance.PIT, Entrance.RAMP]):
+		var at := part.get_center()
+		geo.sheet(look, part.size, Vector3(at.x, -0.02, at.y), Vector3(-90, 0, 0))
+		Geo.collider(body, Vector3(part.size.x, 2.0, part.size.y), Vector3(at.x, -1.004, at.y))
+	var lawn := geo.instance(self, "Lawn")
+	lawn.layers = Layers.OUTDOOR
+	lawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Zerlegt eine Fläche in Rechtecke, die alle Löcher frei lassen.
+static func _around(area: Rect2, holes: Array[Rect2]) -> Array[Rect2]:
+	var result: Array[Rect2] = [area]
+	for hole in holes:
+		var next: Array[Rect2] = []
+		for part in result:
+			var cut := part.intersection(hole)
+			if not cut.has_area():
+				next.append(part)
+				continue
+			for rest: Rect2 in [Rect2(part.position, Vector2(part.size.x, cut.position.y - part.position.y)),
+					Rect2(part.position.x, cut.end.y, part.size.x, part.end.y - cut.end.y),
+					Rect2(part.position.x, cut.position.y, cut.position.x - part.position.x, cut.size.y),
+					Rect2(cut.end.x, cut.position.y, part.end.x - cut.end.x, cut.size.y)]:
+				if rest.has_area():
+					next.append(rest)
+		result = next
+	return result
 
 
 func _build_roads() -> void:
