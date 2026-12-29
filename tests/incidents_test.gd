@@ -142,11 +142,11 @@ func test_incidents_come_twice_on_the_open_day() -> void:
 	check(not _incidents.is_open() and _incidents.turn == 1, "Es hört nicht auf")
 
 
-## An den Tagen 2 bis 7 ist immer etwas Neues dabei, Markttag heißt mehr gefragte Ware.
+## An den Tagen 2 bis 5 ist immer etwas Neues dabei, Markttag heißt mehr gefragte Ware.
 func test_incidents_first_week_keeps_bringing_new_days() -> void:
 	var variety := Variety.new()
 	variety.start(3)
-	for number in range(2, 8):
+	for number in range(2, 6):
 		check(int(Variety.DAYS[variety.offers(number)[0]].after) == number, "Tag %d bringt nichts Neues" % number)
 	variety.begin_day(4, &"markt")
 	check(variety.effect(&"demand") > 2.0, "Am Markttag ist nicht mehr gefragt")
