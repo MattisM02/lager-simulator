@@ -627,6 +627,8 @@ static func sign_text(parent: Node, text: String, at: Vector3, height: float, co
 	label.double_sided = false
 	label.position = at
 	label.rotation_degrees.y = turn_y
+	# Weiter weg wäre die Schrift keine vier Bildpunkte hoch, kostete aber denselben Zeichenaufruf.
+	label.visibility_range_end = height * 180.0
 	parent.add_child(label)
 	return label
 

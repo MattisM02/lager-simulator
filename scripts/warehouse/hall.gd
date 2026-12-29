@@ -14,6 +14,7 @@ const EXTENSION := 10.0
 const LAMP_ENERGY := 2.26
 ## So hell sind die Leuchten über noch nicht freigeschalteter Fläche.
 const DIMMED := 0.3
+const MORNING_LIGHT := 11.0
 ## So viele Leuchtenreihen fasst eine Lichtfläche höchstens zusammen.
 const LAMP_ROWS := 5
 const SOLAR_STEPS := 10
@@ -73,7 +74,12 @@ const EAST_OPENING := Vector2(2.4, CUT)
 const OFFICE_GLASS := Rect2(-0.8, 4.72, 9.0, 1.98)
 ## Schwarze Bretter an beiden Längswänden.
 const NOTICES: Array[float] = [22.6, 33.2, 44.0, 53.0]
-const SOUTH_EXITS: Array[float] = [-12.5, 10.0]
+const SOUTH_EXITS: Array[float] = [-12.5, 7.0]
+## Tore zum großen Parkplatz, nur Kulisse: Sie bleiben zu, außen steht je eine Wechselbrücke davor.
+const SOUTH_GATES: Array[float] = [-16.0, 3.5]
+const SOUTH_GATE := Vector2(4.0, 3.4)
+## Gehweg von der Öffnung zum Eingang nach Norden in den Arbeitsbereich.
+const MORNING_WALK := Rect2(20.4, 8.0, 1.2, 16.5)
 const FLOOR_INK := Color(0.05, 0.05, 0.06)
 const EMPTY_STACK := Vector3(6.5, 0, -9.0)
 ## Zweiter Stapel, quer zwischen den Warenausgängen: Nach dem Verladen biegt man aus der Ladebahn und setzt gerade zurück,
@@ -141,6 +147,7 @@ func _ready() -> void:
 	add_child(_content)
 	_build_approach()
 	_build_dock_fronts()
+	_build_south_fronts()
 	_build_front_signs()
 	_outdoor(_content)
 	_build_charging()
@@ -169,7 +176,8 @@ func _show_open() -> void:
 	var gleam := Site.value("lamps") as float
 	for lamp: Light3D in _lamps:
 		var from: float = lamp.get_meta("from")
-		var free := clampf((south - from) / (lamp.get_meta("to") - from), 0.0, 1.0)
+		# Über dem Weg vom Eingang und dem Platz für die Morgenrunde ist es vom ersten Tag an hell.
+		var free := 1.0 if lamp.position.x > MORNING_LIGHT else clampf((south - from) / (lamp.get_meta("to") - from), 0.0, 1.0)
 		lamp.light_energy = LAMP_ENERGY * lamp.get_meta("rows") * gleam * lerpf(DIMMED, 1.0, free)
 		# Danach richtet sich auch die goldene Welle, wenn sie wieder abklingt.
 		lamp.set_meta(&"energy", lamp.light_energy)
@@ -191,7 +199,8 @@ func _build_edge() -> void:
 		var gate := SideGate.new(z)
 		_side_gates.append(gate)
 		add_child(gate)
-		_fade(gate.high())
+	SideGate.frames(self, SIDE_GATES)
+	_fade(SideGate.high(self, SIDE_GATES))
 
 
 static func outbound_gates() -> Array[float]:
@@ -233,7 +242,7 @@ static func ground_at(at: Vector3) -> float:
 	if Entrance.PIT.has_point(spot):
 		return Entrance.PARKING_Y
 	if Entrance.RAMP.has_point(spot):
-		return lerpf(Entrance.PARKING_Y, YARD_Y, (at.z - Entrance.RAMP.position.y) / Entrance.RAMP.size.y)
+		return lerpf(YARD_Y, Entrance.PARKING_Y, (at.x - Entrance.RAMP.position.x) / Entrance.RAMP.size.x)
 	return YARD_Y
 
 
@@ -430,6 +439,12 @@ func _build_floor() -> void:
 		_walker(lines, white, Vector3(3.35, 0.003, walker))
 		_floor_text("FUSSWEG", Vector3(3.35, 0, walker + 0.95), Lettering.GATE, Color(0.93, 0.93, 0.9))
 		walker += 9.0
+	var walk := MORNING_WALK.get_center()
+	lines.box(green, Vector3(MORNING_WALK.size.x, 0.008, MORNING_WALK.size.y), Vector3(walk.x, 0.001, walk.y))
+	for side: float in [-0.5, 0.5]:
+		lines.box(white, Vector3(0.08, 0.008, MORNING_WALK.size.y), Vector3(walk.x + side * MORNING_WALK.size.x, 0.003, walk.y))
+	for z: float in [21.0, 15.5, 10.0]:
+		_walker(lines, white, Vector3(walk.x, 0.003, z))
 	var instance := lines.instance(_content, "Lines")
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for stack in empty_stacks():
@@ -709,6 +724,7 @@ func _build_wall_fittings() -> void:
 	_inner_door(low, Vector3(WEST + 0.02, 0, SIDE_EXITS[0]), 90.0)
 	for x: float in SOUTH_EXITS:
 		_inner_door(low, Vector3(x, 0, MAX_SOUTH - 0.02), 180.0)
+	_south_gates_inside(low, high)
 	_indoor(low.instance(_content, "FittingsLow")).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fade(_indoor(high.instance(_content, "FittingsHigh")))
 
@@ -962,6 +978,8 @@ func _build_facade() -> void:
 	high.box(blue, Vector3(width + 0.7, 0.3, 0.1), Vector3(0, HEIGHT - 0.1, back + 0.03), Vector3.ZERO, 0.02)
 	for i in 9:
 		var x := WEST + i * 6.0
+		if SOUTH_GATES.any(func(gate: float) -> bool: return absf(gate - x) < SOUTH_GATE.x / 2 + 0.4):
+			continue
 		low.box(bar, Vector3(0.09, CUT, 0.04), Vector3(x, CUT / 2, back + 0.02))
 		high.box(bar, Vector3(0.09, HEIGHT - CUT - 0.2, 0.04), Vector3(x, (HEIGHT + CUT) / 2 - 0.1, back + 0.02))
 	for x: float in SOUTH_EXITS:
@@ -1110,11 +1128,14 @@ func _build_columns_and_roof() -> void:
 	z = NORTH + 2.5
 	while z < MAX_SOUTH - 1.0:
 		for i in 6:
-			high.box(lamp, Vector3(0.1, 0.05, 2.2), Vector3(-20.0 + i * 8.0, HEIGHT - 1.3, z))
+			if not _over_office(-20.0 + i * 8.0, z, 1.2):
+				high.box(lamp, Vector3(0.1, 0.05, 2.2), Vector3(-20.0 + i * 8.0, HEIGHT - 1.3, z))
 		z += 4.0
 	z = NORTH + 5.0
 	while z < MAX_SOUTH - 2.0:
 		for x: float in SKYLIGHTS:
+			if _over_office(x, z, 1.4):
+				continue
 			high.box(skylight, Vector3(1.6, 0.06, 2.2), Vector3(x, HEIGHT, z))
 		z += 9.0
 	low.instance(_content, "ColumnsLow").layers = Layers.INDOOR
@@ -1149,6 +1170,8 @@ func _build_roof_top() -> void:
 	var z := NORTH + 5.0
 	while z < MAX_SOUTH - 2.0:
 		for x: float in SKYLIGHTS:
+			if _over_office(x, z, 1.4):
+				continue
 			geo.box(pale, Vector3(1.8, 0.22, 2.4), Vector3(x, TOP + 0.11, z))
 			geo.box(dome, Vector3(1.56, 0.2, 2.16), Vector3(x, TOP + 0.28, z), Vector3.ZERO, 0.09)
 		z += 9.0
@@ -1255,6 +1278,8 @@ func _build_shafts() -> void:
 	var count := 0
 	while z < MAX_SOUTH - 2.0:
 		for x in SKYLIGHTS:
+			if _over_office(x, z, 1.4):
+				continue
 			var top := Vector3(x, HEIGHT - 0.05, z)
 			var bottom := Vector3(x, 0.02, z) + LEAN
 			var corners := [Vector3(-0.8, 0, -1.1), Vector3(0.8, 0, -1.1), Vector3(0.8, 0, 1.1), Vector3(-0.8, 0, 1.1)]
@@ -1466,6 +1491,55 @@ func _build_outside() -> void:
 
 ## Außenwand: Hallenname über der Einfahrt, Tornummern und Leuchten über den Laderampen.
 ## Torwülste mit Vorhang bis auf das Dach des Aufliegers, darunter zwei Rampenpuffer.
+## Rolltore der Südwand von innen, immer zu.
+func _south_gates_inside(low: Geo, high: Geo) -> void:
+	var case := Wear.lacquer(Color(0.3, 0.32, 0.35), 0.4)
+	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
+	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
+	var half := SOUTH_GATE.x / 2
+	for x in SOUTH_GATES:
+		low.box(SideGate.shutter(), Vector3(SOUTH_GATE.x, CUT, 0.06), Vector3(x, CUT / 2, MAX_SOUTH - 0.04))
+		high.box(SideGate.shutter(), Vector3(SOUTH_GATE.x, SOUTH_GATE.y - CUT, 0.06), Vector3(x, (SOUTH_GATE.y + CUT) / 2, MAX_SOUTH - 0.04))
+		high.box(case, Vector3(SOUTH_GATE.x + 0.6, 0.45, 0.42), Vector3(x, SOUTH_GATE.y + 0.2, MAX_SOUTH - 0.22), Vector3.ZERO, 0.05)
+		for side: float in [-1.0, 1.0]:
+			var edge := x + side * (half + 0.07)
+			low.box(case, Vector3(0.14, CUT, 0.14), Vector3(edge, CUT / 2, MAX_SOUTH - 0.07), Vector3.ZERO, 0.012)
+			high.box(case, Vector3(0.14, SOUTH_GATE.y - CUT, 0.14), Vector3(edge, (SOUTH_GATE.y + CUT) / 2, MAX_SOUTH - 0.07), Vector3.ZERO, 0.012)
+			for i in 6:
+				low.box(dark if i % 2 else yellow, Vector3(0.146, 0.25, 0.146), Vector3(edge, (i + 0.5) * 0.25, MAX_SOUTH - 0.071), Vector3.ZERO, 0.012)
+			low.cylinder(yellow, 0.09, 1.0, Vector3(x + side * (half + 0.3), 0.5, MAX_SOUTH - 0.5))
+			low.cylinder(dark, 0.092, 0.14, Vector3(x + side * (half + 0.3), 0.72, MAX_SOUTH - 0.5))
+
+
+## Dieselben Tore vom Parkplatz aus: Torwulst, Puffer, Nummer und eine Wechselbrücke davor.
+func _build_south_fronts() -> void:
+	const LENGTH := 7.4
+	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
+	var white := Geo.material(Color(0.8, 0.8, 0.77), 0.8)
+	var front := MAX_SOUTH + 0.32
+	var half := SOUTH_GATE.x / 2
+	var geo := Geo.new()
+	for i in SOUTH_GATES.size():
+		var x := SOUTH_GATES[i]
+		geo.box(SideGate.shutter(), Vector3(SOUTH_GATE.x, SOUTH_GATE.y, 0.05), Vector3(x, SOUTH_GATE.y / 2, front + 0.03))
+		geo.box(dark, Vector3(SOUTH_GATE.x + 0.3, 0.6, 0.6), Vector3(x, SOUTH_GATE.y, front + 0.3), Vector3.ZERO, 0.08)
+		for side: float in [-1.0, 1.0]:
+			geo.box(dark, Vector3(0.7, SOUTH_GATE.y + 0.1, 0.6), Vector3(x + side * (half - 0.2), SOUTH_GATE.y / 2, front + 0.3), Vector3.ZERO, 0.08)
+			geo.box(dark, Vector3(0.28, 0.5, 0.3), Vector3(x + side * 0.95, -0.32, front + 0.2), Vector3.ZERO, 0.03)
+			# Fahrspur zum Anfahren
+			geo.box(white, Vector3(0.12, 0.004, 9.4), Vector3(x + side * 1.9, YARD_Y, front + 5.4))
+		var body := MeshInstance3D.new()
+		body.name = "SwapBody"
+		body.mesh = SideGate.swap_body(LENGTH, [Color(0.84, 0.85, 0.85), Color(0.83, 0.6, 0.06)][i], [Site.color("wall"), Color(0.12, 0.14, 0.1)][i])
+		body.position = Vector3(x, 0, front + 0.62 + LENGTH / 2)
+		_content.add_child(body)
+		Grounds.letter(body, Grounds.TRAILERS[i], 0.0)
+		for label: Label3D in body.get_children():
+			label.position.y = 1.85
+		_body(Vector3(2.5, 4.0, LENGTH), body.position + Vector3.UP)
+	geo.instance(_content, "SouthFronts").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _build_dock_fronts() -> void:
 	var seal := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
 	var steel := Wear.lacquer(Color(0.55, 0.57, 0.6), 0.8, {"coat": 0.0})
@@ -1627,6 +1701,11 @@ func _floor_material() -> ShaderMaterial:
 
 ## Echte Flächenlichter unter den Leuchtröhren. Sie bleiben an, wenn das Dach ausblendet:
 ## Das Licht im Lager sieht in jeder Ansicht gleich aus.
+## Läge etwas dieser halben Länge unter der Decke über dem Chefbüro?
+static func _over_office(x: float, z: float, half: float) -> bool:
+	return BOSS_OFFICE.intersects(Rect2(x - 0.5, z - half, 1.0, half * 2))
+
+
 func _build_lights() -> void:
 	# Eine Lichtfläche deckt mehrere Leuchtenreihen ab: fast gleiches Bild, viel weniger teure
 	# Lichter. Noch längere Flächen verziehen an ihren Enden die Schatten.
@@ -1637,16 +1716,21 @@ func _build_lights() -> void:
 		var first := total * part / parts
 		var rows := total * (part + 1) / parts - first
 		for i in 6:
+			var x := -20.0 + i * 8.0
+			# Über dem Chefbüro hängen keine Leuchten.
+			var count := rows
+			while count > 1 and _over_office(x, NORTH + 4.5 + (first + count - 1) * 8.0, 4.0):
+				count -= 1
 			var light := AreaLight3D.new()
-			light.area_size = Vector2(0.25, rows * 8.0 - 1.8)
+			light.area_size = Vector2(0.25, count * 8.0 - 1.8)
 			light.area_range = 9.0
 			light.area_attenuation = 1.0
 			# Das Stück Halle darunter, siehe _show_open().
-			light.set_meta(&"rows", rows)
+			light.set_meta(&"rows", count)
 			light.set_meta(&"from", NORTH + first * 8.0)
-			light.set_meta(&"to", minf(NORTH + (first + rows) * 8.0, MAX_SOUTH))
+			light.set_meta(&"to", minf(NORTH + (first + count) * 8.0, MAX_SOUTH))
 			light.light_color = Color(1.0, 0.975, 0.935)
-			light.position = Vector3(-20.0 + i * 8.0, HEIGHT - 1.36, NORTH + 4.5 + first * 8.0 + (rows - 1) * 4.0)
+			light.position = Vector3(x, HEIGHT - 1.36, NORTH + 4.5 + first * 8.0 + (count - 1) * 4.0)
 			light.rotation_degrees.x = -90
 			light.shadow_enabled = true
 			light.shadow_blur = 0.8
