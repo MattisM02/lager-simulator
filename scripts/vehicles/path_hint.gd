@@ -15,6 +15,8 @@ const ROLLS := 0.05
 
 ## Erster Schritt, bei dem das Fahrzeug anstößt; STEPS + 1 = freie Bahn.
 var blocked := STEPS + 1
+## Geht es gerade nach hinten? Danach richten sich Bildschirm und Kamera, auch wo keine Spur am Boden liegt.
+var active := false
 var _vehicle: Vehicle
 ## So weit liegt das Heck hinter dem Ursprung des Fahrzeugs.
 var tail := 0.0
@@ -48,8 +50,9 @@ func update(speed: float, throttle: float, delta: float) -> void:
 		_left = LINGER
 	else:
 		_left = maxf(_left - delta, 0.0)
-	visible = _left > 0.0
-	if not visible:
+	active = _left > 0.0
+	visible = active and _vehicle.track_on_floor
+	if not active:
 		return
 	blocked = STEPS + 1
 	for step in range(1, STEPS + 1):

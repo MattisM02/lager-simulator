@@ -4906,19 +4906,20 @@ func test_vehicle_light_burns_while_driving() -> void:
 		_player.leave()
 
 
-func test_whole_forklift_warns_ahead_with_a_blue_spot() -> void:
+func test_whole_forklift_drives_without_blue_lights() -> void:
 	await _start()
 	var lift: Forklift = _vehicle("Gabelstapler")
 	_put(lift, Vector3(4, 0, 2), 0.0)
-	await physics_frames(3)
-	check(not lift._warning.visible, "Punkt leuchtet am abgestellten Stapler")
+	check(lift.get_node_or_null("Warning") == null, "blauer Punkt ist noch da")
 	_player.enter(lift)
 	for key: Key in [KEY_W, KEY_S]:
-		await _hold([key], 90)
-		var ahead := (-lift._warning.global_basis.z).dot(-lift.global_basis.z) * signf(lift.speed)
-		check(lift._warning.visible and ahead > 0.7, "Punkt eilt nicht voraus: %.2f bei %.1f m/s" % [ahead, lift.speed])
-	await physics_frames(150)
-	check(not lift._warning.visible, "Punkt bleibt im Stand an")
+		_send_keys([key], true)
+		for i in 90:
+			await physics_frames(1)
+			check(not lift.path.visible, "blaue Spur am Stapler")
+		check((lift.speed < 0.0) == ("ZURÜCK" in lift.screen.text()), "Bildschirm bei %.1f m/s: %s" % [lift.speed, lift.screen.text()])
+		_send_keys([key], false)
+	check(lift.speed < 0.0, "fährt nicht zurück")
 
 
 func test_hands_precise_storing_pays_double_once() -> void:

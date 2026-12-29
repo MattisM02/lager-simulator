@@ -2058,30 +2058,31 @@ func test_handling_reverse_track_leaves_with_the_forward_key() -> void:
 		_player.enter(vehicle)
 		await _seconds(1.0)
 		await _hold([KEY_S], 40)
-		check(vehicle.path.visible and "ZURÜCK" in vehicle.screen.text(), "%s: keine Spur beim Rückwärtsfahren" % title)
+		check(vehicle.path.active and "ZURÜCK" in vehicle.screen.text(), "%s: keine Spur beim Rückwärtsfahren" % title)
+		check(vehicle.path.visible == (title != "Gabelstapler"), "%s: Spur am Boden falsch" % title)
 		vehicle.speed = -1.0
 		_send(KEY_W, true)
 		await physics_frames(3)
-		check(vehicle.speed < 0.0 and not vehicle.path.visible, "%s: rollt noch zurück, Spur bleibt trotz Vorwärtstaste" % title)
+		check(vehicle.speed < 0.0 and not vehicle.path.active, "%s: rollt noch zurück, Spur bleibt trotz Vorwärtstaste" % title)
 		check(not "ZURÜCK" in vehicle.screen.text(), "%s: Bildschirm zeigt noch ZURÜCK" % title)
 		for i in 60:
 			await physics_frames(1)
-			check(not vehicle.path.visible, "%s: Spur beim Vorwärtsfahren" % title)
+			check(not vehicle.path.active, "%s: Spur beim Vorwärtsfahren" % title)
 		_send(KEY_W, false)
 		_send(KEY_S, true)
 		await physics_frames(3)
-		check(vehicle.speed > PathHint.ROLLS and not vehicle.path.visible, "%s: Spur schon beim Bremsen" % title)
+		check(vehicle.speed > PathHint.ROLLS and not vehicle.path.active, "%s: Spur schon beim Bremsen" % title)
 		for i in 200:
 			await physics_frames(1)
-			if vehicle.path.visible:
+			if vehicle.path.active:
 				break
-		check(vehicle.speed <= PathHint.ROLLS and vehicle.path.visible, "%s: Spur kommt nicht" % title)
+		check(vehicle.speed <= PathHint.ROLLS and vehicle.path.active, "%s: Spur kommt nicht" % title)
 		vehicle.speed = 0.0
 		_send(KEY_S, false)
 		await physics_frames(6)
-		check(vehicle.path.visible, "%s: Spur leuchtet nicht nach" % title)
+		check(vehicle.path.active, "%s: Spur leuchtet nicht nach" % title)
 		await _seconds(1.5)
-		check(not vehicle.path.visible, "%s: Spur geht nicht aus" % title)
+		check(not vehicle.path.active, "%s: Spur geht nicht aus" % title)
 		vehicle.speed = 0.0
 		_player.leave()
 		_put(vehicle, Vector3(18, 0, 6), 0.0)
