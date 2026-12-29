@@ -111,7 +111,7 @@ class Card extends PanelContainer:
 		_work = Meter.new(5, Ui.MONEY)
 		_work_row.add_child(_work)
 
-	func _mark(picture: Control, good: StringName) -> void:
+	func _mark(picture: Control, good: StringName, x: float) -> void:
 		var now: Dictionary = supply.get(good, {})
 		var sign_id := &""
 		if now and now.state == Supply.MISSING:
@@ -131,7 +131,7 @@ class Card extends PanelContainer:
 			ground.position = Vector2(-2, -2)
 			ground.size = Vector2(17, 17)
 			mark.add_child(ground)
-			mark.position = Vector2(-4, 7)
+			mark.position = Vector2(x, 7)
 			mark.size = Vector2(13, 13)
 			picture.add_child(mark)
 		mark.visible = sign_id != &""
@@ -194,7 +194,7 @@ class Card extends PanelContainer:
 			cell.custom_minimum_size.x = (WIDTH - 28.0) / _grid.columns
 		for row: Array in [_minis, _cells]:
 			for i in mini(row.size(), goods.size()):
-				_mark((row[i] as Control).get_child(0), goods[i])
+				_mark((row[i] as Control).get_child(0), goods[i], 2.0 if row == _minis else -4.0)
 		for i in _minis.size():
 			_minis[i].visible = slim and i < goods.size()
 			if _minis[i].visible:
