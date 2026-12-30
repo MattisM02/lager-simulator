@@ -71,10 +71,31 @@ func test_a_blocked_way_is_shown_instead_of_hiring() -> void:
 	chain.refresh(FlowChain.look(_game))
 	var link: FlowChain.Link = chain.links().filter(func(one: FlowChain.Link) -> bool: return one.stops)[0]
 	check(link._sign.id == &"versperrt" and link.tooltip_text == "Weg versperrt", "Knopf: %s, %s" % [link._sign.id, link.tooltip_text])
+	# Der Knopf daneben schwenkt zur Stelle, statt zum Einstellen zu raten.
+	var advice := _advice()
+	check(advice.action == &"show" and advice.button == "Zeigen" and advice.at.is_equal_approx(spot), "Rat: %s" % advice)
 	_hangs(&"", 1.0)
+	check(_advice().text != "Weg versperrt", "Rat bleibt stehen: %s" % _advice())
 	mark.refresh()
 	chain.refresh(FlowChain.look(_game))
 	check(_station().remedy == &"rolle:bt" and not mark.visible and link._sign.id == &"palette", "Bleibt nach dem Klemmen stehen: %s" % _station())
+
+
+func _advice() -> Dictionary:
+	return Report.advice(_game, _game.stock(), Report.shelf(_game), Report.inbound(_game))
+
+
+## Wer Fahrten hat, macht keine Pause, auch wenn er gerade festhängt.
+func test_a_driver_with_work_is_not_on_break() -> void:
+	await _start()
+	_hangs(Duty.NO_WAY, 0.25)
+	_member._spurred = true
+	_member.show_tag(1.0)
+	check(_member.tag.visible and _member.tag.text == _member.nickname, "Schild: %s" % _member.tag.text)
+	_member.hauling._works.clear()
+	_member._spurred = true
+	_member.show_tag(1.0)
+	check(_member.tag.text == tr("%s: Pause") % _member.nickname, "Schild ohne Fahrt: %s" % _member.tag.text)
 
 
 func test_no_space_counts_too() -> void:
