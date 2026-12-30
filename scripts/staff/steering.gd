@@ -58,6 +58,35 @@ func corner(angle: float, top: float) -> float:
 	return lerpf(top, minf(top, Balance.CREW_STEERING.corner), clampf(absf(angle) / (PI / 2.0), 0.0, 1.0))
 
 
+## Die Lagen auf dem Bogen von hier auf target zu, alle 25 cm, bis es gerade darauf zufährt. Rechnet wie arc().
+func foresee(target: Vector3) -> Array[Transform3D]:
+	var result: Array[Transform3D] = []
+	var at := vehicle.transform
+	var long := vehicle.axle_z - lead()
+	var axle := Vector3(0, 0, vehicle.axle_z)
+	var sharp := atan(tan(vehicle.max_steer) / vehicle.wheelbase * long)
+	var now := atan(tan(vehicle.steer) / vehicle.wheelbase * long)
+	for i in 18:
+		var gap := target - at * Vector3(0, 0, lead())
+		var off := angle_difference(at.basis.get_euler().y, atan2(-gap.x, -gap.z))
+		if absf(off) < 0.04 and absf(now) < 0.04 or gap.length() < 0.4:
+			break
+		now = move_toward(now, clampf(off, -sharp, sharp), Balance.CREW_STEERING.steers * 0.25 / Balance.CREW_STEERING.corner)
+		var turned := Basis(Vector3.UP, sin(now) / long * 0.25) * at.basis
+		at = Transform3D(turned, at * axle - at.basis.z * cos(now) * 0.25 - turned * axle)
+		result.append(at)
+	return result
+
+
+## Kommt es im engsten Bogen an target heran, oder kreiste es darum herum?
+func reaches(target: Vector3) -> bool:
+	var long := vehicle.axle_z - lead()
+	var at := vehicle.transform.affine_inverse() * target
+	var sharp := atan(tan(vehicle.max_steer) / vehicle.wheelbase * long)
+	var middle := Vector2(signf(at.x) * long / tan(sharp), vehicle.axle_z)
+	return Vector2(at.x, at.z).distance_to(middle) > long / sin(sharp) - Balance.CREW_DRIVE.ahead * 0.7
+
+
 ## Fährt im Bogen auf target zu: nächste Lage des Fahrzeugs.
 func arc(target: Vector3, want: float, delta: float) -> Transform3D:
 	var from := vehicle.transform

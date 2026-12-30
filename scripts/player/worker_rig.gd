@@ -90,6 +90,8 @@ var _weights: Array[float] = [0.0, 0.0]
 var _arms_before := {}
 var _arms_now := {}
 var _arm_step := 0.0
+## Lage von Ober-, Unterarm und Hand im vorigen Bild, [links, rechts].
+var _arm_was: Array[Array] = [[], []]
 ## [Handflächenrichtung, Fingerrichtung, Krümmung] je Hand im Raum des Skeletts; leer = wie es der Arm vorgibt.
 var _rests: Array[Array] = [[], []]
 var _look := 0.0
@@ -193,6 +195,9 @@ func _process_modification_with_delta(delta: float) -> void:
 			_grasp(skeleton, side, _tubes[i], smoothstep(0.0, 1.0, weight))
 		elif weight > 0.0:
 			_grab(skeleton, side, _hand_points[i], smoothstep(0.0, 1.0, weight), _rests[i])
+		elif absf(_arms_before.get(side + "spin", 0.0)) > 0.01:
+			# Losgelassen, aber der Unterarm ist noch verdreht: Er dreht sich in Ruhe zurück.
+			_place_hand(skeleton, side, Basis.IDENTITY, 0.0)
 		if weight < 1.0:
 			_loosen(skeleton, side, 0.45 * (1.0 - weight))
 		if stance and stance.share(i) > 0.0 and weight < 1.0:
@@ -203,6 +208,10 @@ func _process_modification_with_delta(delta: float) -> void:
 			_prop(skeleton, side)
 		if i == 1 and raise > 0.0 and hands.is_empty():
 			_rest_hand(skeleton, side, GREETING, smoothstep(0.0, 1.0, raise))
+		if weight > 0.0 or side + "spin" in _arms_now:
+			_calm_arm(skeleton, side)
+		else:
+			_arm_was[i] = []
 		if feet.size() == 2:
 			var foot := skeleton.find_bone("Bip01 %s Foot" % side)
 			var at := to_skeleton * feet[i].get_global_transform_interpolated().origin
@@ -596,6 +605,25 @@ func _on_the_way(skeleton: Skeleton3D, side: String, from: Vector3, to: Vector3,
 	var out := (Vector3.RIGHT if side == "L" else Vector3.LEFT) * first.length() * sin(PI * share) * maxf(0.0, -first.normalized().dot(last.normalized()))
 	var way := first.normalized().slerp(last.normalized(), share) if absf(first.normalized().dot(last.normalized())) < 0.999 else first.lerp(last, share).normalized()
 	return shoulder + (way * lerpf(first.length(), last.length(), share) + out).limit_length(maxf(first.length(), last.length()))
+
+
+## Solange eine Hand greift oder loslässt, dreht sich kein Glied des Arms schneller als Balance.ARM_SWEEPS.
+func _calm_arm(skeleton: Skeleton3D, side: String) -> void:
+	var i := 0 if side == "L" else 1
+	var before := _arm_was[i]
+	var now: Array[Quaternion] = []
+	for part: String in ["UpperArm", "Forearm", "Hand"]:
+		var bone := skeleton.find_bone("Bip01 %s %s" % [side, part])
+		now.append(skeleton.get_bone_global_pose(bone).basis.get_rotation_quaternion())
+	for k in now.size():
+		if before:
+			var left: float = before[k].angle_to(now[k])
+			if left > Balance.ARM_SWEEPS * _arm_step:
+				now[k] = before[k].slerp(now[k], Balance.ARM_SWEEPS * _arm_step / left)
+		var bone := skeleton.find_bone("Bip01 %s %s" % [side, ["UpperArm", "Forearm", "Hand"][k]])
+		var pose := skeleton.get_bone_global_pose(bone)
+		skeleton.set_bone_global_pose(bone, Transform3D(Basis(now[k]).scaled(pose.basis.get_scale()), pose.origin))
+	_arm_was[i] = now
 
 
 ## Führt einen Winkel vom vorigen Bild her nach, statt ihn springen zu lassen. around: Er läuft im Kreis und nimmt den kurzen Weg.
