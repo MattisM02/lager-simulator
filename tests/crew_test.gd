@@ -426,13 +426,22 @@ func test_hauler_drives_from_the_inbound() -> void:
 
 ## Drei Paletten nebeneinander: Er nimmt alle auf einmal mit und stellt jede auf ihren eigenen Platz.
 func test_hauler_takes_three_at_once() -> void:
+	await _takes_three(Vector3.ZERO)
+
+
+## Zwei Zentimeter daneben: Früher fuhr er dann zwischen Palette und Wand und kam nicht mehr heraus.
+func test_hauler_takes_three_that_stand_a_bit_aside() -> void:
+	await _takes_three(Vector3(0.02, 0, -0.02))
+
+
+func _takes_three(aside: Vector3) -> void:
 	await _start(0)
 	_send_player_away()
 	_game.progress.owned[&"fahrer_bt"] = 1
 	_game.progress.changed.emit()
 	_game.flow.phase = maxi(_game.flow.phase, 3)
 	for i in 3:
-		_pallet(Hall.inbound_slot(1 + i), 12).fresh = true
+		_pallet(Hall.inbound_slot(1 + i) + aside, 12).fresh = true
 	var brought: Array[Pallet] = []
 	_game.flow.work_done.connect(func(work: Flow.Work) -> void: brought.append(work.pallet))
 	await _look(120)
@@ -451,6 +460,33 @@ func test_hauler_takes_three_at_once() -> void:
 			check(brought[i].global_position.distance_to(brought[k].global_position) > 0.9, "Zwei Paletten ineinander")
 	check(_watch.total(BODIES + ["sprung"]) == 0, "%s" % [_watch.events.filter(func(event: Dictionary) -> bool: return event.art in BODIES + ["sprung"]).slice(0, 5)])
 	check(_watch.seconds.wagen_fest < 0.3, "BT %.1f s in etwas Festem: %s" % [_watch.seconds.wagen_fest, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == "wagen_fest").slice(0, 4)])
+
+
+## Steht er mit der langen Gabel in der Ecke, wo er nicht drehen kann, setzt er auf seiner Spur zurück.
+func test_hauler_gets_out_of_a_corner() -> void:
+	await _start(0)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_bt"] = 1
+	_game.progress.changed.emit()
+	for i in 4:
+		_pallet(Hall.inbound_slot(i), 12)
+	for i in 600:
+		await _look(1)
+		if _game.crew.haulers() and _game.crew.haulers()[0].hauling and _game.crew.haulers()[0].jack:
+			break
+	var driver := _game.crew.haulers()[0]
+	driver.hauling._pause = INF
+	driver.give(Duty.new(&"probe").mount(driver.jack).drive(Vector3(-37.86, 0, 38.7)).drive(Vector3(-20, 0, 12)))
+	var deepest := -INF
+	for i in 60 * 150:
+		await _look(1)
+		if driver.jack:
+			deepest = maxf(deepest, driver.jack.position.z)
+		if deepest > 38.0 and driver.jack.position.distance_to(Vector3(-20, 0, 12)) < 1.0:
+			break
+	check(deepest > 38.0, "Er war nie in der Ecke: %.1f" % deepest)
+	check(driver.jack.position.distance_to(Vector3(-20, 0, 12)) < 1.0, "Er steckt bei %s" % driver.jack.position)
+	check(_watch.total(BODIES + ["sprung"]) == 0, "%s" % [_watch.events.slice(0, 5)])
 
 
 ## Ein BT-Fahrer mit einer Palette auf der Gabel, unterwegs zu seinem zugesagten Platz.

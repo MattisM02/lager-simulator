@@ -50,6 +50,7 @@ var _other_way := false
 ## Woher er kam: Geht es vor ihm nicht weiter, setzt er auf demselben Weg zurück.
 var _trail: Array[Transform3D] = []
 var _retreat := 0
+var _until_free := false
 var _tugs := 0
 ## Bleibt er nach dem Aufnehmen mit der Gabel zwischen den Paletten, und steht er jetzt noch dort?
 var _stays_in := false
@@ -317,14 +318,25 @@ func _ends(place: Transform3D, deep: float, pallet: Pallet = null) -> Array[Dict
 		var back := out * -signf(deep)
 		var goal := Vector3(place.origin.x, 0, place.origin.z) - back * deep
 		var at := goal + out * RUN_UP
-		if grid.is_free(at):
+		# Der BT fährt schon weiter draußen gerade ein: Dort muss Platz sein, nicht dicht an der Palette.
+		if vehicle is LongJack or grid.is_free(at):
 			at = _turning_place(at, out, atan2(back.x, back.z))
+			if not grid.is_free(at):
+				continue
 			# Quer abgestellt kommt er nicht gerade von draußen heran: nur, wenn es anders nicht geht.
 			var tight := vehicle is LongJack and _to_edge(at, out) > 0.1
 			if vehicle is LongJack and _is_post_ahead(at, out, goal):
 				continue
-			found.append({"at": at, "goal": goal, "yaw": atan2(back.x, back.z), "full": tight or pallet != null and _is_barred(pallet, out, absf(deep) + RUN_UP)})
+			var yaw := atan2(back.x, back.z)
+			# Zwischen Palette und Wand käme er mit der langen Gabel nicht wieder heraus.
+			var trap := vehicle is LongJack and not _turns_free(at, yaw)
+			if trap and pallet:
+				continue
+			found.append({"at": at, "goal": goal, "yaw": yaw, "full": tight or pallet != null and _is_barred(pallet, out, absf(deep) + RUN_UP),
+					"trap": trap})
 	found.sort_custom(func(one: Dictionary, other: Dictionary) -> bool:
+		if one.trap != other.trap:
+			return other.trap
 		if one.full != other.full:
 			return other.full
 		return vehicle.position.distance_squared_to(one.at) < vehicle.position.distance_squared_to(other.at))
@@ -468,9 +480,9 @@ func _drive(goal: Vector3, delta: float) -> void:
 	if _retreat > 0:
 		_back_off(delta)
 		return
-	if _trail.is_empty() or _trail[-1].origin.distance_to(vehicle.position) > TRAIL:
+	if _trail.is_empty() or _trail[-1].origin.distance_to(vehicle.position) > TRAIL or _trail[-1].basis.z.angle_to(vehicle.basis.z) > 0.15:
 		_trail.append(vehicle.transform)
-		if _trail.size() > BACK * 3:
+		if _trail.size() > BACK * (10 if vehicle is LongJack else 3):
 			_trail.pop_front()
 	if vehicle.position.distance_to(goal) < 0.04:
 		_speed = 0.0
@@ -507,6 +519,11 @@ func _drive(goal: Vector3, delta: float) -> void:
 ## Kein Platz zum Drehen: erst gerade ein Stück heraus, vorwärts oder rückwärts, sonst auf der eigenen Spur zurück.
 func _get_loose(yaw: float) -> void:
 	_tugs += 1
+	if vehicle is LongJack and _tugs % 6 == 0 and not _trail.is_empty():
+		# So wird es nichts. Er setzt auf seiner Spur zurück, bis er wieder Platz zum Drehen hat.
+		_retreat = _trail.size()
+		_until_free = true
+		return
 	if _moves[0][0] != Move.DRIVE:
 		_other_way = not _other_way
 		_tries += 1
@@ -582,7 +599,11 @@ func _back_off(delta: float) -> void:
 	var gap := goal.origin - vehicle.position
 	gap.y = 0.0
 	var at := vehicle.position + gap.normalized() * minf(_top() * 0.4 * delta, gap.length())
-	var yaw := rotate_toward(vehicle.rotation.y, goal.basis.get_euler().y, deg_to_rad(Balance.CREW_DRIVE.turn) * delta)
+	# Beim Zurücksetzen dreht er so mit, wie er beim Hinfahren gedreht hat.
+	var turn := angle_difference(vehicle.rotation.y, goal.basis.get_euler().y)
+	var part := vehicle.position.distance_to(at) / gap.length() if gap.length() > 0.01 else 1.0
+	var most := deg_to_rad(Balance.CREW_DRIVE.turn) * delta
+	var yaw := vehicle.rotation.y + clampf(turn * part, -most, most)
 	if _touches(yaw, _touches(vehicle.rotation.y), at):
 		_retreat = 0
 		_way.clear()
@@ -590,10 +611,13 @@ func _back_off(delta: float) -> void:
 	vehicle.position = at
 	vehicle.rotation.y = yaw
 	_speed = 0.0
-	if gap.length() < 0.01:
+	if gap.length() < 0.01 and absf(turn) <= most:
 		_trail.pop_back()
 		_retreat -= 1
+		if _until_free and (_swings_free(at, yaw + PI, false) or _swings_free(at, yaw + PI, true)):
+			_retreat = 0
 		if _retreat == 0:
+			_until_free = false
 			_way.clear()
 
 
