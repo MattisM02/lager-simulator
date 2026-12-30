@@ -71,6 +71,12 @@ func _build_leaf() -> void:
 			geo.box(steel, Vector3(wide - 0.08, 0.26, 0.003), Vector3(width / 2, 0.17, side * (THICK / 2 + 0.0015)))
 			geo.box(Geo.material(Color(0.3, 0.3, 0.31), 0.8), Vector3(wide * 0.5, 0.008, 0.001), Vector3(width * 0.56, 0.21, side * (THICK / 2 + 0.0035)), Vector3(0, 0, 4))
 			geo.box(Geo.material(Color(0.3, 0.3, 0.31), 0.8), Vector3(wide * 0.3, 0.006, 0.001), Vector3(width * 0.42, 0.13, side * (THICK / 2 + 0.0035)), Vector3(0, 0, -7))
+		if kind == Kind.WOOD:
+			# Schmaler Lichtausschnitt aus Milchglas: Man sieht, dass drinnen Licht ist, mehr nicht.
+			for side: float in [-1.0, 1.0]:
+				var face := side * (THICK / 2)
+				geo.box(Geo.material(Color(0.3, 0.32, 0.34), 0.45, 0.5), Vector3(0.2, 0.86, 0.008), Vector3(width * 0.72, 1.56, face + side * 0.002), Vector3.ZERO, 0.003)
+				geo.box(Geo.material(Color(0.7, 0.76, 0.7), 0.3, 0.0, 0.12), Vector3(0.15, 0.81, 0.004), Vector3(width * 0.72, 1.56, face + side * 0.0055))
 		if kind == Kind.STEEL:
 			for side: float in [-1.0, 1.0]:
 				geo.box(Geo.material(Color(0.05, 0.07, 0.09), 0.1, 0.3), Vector3(0.24, 0.62, 0.004), Vector3(width * 0.7, 1.45, side * (THICK / 2 + 0.002)))

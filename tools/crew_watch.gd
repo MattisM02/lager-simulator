@@ -110,6 +110,9 @@ func _watch_body(member: CrewMember, last: Dictionary, delta: float) -> void:
 			var local := other.pallet.to_local(at).abs()
 			if local.x < Pallet.SIZE.x / 2 + BODY - 0.05 and local.z < Pallet.SIZE.z / 2 + BODY - 0.05:
 				hit["palette|Personal"] = ["palette", "Palette des Personals"]
+	# Wer sitzt, ist auf dem Stuhl, und der gehört zum Klotz um den Tisch.
+	if member.is_seated():
+		hit.clear()
 	for found: Array in hit.values():
 		_touch(member, found[0], found[1], true, delta)
 	if game.player.vehicle == null:

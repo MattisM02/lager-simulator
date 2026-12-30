@@ -50,6 +50,10 @@ uniform float soil = 0.0;
 uniform sampler2D stains : filter_linear_mipmap;
 // Arbeitshandschuhe, Alpha 0 = bloße Hände.
 uniform vec4 gloves : source_color = vec4(0.0);
+/** Handschuhe gerade ausgezogen, etwa zum Essen. Ihre Farbe bleibt dabei stehen. */
+uniform bool bare_hands = false;
+/** Haut für Körper, bei denen Handschuhe schon in der Textur sind; ohne Deckkraft zeigt die Textur selbst Haut. */
+uniform vec4 bare_skin : source_color = vec4(0.0);
 // Lage des Handgelenks entlang des Arms in der Ruhepose, siehe arm().
 uniform float wrist = -0.362;
 // Bauchumfang: so viele Meter weiter außen liegt der Stoff am Bauch.
@@ -261,7 +265,7 @@ void fragment() {
 			color *= 1.0 + 0.16 * height * seen * cloth_only;
 		}
 		float hand = smoothstep(-0.045, -0.035, along - wrist) * step(0.42, abs(rest.x));
-		if (gloves.a > 0.0) {
+		if (gloves.a > 0.0 && !bare_hands) {
 			// Strickhandschuh: Handfläche und Finger beschichtet, Bund farbig abgesetzt
 			float knit = 0.5 + 0.5 * sin(along * 1900.0) * sin(rest.y * 1500.0);
 			knit = mix(knit, 0.5, clamp(fwidth(along) * 700.0, 0.0, 1.0));
@@ -271,6 +275,11 @@ void fragment() {
 			glove = mix(glove, gloves.rgb * 0.45, 1.0 - smoothstep(-0.026, -0.022, along - wrist));
 			color = mix(color, glove, hand);
 			ROUGHNESS = mix(ROUGHNESS, mix(0.95, 0.62, coated), hand);
+		}
+		if (bare_hands && bare_skin.a > 0.0) {
+			float blush = texture(stains, rest.xy * 7.0).r;
+			color = mix(color, bare_skin.rgb * skin * mix(0.88, 1.08, blush), hand);
+			ROUGHNESS = mix(ROUGHNESS, 0.6, hand);
 		}
 		float patches = texture(stains, rest.xz * vec2(1.7, 1.3) + rest.y).r;
 		float knees = exp(-pow((rest.z - 0.5) / 0.1, 2.0)) * smoothstep(0.03, -0.03, rest.y);

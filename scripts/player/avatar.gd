@@ -34,6 +34,9 @@ const GLOVES := Color(0.2, 0.3, 0.34)
 const SOIL := 0.55
 ## Haaransatz ohne Kopfbedeckung, Höhe in der Ruhepose (siehe worker.gdshader)
 const HAIRLINE := 1.722
+## Haut der Hände passend zum Gesicht. Nur die Körpertextur von m107 zeigt selbst bloße Hände.
+const HAND_SKIN := {"sf004": Color(0.56, 0.38, 0.24), "f101": Color(0.7, 0.52, 0.38), "sf003": Color(0.68, 0.5, 0.36), "f170": Color(0.6, 0.42, 0.29),
+	"m108": Color(0.54, 0.35, 0.23), "m102": Color(0.33, 0.21, 0.14)}
 ## Handgelenk in der Ruhepose, je Körper: m, f (siehe worker.gdshader)
 const WRIST := {"m": -0.362, "f": -0.468}
 ## Was jemand am Kopf oder am Gürtel trägt, sieht man nur von nahem.
@@ -83,6 +86,7 @@ var _greet := 0.0
 var _hip := Vector3.INF
 var _feet: Array[Node3D] = []
 var _lean := 0.0
+var _tip := 0.0
 ## Kaffeepause: beide Hände um den Becher, alle paar Sekunden ein Schluck.
 var has_break := false
 const SIP_EVERY := 8.0
@@ -95,6 +99,9 @@ var _hollow_looks: Array[ShaderMaterial] = []
 var _hollow := false
 var _body_look: ShaderMaterial
 var _helmet_look: ShaderMaterial
+## Beim Personal: der Kopf und der Helm darauf; null, wenn es Mütze, Kappe oder nichts trägt.
+var _head_look: ShaderMaterial
+var _helmet: MeshInstance3D
 ## Netze mit Ruhepose, je Teil einmal für alle.
 ## Wo an der Weste von m107 die Bändel sitzen, in der Ruhepose des Netzes.
 const TIES := AABB(Vector3(-0.072, -0.212, 1.137), Vector3(0.119, 0.057, 0.053))
@@ -129,6 +136,8 @@ func _ready() -> void:
 			(_model.get_node("Skeleton3D").get_child(-1) as MeshInstance3D).hide()
 			if outfit.hat != &"ohne":
 				_add_gear(outfit.hat)
+		else:
+			_helmet = _model.get_node("Skeleton3D").get_child(-1)
 	_player = _model.find_children("*", "AnimationPlayer", true, false)[0]
 	_player.add_animation_library("worker", load(FOLDER + "worker_animations.res"))
 	_rig = WorkerRig.new()
@@ -473,12 +482,13 @@ func is_greeting() -> bool:
 
 
 ## Setzt sich hin und bleibt sitzen. hip im Raum der Figur, feet links und rechts, lean unter 0 heißt zurückgelehnt.
-## elbow: Dort liegt der linke Ellbogen auf.
-func sit(hip: Vector3, feet: Array[Node3D], lean := 0.0, elbow := Vector3.INF) -> void:
+## elbow: Dort liegt der linke Ellbogen auf. tip: So weit kippt das Becken nach vorn, damit es bis an die Lehne passt.
+func sit(hip: Vector3, feet: Array[Node3D], lean := 0.0, elbow := Vector3.INF, tip := 0.0) -> void:
 	_rig.elbow = elbow
 	_hip = hip
 	_feet = feet
 	_lean = lean
+	_tip = tip
 
 
 ## Führt die Zigarette zum Mund.
@@ -533,6 +543,23 @@ func talk(on: bool) -> void:
 func show_rank(rank: int) -> void:
 	for look: ShaderMaterial in [_body_look, _helmet_look]:
 		look.set_shader_parameter("rank", rank)
+
+
+func helmet() -> MeshInstance3D:
+	return _helmet
+
+
+## Nur Personal, in der Pause: Helm samt Gehörschutz und Handschuhe ab oder wieder an. Farben und Rang bleiben, wie sie sind.
+func bare(head: bool, hands: bool) -> void:
+	_body_look.set_shader_parameter("bare_hands", hands)
+	if _helmet == null or _helmet.visible != head:
+		return
+	_helmet.visible = not head
+	# Unter dem Helm ist das Haar angedrückt.
+	_head_look.set_shader_parameter("pressed", not head)
+	var muffs := _helmet.get_parent().get_node_or_null("gehoerschutz") as Node3D
+	if muffs:
+		muffs.visible = not head
 
 
 ## Feierabend: bloße Hände, Strickjacke statt Arbeitszeug.
@@ -628,6 +655,8 @@ func _wear(person: String, part: String, look: String) -> void:
 		_body_look = material
 	elif part == "helmet":
 		_helmet_look = material
+	else:
+		_head_look = material
 	_model.get_node("Skeleton3D").add_child(piece)
 	piece.skeleton = NodePath("..")
 
@@ -647,6 +676,7 @@ func _material(look: String, part: String) -> ShaderMaterial:
 		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 		material.set_shader_parameter("wrist", WRIST[look[0]])
 		material.set_shader_parameter("gloves", GLOVES if outfit.is_empty() else outfit.get("gloves", Color(0, 0, 0, 0)))
+		material.set_shader_parameter("bare_skin", HAND_SKIN.get(outfit.get("head", ""), Color(0, 0, 0, 0)) if look != "m107" else Color(0, 0, 0, 0))
 		material.set_shader_parameter("soil", outfit.get("soil", SOIL))
 		material.set_shader_parameter("girth", outfit.get("girth", 0.0))
 		for feature: String in ["bulk", "worn"]:
@@ -679,6 +709,10 @@ var low := 0.0
 var flat := 0.0
 
 
+## Tablett, mit dem die Hände beschäftigt sind, im Gehen wie im Sitzen.
+var at_table: LunchTray
+
+
 func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_person: bool, pitch := 0.0) -> void:
 	# Die Spielfigur rechnet im Takt der Physik, das Personal im Takt der Bilder.
 	var step := get_physics_process_delta_time() if Engine.is_in_physics_frame() else get_process_delta_time()
@@ -689,6 +723,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	var pace := 1.0
 	_rig.hip = Vector3.INF
 	_rig.lean = 0.0
+	_rig.tip = 0.0
 	_rig.feet = []
 	_rig.hands = []
 	_rig.palms_inward = vehicle == null
@@ -715,6 +750,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_rig.hip = _hip
 		_rig.feet = _feet
 		_rig.lean = _lean
+		_rig.tip = _tip
 		_rig.on_floor = false
 	else:
 		if carrying:
@@ -730,6 +766,8 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		if speed > (WALKS_FROM if steps_in_place else 0.2) and flat < 0.5:
 			clip = "worker/run" if speed > RUN_FROM else "worker/walk"
 			pace = speed / float(_player.get_animation(clip).get_meta("speed"))
+	if at_table:
+		_rig.hands = at_table.hands
 	if _player.current_animation != clip:
 		_player.play(clip, 0.22)
 	# In der Luft läuft niemand weiter.

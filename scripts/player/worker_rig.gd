@@ -37,6 +37,8 @@ const STEP_TURN := 0.35
 
 var hip := Vector3.INF
 var lean := 0.0
+## Kippt im Sitzen das Becken nach vorn, der Rücken richtet sich zur Hälfte wieder auf.
+var tip := 0.0
 var _to_grips := 0.0
 ## Was jede Hand [links, rechts] zuletzt vom Gelenk verlangt hat, vor den Grenzen (rad): Beugen, zur Kleinfingerseite (negativ =
 ## Daumenseite), Drehung des Unterarms.
@@ -138,6 +140,10 @@ func _process_modification_with_delta(delta: float) -> void:
 	var to_skeleton := skeleton.get_global_transform_interpolated().affine_inverse()
 	if hip.is_finite():
 		skeleton.set_bone_pose_position(0, Vector3(-hip.x, hip.y, -hip.z))
+	if tip != 0.0:
+		_turn(skeleton, skeleton.get_bone_name(0), Basis(Vector3.RIGHT, tip))
+		_turn(skeleton, "Bip01 Spine1", Basis(Vector3.RIGHT, -tip * 0.5))
+		_turn(skeleton, "Bip01 Neck", Basis(Vector3.RIGHT, -tip * 0.4))
 	if lean != 0.0:
 		_turn(skeleton, "Bip01 Spine", Basis(Vector3.RIGHT, lean * 0.6))
 		_turn(skeleton, "Bip01 Spine1", Basis(Vector3.RIGHT, lean * 0.4))
