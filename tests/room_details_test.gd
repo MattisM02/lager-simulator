@@ -49,6 +49,82 @@ func test_room_details_leave_doors_and_ways_free() -> void:
 	game.queue_free()
 
 
+## Jeder Weg des Wegweisers kommt an allen Möbeln vorbei: Eine Figur läuft ihn ab, streift und rutscht wie der Spieler.
+func test_every_way_leads_past_the_furniture() -> void:
+	var game := _open()
+	await physics_frames(20)
+	var walker := CharacterBody3D.new()
+	walker.collision_layer = 0
+	walker.collision_mask = Layers.WORLD
+	var shape := CollisionShape3D.new()
+	var person := CapsuleShape3D.new()
+	person.radius = 0.28
+	person.height = 1.7
+	shape.shape = person
+	shape.position.y = 0.86
+	walker.add_child(shape)
+	game.add_child(walker)
+	walker.add_collision_exception_with(game.player)
+	for door in game.entrance.doors():
+		walker.add_collision_exception_with(door.find_children("*", "CollisionObject3D", true, false)[0])
+	var goals: Array[Vector3] = [Entrance.CLOCK, Entrance.CAR_SPOT, Entrance.PINBOARD, Entrance.HALL_SPOT, Entrance.MEN_LOCKER + Vector3.FORWARD * 0.35,
+			Entrance.WOMEN_LOCKER + Vector3.BACK * 0.35, Office.LANDING, Office.DESK, Office.BOARD, Office.RADIO]
+	var starts: Array[Vector3] = goals.duplicate()
+	starts.append_array(Entrance.CREW_START)
+	starts.append(Entrance.CREW_WAY[0])
+	# Man kann von überall im Flur loslaufen, auch dicht an der Wand.
+	for z in range(ceili(Entrance.NORTH + 1.0), floori(Entrance.SOUTH - 1.0), 4):
+		for side: float in [-1.2, 0.0, 1.2]:
+			starts.append(Vector3(Entrance.HALLWAY + side, Entrance.FLOOR, z))
+	var walked := 0
+	var stuck := {}
+	for start: Vector3 in starts:
+		for goal in goals:
+			walker.global_position = start + Vector3.UP * 0.02
+			if walker.test_move(walker.global_transform, Vector3.ZERO):
+				break
+			var at := walker.global_position
+			var before := Vector3.INF
+			for i in 600:
+				at = walker.global_position
+				if Vector2(at.x - goal.x, at.z - goal.z).length() < 0.7:
+					break
+				if i % 40 == 0:
+					if at.distance_to(before) < 0.5:
+						break
+					before = at
+				var next := Entrance.route(at, goal)
+				_step(walker, Vector3(next.x - at.x, 0, next.z - at.z).normalized() * 0.2)
+			if Vector2(at.x - goal.x, at.z - goal.z).length() < 0.7 and absf(at.y - goal.y) < 0.5:
+				walked += 1
+			else:
+				stuck[Vector3i(at * 2.0)] = "Von %s nach %s bleibt man bei %s hängen" % [start, goal, at]
+	for text: String in stuck.values():
+		check(false, text)
+	check(walked > 200, "Nur %d Wege geschafft" % walked)
+	# Das Personal geht aus der Kantine einen festen Weg, zwischen den Tischen sind dort 60 cm Platz.
+	person.radius = 0.24
+	for i in Entrance.CREW_WAY.size() - 1:
+		for step in 20:
+			var at := Entrance.CREW_WAY[i].lerp(Entrance.CREW_WAY[i + 1], step / 20.0)
+			check(not walker.test_move(Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.02), Vector3.ZERO), "Der Weg des Personals stößt bei %s an" % at)
+	game.queue_free()
+
+
+## Ein Schritt mit Stufen und Rutschen entlang der Hindernisse.
+func _step(walker: CharacterBody3D, way: Vector3) -> void:
+	walker.move_and_collide(Vector3.UP * 0.3)
+	for i in 3:
+		var hit := walker.move_and_collide(way)
+		if not hit:
+			break
+		var against := Vector3(hit.get_normal().x, 0, hit.get_normal().z)
+		if against.length() < 0.1:
+			break
+		way = hit.get_remainder().slide(against.normalized())
+	walker.move_and_collide(Vector3.DOWN * 0.6)
+
+
 func test_room_details_are_hidden_behind_closed_doors() -> void:
 	var game := _open()
 	# Beim Laden steht das Dach kurz offen.

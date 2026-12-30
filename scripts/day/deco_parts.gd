@@ -762,6 +762,83 @@ static func shelter() -> Geo:
 	return geo
 
 
+## Oberkante der Palette auf den Böcken
+const JOB_HIGH := 0.9
+
+## Kaputte Palette auf zwei Böcken, längs in x: ein Brett fehlt, das neue liegt schräg bereit.
+static func trestle_job() -> Geo:
+	var geo := Geo.new()
+	var wood := WorkshopParts.used()
+	const TOP := JOB_HIGH - 0.145
+	for x: float in [-0.36, 0.36]:
+		geo.box(wood, Vector3(0.09, 0.07, 1.0), Vector3(x, TOP - 0.035, 0))
+		for z: float in [-0.4, 0.4]:
+			for side: float in [-1.0, 1.0]:
+				geo.box(wood, Vector3(0.05, TOP, 0.07), Vector3(x + side * 0.11, (TOP - 0.03) / 2, z), Vector3(0, 0, side * 11.0))
+			geo.box(wood, Vector3(0.3, 0.05, 0.02), Vector3(x, 0.24, z))
+	RoomParts.merge(geo, WorkshopParts.pallet(WorkshopParts.old(), [3], [], [1]), RoomParts.at(0, TOP, 0))
+	geo.box(WorkshopParts.fresh(), Vector3(1.2, 0.022, 0.1), Vector3(0.06, JOB_HIGH + 0.012, 0.13), Vector3(0, 9, 0))
+	return geo
+
+
+## Schlauchtrommel an der Wand, Rückseite bei z = 0, Mitte im Ursprung.
+static func hose_reel() -> Geo:
+	var geo := Geo.new()
+	geo.box(WorkshopParts.iron(), Vector3(0.16, 0.3, 0.012), Vector3(0, 0, 0.006))
+	for z: float in [0.03, 0.15]:
+		geo.cylinder(WorkshopParts.machine_paint(), 0.17, 0.008, Vector3(0, 0, z), Vector3(90, 0, 0), -1.0, 20)
+	geo.cylinder(Workshop.hose_look(), 0.145, 0.11, Vector3(0, 0, 0.09), Vector3(90, 0, 0), -1.0, 20)
+	return geo
+
+
+## Niedriger Ledersessel, Lehne bei -Z, 0,82 m breit.
+static func lounge_chair(color: Color) -> Geo:
+	var geo := Geo.new()
+	var hide := OfficeParts.leather(color)
+	geo.box(hide, Vector3(0.8, 0.24, 0.74), Vector3(0, 0.24, 0), Vector3.ZERO, 0.03)
+	geo.box(hide, Vector3(0.5, 0.13, 0.58), Vector3(0, 0.4, 0.07), Vector3.ZERO, 0.045)
+	geo.box(hide, Vector3(0.52, 0.44, 0.15), Vector3(0, 0.57, -0.25), Vector3(-10, 0, 0), 0.05)
+	for side: float in [-1.0, 1.0]:
+		geo.box(hide, Vector3(0.14, 0.36, 0.74), Vector3(side * 0.34, 0.42, 0), Vector3.ZERO, 0.045)
+		for z: float in [-0.3, 0.3]:
+			geo.cylinder(RoomParts.dark(), 0.018, 0.13, Vector3(side * 0.33, 0.065, z), Vector3.ZERO, -1.0, 10)
+	return geo
+
+
+## Couchtisch 1,1 x 0,55 m mit Ablage, darauf Becher und ein Stapel Pläne.
+static func coffee_table() -> Geo:
+	var geo := Geo.new()
+	var wood := OfficeParts.wood()
+	geo.box(wood, Vector3(1.1, 0.035, 0.55), Vector3(0, 0.4, 0), Vector3.ZERO, 0.008)
+	geo.box(wood, Vector3(0.98, 0.02, 0.43), Vector3(0, 0.15, 0))
+	for x: float in [-0.5, 0.5]:
+		for z: float in [-0.225, 0.225]:
+			geo.box(RoomParts.dark(), Vector3(0.035, 0.385, 0.035), Vector3(x, 0.1925, z))
+	OfficeParts.mug(geo, Vector3(-0.3, 0.418, 0.1), Color(0.75, 0.3, 0.12))
+	OfficeParts.mug(geo, Vector3(0.34, 0.418, -0.12), Color(0.85, 0.84, 0.8))
+	for i in 3:
+		geo.box(Geo.material(Color(0.88, 0.87, 0.83), 0.9), Vector3(0.3, 0.003, 0.21), Vector3(0.02, 0.419 + i * 0.003, 0.0), Vector3(0, -8 + i * 7, 0))
+	return geo
+
+
+## Schmale Polsterbank an der Wand, Rückseite bei z = 0, nur 36 cm tief.
+static func wall_bench(length: float, color: Color) -> Geo:
+	var geo := Geo.new()
+	var cloth := RoomParts.cloth(color)
+	var parts := roundi(length / 0.8)
+	var wide := length / parts
+	geo.box(OfficeParts.wood(), Vector3(length, 0.05, 0.33), Vector3(0, 0.36, 0.185), Vector3.ZERO, 0.006)
+	for i in parts:
+		var x := -length / 2 + (i + 0.5) * wide
+		geo.box(cloth, Vector3(wide - 0.012, 0.1, 0.34), Vector3(x, 0.43, 0.19), Vector3.ZERO, 0.03)
+		geo.box(cloth, Vector3(wide - 0.012, 0.42, 0.08), Vector3(x, 0.73, 0.05), Vector3.ZERO, 0.03)
+	for side: float in [-1.0, 1.0]:
+		for z: float in [0.06, 0.31]:
+			geo.box(RoomParts.dark(), Vector3(0.035, 0.34, 0.035), Vector3(side * (length / 2 - 0.18), 0.17, z))
+	geo.box(RoomParts.cloth(Color(0.85, 0.42, 0.08)), Vector3(0.36, 0.34, 0.11), Vector3(-length / 2 + 0.34, 0.645, 0.15), Vector3(-14, 0, 5), 0.05)
+	return geo
+
+
 # --- Leuchten -----------------------------------------------------------------------------------
 
 

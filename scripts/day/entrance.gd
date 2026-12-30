@@ -237,7 +237,9 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 		if there == &"lager":
 			return to
 		if there == &"buero":
-			return Office.LANDING if Vector2(from.x - Office.FOOT.x, from.z - Office.FOOT.z).length() < 0.6 else Office.FOOT
+			# Bis an die unterste Stufe gilt schon der Weg hinauf, sonst zeigte er dort kurz zurück.
+			var ahead := from.z - Office.FOOT.z
+			return Office.LANDING if absf(from.x - Office.FOOT.x) < 0.5 and ahead > -0.4 and ahead < 1.0 else Office.FOOT
 		# Wer schräg davor steht, geht erst gerade vor die Öffnung, sonst endet er am Rand.
 		return Vector3(WEST + 0.9, 0, HALL_DOOR) if absf(from.z - HALL_DOOR) < Hall.EAST_OPENING.x / 2 - 0.4 and from.x > HALL_SPOT.x - 1.5 else _past_cleaning(from)
 	if here != &"flur":
@@ -247,7 +249,8 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 		return before if absf(from.z - before.z) > 0.3 else _threshold(here, -0.7)
 	# Der Vorraum gehört zum Flur, liegt aber um die Ecke.
 	var corner := Vector3(HALLWAY_WEST + 1.2, FLOOR, FRONT_DOOR)
-	if from.x < WEST:
+	# Auch die Schwelle zum Lager liegt noch westlich von WEST, dort geht es normal weiter.
+	if from.x < WEST and from.z > PORCH.position.y - 0.2:
 		if there == &"draussen":
 			return Vector3(LANDING.get_center().x, FLOOR, FRONT_DOOR)
 		return to if there == here and to.x < WEST else corner
@@ -852,11 +855,13 @@ func _build_house() -> void:
 	outer.add(_skin(), true, Vector2(HOUSE.position.x - 0.1, EAST + 0.1), HOUSE.end.y + 0.05, 0.1, Hall.YARD_Y)
 	outer.add(_skin(), false, Vector2(SOUTH, HOUSE.end.y), EAST + 0.05, 0.1, Hall.YARD_Y, east)
 	var lit := Site.lit_pane(lintel + 0.3, FLOOR, 5.0, false)
+	# Zum Parkplatz brennt auch am Tag Licht, nur im letzten Büro ist niemand.
+	var busy := Site.lit_pane(lintel + 0.3, FLOOR, 5.0, false, 0.75)
 	for hole: Array in row + east:
 		var west: bool = hole in row
 		_window(outer, dark, bright, hole, false, HOUSE.position.x if west else EAST, -1.0 if west else 1.0)
 		if hole[0] > WING.end.y or not west:
-			outer.high.box(lit, Vector3(0.02, lintel - sill, 2.2), Vector3(HOUSE.position.x + 0.1 if west else EAST - 0.1, (sill + lintel) / 2, hole[0] + 1.1))
+			outer.high.box(busy if west and hole != row[-1] else lit, Vector3(0.02, lintel - sill, 2.2), Vector3(HOUSE.position.x + 0.1 if west else EAST - 0.1, (sill + lintel) / 2, hole[0] + 1.1))
 	outer.high.box(Geo.paint(Site.color("sign")), Vector3(0.1, 0.62, 4.6), Vector3(HOUSE.position.x - 0.16, ROOF - 0.12, HOUSE.position.y + 12.0), Vector3.ZERO, 0.02)
 	outer.high.box(steel, Vector3(0.9, 0.6, 0.9), Vector3(34.0, ROOF + 0.35, HOUSE.position.y + 11.0), Vector3.ZERO, 0.03)
 	# Von oben gesehen bleibt über dem, was man nicht betritt, ein Deckel.

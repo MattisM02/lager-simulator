@@ -92,6 +92,9 @@ static var _paints := {}
 
 
 ## Putz des Flurs in anderen Farben
+## Im Chefbüro ist frisch gestrichen, 1 wäre so abgenutzt wie der Flur.
+const OFFICE_WEAR := 0.3
+
 static func wall_paint(wall: Color, dado: Color, ground := Entrance.FLOOR, top := Entrance.CEILING) -> ShaderMaterial:
 	var key := [wall, dado, ground]
 	if not _paints.has(key):
@@ -100,6 +103,8 @@ static func wall_paint(wall: Color, dado: Color, ground := Entrance.FLOOR, top :
 		look.set_shader_parameter("dado", dado)
 		look.set_shader_parameter("ground", ground)
 		look.set_shader_parameter("top", top)
+		if ground == Office.FLOOR:
+			look.set_shader_parameter("used", OFFICE_WEAR)
 		_paints[key] = look
 	return _paints[key]
 
@@ -168,12 +173,10 @@ func _corridor_zones(west: float, east: float) -> void:
 	_paint(false, 45.3, 48.75, west, SALMON, RED, [], Entrance.FLOOR, Entrance.CEILING, [45.3])
 	_paint(false, 45.3, 49.58, east, SALMON, RED, [], Entrance.FLOOR, Entrance.CEILING, [45.3])
 	_floor_field(45.3, 52.2, Color(0.36, 0.24, 0.21))
-	# Das Sofa steht im Osten: An der Westwand entlang führt der Weg von der Haustür zur Stempeluhr.
-	var place := _by._put(OfficeParts.sofa.bind(Color(0.13, 0.3, 0.29)), east - 0.03, 32.35, -90.0)
-	_by._solid(place, Vector3(1.75, 0.8, 0.84))
-	_by._shade(place, 2.1, 1.2, 0.35)
-	_by._put(OfficeParts.side_table, east - 0.42, 33.68, 70.0)
-	_by._shade(RoomParts.at(east - 0.42, Entrance.FLOOR, 33.68), 0.7, 0.7, 0.001)
+	# Nur eine schmale Polsterbank: An beiden Wänden entlang führen Wege des Wegweisers, ein Sofa hielt sie auf.
+	var place := _by._put(DecoParts.wall_bench.bind(2.4, Color(0.13, 0.3, 0.29)), east, 32.35, -90.0)
+	_by._solid(place, Vector3(2.4, 0.8, 0.36))
+	_by._shade(place, 2.6, 0.6, 0.15)
 	_by._put(DecoParts.rug.bind(Vector2(2.6, 1.5), Color(0.55, 0.4, 0.2)), east - 1.15, 32.4, 91.0)
 
 
@@ -307,7 +310,15 @@ func _office() -> void:
 	_paint(false, Office.NORTH + 0.08, Office.SOUTH - 0.08, Office.EAST - 0.08, Color(0.33, 0.43, 0.44), Color(0.25, 0.34, 0.36), [], Office.FLOOR, Office.CEILING)
 	_by._shade(_by._put(DecoParts.floor_lamp, east - 0.27, north + 0.3, -50.0), 0.5, 0.5, 0.001)
 	# Sitzecke: Teppich, Modelle auf dem Sims
-	_by._put(DecoParts.rug.bind(Vector2(2.7, 1.5), Color(0.3, 0.07, 0.06)), east - 1.8, north + 1.75, 1.5)
+	_by._put(DecoParts.rug.bind(Vector2(3.0, 2.5), Color(0.3, 0.07, 0.06)), east - 2.0, north + 2.05, 1.5)
+	# Dem Sofa gegenüber zwei Sessel, dazwischen der Couchtisch
+	var low := _by._put(DecoParts.coffee_table, east - 2.0, north + 1.68, 0.0)
+	_by._solid(low, Vector3(1.1, 0.42, 0.55))
+	_by._shade(low, 1.4, 0.85, 0.001)
+	for part: Array in [[-2.52, 171.0], [-1.45, 190.0]]:
+		var seat := _by._put(DecoParts.lounge_chair.bind(Color(0.2, 0.09, 0.05)), east + part[0], north + 2.82, part[1])
+		_by._solid(seat, Vector3(0.82, 0.75, 0.78))
+		_by._shade(seat, 1.05, 1.05, 0.001)
 	for part: Array in [[20.6, Color(0.08, 0.2, 0.6), 4.0], [21.0, Color(0.75, 0.08, 0.05), -3.0], [21.42, Color(0.95, 0.6, 0.05), 9.0]]:
 		_by._put(DecoParts.toy_truck.bind(part[1]), part[0], Office.NORTH + 0.11, part[2], sill)
 	# Vom Schreibtisch aus hat der Chef die Halle im Blick.

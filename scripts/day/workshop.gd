@@ -4,7 +4,7 @@ extends Node3D
 ## in +z. Richtet sich nach Breite (mindestens 7,5 m) und Tiefe (mindestens 4,5 m); vor der Werkbank bleibt FREE frei für ein späteres Minispiel.
 
 ## Fläche vor der Bank in eigenen Koordinaten, dort steht nichts.
-const FREE := Rect2(-1.9, 1.1, 3.8, 2.2)
+const FREE := Rect2(-1.9, 1.1, 3.8, 3.0)
 const LAMP_LIGHT := Color(1.0, 0.76, 0.46)
 const SEEN_FROM := 45.0
 
@@ -47,7 +47,7 @@ func _furnish() -> void:
 	_put(WorkshopParts.nailer(), Vector3(0.95, WorkshopParts.BENCH.y, 0.72), 28.0)
 	var end := RoomParts.at(0.95, WorkshopParts.BENCH.y, 0.72, Vector3(0, 28, 0)) * Vector3(0.26, 0.24, 0)
 	var top := WorkshopParts.BENCH.y + 0.012
-	_geo.hose(Geo.material(Color(0.75, 0.5, 0.08), 0.55), 0.007, [end, end + Vector3(0.09, -0.03, -0.03), Vector3(1.33, top + 0.02, 0.55), Vector3(1.2, top, 0.34), Vector3(1.36, top, 0.22),
+	_geo.hose(hose_look(), 0.007, [end, end + Vector3(0.09, -0.03, -0.03), Vector3(1.33, top + 0.02, 0.55), Vector3(1.2, top, 0.34), Vector3(1.36, top, 0.22),
 			Vector3(1.53, top - 0.06, 0.3), Vector3(1.6, 0.4, 0.45), Vector3(1.55, 0.03, 0.72), Vector3(1.75, 0.012, 0.86), Vector3(2.1, 0.012, 0.8), Vector3(2.3, 0.05, 0.6), Vector3(2.28, 0.3, 0.42), Vector3(2.2, 0.5, 0.34)], 6)
 	# Links neues Holz und die Säge, rechts erst kaputt, dann repariert
 	var rack := 1.75 if _wide > 8.5 else 2.35
@@ -92,6 +92,26 @@ func _walls(left: float, right: float) -> void:
 	_put(DecoParts.small_shelf(0.6), Vector3(right, 1.3, 6.1), -90.0)
 	_put(DecoParts.radio(), Vector3(right - 0.1, 1.312, 6.1), -82.0)
 	_put(DecoParts.pallet_sign(), Vector3(left, 1.95, 6.9), 90.0)
+	# Vorn links eine Palette auf Böcken in Arbeit, der Nagler hängt am Schlauch von der Wandtrommel.
+	var job := Vector3(left + 1.55, 0, 6.3)
+	_put(DecoParts.trestle_job(), job, 90.0)
+	_solid(Vector3(0.86, 0.95, 1.24), job + Vector3.UP * 0.475)
+	_put(WorkshopParts.nailer(), job + Vector3(-0.05, DecoParts.JOB_HIGH, 0.3), 118.0)
+	_put(DecoParts.hose_reel(), Vector3(left, 1.45, 5.72), 90.0)
+	var end := RoomParts.at(job.x - 0.05, DecoParts.JOB_HIGH, job.z + 0.3, Vector3(0, 118, 0)) * Vector3(0.26, 0.24, 0)
+	_geo.hose(hose_look(), 0.007, [Vector3(left + 0.12, 1.3, 5.72), Vector3(left + 0.16, 0.6, 5.76), Vector3(left + 0.24, 0.02, 5.9), Vector3(left + 0.6, 0.012, 6.35), Vector3(left + 0.85, 0.012, 7.0),
+			Vector3(job.x - 0.25, 0.02, 7.25), Vector3(job.x - 0.02, 0.5, 7.1), Vector3(end.x, end.y + 0.02, 6.9), end])
+	_put(WorkshopParts.shavings(Vector2(1.7, 2.0), 110, 5), job)
+	# Winkel auf dem Boden halten die Arbeitsfläche vor der Bank frei.
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var at := FREE.get_center() + FREE.size / 2 * corner
+		_geo.box(hose_look(), Vector3(0.6, 0.003, 0.07), Vector3(at.x - corner.x * 0.3, 0.0015, at.y - corner.y * 0.035))
+		_geo.box(hose_look(), Vector3(0.07, 0.003, 0.53), Vector3(at.x - corner.x * 0.035, 0.0015, at.y - corner.y * 0.335))
+
+
+## Gelb von Druckluftschlauch und Bodenmarkierung
+static func hose_look() -> Material:
+	return Geo.material(Color(0.75, 0.5, 0.08), 0.55)
 
 
 func _put(piece: Geo, at: Vector3, yaw := 0.0, lean := Vector3.ZERO) -> void:
