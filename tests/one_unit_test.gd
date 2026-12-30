@@ -156,3 +156,34 @@ func test_staff_pallet_keeps_a_begun_block() -> void:
 			break
 	check(plan.flat().size() == 48, "Der Plan selbst hat sich verändert")
 	pallet.free()
+
+
+## Auch der Spieler packt Stück für Stück: Jede Packung bleibt liegen und zählt, auch nach Speichern und Laden mitten im Block.
+func test_player_pallet_keeps_every_single_pack() -> void:
+	await _start()
+	var order := _game.orders[0]
+	order.quirks.clear()
+	order.lines = {&"mehl": 5, &"mais": 3}
+	_game.orders.assign([order])
+	var pallet := _supply(&"", 0, Vector3(4, 0, 6.9))
+	_player.rig.pitch = deg_to_rad(-25)
+	var goods: Array[StringName] = [&"mehl", &"mehl", &"mehl", &"mehl", &"mehl", &"mais", &"mais", &"mais"]
+	for i in goods.size():
+		_player.carry([goods[i]])
+		await physics_frames(20)
+		_player.interact()
+		await physics_frames(20)
+		check(_player.carried.is_empty() and pallet.crates.size() == i + 1, "Nach %d× %s liegen %d darauf, in der Hand %s, Hinweis %s" % [i + 1, goods[i], pallet.crates.size(), _player.carried, _player.prompt()])
+		if i in [2, 6]:
+			var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
+			pallet.free()
+			_game.from_save(data)
+			await physics_frames(5)
+			var there := get_tree().get_nodes_in_group("pallets").filter(func(each: Pallet) -> bool: return not each.crates.is_empty())
+			check(there.size() == 1, "Nach dem Laden %d Paletten" % there.size())
+			pallet = there[0]
+			check(pallet.crates.size() == i + 1 and pallet.crates.count(&"mehl") == mini(i + 1, 5), "Nach dem Laden liegt darauf: %s" % [pallet.crates])
+			_player.global_position = Vector3(4, 0, 9)
+			_player.rig.yaw = 0.0
+			_player.rig.pitch = deg_to_rad(-25)
+	check(pallet.crates.count(&"mehl") == 5 and pallet.crates.count(&"mais") == 3, "Am Ende: %s" % [pallet.crates])
