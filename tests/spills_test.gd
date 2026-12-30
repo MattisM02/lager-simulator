@@ -3,7 +3,7 @@ extends TestCase
 
 const AT := Vector3(1.0, 0, 5.0)
 ## So lange darf eine Flasche höchstens laufen (Physikschritte).
-const LONG := 1500
+const LONGEST := 1500
 
 var _spills: Spills
 
@@ -14,7 +14,7 @@ func _set_up() -> void:
 
 
 func _calm() -> void:
-	for i in LONG:
+	for i in LONGEST:
 		await get_tree().physics_frame
 		if Spills.is_calm():
 			return
