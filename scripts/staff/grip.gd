@@ -35,6 +35,11 @@ func is_busy() -> bool:
 	return phase != Phase.NONE
 
 
+## Ist die Ware so weit angehoben oder schon abgestellt? Dann darf der Körper sich weiterdrehen.
+func is_past(part: float) -> bool:
+	return phase == Phase.RELEASE or phase == Phase.LIFT and _part > part
+
+
 ## Greift die obersten Kisten dieser Ware. false: Es sind nicht genug da.
 func take(pallet: Pallet, amount: int, good: StringName) -> bool:
 	if good == &"" and pallet.crates:
