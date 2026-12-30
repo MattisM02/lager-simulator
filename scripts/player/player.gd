@@ -225,7 +225,7 @@ func _process(delta: float) -> void:
 	if vehicle:
 		exclude.append(vehicle.get_rid())
 	var here := get_global_transform_interpolated()
-	if vehicle and Assist.calm():
+	if vehicle and Assist.calm() and not vehicle.walks:
 		# Ohne das Wiegen des Aufbaus.
 		here = vehicle.get_global_transform_interpolated() * Transform3D(Basis.IDENTITY, vehicle.seat)
 	var ahead := -here.basis.z
@@ -233,7 +233,7 @@ func _process(delta: float) -> void:
 		# Quer sitzend beugt man sich dorthin, wohin man schaut.
 		ahead = ahead.rotated(Vector3.UP, rig.yaw)
 	_turn_view()
-	rig.follow(_climb(here.origin + Vector3.UP * (_eye - _give()) + ahead * _reach + _over_shoulder(here.basis) + _past_load(here, delta), delta), vehicle, exclude, delta)
+	rig.follow(_climb(here.origin + Vector3.UP * (_eye - _give()) + ahead * _reach + _over_shoulder(here.basis) + _past_load(here, delta), delta), null if vehicle and vehicle.walks else vehicle, exclude, delta)
 
 
 ## Über die Trittstufen auf den Sitz.
@@ -307,7 +307,7 @@ func _give() -> float:
 ## Hohe Last im Blick: Man lehnt sich zur Seite und schaut an ihr vorbei, statt nur auf Kartons.
 func _past_load(here: Transform3D, delta: float) -> Vector3:
 	var wanted := 0.0
-	if vehicle and vehicle.load_pallet and rig.is_first_person():
+	if vehicle and vehicle.load_pallet and not vehicle.walks and rig.is_first_person():
 		var top := vehicle.fork_height + vehicle.load_pallet.height()
 		var bottom := vehicle.fork_height
 		var eye := vehicle.seat.y + vehicle.eye_height
@@ -332,9 +332,12 @@ func _physics_process(delta: float) -> void:
 	_go_on(delta)
 	_show_mark()
 	if vehicle:
+		if vehicle.walks:
+			_go_along(delta)
+			return
 		_breathe(delta, false)
 		global_transform = vehicle.body.global_transform * Transform3D(Basis.IDENTITY, vehicle.seat)
-		var turn := vehicle.seat_turn + vehicle.walker_turn
+		var turn := vehicle.seat_turn
 		_avatar.rotation = Vector3(0, turn, 0)
 		_avatar.update(vehicle, 0.0, false, rig.yaw - turn, rig.is_first_person())
 		return
@@ -573,7 +576,29 @@ func enter(target: Vehicle) -> void:
 	getting_off = false
 	velocity = Vector3.ZERO
 	_shape.set_deferred("disabled", true)
-	rig.set_vehicle(vehicle)
+	if not vehicle.walks:
+		rig.set_vehicle(vehicle)
+
+
+## Geht an der Deichsel wie sonst auch: Kamera und Laufrichtung gehören der Person, nicht dem Gerät.
+func _go_along(delta: float) -> void:
+	_breathe(delta, walk_wish() != Vector3.ZERO)
+	if walk_wish() != Vector3.ZERO:
+		rig.hurry()
+	global_transform = Transform3D(Basis.IDENTITY, vehicle.to_global(vehicle.seat))
+	_avatar.rotation = Vector3(0, vehicle.global_rotation.y + vehicle.walker_turn, 0)
+	_avatar.update(vehicle, 0.0, false, rig.yaw - _avatar.rotation.y, rig.is_first_person(), rig.pitch)
+
+
+## Wohin man gerade laufen will, im Raum der Halle; Länge bis 1.
+func walk_wish() -> Vector3:
+	if not can_move():
+		return Vector3.ZERO
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if has_control():
+		# Gas und Bremse am Gamepad gehen auch hier.
+		input = (input - Vector2(0.0, Pad.triggers())).limit_length()
+	return Basis(Vector3.UP, rig.walk_yaw()) * Vector3(input.x, 0.0, input.y)
 
 
 ## Steigt links, rechts oder hinter dem Fahrzeug aus, wo Platz ist.
@@ -595,7 +620,7 @@ func leave() -> void:
 		var spot := vehicle.to_global(offset + Vector3(0, 0, vehicle.seat.z))
 		if not (vehicle.walks and offset == usual[0]) and not _is_free(spot) or offset not in usual and _wall_between(spot):
 			continue
-		var facing := vehicle.global_rotation.y + rig.yaw
+		var facing := rig.yaw if vehicle.walks else vehicle.global_rotation.y + rig.yaw
 		vehicle.driver = null
 		velocity = -vehicle.global_basis.z * signf(moving) * minf(absf(moving) * Balance.HOP_PACE, Balance.HOP_MOST)
 		if vehicle.leave_speed > Assist.STEP_OFF:
@@ -631,6 +656,9 @@ func _wall_between(spot: Vector3) -> bool:
 ## Weiter, wo man aufgehört hat. Steht dort inzwischen etwas, bleibt es beim gewohnten Anfang.
 func resume(at: Vector3, yaw: float, pitch: float, seat: Vehicle) -> void:
 	if seat:
+		if seat.walks:
+			# An der Deichsel geht man selbst. Sonst liefe man erst vom Hallentor zum Gerät.
+			global_position = at
 		enter(seat)
 		_eye = seat.eye_height
 		_climbed = 1.0

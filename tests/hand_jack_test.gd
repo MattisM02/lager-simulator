@@ -19,7 +19,7 @@ func test_handjack_is_what_a_new_game_starts_with() -> void:
 
 func test_handjack_walks_along_pulls_and_pushes() -> void:
 	await _start()
-	for way: Array in [["move_forward", 0.0, -1.0, 1], ["move_back", PI, 1.0, 2]]:
+	for way: Array in [["move_forward", 0.0, -1.0, 1], ["move_forward", PI, 1.0, 2]]:
 		_place()
 		_player.rig.yaw = way[1]
 		await physics_frames(60)
@@ -47,20 +47,20 @@ func test_handjack_takes_and_sets_down_a_pallet() -> void:
 	var pallet := _game._add_pallet(goods, Transform3D(Basis.IDENTITY, FREE + Vector3(0, 0, 3.0)))
 	_player.rig.yaw = PI
 	await physics_frames(40)
-	Input.action_press("move_back", 0.6)
+	Input.action_press("move_forward", 0.6)
 	for i in 400:
 		await physics_frames(1)
 		if _jack.pallet_in_reach() == pallet and _jack.to_local(pallet.global_position).z < _jack.load_z + 0.06:
 			break
-	Input.action_release("move_back")
+	Input.action_release("move_forward")
 	await physics_frames(20)
 	Input.action_press("fork_up")
 	await physics_frames(20)
 	Input.action_release("fork_up")
 	check(_jack.load_pallet == pallet, "Nicht aufgenommen, Palette bei %s" % _jack.to_local(pallet.global_position))
-	Input.action_press("move_forward")
+	Input.action_press("move_back")
 	await physics_frames(90)
-	Input.action_release("move_forward")
+	Input.action_release("move_back")
 	await physics_frames(40)
 	Input.action_press("fork_down")
 	await physics_frames(40)
@@ -152,6 +152,32 @@ func test_handjack_walker_stays_out_of_walls() -> void:
 	Input.action_release("move_left")
 
 
+## Umschalt rennt, solange man zieht, und pumpt nicht nebenbei die Gabel hoch. Schuhe erhöhen später run_factor.
+func test_handjack_runs_a_little_faster_than_it_walks() -> void:
+	await _start()
+	var paces: Array[float] = []
+	# Gehen, rennen, rennen mit schnelleren Schuhen.
+	for factor: float in [1.0, Balance.HAND_RUN, 1.45]:
+		_jack.run_factor = factor
+		_place()
+		_player.rig.yaw = 0.0
+		_player.breath = 1.0
+		await physics_frames(60)
+		Input.action_press("move_forward")
+		if factor > 1.0:
+			Input.action_press("sprint")
+			Input.action_press("fork_up")
+		await physics_frames(100)
+		paces.append(_jack.speed)
+		for key: String in ["move_forward", "sprint", "fork_up"]:
+			Input.action_release(key)
+		check(_jack.fork_height < 0.02, "Die Gabel geht beim Rennen hoch: %.2f" % _jack.fork_height)
+		await physics_frames(40)
+	check(absf(paces[1] / paces[0] - Balance.HAND_RUN) < 0.02, "Rennen: %.2f statt %.2f" % [paces[1] / paces[0], Balance.HAND_RUN])
+	check(absf(paces[2] / paces[0] - 1.45) < 0.02, "Mit Schuhen: %.2f statt 1,45" % (paces[2] / paces[0]))
+	check(paces[2] < Balance.WALK_SPEED, "So schnell wie ohne Gerät zu Fuß: %.2f" % paces[2])
+
+
 func test_handjack_wrists_stay_natural() -> void:
 	await _start()
 	var rig: WorkerRig = _player._avatar._rig
@@ -162,18 +188,22 @@ func test_handjack_wrists_stay_natural() -> void:
 		_player.rig.yaw = yaw
 		await physics_frames(70)
 		var most := Vector3.ZERO
-		if shot[1]:
-			_jack._tight = 1.6
+		if yaw:
+			# Zur Gabel hin schiebt man und lenkt dabei.
+			Input.action_press("move_forward")
 		for key: String in ["move_left", "move_right"]:
 			Input.action_press(key)
 			for i in 60:
-				if shot[1] and i == 20 and key == "move_right":
-					_jack._tight = 0.4
+				if shot[1] and i % 20 == 0:
+					# So dicht, wie man beim Ziehen und beim Schieben herankommt
+					var joint := _jack.to_global(HandJackModel.JOINT) * Vector3(1, 0, 1)
+					_jack._stand = joint + (_jack._stand - joint).normalized() * (Balance.HAND_WALK.reach.x if _jack._pushes else Balance.HAND_WALK.beside)
 				await physics_frames(1)
 				for side in 2:
 					if _jack.hands.size() == 2 and _jack.hands[side]:
 						most = most.max(Vector3(absf(rig.strain[side].x), rig.strain[side].y, -rig.strain[side].y))
 			Input.action_release(key)
+		Input.action_release("move_forward")
 		print("    Gelenk Hand-Ameise %.0f %s: beugt %.0f, Kleinfingerseite %.0f, Daumenseite %.0f" % [yaw, "dicht" if shot[1] else "", rad_to_deg(most.x), rad_to_deg(most.y), rad_to_deg(most.z)])
 		check(most.x > 0.0 and most.x < Balance.WRIST_BEND and most.y < Balance.WRIST_LITTLE and most.z < Balance.WRIST_THUMB, "Handgelenk knickt: %s" % most)
 		_player.leave()
@@ -455,3 +485,35 @@ func test_handjack_and_all_others_keep_what_the_hint_promises() -> void:
 		_player.leave()
 		vehicle.global_position = FREE + Vector3(0, 0, 30)
 	check(counted >= 8, "Nur %d zählten" % counted)
+
+
+## Wer mit der Hand-Ameise aufgehört hat, steht nach dem Laden an der Deichsel und fährt gleich weiter.
+func test_handjack_goes_on_after_loading() -> void:
+	await _start()
+	_place()
+	await physics_frames(60)
+	Input.action_press("move_forward")
+	await physics_frames(60)
+	Input.action_release("move_forward")
+	await physics_frames(30)
+	var save: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
+	var at := _jack.global_position
+	_game.free()
+	await physics_frames(3)
+	var scene: Game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	scene._saved = save
+	(scene.get_node("Player") as Player).capture_mouse = false
+	get_tree().root.add_child(scene)
+	_game = scene
+	_player = scene.player
+	await physics_frames(30)
+	_jack = _player.vehicle as HandJack
+	check(_jack != null, "Nach dem Laden führt man die Hand-Ameise nicht mehr")
+	if _jack:
+		check(_jack.global_position.distance_to(at) < 0.1, "Sie steht woanders: %.2v statt %.2v" % [_jack.global_position, at])
+		check(_jack._joined, "Nach einer halben Sekunde noch nicht an der Deichsel, sondern bei %.1v" % _player.global_position)
+		Input.action_press("move_forward")
+		await physics_frames(60)
+		Input.action_release("move_forward")
+		check(_jack.global_position.distance_to(at) > 0.5, "Sie fährt nicht los: %.2f m" % _jack.global_position.distance_to(at))
+	scene.queue_free()
