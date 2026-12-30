@@ -2111,7 +2111,8 @@ func _reward_storing(pallet: Pallet) -> void:
 	storing_paid.emit("%s  +%s" % [title, Ui.euro(amount)])
 
 
-## Zahlt für eine neue richtige Kiste, mit jedem Griff in Folge mehr. 0, wenn sie schon zählte.
+## Zahlt für neue richtige Ware, mit jedem Griff in Folge mehr. 0, wenn sie schon zählte. Jede Obstkiste zählt als Griff,
+## auch wenn vier auf einmal kommen: Sonst kostete der Vierergriff Geld.
 func _reward_grip(order: Order, pallet: Pallet) -> int:
 	var right := 0
 	var there := pallet.contents()
@@ -2119,12 +2120,16 @@ func _reward_grip(order: Order, pallet: Pallet) -> int:
 		right += mini(order.lines[good], there.get(good, 0))
 	if right <= order.gripped:
 		return 0
+	var steps := 1 if Goods.is_pack(pallet.crates.back()) else right - order.gripped
 	progress.stats[&"gripped"] += right - order.gripped
 	order.gripped = right
-	grips = mini(grips + 1, MAX_GRIPS)
+	var pay := 0.0
+	for i in steps:
+		grips = mini(grips + 1, MAX_GRIPS)
+		pay += GRIP_PAY * grips
 	grip_left = GRIP_TIME
 	gripped.emit(grips)
-	return _tip(GRIP_PAY * grips)
+	return _tip(pay)
 
 
 ## Zählt die Meter jeder Palette auf der Gabel. Wer weit genug kam, ohne anzustoßen, sieht den Zuschlag.

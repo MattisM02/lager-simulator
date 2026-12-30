@@ -208,3 +208,20 @@ func test_takes_four_back_from_the_own_pallet() -> void:
 	check(_player._crate_seen(own) >= 0 and _player.prompt().begins_with("E  4× Äpfel zurücknehmen"), _player.prompt())
 	_player.interact()
 	check(_player.carried == _many(&"aepfel", 4) and own.crates.size() == 4, "Zurück: %s" % [_player.carried])
+
+
+## Vier auf einmal zahlen so viel wie vier nacheinander, sonst kostete der Ausbau Geld.
+func test_four_at_once_pay_like_four_in_a_row() -> void:
+	var paid: Array[int] = []
+	for many: int in [1, 4]:
+		await _start()
+		var pallet := _supply(&"aepfel", 0)
+		var order := Order.new()
+		order.lines = {&"aepfel": 8}
+		var sum := 0
+		for i in 8 / many:
+			pallet.add_crates(&"aepfel", many)
+			sum += _game._reward_grip(order, pallet)
+		paid.append(sum)
+		_game.free()
+	check(paid[0] > 0 and absi(paid[0] - paid[1]) <= 1, "Einzeln und zu viert: %s €" % [paid])
