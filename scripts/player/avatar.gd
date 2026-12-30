@@ -1054,7 +1054,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 			clip = "worker/walk"
 			_rig.mix.single(_player.get_animation(clip))
 			# Die Füße gehen dorthin, wohin sich der Körper wirklich bewegt, auch zur Seite.
-			pace = _steps(_drawbar.pace(), _drawbar.way(global_basis)) * _rig.mix.length
+			pace = _steps(_drawbar.pace(), _drawbar.way(global_basis)) * _rig.mix.length * _rig.legs.hurry()
 		if vehicle.hip.is_finite():
 			clip = "worker/sit"
 			_rig.hip = (vehicle.hip - vehicle.seat).rotated(Vector3.UP, -vehicle.seat_turn)

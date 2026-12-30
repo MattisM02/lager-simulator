@@ -54,8 +54,8 @@ var _spin := 0.0
 var _grips := false
 ## Etwas schiebt die Person gerade weg: Wand, Regal oder jemand anderes.
 var _hemmed := false
-## Der haltende Arm ist fast gestreckt: Dann hebt man den Griff an.
-var _strains := false
+## Wie weit der haltende Arm gestreckt ist, 0 bis 1: So weit hebt man den Griff an. Stufenlos, sonst pendelt es.
+var _strains := 0.0
 ## Kommt man nicht weiter, zwängt man sich dichter am Gerät vorbei, 0 bis 1.
 var _tight := 0.0
 ## Schulter der Person: neben der Körpermitte und über dem Boden (m). So weit reicht der Arm von ihr bis zum Griff.
@@ -410,7 +410,7 @@ func _animate(delta: float) -> void:
 		beside *= room
 		# Wo es eng wird, rückt man zügig an die Deichsel heran.
 		_aside = _aside.move_toward(beside, float(Pose.sidles) * (2.0 if room < 1.0 else 1.0) * delta)
-		_lifted = move_toward(_lifted, 1.0 if _swaps or _strains else 0.0, 3.0 * delta)
+		_lifted = move_toward(_lifted, 1.0 if _swaps else _strains, 3.0 * delta)
 		_aside += _step_aside(_spot + _aside)
 		# Zieht eine Hand hinter dem Rücken, reicht sie weiter, als wenn beide vor dem Bauch greifen.
 		var gap: Vector4 = Pose.gap
@@ -601,11 +601,11 @@ func _off_the_grip(from: Vector3) -> Vector3:
 	# Je tiefer der Griff, desto weniger bleibt dem Arm zur Seite.
 	var drop := SHOULDER.y - (model.grips[0].global_position.y - Hall.ground_at(to_global(from)))
 	var spans := sqrt(maxf(SPANS * SPANS - drop * drop, 0.04))
-	_strains = false
+	_strains = 0.0
 	for side: float in [-1.0, 1.0]:
 		if _both or (side < 0.0) == _left_pulls:
 			var arm := to + right * side
-			_strains = _strains or arm.length() > spans - 0.03
+			_strains = maxf(_strains, smoothstep(spans - 0.08, spans + 0.04, arm.length()))
 			to -= arm.normalized() * maxf(arm.length() - spans, 0.0)
 	if to.length() < nearest:
 		to = (to if to.length() > 0.02 else off).normalized() * nearest

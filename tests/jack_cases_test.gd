@@ -407,6 +407,8 @@ func _judge() -> void:
 	check(_found.slides < 0.01, "%s: Hand rutscht um %.1f mm" % [_case, _found.slides * 1000])
 	check(_found.off < 0.01, "%s: Hand liegt %.0f mm neben dem Griff (%s)" % [_case, _found.off * 1000, _found.get("off_at", "")])
 	check(_watch.slip(0.5) < 3.0, "%s: Füße gleiten mit %.1f cm/s" % [_case, _watch.slip(0.5)])
+	if _rate >= 30:
+		check(_watch.slip(0.95) < 40.0, "%s: Füße rutschen kurz mit %.0f cm/s" % [_case, _watch.slip(0.95)])
 	check(_found.body < 0.02, "%s: %s steckt %.1f cm in der Umgebung" % [_case, _found.body_at, _found.body * 100])
 	check(_found.legs < 0.02, "%s: %s steckt %.1f cm in der Umgebung" % [_case, _found.legs_at, _found.legs * 100])
 	check(_found.head < 0.02, "%s: %s steckt %.1f cm im Gerät" % [_case, _found.head_at, _found.head * 100])

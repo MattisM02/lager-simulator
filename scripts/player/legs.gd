@@ -16,6 +16,8 @@ const TURN_MOST := 0.6
 ## An der Deichsel dreht man sich im Gehen um: Da bleibt der Fuß stehen, bis der andere trägt.
 const LED_OFF := 0.24
 const LED_TURN := 1.0
+## So viel schneller geht der Schritt höchstens, wenn der tragende Fuß an seine Grenze kommt.
+const HURRY := 2.0
 ## Damit ein Fuß stehen bleiben kann, sinkt die Hüfte höchstens so weit (m), im Gehen und im Stehen.
 const DROP_WALK := 0.04
 const DROP_STAND := 0.03
@@ -106,6 +108,16 @@ func _still_down(foot: int) -> float:
 		return 1.0
 	var span: Vector2 = stands[foot]
 	return span.y - phase if phase >= span.x else span.y - 1.0 - phase
+
+
+## Dreht oder schiebt sich der Körper an der Deichsel schneller über den tragenden Fuß, als der Schritt lang ist, kommt der
+## nächste Schritt früher. Sonst schleift der Fuß an seiner Grenze mit.
+func hurry() -> float:
+	var strain := 0.0
+	for i in 2:
+		if walks and led and is_down(i):
+			strain = maxf(strain, maxf(_off[i].length() / LED_OFF, absf(_turn[i]) / LED_TURN))
+	return 1.0 + HURRY * smoothstep(0.8, 1.2, strain)
 
 
 func apply(skeleton: Skeleton3D, delta: float) -> void:
