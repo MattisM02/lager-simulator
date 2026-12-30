@@ -411,3 +411,12 @@ msgstr "Pallet shifted: put it back on the loading lane"
 
 msgid "Palette %d von %d steht bereit"
 msgstr "Pallet %d of %d is ready"
+
+msgid "Knapp neben WA %d: auf die Bahn stellen"
+msgstr "Just beside WA %d: put it on the lane"
+
+msgid "daneben"
+msgstr "beside"
+
+msgid "Hier holt niemand ab: selbst zu WA %d bringen"
+msgstr "Nobody collects here: take it to WA %d yourself"

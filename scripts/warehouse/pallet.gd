@@ -63,7 +63,14 @@ static var bonus := ""
 ## Dasselbe für eine Punktlandung.
 static var precise_bonus := ""
 ## Bereitgestellt für diesen Auftrag; sie steht in der Bahn, bis er vollständig ist. Sonst null.
-var staged: Order
+var staged: Order:
+	set(value):
+		staged = value
+		show_waiting()
+## Stand für diesen Auftrag bereit und wurde aus der Bahn geschoben: Zurückgeschoben zählt sie wieder. Sonst null.
+var slipped: Order
+## In welchem Physikbild sie zuletzt geschoben wurde, sonst -1. Ruht sie danach in einer Ladebahn, zählt sie, siehe Jobs.
+var pushed := -1
 ## Wie weit die Palette selbst beim letzten Einlagern neben der Fachmitte stand (m) und wie schief (rad), siehe Store.miss().
 var missed := INF
 var askew := 0.0
@@ -96,6 +103,7 @@ var _wrapped := false
 ## So hoch ist die letzte volle, ebene Lage, für die es schon etwas gab.
 var evened := 0.0
 var _bonus_tag: Label3D
+var _wait_tag: Label3D
 var _counted := {}
 var _counted_state := [].hash()
 var _far_wood: MeshInstance3D
@@ -764,7 +772,12 @@ func set_carried(carried: bool) -> void:
 		rack.slots[rack_slot] = null
 		rack = null
 		rack_slot = -1
+	if carried:
+		# Auf der Gabel entscheidet das Absetzen neu.
+		slipped = null
+		pushed = -1
 	show_bonus()
+	show_waiting()
 
 
 ## Kippelt kurz auf einer Gabel, die nicht weit genug darunter ist. way: Seite der eigenen Länge, die sich hebt.
@@ -804,6 +817,27 @@ func show_bonus() -> void:
 	_bonus_tag.position.y = height() + 0.3
 
 
+## Über einer bereitgestellten Palette steht, die wievielte ihres Auftrags sie ist: Sie zählt und wartet auf den Rest.
+func show_waiting() -> void:
+	var job: Job = staged.job if staged else null
+	var wanted := job != null and collision_layer != 0
+	if _wait_tag == null:
+		if not wanted:
+			return
+		_wait_tag = Geo.sign_text(self, "", Vector3.ZERO, Lettering.GATE, Color(0.55, 0.95, 0.6))
+		_wait_tag.name = "Waiting"
+		_wait_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_wait_tag.outline_size = 26
+		_wait_tag.outline_modulate = Color(0.04, 0.05, 0.08)
+		_wait_tag.visibility_range_end = Balance.STAGED_TAG_SEEN
+		_wait_tag.visibility_range_end_margin = 1.5
+		_wait_tag.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	_wait_tag.visible = wanted
+	if wanted:
+		_wait_tag.text = "%d/%d" % [job.place_of(staged), job.size]
+		_wait_tag.position.y = height() + 0.35
+
+
 func _refresh() -> void:
 	if not is_node_ready() and _shape == null:
 		return
@@ -811,6 +845,7 @@ func _refresh() -> void:
 		_flight.kill()
 	_sync_stack()
 	show_bonus()
+	show_waiting()
 	if stack or is_sorted():
 		if stack:
 			for piece in stack.pieces:

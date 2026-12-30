@@ -107,9 +107,11 @@ func stage(order: Order, pallet: Pallet, quiet := false) -> void:
 	order.by_hand = true
 	order.job.own = true
 	pallet.staged = order
+	pallet.slipped = null
 	_game.count_by_hand(order, pallet)
 	order.earned = _game.reward_for(order, true)
 	_add(order)
+	pallet.show_waiting()
 	# Sie bleibt stehen, bis die übrigen da sind: Das soll man wissen, statt auf ihr Verschwinden zu warten.
 	var job := order.job
 	if not quiet and job.size > 1 and not job.is_whole():
@@ -159,6 +161,7 @@ func watch(delta: float) -> void:
 	var look := _pause <= 0.0
 	if look:
 		_pause = LOOK
+		_settle()
 	for job: Job in list.duplicate():
 		if look or job.closing > 0.0:
 			_look(job)
@@ -181,12 +184,57 @@ func _look(job: Job) -> void:
 		if pallet == null or pallet.is_queued_for_deletion() or pallet.collision_layer == 0 or pallet.crates.is_empty() \
 				or Game.lane_at(pallet.global_position, Game.STAGED_SLACK) != job.lane:
 			if pallet and not pallet.is_queued_for_deletion() and pallet.collision_layer != 0 and pallet.crates:
-				# Weggeschoben, nicht aufgenommen: Das hat er vielleicht gar nicht gemerkt.
+				# Weggeschoben, nicht aufgenommen: Das hat er vielleicht gar nicht gemerkt. Zurückgeschoben zählt sie wieder.
 				_game.message.emit("Palette verrutscht: zurück auf die Ladebahn stellen")
+				pallet.slipped = order
 			unstage(order)
 		elif pallet.contents() != order.contents:
 			unstage(order)
 			stage(order, pallet, true)
+
+
+## Was geschoben wurde und jetzt in einer Ladebahn ruht, zählt wie abgesetzt, egal wer es geschoben hat. Aber nur,
+## wenn es genau zu einem Auftrag dort passt oder für ihn schon bereitstand: Was man nur abgestellt hat, bleibt stehen.
+## Auf der Gabel, im Rollen und beim Vorbeischieben zählt nichts.
+func _settle() -> void:
+	var now := Engine.get_physics_frames()
+	var rest := int(Balance.LANE_REST * Engine.physics_ticks_per_second)
+	for pallet: Pallet in _game.get_tree().get_nodes_in_group(Shoving.PUSHED):
+		var lifted := pallet.collision_layer == 0 or pallet.pushed < 0
+		if not lifted and now - pallet.pushed < rest:
+			continue
+		pallet.pushed = -1
+		pallet.remove_from_group(Shoving.PUSHED)
+		# Frisch angelieferte Ware und Angefangenes vom Personal schiebt man höchstens aus dem Weg.
+		if lifted or pallet.staged or pallet.rack or pallet.crates.is_empty() or not pallet.is_in_group("pallets") \
+				or not Shoving.can_move(pallet) or pallet.fresh:
+			continue
+		var lane := Game.lane_at(pallet.global_position, Balance.LANE_SLACK)
+		if lane < 0:
+			continue
+		var packed := _game.flow.packed_order(pallet)
+		if packed:
+			# Vom Personal fertig gepackt: Am eigenen Tor geht sie an den Lkw wie beim Absetzen.
+			if packed.lane == lane:
+				_game.hand_over(packed, pallet, lane)
+			continue
+		var order: Order = null if pallet.by_crew else _fits_here(pallet, lane)
+		if order:
+			stage(order, pallet)
+
+
+## Der Auftrag an diesem Tor, für den die geschobene Palette zählt, sonst null.
+func _fits_here(pallet: Pallet, lane: int) -> Order:
+	var here := _game._orders_at(lane)
+	# Stand sie für ihn schon bereit, gilt dasselbe wie beim Absetzen, auch mit Mängeln.
+	if pallet.slipped in here:
+		var before: Array[Order] = [pallet.slipped]
+		if _game.order_for(before, pallet) == pallet.slipped:
+			return pallet.slipped
+	for order in here:
+		if order.matches(pallet):
+			return order
+	return null
 
 
 func _close(job: Job) -> void:
