@@ -711,7 +711,7 @@ static func _neighbour(size: Vector3, color: Color) -> Geo:
 		for side: float in [-1.0, 1.0]:
 			geo.box(dark, Vector3(0.26, 0.5, 0.24), Vector3(x + side * 1.35, 0.72, front + 0.16), Vector3.ZERO, 0.03)
 		geo.box(stripe, Vector3(0.8, 0.8, 0.08), Vector3(x, 4.85, front + 0.05))
-		geo.box(steel, Vector3(0.5, 0.1, 0.3), Vector3(x + 1.5, 4.7, front + 0.2))
+		geo.box(steel, Vector3(0.5, 0.1, 0.3), Vector3(x + 1.5, 4.7, front + 0.14))
 		if Site.value("night"):
 			geo.box(glow, Vector3(1.5, 0.12, 0.3), Vector3(x, 5.6, front + 0.25))
 	var office := size.x * 0.32

@@ -1026,6 +1026,9 @@ func _build_facade() -> void:
 			low.box(gray, Vector3(0.84, 0.014, 0.014), at + Vector3(-0.12, 0.72, 0.295), Vector3(0, 0, turn))
 		low.rod(dark, 0.03, at + Vector3(0.5, 0.9, -0.5), at + Vector3(0.5, CUT - YARD_Y, -0.5), 8)
 		high.rod(dark, 0.03, at + Vector3(0.5, CUT - YARD_Y, -0.5), at + Vector3(0.5, 4.2, -0.5), 8)
+		# Unten aus dem Gerät heraus, oben in die Wand hinein
+		low.rod(dark, 0.03, at + Vector3(0.5, 0.92, -0.5), at + Vector3(0.5, 0.92, -0.25), 8)
+		high.rod(dark, 0.03, at + Vector3(0.5, 4.18, -0.5), at + Vector3(0.5, 4.18, -0.64), 8)
 		_body(Vector3(1.4, 1.3, 0.8), at + Vector3(0, 0.65, 0))
 	# Steigleiter mit Rückenschutz
 	var ladder := Vector3(8.0, 0, back + 0.22)
@@ -1113,6 +1116,7 @@ func _exit_door(low: Geo, high: Geo, at: Vector3, yaw: float) -> void:
 	low.box(frame, Vector3(1.2, 2.2, 0.06), put.call(0, 1.18, 0.02), turn)
 	low.box(leaf, Vector3(1.04, 2.08, 0.05), put.call(0, 1.13, 0.05), turn, 0.01)
 	low.box(steel, Vector3(0.05, 0.2, 0.02), put.call(0.42, 1.12, 0.08), turn)
+	low.rod(steel, 0.012, put.call(0.42, 1.16, 0.08), put.call(0.42, 1.16, 0.12), 8)
 	low.rod(steel, 0.012, put.call(0.42, 1.16, 0.12), put.call(0.29, 1.16, 0.12), 8)
 	for y: float in [0.4, 1.13, 1.86]:
 		low.cylinder(steel, 0.018, 0.12, put.call(-0.53, y, 0.08), Vector3.ZERO, -1.0, 8)
@@ -1291,6 +1295,8 @@ func _build_roof_details(geo: Geo, top: float, metal: Material, pale: Material, 
 	geo.box(pale, Vector3(1.2, 0.16, 1.2), mast + Vector3(0, 0.08, 0))
 	geo.rod(metal, 0.06, mast, mast + Vector3(0, 4.2, 0), 10)
 	for i in 3:
+		for y: float in [3.2, 3.8]:
+			geo.rod(metal, 0.02, mast + Vector3(0, y, 0), mast + Vector3(0, y, 0) + Vector3(0.28, 0, 0).rotated(Vector3.UP, i * TAU / 3), 6)
 		geo.box(pale, Vector3(0.18, 1.1, 0.12), mast + Vector3(0, 3.5, 0) + Vector3(0.3, 0, 0).rotated(Vector3.UP, i * TAU / 3), Vector3(0, i * 120.0 + 90.0, 0), 0.03)
 	geo.cylinder(pale, 0.55, 0.22, mast + Vector3(0, 1.7, 0.3), Vector3(55, 0, 0), 0.12, 20)
 
@@ -1544,7 +1550,7 @@ func _build_south_fronts() -> void:
 		geo.box(dark, Vector3(SOUTH_GATE.x + 0.3, 0.6, 0.6), Vector3(x, SOUTH_GATE.y, front + 0.3), Vector3.ZERO, 0.08)
 		for side: float in [-1.0, 1.0]:
 			geo.box(dark, Vector3(0.7, SOUTH_GATE.y + 0.1, 0.6), Vector3(x + side * (half - 0.2), SOUTH_GATE.y / 2, front + 0.3), Vector3.ZERO, 0.08)
-			geo.box(dark, Vector3(0.28, 0.5, 0.3), Vector3(x + side * 0.95, -0.32, front + 0.2), Vector3.ZERO, 0.03)
+			geo.box(dark, Vector3(0.28, 0.5, 0.3), Vector3(x + side * 0.95, -0.32, front + 0.17), Vector3.ZERO, 0.03)
 			# Fahrspur zum Anfahren
 			geo.box(white, Vector3(0.12, 0.004, 9.4), Vector3(x + side * 1.9, YARD_Y, front + 5.4))
 		var body := MeshInstance3D.new()
