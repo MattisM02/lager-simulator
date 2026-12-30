@@ -906,8 +906,11 @@ const STAR_POWER := 3.0
 const OLD_STAR_PRICE := 120000.0
 ## Ab welcher Lagerstufe man umziehen kann.
 const MOVE_LEVEL := 15
-## Lagerstufe, mit der man an einem neuen Standort anfängt. Über 1 lässt sich das mitgebrachte Geld gleich am ersten Tag ausgeben.
-const MOVE_START_LEVEL := 1
+## Lagerstufe, mit der man an einem neuen Standort anfängt. So lässt sich schon am ersten Tag einiges kaufen.
+const MOVE_START_LEVEL := 5
+## Jeder weitere Standort braucht für eine Stufe mehr Erfahrung: ×1, ×4, ×7, ×10 und so fort. Dort verdient man schneller,
+## sonst kämen am ersten Abend zehn Stufen auf einmal.
+const XP_SITE := 3.0
 ## Warenkunde: ab so vielen verkauften Kisten steigt eine Sorte auf. Jede Stufe hebt ihren Preis.
 const GOOD_STEPS: Array[int] = [80, 240, 560, 1200, 2400, 4800, 9600, 19200, 38400]
 const GOOD_BONUS := 0.1

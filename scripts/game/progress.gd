@@ -72,7 +72,7 @@ const TASK_ORDER := Balance.TASK_ORDER
 const FRESH: Array[Dictionary] = [
 	{"text": "Verlade 5 Aufträge", "stat": &"shipped", "target": 5, "worth": 2.0},
 	{"text": "Kaufe 5 Ausbauten", "stat": &"bought", "target": 5, "worth": 3.0},
-	{"text": "Erreiche Lagerstufe 5", "stat": &"level", "target": 5, "worth": 3.0},
+	{"text": "Erreiche Lagerstufe 8", "stat": &"level", "target": 8, "worth": 3.0},
 	{"text": "Stelle 2 Leute ein", "stat": &"staff", "target": 2, "worth": 4.0},
 	{"text": "Erreiche Lagerstufe 10", "stat": &"level", "target": 10, "worth": 6.0},
 	{"text": "Erreiche Lagerstufe 15", "stat": &"level", "target": 15, "worth": 10.0},
@@ -136,7 +136,10 @@ var stats := {&"shipped": 0, &"stacked": 0, &"crates": 0, &"earned": 0, &"best_s
 		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0,
 		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0, &"swift": 0, &"clean": 0, &"stowed": 0}
 ## Wie oft man schon umgezogen ist, die dabei gesammelten Sterne und der Umsatz am jetzigen Ort.
-var site := 0
+var site := 0:
+	set(value):
+		site = value
+		_set_gate()
 var stars := 0
 var site_earned := 0
 ## Umsatz aller verlassenen Standorte, soweit er für Sterne zählt.
@@ -519,7 +522,7 @@ func earn(amount: int) -> void:
 
 
 func xp_needed(at := level) -> int:
-	return roundi(Balance.XP_FIRST * pow(Balance.XP_GROWTH, at - 1) / 10.0) * 10
+	return roundi(Balance.XP_FIRST * (1.0 + Balance.XP_SITE * site) * pow(Balance.XP_GROWTH, at - 1) / 10.0) * 10
 
 
 ## Ein Auftrag ging hinaus. Von Hand Verladenes zählt für die Serie.

@@ -156,12 +156,17 @@ func test_levels_survive_saving_at_any_time() -> void:
 
 ## Die Grenzen zwischen den Stufen haben sich geändert: Niemand verliert dabei etwas.
 func test_levels_from_old_saves_stay() -> void:
+	for site in 4:
+		_check_old(site)
+
+
+func _check_old(site: int) -> void:
 	for level in [1, 2, 7, 15, 30]:
 		var old := roundi(200.0 * pow(1.6, level - 1) / 10.0) * 10
 		for xp: int in [0, old / 2, old - 1]:
 			var progress := Progress.new()
-			progress.from_save({"level": level, "xp": xp, "owned": {}, "stats": {}})
-			check(progress.level == level and progress.xp == xp and progress.reached_level() >= level, "Alter Stand %d mit %d: Stufe %d" % [level, xp, progress.level])
+			progress.from_save({"level": level, "xp": xp, "site": site, "owned": {}, "stats": {}})
+			check(progress.level == level and progress.xp == xp and progress.reached_level() >= level, "Standort %d, alter Stand %d mit %d: Stufe %d" % [site, level, xp, progress.level])
 			check(progress.xp_part() >= 0.0 and progress.xp_part() < 1.0, "Balken bei %.2f" % progress.xp_part())
 
 
@@ -192,3 +197,41 @@ func test_levels_earned_today_allow_the_move() -> void:
 	check(progress.level == Progress.MOVE_LEVEL - 1 and progress.can_move(), "Die heute verdiente Stufe zählt nicht für den Umzug")
 	progress.move()
 	check(progress.level == Balance.MOVE_START_LEVEL and progress.due_levels() == 0 and progress.news.is_empty(), "Reste nach dem Umzug")
+
+
+func test_levels_grow_harder_with_every_site() -> void:
+	var progress := Progress.new()
+	var first := progress.xp_needed(10)
+	for site in 5:
+		progress.site = site
+		check(absi(progress.xp_needed(10) - first * (1 + 3 * site)) <= 10 * (1 + 3 * site), "Standort %d braucht %d statt %d-mal %d" % [site, progress.xp_needed(10), 1 + 3 * site, first])
+
+
+## Wer mitten am Tag mit offenen Stufen umzieht, fängt sauber an; der erste Abend hat auch ohne Stufe eine ganze Bilanz.
+func test_levels_moving_in_the_middle_of_a_day() -> void:
+	await _start()
+	var progress := _game.progress
+	progress.level = Progress.MOVE_LEVEL - 1
+	progress.site_earned = 100000000
+	_earn_levels(3)
+	var goals: Array[Dictionary] = []
+	progress.goal_reached.connect(func(goal: Dictionary) -> void: goals.append(goal))
+	check(_game.move_on(), "Umzug nicht möglich")
+	check(progress.level == Balance.MOVE_START_LEVEL and progress.due_levels() == 0 and _day.feast.is_empty(), "Stufe %d, offen %d" % [progress.level, progress.due_levels()])
+	# So schreibt es der Umzug, und so lädt es der neue Standort.
+	var moved := {"version": Game.SAVE_VERSION, "progress": progress.to_save(), "day": {"number": _day.number + 1}}
+	_game.free()
+	await _start(moved)
+	progress = _game.progress
+	await physics_frames(60)
+	check(progress.level == Balance.MOVE_START_LEVEL and progress.site == 1, "Nach dem Laden Stufe %d" % progress.level)
+	check(progress.fresh == 0 and goals.is_empty(), "Der Start auf Stufe %d erfüllt schon Ziele" % progress.level)
+	check((_game.get_node("Hud") as Hud)._notices._banners.all(func(entry: Dictionary) -> bool: return not entry.has("steps")), "Die Startstufe wird gefeiert")
+	_day.phase = Day.Phase.EVENING
+	_day._go_home(false)
+	await physics_frames(60)
+	check(progress.level == Balance.MOVE_START_LEVEL and _view.parade == null, "Eine Feier ohne Stufe")
+	check(_view.is_open and _view._card.visible and is_equal_approx(_view._shade.modulate.a, 1.0), "Keine Bilanz am ersten Abend")
+	check(_view._earned.text == "+" + Ui.euro(0) and not _view._trend.visible, "Bilanz: %s" % _view._earned.text)
+	_day.go_on()
+	check(_day.phase == Day.Phase.MORNING, "Kein nächster Morgen")

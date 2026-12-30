@@ -986,7 +986,7 @@ func test_building_a_second_site_keeps_the_stars() -> void:
 	progress.goal = 4
 	check(_game.move_on(), "Umzug nicht möglich")
 	check(progress.stars == 2 and progress.site == 1, "Sterne %d, Standort %d" % [progress.stars, progress.site])
-	check(progress.level == 1 and progress.count(&"schuhe") == 0 and progress.goal == 4, "Neuanfang falsch")
+	check(progress.level == Balance.MOVE_START_LEVEL and progress.count(&"schuhe") == 0 and progress.goal == 4, "Neuanfang falsch")
 	check(is_equal_approx(progress.income_factor(), 1.5), "Sterne erhöhen den Erlös nicht")
 	# Mit zwei Sternen kommen eine Arbeitskraft und das Tor mit, der Einkäufer erst mit dreien.
 	check(progress.owned == {&"personal": 1, &"tor": 1}, "Gepäck: %s" % progress.owned)
