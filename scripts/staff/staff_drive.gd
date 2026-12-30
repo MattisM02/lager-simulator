@@ -496,13 +496,13 @@ func _turn_to(yaw: float, delta: float) -> bool:
 	if absf(left) < 0.005:
 		_other_way = false
 		return true
-	var turn := minf(deg_to_rad(Balance.CREW_DRIVE.turn) * delta, absf(left)) * signf(left)
+	var turn := minf(_turning() * delta, absf(left)) * signf(left)
 	if not _other_way:
 		_spin = 0.0
 	else:
 		if _spin == 0.0:
 			_spin = -signf(left)
-		turn = _spin * deg_to_rad(Balance.CREW_DRIVE.turn) * delta
+		turn = _spin * _turning() * delta
 		if signf(left) == _spin:
 			# Über die Hälfte hinweg: Ab hier ist es die kurze Seite.
 			_other_way = false
@@ -514,6 +514,14 @@ func _turn_to(yaw: float, delta: float) -> bool:
 		return false
 	vehicle.rotation.y += turn
 	return false
+
+
+## Drehtempo (Bogenmaß je Sekunde). Wer vor der Hand-Ameise geht, beschreibt den weitesten Bogen und soll dabei nicht rennen.
+func _turning() -> float:
+	var most := deg_to_rad(Balance.CREW_DRIVE.turn)
+	if vehicle is HandJack:
+		return minf(most, maxf(Balance.CREW_SWINGS - absf(_speed), 0.8) / maxf(vehicle.seat.length(), 0.5))
+	return most
 
 
 ## Woran Fahrzeug und Last stoßen, wenn es so steht; was in known steht, zählt nicht mehr.
