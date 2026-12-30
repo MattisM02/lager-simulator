@@ -13,6 +13,8 @@ var goods: Array[StringName] = []
 var phase := Phase.NONE
 
 var _avatar: Avatar
+## So viel lag auf der Palette, als er hinlangte.
+var _stock := 0
 var _nodes: Array[MeshInstance3D] = []
 var _pose := {}
 var _places: Array[Transform3D] = []
@@ -39,10 +41,7 @@ func is_busy() -> bool:
 func take(pallet: Pallet, amount: int, good: StringName) -> bool:
 	if good == &"" and pallet.crates:
 		good = pallet.crates[-1]
-	var spots: Array[Transform3D] = []
-	for i in range(pallet.crates.size() - 1, -1, -1):
-		if pallet.crates[i] == good and spots.size() < amount:
-			spots.push_front(pallet.global_transform * pallet._place_of(i))
+	var spots := _tops(pallet, amount, good)
 	if spots.size() < amount or amount == 0:
 		return false
 	_pallet = pallet
@@ -50,8 +49,30 @@ func take(pallet: Pallet, amount: int, good: StringName) -> bool:
 	for i in amount:
 		_wanted.append(good)
 	_there = _by_unit(_wanted, spots)
+	_stock = pallet.crates.size()
 	_begin(Phase.REACH)
 	return true
+
+
+## Wo die obersten Kisten dieser Ware liegen.
+static func _tops(pallet: Pallet, amount: int, good: StringName) -> Array[Transform3D]:
+	var spots: Array[Transform3D] = []
+	for i in range(pallet.crates.size() - 1, -1, -1):
+		if spots.size() == amount:
+			break
+		if pallet.crates[i] == good:
+			spots.push_front(pallet.global_transform * pallet._place_of(i))
+	return spots
+
+
+## Nimmt ein anderer ihm die oberste vor der Nase weg, langt er nach der nächsten.
+func _follow(share: float) -> void:
+	var spots := _tops(_pallet, _wanted.size(), _wanted[0])
+	if spots.size() < _wanted.size():
+		return
+	var now := _by_unit(_wanted, spots)
+	for i in now.size():
+		_there[i] = _there[i].interpolate_with(now[i], share) if share < 1.0 else now[i]
 
 
 ## Setzt alles auf die nächsten freien Plätze. plan: der fertige Stapel, an dem sie sich orientiert.
@@ -126,6 +147,8 @@ func _next_places(pallet: Pallet, plan: Stack) -> Array[Transform3D]:
 func step(delta: float, pace := 1.0) -> void:
 	if phase == Phase.NONE and goods.is_empty() and (_nodes.is_empty() or not _nodes[0].visible) and _stoop < 0.001 and _avatar.strain == 0.0:
 		return
+	if phase == Phase.REACH and is_instance_valid(_pallet) and _pallet.crates.size() != _stock:
+		_follow(1.0 - exp(-12.0 * delta))
 	if phase != Phase.NONE:
 		_part += delta * pace / float(Balance.CREW_GRIP[phase])
 		if _part >= 1.0:
@@ -151,6 +174,7 @@ func _finish() -> void:
 			if not is_instance_valid(_pallet) or _pallet.contents().get(_wanted[0], 0) < _wanted.size():
 				let_go()
 				return
+			_follow(1.0)
 			for good in _wanted:
 				_pallet.remove_crate(good)
 			goods.assign(_wanted)
@@ -210,7 +234,7 @@ func _show() -> void:
 			if arm:
 				arm.at = (arm.at as Transform3D).translated(lag)
 	if phase != Phase.NONE:
-		var near := HoldPose.hands(HoldPose.REACH, _box_of(held if goods else _local(home)))
+		var near := HoldPose.hands(HoldPose.PULL, _box_of(held if goods else _local(home)))
 		# Beim Greifen und Absetzen liegen die Hände an den Seiten, im Arm so, wie die Haltung es will.
 		var share := 1.0 if goods.is_empty() else 1.0 - way if phase == Phase.LIFT else way
 		var loose := 1.0 - way if phase == Phase.REACH else way if phase == Phase.RELEASE else 0.0
@@ -220,10 +244,28 @@ func _show() -> void:
 			if goods and arms[i]:
 				at = (arms[i].at as Transform3D).interpolate_with(at, share)
 				bend = lerpf(arms[i].bend, bend, share)
+			if goods:
+				at.origin = _onto(held, units, at.origin)
 			at.origin = at.origin.lerp(AT_EASE * Vector3(-1.0 if i == 0 else 1.0, 1, 1), loose)
+			# Im Bogen von oben, nicht durch die Kisten davor.
+			at.origin.y += sin(loose * PI) * 0.18
 			near[i] = {"at": at, "bend": bend}
 		arms = near
 	_avatar.hold(arms)
+
+
+## Die Hand bleibt an der Ware, auch wenn sie sich beim Anheben dreht.
+static func _onto(held: Array[Transform3D], units: Array[Array], hand: Vector3) -> Vector3:
+	var best := hand
+	var least := INF
+	for i in held.size():
+		var size := Goods.unit_size(units[i][0], units[i][1])
+		var local := held[i].affine_inverse() * hand
+		var on := held[i] * local.clamp(Vector3(-size.x / 2, 0, -size.z / 2), Vector3(size.x / 2, size.y, size.z / 2))
+		if on.distance_to(hand) < least:
+			least = on.distance_to(hand)
+			best = on
+	return best
 
 
 func _local(home: Transform3D) -> Array[Transform3D]:

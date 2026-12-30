@@ -21,6 +21,8 @@ const STANDS := 6.0
 ## So weit neben ihrem Platz darf eine Kiste auftauchen oder verschwinden, und so weit die Hand von ihr weg sein.
 const CRATE_OFF := 0.12
 const HAND_OFF := 0.13
+## So tief (m) in einer Kiste zählt eine Hand als darin.
+const IN_GOODS := 0.02
 
 const KINDS := {
 	"fahrzeug": "Körper im Fahrzeug", "spieler": "Körper im Spieler", "kollege": "Körper im Kollegen",
@@ -116,7 +118,7 @@ func _watch_body(member: CrewMember, last: Dictionary, delta: float) -> void:
 	for side: String in ["L", "R"]:
 		var hand: Vector3 = last.bones.get(side + "Hand", Vector3.INF)
 		if hand.is_finite() and last.held == 0:
-			var found := _inside(_palm, Transform3D(Basis.IDENTITY, hand), Layers.SOLID)
+			var found := _inside(_palm, Transform3D(Basis.IDENTITY, hand), Layers.SOLID).filter(func(body: Object) -> bool: return not body is Pallet or _is_in_goods(member, body as Pallet, hand))
 			_touch(member, "hand_fest", _name(found[0])[1] if found else "", not found.is_empty(), delta)
 
 
@@ -219,6 +221,19 @@ func _watch_crates(member: CrewMember, last: Dictionary, delta: float) -> void:
 	last.spots = spots
 	last.packed = packed
 	last.pallet = pallet.get_instance_id() if pallet else 0
+
+
+## Steckt die Hand in einer Kiste, die gerade nicht genommen wird? Anfassen darf sie jede.
+func _is_in_goods(member: CrewMember, pallet: Pallet, hand: Vector3) -> bool:
+	for i in pallet.crates.size():
+		var at := pallet.global_transform * pallet._place_of(i)
+		if member.grip.phase != Grip.Phase.NONE and member.grip._there.any(func(spot: Transform3D) -> bool: return spot.origin.distance_to(at.origin) < 0.05):
+			continue
+		var good := pallet.crates[i]
+		var size := Goods.unit_size(good, Goods.unit(good)) if Goods.is_pack(good) else Goods.CRATE_SIZE
+		if AABB(Vector3(-size.x / 2, 0, -size.z / 2), size).grow(-IN_GOODS).has_point(at.affine_inverse() * hand):
+			return true
+	return false
 
 
 func _watch_grip(member: CrewMember, last: Dictionary, spots: Array[Transform3D], delta: float) -> void:
