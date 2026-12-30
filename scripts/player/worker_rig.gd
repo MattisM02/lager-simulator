@@ -5,6 +5,8 @@ extends SkeletonModifier3D
 
 const HEAD := "Bip01 Head"
 const FINGERS := ["1", "11", "12", "2", "21", "22", "3", "31", "32", "4", "41", "42"]
+## So stark (rad) krümmt sich jedes dieser Glieder, wenn die Hand locker hängt: der Zeigefinger fast gerade, der kleine am meisten.
+const HANGS := [0.05, 0.12, 0.06, 0.12, 0.2, 0.1, 0.18, 0.28, 0.13, 0.22, 0.32, 0.15]
 ## Vom Griff zum Handgelenk: entlang der Finger und auf der Handrückenseite.
 const WRIST_BACK := 0.085
 const WRIST_UP := 0.035
@@ -18,7 +20,7 @@ const TILTS := &"tilts"
 ## (mit Handschuh) und das letzte Daumenglied.
 const PALM_THICK := 0.014
 const KNUCKLE_AHEAD := -0.004
-const FINGER_THICK := 0.0075
+const FINGER_THICK := 0.0088
 ## So stark laufen die Finger am Rohr zusammen, statt sich zu spreizen.
 const GATHER := 7.0
 const THUMB_TIP := 0.03
@@ -205,7 +207,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		elif weight > 0.0:
 			_grab(skeleton, side, _hand_points[i], smoothstep(0.0, 1.0, weight), _rests[i])
 		if weight < 1.0:
-			_loosen(skeleton, side, 0.45 * (1.0 - weight))
+			_loosen(skeleton, side, 1.0 - weight, true)
 		if stance and stance.share(i) > 0.0 and weight < 1.0:
 			_rest_hand(skeleton, side, stance.hand(i), smoothstep(0.0, 1.0, stance.share(i)) * (1.0 - weight))
 			if i == 1 and stance.pointing() > 0.0:
@@ -641,7 +643,7 @@ func _hand_basis(skeleton: Skeleton3D, side: String, fingers: Vector3, palm: Vec
 
 ## Freie Hände sind locker gekrümmt, nicht flach wie in der Aufnahme. Die Achsen gelten im Raum
 ## des Knochens und werden nur einmal bestimmt, das spart viel Rechenzeit.
-func _loosen(skeleton: Skeleton3D, side: String, amount: float) -> void:
+func _loosen(skeleton: Skeleton3D, side: String, amount: float, hangs := false) -> void:
 	if not _fine:
 		return
 	if not _curls.has(side):
@@ -652,10 +654,10 @@ func _loosen(skeleton: Skeleton3D, side: String, amount: float) -> void:
 		for finger: String in FINGERS:
 			var bone := skeleton.find_bone("Bip01 %s Finger%s" % [side, finger])
 			if bone >= 0:
-				found.append([bone, (skeleton.get_bone_global_rest(bone).basis.inverse() * across).normalized(), finger.begins_with("1")])
+				found.append([bone, (skeleton.get_bone_global_rest(bone).basis.inverse() * across).normalized(), finger.begins_with("1"), HANGS[FINGERS.find(finger)]])
 		_curls[side] = found
 	for entry: Array in _curls[side]:
-		skeleton.set_bone_pose_rotation(entry[0], skeleton.get_bone_pose_rotation(entry[0]) * Quaternion(entry[1], amount))
+		skeleton.set_bone_pose_rotation(entry[0], skeleton.get_bone_pose_rotation(entry[0]) * Quaternion(entry[1], amount * (entry[3] if hangs else 1.0)))
 
 
 ## Zeigehand: der Zeigefinger gestreckt, die anderen eingeklappt.
