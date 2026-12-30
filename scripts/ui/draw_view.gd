@@ -114,14 +114,14 @@ func _show_ready() -> void:
 	top.add_child(Glyph.new(&"stern", 26))
 	Ui.label(top, Ui.TITLE, Ui.TEXT, Ui.BOLD).text = "Fundkiste"
 	Ui.spring(top)
-	top.add_child(Glyph.new(&"muenze", 24))
+	top.add_child(Glyph.new(&"sternmuenze", 26))
 	Ui.label(top, Ui.TITLE, Ui.TEXT, Ui.BOLD).text = str(wardrobe.coins)
 	var odds := Ui.row(_lines, 12)
 	var chances := wardrobe.chances()
 	for tier in Wearables.TIERS.size():
 		var all := Wearables.of_tier(tier).size()
 		var cell := Ui.column(odds, 3)
-		cell.custom_minimum_size.x = 92
+		cell.size_flags_horizontal = SIZE_EXPAND_FILL
 		cell.modulate.a = 1.0 if chances[tier] > 0.0 else Ui.WAITING
 		var mark := TierMark.new(tier)
 		mark.size_flags_horizontal = SIZE_SHRINK_CENTER
@@ -153,10 +153,14 @@ func _show_won() -> void:
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	texts.custom_minimum_size.x = 250
 	var head := Ui.row(texts, 9)
-	head.add_child(TierMark.new(part.tier))
+	var mark := TierMark.new(part.tier)
+	mark.custom_minimum_size.x = 4 + 7 * int(part.tier)
+	head.add_child(mark)
 	Ui.label(head, Ui.BODY, Wearables.tint(id), Ui.BOLD).text = Wearables.TIERS[part.tier].name
 	var title := Ui.label(texts, Ui.HEADLINE, Ui.TEXT, Ui.BOLD)
 	title.text = part.name
+	# Ohne feste Breite rechnet der Umbruch erst mit einem Buchstaben je Zeile, und das Fenster bleibt so hoch.
+	title.custom_minimum_size.x = 290
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	Ui.label(texts, Ui.SMALL, Ui.MUTED).text = "Liegt im Spind"
 	_hint("Weiter")
@@ -168,7 +172,7 @@ func _show_won() -> void:
 ## 27 %, kleine mit einer Stelle dahinter.
 static func percent(part: float) -> String:
 	var value := part * 100.0
-	return "–" if part <= 0.0 else Words.of("%s %%") % (str(roundi(value)) if is_equal_approx(value, roundf(value)) or value >= 10.0 else Ui.amount(value))
+	return "–" if part <= 0.0 else Words.of("%s %%") % (str(roundi(value)) if is_equal_approx(value, roundf(value)) or value >= 10.0 else Words.decimal(value, 1))
 
 
 func _clear() -> void:

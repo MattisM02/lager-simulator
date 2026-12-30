@@ -149,7 +149,7 @@ var _last_demand := &""
 ## So lange ist die Leitung nach einem Anruf noch besetzt.
 var call_left := 0.0
 var _rush_sign := RushSign.new()
-var _golden_sign := RushSign.new("GOLDENER AUFTRAG", Color(1.0, 0.86, 0.45))
+var _golden_sign := RushSign.new("GOLDAUFTRAG", Color(1.0, 0.86, 0.45))
 var _display_timer := 0.0
 ## Stellplatz im Wareneingang -> Ware, die dorthin unterwegs ist.
 var _reserved := {}

@@ -166,7 +166,7 @@ func test_figure_wears_each_part_and_takes_it_off() -> void:
 		_game.wardrobe.put_on(id)
 		var part: Dictionary = Wearables.LIST[id]
 		check(avatar._worn_gear.size() == _game.wardrobe.worn.values().filter(func(each: StringName) -> bool: return Wearables.LIST[each].has("gear")).size(), "%s hängt nicht" % id)
-		check(avatar._helmet_look.get_shader_parameter("stowed") == _game.wardrobe.worn.has(&"kopf"), "Helm und %s" % id)
+		check(avatar._helmet_look.get_shader_parameter("stowed") == (_game.wardrobe.worn.has(&"kopf") and not Wearables.LIST[_game.wardrobe.worn[&"kopf"]].has("on_helmet")), "Helm und %s" % id)
 		if part.slot == &"weste":
 			check(avatar._body_look.get_shader_parameter("vest") == part.color, "Weste hat nicht die Farbe")
 	for slot: StringName in Wearables.SLOTS:

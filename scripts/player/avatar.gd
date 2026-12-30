@@ -345,7 +345,7 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 	skeleton.add_child(holder)
 	var piece := geo.instance(holder, "Gear")
 	# Die Frauen sind kleiner, ihr Kopf sitzt tiefer und weiter hinten.
-	var shift := Vector3(0, -0.073, -0.064) if woman and bone == "Bip01 Head" else Vector3.ZERO
+	var shift := Vector3(0, -0.073, -0.064) if woman and bone == "Bip01 Head" else Vector3(0, -0.06, 0) if woman and WearParts.BONES.has(item) else Vector3.ZERO
 	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * place.translated(shift)
 	# Was statt des Helms auf dem Kopf sitzt, bleibt auch von weitem.
 	if item != look.get("hat", &""):
@@ -417,6 +417,10 @@ func _restyle(fresh: Dictionary) -> void:
 		mark_player(_mark)
 
 
+func _on_helmet() -> bool:
+	return _worn.has(&"kopf") and Wearables.LIST[_worn[&"kopf"]].has("on_helmet")
+
+
 ## Farbe des getragenen Teils an diesem Platz, sonst otherwise.
 func _worn_color(slot: StringName, otherwise: Color) -> Color:
 	return Wearables.LIST[_worn[slot]].color if _worn.has(slot) else otherwise
@@ -452,7 +456,10 @@ func equip(shoes: int, harness: int, level: int) -> void:
 	_body_look.set_shader_parameter("plain", not _works)
 	_body_look.set_shader_parameter("cloth", outfit.get("cloth", Color(0, 0, 0, 0)) if _works and _own else Color(0, 0, 0, 0) if _works else outfit.get("jacket", HOME_CLOTH))
 	_body_look.set_shader_parameter("legs", Color(0, 0, 0, 0) if _works else outfit.get("trousers", Color(0, 0, 0, 0)))
-	_helmet_look.set_shader_parameter("stowed", not _works or _worn.has(&"kopf"))
+	# Was am Helm sitzt, hängt mit ihm im Spind.
+	for holder in _worn_gear:
+		holder.visible = _works or not _on_helmet() or holder.bone_name != "Bip01 Head"
+	_helmet_look.set_shader_parameter("stowed", not _works or _worn.has(&"kopf") and not _on_helmet())
 	if outfit.is_empty() or _own:
 		var hat: Dictionary = Wearables.LIST[_worn[&"kopf"]] if _worn.has(&"kopf") else {}
 		_head_look.set_shader_parameter("pressed", hat.has("covers"))
@@ -460,7 +467,7 @@ func equip(shoes: int, harness: int, level: int) -> void:
 		# Manche Köpfe tragen den Schatten des Helms im Bild; ohne Helm nehmen sie das Bild ohne ihn (tools/helmet_shadow.py).
 		var head: String = outfit.get("head", "m107")
 		if head in BARE:
-			_head_look.set_shader_parameter("colors", load(FOLDER + head + ("_head_bare.jpg" if hat or not _works else "_head_color.jpg")))
+			_head_look.set_shader_parameter("colors", load(FOLDER + head + ("_head_bare.jpg" if hat and not _on_helmet() or not _works else "_head_color.jpg")))
 		_body_look.set_shader_parameter("gloves", _worn_color(&"haende", GLOVES))
 	if _works:
 		_body_look.set_shader_parameter("vest", _worn_color(&"weste", Color(0, 0, 0, 0)))

@@ -120,6 +120,15 @@ func _shape() -> void:
 			_dot(0.5, 0.5, 0.48, color.darkened(0.35))
 			_dot(0.5, 0.5, 0.4, color)
 			_write("€", 0.6, Ui.INK)
+		&"sternmuenze":
+			# Die Münze für die Fundkiste: ein Stern statt des Eurozeichens, damit man sie nicht mit Geld verwechselt
+			_dot(0.5, 0.5, 0.48, color.darkened(0.35))
+			_dot(0.5, 0.5, 0.4, color)
+			if not _measuring:
+				var corners := PackedVector2Array()
+				for i in 10:
+					corners.append(_origin + (Vector2(0.5, 0.515) + _shift + Vector2.UP.rotated(i * TAU / 10) * (0.29 if i % 2 == 0 else 0.125)) * _side)
+				draw_colored_polygon(corners, Ui.INK)
 		&"stufe":
 			var hexagon := []
 			for i in 6:

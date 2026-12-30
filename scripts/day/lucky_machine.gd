@@ -98,7 +98,7 @@ func _reel() -> Geo:
 
 static func _body() -> Geo:
 	var geo := Geo.new()
-	var paint := Wear.lacquer(Color(0.03, 0.20, 0.22), 0.2)
+	var paint := Wear.lacquer(Color(0.05, 0.38, 0.40), 0.1)
 	var trim := Geo.material(Color(0.95, 0.62, 0.16), 0.3, 0.5)
 	var dark := RoomParts.dark()
 	var glow := Geo.material(Color(1.0, 0.82, 0.5), 0.5, 0.0, 2.2)

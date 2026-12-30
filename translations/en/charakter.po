@@ -7,8 +7,8 @@ msgstr ""
 msgid "Goldener Auftrag"
 msgstr "Golden order"
 
-msgid "%d Paletten an Tor %d"
-msgstr "%d pallets at gate %d"
+msgid "%d Paletten an WA %d"
+msgstr "%d pallets at WA %d"
 
 msgid "Goldener Auftrag geschafft"
 msgstr "Golden order done"
@@ -121,7 +121,7 @@ msgstr "Fruit crate backpack"
 msgid "Klebebandkrone"
 msgstr "Packing tape crown"
 
-msgid "GOLDENER AUFTRAG"
+msgid "GOLDAUFTRAG"
 msgstr "GOLDEN ORDER"
 
 msgid "Teile"
@@ -195,4 +195,40 @@ msgstr "Work trousers"
 
 msgid "Würfeln"
 msgstr "Random"
+
+msgid "Blaue Weste"
+msgstr "Blue vest"
+
+msgid "Gelbe Schuhe"
+msgstr "Yellow shoes"
+
+msgid "Bleistift am Ohr"
+msgstr "Pencil behind the ear"
+
+msgid "Gelbe Handschuhe"
+msgstr "Yellow gloves"
+
+msgid "Sonnenbrille"
+msgstr "Sunglasses"
+
+msgid "Helm mit Stirnlampe"
+msgstr "Helmet with headlamp"
+
+msgid "Klebebandabroller"
+msgstr "Tape dispenser"
+
+msgid "Helm mit Rundumleuchte"
+msgstr "Helmet with beacon"
+
+msgid "Pylonenhut"
+msgstr "Traffic cone hat"
+
+msgid "Kartonflügel"
+msgstr "Cardboard wings"
+
+msgid "Goldene Handschuhe"
+msgstr "Golden gloves"
+
+msgid "Goldene Sackkarre"
+msgstr "Golden hand truck"
 

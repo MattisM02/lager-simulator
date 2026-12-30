@@ -138,13 +138,13 @@ func show_arrival(progress: Progress) -> void:
 
 
 func show_golden(job: Job) -> void:
-	_queue({"glyph": &"stern", "number": "", "caption": "Goldener Auftrag", "title": tr("%d Paletten an Tor %d") % [job.size, job.lane + 1],
+	_queue({"glyph": &"stern", "number": "", "caption": "Goldener Auftrag", "title": tr("%d Paletten an WA %d") % [job.size, job.lane + 1],
 			"reward": Order.clock(job.goal)})
 
 
 func show_golden_end(_job: Job, coins: int) -> void:
 	if coins:
-		_queue({"glyph": &"muenze", "number": "", "caption": "Goldener Auftrag geschafft", "title": "Eine Münze für die Fundkiste", "reward": "+%d" % coins})
+		_queue({"glyph": &"sternmuenze", "number": "", "caption": "Goldener Auftrag geschafft", "title": "Eine Münze für die Fundkiste", "reward": "+%d" % coins})
 	else:
 		show_message("Goldene Zeit vorbei, der Auftrag zählt trotzdem")
 
