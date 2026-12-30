@@ -13,6 +13,8 @@ const MAIN_WAY := Vector3(0, 0, 7)
 const GIVE_UP := 60 * 300
 
 var _means_of: Dictionary
+## So viel länger als der Bot braucht ein Mensch, siehe gold=.
+var _slower := 0.0
 var _loading := {}
 var _debug := 0.0
 var _money_was := 0
@@ -174,6 +176,9 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("gold="):
 			until_gold = int(arg.get_slice("=", 1))
+	# Der Bot packt schneller als ein Mensch: Um so viel mehr läuft die Uhr, während er arbeitet. Verhältnis aus curve_model.
+	_slower = float(_means_of.order) / float(Model.PLAYERS[&"bot"].order) - 1.0 if until_gold >= 0 else 0.0
+	var gold_rest := 0
 	while _clock < hours * 3600.0 * 60.0:
 		_clock += 1
 		if _game.progress.pallet_time != pace:
@@ -184,10 +189,16 @@ func _run() -> void:
 			if until_gold == 0:
 				_game.golden.call_in()
 		var gold := _game.golden.job()
+		if _pause == 0 and _slower > 0.0:
+			_game._clock += _slower / 60.0
+			if gold:
+				_game.golden.tick(_slower / 60.0)
+		elif gold:
+			gold_rest += 1
 		if gold and gold.staged.size() != gold_done:
 			gold_done = gold.staged.size()
-			print("GOLD %.0f s: %d von %d steht, von Hand %d, übrig %.0f s" % [_clock / 60.0, gold_done, gold.size,
-					gold.staged.filter(func(order: Order) -> bool: return order.by_hand).size(), gold.left])
+			print("GOLD %.0f s: %d von %d steht, von Hand %d, übrig %.0f s, davon Pause bisher %.0f s" % [_clock / 60.0, gold_done, gold.size,
+					gold.staged.filter(func(order: Order) -> bool: return order.by_hand).size(), gold.left, gold_rest / 60.0])
 		if _clock % 21600 == 0:
 			var file := FileAccess.open(_out + "/stand_%.1f.txt" % (_clock / 216000.0), FileAccess.WRITE)
 			file.store_string(var_to_str({"clock": _clock, "day": _game.day.number, "game": _game.to_save()}))
@@ -333,7 +344,11 @@ func _turn() -> void:
 		# Meist eine Palette je Auftrag; läuft der Wareneingang voll, räumt er ihn erst leer.
 		_to_store = clampi(get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size() - 4, 1, 8)
 		var storing := _storing_time() * _to_store if _fresh() else 0.0
-		var idle := 0.0 if _game.golden.job() else float(_means_of.idle)
+		var idle := float(_means_of.idle)
+		# Unter der goldenen Uhr räumt niemand den Wareneingang leer. Umsehen und Laden bleibt; eingelagert wird erst, wenn Ware fehlt (unten).
+		if _game.golden.job():
+			_to_store = 0
+			storing = 0.0
 		_pause = roundi((storing + (span + storing) * idle / (1.0 - idle)) * 60.0)
 		_release()
 	if _pause > 0 and not _game.day.is_over():
@@ -392,6 +407,11 @@ func _turn() -> void:
 		_begun = _clock
 	if _clock - _moved_at > STUCK:
 		_hung += 1
+		# Ein Mensch steht nicht eine halbe Minute vor einem Pfosten: Die goldene Uhr bekommt diese Zeit zurück.
+		var gold := _game.golden.job()
+		if gold and gold.begun:
+			gold.left += STUCK / 60.0 * (1.0 + _slower)
+			print("GOLD zurück %.0f s, weil er hing" % [STUCK / 60.0 * (1.0 + _slower)])
 		print("HÄNGT %.3f h bei %s, Schritt %s %s, in der Hand %s" % [_clock / 216000.0, mover.global_position, step.text, step.at, _player.carried])
 		_tell_around()
 		_moved_at = _clock

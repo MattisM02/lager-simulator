@@ -176,6 +176,13 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 	var bone := "Bip01 Head"
 	var woman: bool = (outfit.get("body", "m107") as String).begins_with("f")
 	var place := Transform3D.IDENTITY
+	# Die Frauen sind kleiner, ihr Kopf sitzt tiefer und weiter hinten. Gebaut wird immer für den großen Kopf.
+	var lower := Vector3(0, -0.073, -0.064) if woman else Vector3.ZERO
+	var shape: Array[TriangleMesh] = []
+	var on_skin := func(from: Vector3, way: Vector3) -> Vector3:
+		if shape.is_empty():
+			shape.append(_head_shape())
+		return _on_skin(shape[0], from + lower, way) - lower
 	match item:
 		&"gehoerschutz":
 			var shell := Geo.material(Color(0.8, 0.07, 0.05), 0.4)
@@ -345,10 +352,11 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 			var up := index - middle
 			up = (up - along * up.dot(along)).normalized()
 			place = Transform3D(Basis(along, up, along.cross(up)), (index + middle) / 2 + along * 0.012)
+		&"haar_oben", &"haar_unten":
+			HairStyles.build(look.hairdo, geo, look.hair, on_skin, item == &"haar_unten")
 		_ when WearParts.BONES.has(item):
 			bone = WearParts.BONES[item]
-			WearParts.build(item, geo, look.get("hat_color", Color.WHITE), func(from: Vector3, way: Vector3) -> Vector3:
-				return _on_skin(_head_shape(), from, way))
+			WearParts.build(item, geo, look.get("hat_color", Color.WHITE), on_skin)
 		_:
 			push_error("Unbekannte Ausrüstung: %s" % item)
 			return null
@@ -357,14 +365,28 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 	holder.bone_name = bone
 	skeleton.add_child(holder)
 	var piece := geo.instance(holder, "Gear")
-	# Die Frauen sind kleiner, ihr Kopf sitzt tiefer und weiter hinten.
-	var shift := Vector3(0, -0.073, -0.064) if woman and bone == "Bip01 Head" else Vector3(0, -0.06, 0) if woman and WearParts.BONES.has(item) else Vector3.ZERO
+	var shift := lower if woman and bone == "Bip01 Head" else Vector3(0, -0.06, 0) if woman and WearParts.BONES.has(item) else Vector3.ZERO
+	# Der kleine Kopf ist schmaler: Bügel stünden sonst ab.
+	if woman and _own and item in [&"brille", &"sonnenbrille"]:
+		place.basis = Basis.from_scale(Vector3(0.92, 1, 1))
 	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * place.translated(shift)
 	# Was statt des Helms auf dem Kopf sitzt, bleibt auch von weitem.
 	if item != look.get("hat", &""):
 		piece.visibility_range_end = GEAR_RANGE
 	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return holder
+
+
+## Wo im Bild des Kopfes die Stirn liegt.
+func _forehead() -> Vector2:
+	var mesh := _part_mesh(outfit.head, "head")
+	var from := Vector3(0.015, -0.3, 1.725) + (Vector3(0, 0.064, -0.073) if outfit.body[0] == "f" else Vector3.ZERO)
+	var hit := mesh.generate_triangle_mesh().intersect_ray(from, Vector3(0, 1, 0))
+	if hit.is_empty():
+		return Vector2(0.5, 0.5)
+	var arrays := mesh.surface_get_arrays(0)
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	return (arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[corners[hit.face_index * 3]]
 
 
 ## Der Kopf in der Ruhepose, um etwas genau auf die Haut zu setzen.
@@ -400,6 +422,8 @@ var _worn := {}
 ## Spielfigur mit eigenem Gesicht, siehe Looks.
 var _own := false
 var _worn_gear: Array[BoneAttachment3D] = []
+## Haare zum Anhängen: Frisur und Schnurrbart.
+var _hair_gear: Array[BoneAttachment3D] = []
 
 
 func wear(look: Dictionary) -> void:
@@ -426,6 +450,14 @@ func _restyle(fresh: Dictionary) -> void:
 	_model.free()
 	_hollow = false
 	_build()
+	_hair_gear.clear()
+	if _own:
+		for low: bool in [false, true]:
+			if HairStyles.has_part(outfit.hairdo, low):
+				var half := &"haar_unten" if low else &"haar_oben"
+				_hair_gear.append(_add_gear(half, {"hat": half, "hairdo": outfit.hairdo, "hair": outfit.hair}))
+		if outfit.moustache == 2:
+			_hair_gear.append(_add_gear(&"schnauzbart"))
 	if _mark >= 0:
 		mark_player(_mark)
 
@@ -472,7 +504,12 @@ func equip(shoes: int, harness: int, level: int) -> void:
 	# Was am Helm sitzt, hängt mit ihm im Spind.
 	for holder in _worn_gear:
 		holder.visible = _works or not _on_helmet() or holder.bone_name != "Bip01 Head"
-	_helmet_look.set_shader_parameter("stowed", not _works or _worn.has(&"kopf") and not _on_helmet())
+	var off: bool = not _works or not _on_helmet() and (_worn.has(&"kopf") or outfit.get("bare", false))
+	_helmet_look.set_shader_parameter("stowed", off)
+	_head_look.set_shader_parameter("airy", off)
+	for holder in _hair_gear:
+		if holder.name == &"haar_oben":
+			holder.visible = off and not (_worn.has(&"kopf") and Wearables.LIST[_worn[&"kopf"]].has("covers"))
 	if outfit.is_empty() or _own:
 		var hat: Dictionary = Wearables.LIST[_worn[&"kopf"]] if _worn.has(&"kopf") else {}
 		_head_look.set_shader_parameter("pressed", hat.has("covers"))
@@ -480,9 +517,10 @@ func equip(shoes: int, harness: int, level: int) -> void:
 		# Manche Köpfe tragen den Schatten des Helms im Bild; ohne Helm nehmen sie das Bild ohne ihn (tools/helmet_shadow.py).
 		var head: String = outfit.get("head", "m107")
 		if head in BARE:
-			_head_look.set_shader_parameter("colors", load(FOLDER + head + ("_head_bare.jpg" if hat and not _on_helmet() or not _works else "_head_color.jpg")))
+			_head_look.set_shader_parameter("colors", load(FOLDER + head + ("_head_bare.jpg" if off else "_head_color.jpg")))
 		_body_look.set_shader_parameter("gloves", _worn_color(&"haende", GLOVES))
 		_body_look.set_shader_parameter("glove_kind", 0 if not _worn.has(&"haende") else 2 if Wearables.LIST[_worn[&"haende"]].has("metal") else 1)
+	_body_look.set_shader_parameter("vest_gold", _works and _worn.has(&"weste") and Wearables.LIST[_worn[&"weste"]].has("metal"))
 	if _works:
 		_body_look.set_shader_parameter("vest", _worn_color(&"weste", Color(0, 0, 0, 0)))
 	if not _works:
@@ -758,6 +796,11 @@ func _material(look: String, part: String) -> ShaderMaterial:
 		for feature: String in ["trim", "lip_hair"]:
 			material.set_shader_parameter(feature, outfit.get(feature, 0.0))
 		material.set_shader_parameter("skin", outfit.get("tone", Vector3.ONE))
+		material.set_shader_parameter("cut", outfit.get("cut", 0.0))
+		if outfit.has("shaved"):
+			material.set_shader_parameter("shaved", true)
+			material.set_shader_parameter("scalp_at", _forehead())
+		material.set_shader_parameter("iris", outfit.get("iris", Color(0, 0, 0, 0)))
 		material.set_shader_parameter("hair_tint", outfit.get("hair", Color(0, 0, 0, 0)))
 		material.set_shader_parameter("hairline", outfit.get("hairline", HAIRLINE) if outfit.get("hat", &"") == &"ohne" or outfit.has("cropped") else 0.0)
 	material.set_shader_parameter("pressed", part == "head" and not outfit.is_empty() and not _own and outfit.get("hat", &"") != &"ohne")

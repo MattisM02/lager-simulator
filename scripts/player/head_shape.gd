@@ -47,6 +47,13 @@ static func _push(at: Vector3, tip: Vector3, shape: Dictionary) -> Vector3:
 	# Ohren: was seitlich am weitesten absteht
 	var ears := smoothstep(0.068, 0.084, side) * _bell(high - 0.01, 0.045) * _bell(deep - 0.15, 0.045)
 	push.x += way * 0.011 * shape.get(&"ears", 0.0) * ears
+	var lips := _bell(high + 0.038, 0.011) * _bell(side, 0.022) * smoothstep(0.04, 0.02, deep)
+	push += Vector3(0, -0.0032, signf(high + 0.038) * 0.0016 * smoothstep(0.001, 0.005, absf(high + 0.038))) * shape.get(&"lips", 0.0) * lips
+	# Länge und Breite: das Gesicht unterhalb der Augen, zum Hals hin nichts
+	var lower := smoothstep(-0.004, -0.075, high) * smoothstep(0.12, 0.05, deep)
+	push.z -= 0.0085 * shape.get(&"long", 0.0) * lower
+	var broad := smoothstep(0.03, 0.06, side) * smoothstep(-0.12, -0.07, high) * smoothstep(0.03, -0.01, high) * smoothstep(0.13, 0.1, deep)
+	push.x += way * 0.006 * shape.get(&"wide", 0.0) * broad
 	return push
 
 

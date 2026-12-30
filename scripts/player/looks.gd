@@ -7,7 +7,10 @@ const FACE := {
 	&"head": {"name": "Kopf", "heads": true},
 	&"tone": {"name": "Haut", "colors": [Vector3(1.0, 1.0, 1.0), Vector3(1.1, 1.05, 1.02), Vector3(0.98, 0.88, 0.78), Vector3(0.82, 0.68, 0.56), Vector3(0.62, 0.47, 0.37), Vector3(0.44, 0.31, 0.24)]},
 	&"hair": {"name": "Haarfarbe", "colors": [Color(0, 0, 0, 0), Color(0.025, 0.02, 0.018, 0.92), Color(0.09, 0.045, 0.022, 0.9), Color(0.24, 0.12, 0.05, 0.9), Color(0.42, 0.14, 0.05, 0.88),
-			Color(0.62, 0.42, 0.18, 0.88), Color(0.5, 0.5, 0.5, 0.9), Color(0.85, 0.84, 0.8, 0.9), Color(0.04, 0.22, 0.42, 0.9), Color(0.45, 0.06, 0.24, 0.9)]},
+			Color(0.62, 0.42, 0.18, 0.88), Color(0.44, 0.4, 0.35, 0.9), Color(0.85, 0.82, 0.75, 0.9), Color(0.04, 0.22, 0.42, 0.9), Color(0.45, 0.06, 0.24, 0.9)]},
+	&"hairdo": {"name": "Frisur", "options": HairStyles.NAMES},
+	&"eyes": {"name": "Augen", "colors": [Color(0, 0, 0, 0), Color(0.2, 0.09, 0.03), Color(0.42, 0.27, 0.08), Color(0.2, 0.36, 0.14), Color(0.16, 0.36, 0.62), Color(0.42, 0.47, 0.5)]},
+	&"moustache": {"name": "Schnurrbart", "options": ["Keiner", "Kurz", "Buschig"]},
 	&"beard": {"name": "Bart", "from": 0.0, "to": 2.0, "zero": 0.0},
 	&"age": {"name": "Alter", "from": 0.0, "to": 1.0, "zero": 0.0},
 	&"freckles": {"name": "Sommersprossen", "from": 0.0, "to": 1.0, "zero": 0.0},
@@ -19,17 +22,23 @@ const FACE := {
 	&"chin": {"name": "Kinn", "from": -1.0, "to": 1.0, "zero": 0.5, "shape": true},
 	&"cheeks": {"name": "Wangen", "from": -1.0, "to": 1.0, "zero": 0.5, "shape": true},
 	&"ears": {"name": "Ohren", "from": -1.0, "to": 1.0, "zero": 0.5, "shape": true},
+	&"lips": {"name": "Lippen", "from": -1.0, "to": 1.0, "zero": 0.5, "shape": true},
+	&"long": {"name": "Gesichtslänge", "from": -1.0, "to": 1.0, "zero": 0.5, "shape": true},
+	&"wide": {"name": "Gesichtsbreite", "from": -1.0, "to": 1.0, "zero": 0.5, "shape": true},
 }
 const BODY := {
 	&"body": {"name": "Statur", "options": ["Schlank", "Kräftig", "Zierlich"]},
 	&"girth": {"name": "Bauch", "from": 0.0, "to": 0.075, "zero": 0.0},
 	&"bulk": {"name": "Schultern und Arme", "from": -0.006, "to": 0.01, "zero": 0.375},
+	&"bare": {"name": "Helm tragen", "options": ["Ja", "Nein"]},
 	&"helmet": {"name": "Helm", "colors": [Color(0, 0, 0, 0), Color(0.95, 0.95, 0.92), Color(0.98, 0.75, 0.05), Color(0.1, 0.3, 0.75), Color(0.1, 0.5, 0.2), Color(0.75, 0.06, 0.05), Color(0.06, 0.065, 0.075)]},
 	&"cloth": {"name": "Arbeitshose", "colors": [Color(0, 0, 0, 0), Color(0.09, 0.11, 0.17), Color(0.2, 0.21, 0.23), Color(0.16, 0.26, 0.13), Color(0.3, 0.06, 0.07), Color(0.25, 0.2, 0.13), Color(0.05, 0.3, 0.32)]},
 }
 const BODIES: Array[String] = ["m107", "m108", "f101"]
 ## Alle Köpfe passen auf jeden Körper derselben Größe.
 const HEADS := {false: ["m107", "m102", "m105", "m108", "m101"], true: ["f101", "f170", "sf003", "sf004"]}
+## Köpfe mit einem Zopf im Netz, und wo er anfängt.
+const TAILS := {"f170": 0.125, "sf003": 0.14}
 const STEPS := 8
 
 
@@ -94,12 +103,16 @@ static func random(rng: RandomNumberGenerator) -> Dictionary:
 	for id: StringName in [&"head", &"tone"]:
 		result = change(result, id, rng.randi_range(0, count(id, result) - 1))
 	result = change(result, &"hair", rng.randi_range(0, 6))
-	for id: StringName in [&"nose", &"nose_wide", &"jaw", &"chin", &"cheeks", &"ears", &"smile", &"brows", &"bulk"]:
+	for id: StringName in [&"nose", &"nose_wide", &"jaw", &"chin", &"cheeks", &"ears", &"lips", &"long", &"wide", &"smile", &"brows", &"bulk"]:
 		result = change(result, id, roundi(clampf(rng.randfn(count(id, result) / 2.0 - 0.5, 1.6), 0.0, STEPS)))
+	result = change(result, &"hairdo", rng.randi_range(0, HairStyles.LIST.size() - 1))
+	result = change(result, &"eyes", rng.randi_range(0, count(&"eyes", result) - 1))
+	result = change(result, &"bare", 1)
 	for id: StringName in [&"age", &"girth"]:
 		result = change(result, id, rng.randi_range(0, 5) if rng.randf() < 0.4 else 0)
 	if not is_small(result):
 		result = change(result, &"beard", rng.randi_range(0, STEPS) if rng.randf() < 0.5 else 0)
+		result = change(result, &"moustache", rng.randi_range(1, 2) if rng.randf() < 0.3 else 0)
 	return result
 
 
@@ -112,8 +125,17 @@ static func outfit(look: Dictionary) -> Dictionary:
 		"body": BODIES[chosen(&"body", look)], "head": HEADS[is_small(look)][chosen(&"head", look)],
 		"vest": Color(0, 0, 0, 0), "cloth": BODY[&"cloth"].colors[chosen(&"cloth", look)], "helmet": BODY[&"helmet"].colors[chosen(&"helmet", look)],
 		"tone": tone, "skin": Color(tone.x, tone.y, tone.z), "hair": FACE[&"hair"].colors[chosen(&"hair", look)],
-		"mood": {}, "shape": {}, "soil": 0.45,
+		"mood": {}, "shape": {}, "soil": 0.45, "hairdo": HairStyles.LIST[chosen(&"hairdo", look)], "iris": FACE[&"eyes"].colors[chosen(&"eyes", look)],
+		"moustache": chosen(&"moustache", look), "bare": chosen(&"bare", look) == 1,
 	}
+	if result.hair.a == 0.0 and (result.hairdo != &"" or result.moustache > 0):
+		result.hair = HairStyles.NATURAL
+	if result.hairdo in HairStyles.SHAVED:
+		result["shaved"] = true
+	if result.hairdo != &"":
+		result["cut"] = TAILS.get(result.head, 0.0)
+	if result.moustache == 1:
+		result["lip_hair"] = 1.0
 	for id: StringName in [&"beard", &"age", &"freckles", &"girth", &"bulk"]:
 		result[String(id)] = value(id, look)
 	for id: StringName in FACE:

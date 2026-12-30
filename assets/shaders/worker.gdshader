@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "gold.gdshaderinc"
 // Arbeiter: dieselben Texturen, aber jede Person mit eigener Weste, Hose, Helm- und Hautfarbe.
 // Welche Stelle was ist, verrät ihre Farbe: Weste und Helm sind kräftig orange, Stoff ist blau.
 
@@ -8,6 +9,8 @@ uniform sampler2D bumps : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float rough = 0.8;
 // Alpha 0 = Farbe der Textur behalten.
 uniform vec4 vest : source_color = vec4(0.0);
+// Goldfolie statt Stoff.
+uniform bool vest_gold = false;
 uniform vec4 cloth : source_color = vec4(0.0);
 uniform vec3 skin = vec3(1.0);
 // Der Helm ist ganz aus einem Stück, auch verblichene Stellen gehören dazu.
@@ -66,6 +69,13 @@ uniform vec4 hair_tint : source_color = vec4(0.0);
 uniform float hairline = 0.0;
 // Kurz geschoren, oben kahl: 0 = nein, sonst wie dicht die Stoppeln stehen.
 uniform float cropped = 0.0;
+// Kopf rasiert, mit Stoppeln. scalp_at: Stelle der Stirn im Bild, von dort kommt die Hautfarbe.
+uniform bool shaved = false;
+uniform vec2 scalp_at = vec2(0.5);
+// Dahinter ist Schluss: Manche Köpfe haben einen Zopf im Netz, der zu keiner anderen Frisur passt. 0 = alles bleibt.
+uniform float cut = 0.0;
+// Helm ab: Haare glänzen dann nicht wie Lack.
+uniform bool airy = false;
 /** Kopf: Unterhalb dieser Höhe deckt das Hemd den Hals. */
 uniform float neck = 0.0;
 /** Alter: 0 glatt, 1 tiefe Falten an Stirn, Augen und Mund. */
@@ -80,6 +90,8 @@ uniform vec4 plaid : source_color = vec4(0.0);
 /** Kurzer Haarschnitt: liegt näher am Kopf, matt, mit weichem Ansatz. 0 = wie im Kopfmodell. */
 uniform float trim = 0.0;
 /** Schatten eines Schnurrbarts auf der Haut unter den Härchen, 0 bis 1. */
+// Augenfarbe, Alpha 0 = wie im Bild.
+uniform vec4 iris : source_color = vec4(0.0);
 uniform float lip_hair = 0.0;
 /** Trikot mit kurzen Ärmeln statt Weste und Hemd, mit dieser Nummer auf dem Rücken. 0 = keins. Farben und Wappen sind erfunden. */
 uniform int jersey = 0;
@@ -144,6 +156,10 @@ void vertex() {
 	if (trim > 0.0) {
 		VERTEX -= NORMAL * 0.009 * trim * smoothstep(1.735, 1.775, rest.z);
 	}
+	if (cut > 0.0 && rest.y > cut) {
+		// In den Kopf hinein, ein discard würde alle Figuren bremsen.
+		VERTEX += vec3(0.0, cut - 0.04, 1.69) - rest;
+	}
 	if (pressed) {
 		VERTEX -= NORMAL * press * smoothstep(1.70, 1.74, rest.z);
 	}
@@ -193,8 +209,10 @@ void fragment() {
 		warm *= 1.0 - knot;
 		blue *= 1.0 - knot;
 	}
-	color *= mix(vec3(1.0), skin, warm);
+	// Am Körper nur am Hals und an den Händen, sonst färbt die Haut auch Reflexstreifen und Schuhe.
+	color *= mix(vec3(1.0), skin, warm * (fabric ? max(step(1.3, rest.z) * step(abs(rest.x), 0.13), step(0.42, abs(rest.x))) : 1.0));
 	// Am Lenker liegt der Armausschnitt der Weste dicht vor den Augen: Dort zählt sie als Ärmel.
+	float gold_here = vest_gold && !hollow ? orange : 0.0;
 	color = mix(color, hollow ? vec3(0.014, 0.085, 0.34) * min(high, 0.8) : vest.rgb * color.r * 1.15, orange * (hollow ? 1.0 : vest.a));
 	vec3 dyed = mix(cloth.rgb, legs.rgb, legs.a * step(rest.z, 0.98) * step(abs(rest.x), 0.24));
 	color = mix(color, dyed * color.b * 2.6, blue * cloth.a);
@@ -271,11 +289,11 @@ void fragment() {
 			knit = mix(knit, 0.5, clamp(fwidth(along) * 700.0, 0.0, 1.0));
 			float coated = glove_kind == 2 ? 0.0 : glove_kind == 1 ? smoothstep(0.098, 0.108, along - wrist) : smoothstep(0.018, 0.03, along - wrist);
 			float grip = texture(stains, rest.xy * 9.0).r;
-			vec3 glove = mix(gloves.rgb * mix(0.7, 1.1, knit), vec3(0.035, 0.037, 0.04) * mix(0.7, 1.7, grip), coated);
-			glove = mix(glove, gloves.rgb * 0.45, 1.0 - smoothstep(-0.026, -0.022, along - wrist));
+			vec3 glove = mix(gloves.rgb * mix(0.7, 1.1, knit), (glove_kind == 1 ? gloves.rgb * 0.42 : vec3(0.035, 0.037, 0.04)) * mix(0.7, 1.7, grip), coated);
+			glove = mix(glove, gloves.rgb * (glove_kind == 2 ? 0.08 : 0.45), 1.0 - smoothstep(-0.026, -0.022, along - wrist));
 			color = mix(color, glove, hand);
 			ROUGHNESS = mix(ROUGHNESS, glove_kind == 2 ? 0.28 : mix(0.95, 0.62, coated), hand);
-			METALLIC = glove_kind == 2 ? 0.75 * hand : METALLIC;
+			gold_here = glove_kind == 2 ? max(gold_here, hand * smoothstep(-0.026, -0.022, along - wrist)) : gold_here;
 		}
 		float patches = texture(stains, rest.xz * vec2(1.7, 1.3) + rest.y).r;
 		float knees = exp(-pow((rest.z - 0.5) / 0.1, 2.0)) * smoothstep(0.03, -0.03, rest.y);
@@ -302,6 +320,11 @@ void fragment() {
 		float skin_only = smoothstep(0.1, 0.22, strong) * step(color.b, color.r);
 		float eyes = 1.0 - smoothstep(0.7, 1.0, length((mid - vec2(0.0325, 1.6855)) / vec2(0.0165, 0.0075)));
 		eyes *= front;
+		if (iris.a > 0.0) {
+			float ring = (1.0 - smoothstep(0.0052, 0.0064, length(mid - vec2(0.0325, 1.6855)))) * front;
+			float white = smoothstep(0.3, 0.45, min(color.r, min(color.g, color.b)));
+			color = mix(color, iris.rgb * clamp(dot(color, vec3(1.8)), 0.08, 1.6), ring * (1.0 - white));
+		}
 		float lips = (1.0 - smoothstep(0.7, 1.0, length((mid - vec2(0.0, 1.612)) / vec2(0.03, 0.013)))) * front;
 		float cheek = (1.0 - smoothstep(0.0, 0.036, length(mid - vec2(0.045, 1.648)))) * front;
 		float nose = (1.0 - smoothstep(0.0, 0.02, length(mid - vec2(0.0, 1.65)))) * front;
@@ -370,6 +393,21 @@ void fragment() {
 				color = mix(color, hair_tint.rgb * mix(0.45, 1.5, tuft), thick * 0.85);
 			}
 		}
+		if (shaved) {
+			// Der kleine Kopf sitzt weiter hinten.
+			float back = rest.y - (raise > 0.0 ? 0.064 : 0.0);
+			float ear_here = smoothstep(0.066, 0.072, abs(rest.x)) * smoothstep(0.03, 0.018, back) * smoothstep(1.716, 1.704, rest.z);
+			float bare_here = max(smoothstep(0.004, 0.03, back) * smoothstep(1.6, 1.64, rest.z), smoothstep(1.725, 1.752, rest.z));
+			bare_here = max(bare_here, smoothstep(0.08, 0.1, back) * smoothstep(1.57, 1.62, rest.z));
+			bare_here = max(bare_here, (1.0 - smoothstep(0.1, 0.25, high)) * max(smoothstep(1.712, 1.722, rest.z), smoothstep(0.05, 0.058, abs(rest.x)) * smoothstep(1.62, 1.64, rest.z))) * (1.0 - ear_here);
+			float speck_here = texture(stains, rest.xz * 46.0 + back * 31.0).r;
+			vec3 bald = textureLod(colors, scalp_at, 4.5).rgb * skin;
+			float shadow_here = smoothstep(1.735, 1.765, rest.z + 0.25 * smoothstep(0.0, 0.05, back)) * mix(0.2, 0.5, speck_here);
+			color = mix(color, mix(bald, hair_tint.rgb * 0.8, shadow_here), bare_here);
+			NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), bare_here * 0.85);
+			ROUGHNESS = mix(ROUGHNESS, 0.5, bare_here);
+			hair *= 1.0 - bare_here;
+		}
 		vec3 forehead = color;
 		if (hairline > 0.0) {
 			// Das Modell endet mit einer glatten Kante. Darüber wachsen Strähnen, an den Schläfen tiefer, am Rand ausgefranst.
@@ -412,7 +450,8 @@ void fragment() {
 				hair *= 1.0 - open;
 			}
 		}
-		ROUGHNESS = mix(ROUGHNESS, mix(mix(0.36, 0.6, strand), 0.88, max(trim, pressed ? 0.75 : 0.0)), hair);
+		ROUGHNESS = mix(ROUGHNESS, mix(mix(0.36, 0.6, strand), 0.88, max(trim, pressed || airy ? 0.75 : 0.0)), hair);
+		SPECULAR = mix(SPECULAR, 0.2, airy ? hair : 0.0);
 		SPECULAR = mix(SPECULAR, 0.2, hair * trim);
 		if (lip_hair > 0.0) {
 			// Zu den Enden schmaler und tiefer, ringsum ausgefranst.
@@ -501,6 +540,11 @@ void fragment() {
 	if (jersey > 0 && fabric && rest.y > 0.0 && abs(rest.x) < 0.2) {
 		vec2 number = digit(vec2(-rest.x, rest.z - 1.24) / 0.075, jersey);
 		color = mix(mix(color, vec3(0.012, 0.013, 0.016), number.y), vec3(0.012, 0.085, 0.42), number.x);
+	}
+	if (gold_here > 0.0) {
+		METALLIC = mix(METALLIC, 0.8, gold_here);
+		ROUGHNESS = mix(ROUGHNESS, 0.3, gold_here);
+		EMISSION += gold_shine(normalize(NORMAL), VIEW, VIEW_MATRIX) * 0.55 * gold_here;
 	}
 	ALBEDO = min(color, vec3(1.0));
 }

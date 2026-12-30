@@ -265,3 +265,57 @@ msgstr "Helmet with propeller"
 msgid "Goldene Weste"
 msgstr "Golden vest"
 
+msgid "Frisur"
+msgstr "Hairstyle"
+
+msgid "Kurz"
+msgstr "Short"
+
+msgid "Rasiert"
+msgstr "Shaved"
+
+msgid "Locken"
+msgstr "Curls"
+
+msgid "Kinnlang"
+msgstr "Bob"
+
+msgid "Zopf"
+msgstr "Ponytail"
+
+msgid "Dutt"
+msgstr "Bun"
+
+msgid "Irokese"
+msgstr "Mohawk"
+
+msgid "Augen"
+msgstr "Eyes"
+
+msgid "Schnurrbart"
+msgstr "Moustache"
+
+msgid "Keiner"
+msgstr "None"
+
+msgid "Lippen"
+msgstr "Lips"
+
+msgid "Gesichtslänge"
+msgstr "Face length"
+
+msgid "Gesichtsbreite"
+msgstr "Face width"
+
+msgid "Helm tragen"
+msgstr "Wear helmet"
+
+msgid "Ja"
+msgstr "Yes"
+
+msgid "Nein"
+msgstr "No"
+
+msgid "Buschig"
+msgstr "Bushy"
+

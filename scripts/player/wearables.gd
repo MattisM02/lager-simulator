@@ -53,11 +53,11 @@ const LIST := {
 	&"propeller": {"name": "Helm mit Propeller", "slot": &"kopf", "tier": 3, "gear": &"propeller", "on_helmet": true},
 	&"pylonhut": {"name": "Pylonenhut", "slot": &"kopf", "tier": 3, "gear": &"pylonhut", "covers": true, "press": 0.03},
 	&"kartonfluegel": {"name": "Kartonflügel", "slot": &"ruecken", "tier": 3, "gear": &"kartonfluegel"},
-	&"handschuhe_gold": {"name": "Goldene Handschuhe", "slot": &"haende", "tier": 3, "color": Color(1.0, 0.74, 0.2), "metal": true},
+	&"handschuhe_gold": {"name": "Goldene Handschuhe", "slot": &"haende", "tier": 3, "color": Color(1.0, 0.76, 0.26), "metal": true},
 	&"sackkarre": {"name": "Goldene Sackkarre", "slot": &"ruecken", "tier": 4, "gear": &"sackkarre"},
 	&"paketkopf": {"name": "Paketkopf", "slot": &"kopf", "tier": 3, "gear": &"paketkopf", "covers": true},
 	&"obstkiste": {"name": "Obstkiste zum Umhängen", "slot": &"ruecken", "tier": 3, "gear": &"obstkiste"},
-	&"weste_gold": {"name": "Goldene Weste", "slot": &"weste", "tier": 4, "color": Color(0.98, 0.7, 0.1)},
+	&"weste_gold": {"name": "Goldene Weste", "slot": &"weste", "tier": 4, "color": Color(1.0, 0.82, 0.36), "metal": true},
 	&"klebebandkrone": {"name": "Klebebandkrone", "slot": &"kopf", "tier": 4, "gear": &"klebebandkrone"},
 }
 

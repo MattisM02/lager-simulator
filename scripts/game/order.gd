@@ -418,7 +418,7 @@ static func best_for(orders: Array[Order], pallet: Pallet, hand: Array = []) -> 
 
 
 ## Wie sehr der Auftrag drängt, unter 1: die zweite Palette einer begonnenen Doppelfuhre zuerst, dann ein
-## Abholer, für den man jetzt losfahren muss, dann der Eilauftrag.
+## Abholer, für den man jetzt losfahren muss, dann der begonnene goldene Auftrag, dann der Eilauftrag.
 func pull() -> float:
 	var pair := quirk(&"paar")
 	if pair and pair.left > 0.0:
@@ -426,6 +426,9 @@ func pull() -> float:
 	var window := quirk(&"fenster")
 	if window and window.wait <= Balance.WINDOW_LEAD:
 		return 0.6
+	# Läuft die goldene Uhr, führt nichts mittendrin zu einem anderen Auftrag weg.
+	if job and job.golden and job.begun:
+		return 0.55
 	return 0.5 if rush > 0.0 else 0.0
 
 

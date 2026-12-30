@@ -28,6 +28,19 @@ const BONES := {
 }
 
 
+static var _golds := {}
+
+
+## Glänzt auch in der grauen Halle, siehe gold.gdshaderinc.
+static func _gold(rough: float) -> ShaderMaterial:
+	if not _golds.has(rough):
+		var made := ShaderMaterial.new()
+		made.shader = preload("res://assets/shaders/gold.gdshader")
+		made.set_shader_parameter("rough", rough)
+		_golds[rough] = made
+	return _golds[rough]
+
+
 static func build(item: StringName, geo: Geo, tint: Color, skin: Callable) -> void:
 	match item:
 		&"kopfhoerer": _headphones(geo, tint)
@@ -105,8 +118,8 @@ static func _box_head(geo: Geo) -> void:
 
 ## Aus Klebeband gedreht: ein Reif mit fünf Zacken, unten und in der Mitte je eine umgeschlagene Kante, auf den Spitzen Kugeln.
 static func _tape_crown(geo: Geo) -> void:
-	var gold := Geo.material(Color(1.0, 0.77, 0.24), 0.28, 0.6)
-	var edge := Geo.material(Color(0.95, 0.6, 0.12), 0.35, 0.5)
+	var gold := _gold(0.22)
+	var edge := _gold(0.12)
 	const STEPS := 100
 	const POINTS := 5
 	var spot := func(turn: float, high: float, out := 0.0) -> Vector3:
@@ -288,7 +301,7 @@ static func _wings(geo: Geo) -> void:
 
 ## Kleine goldene Sackkarre, hochkant auf dem Rücken, unten ein Paket auf der Schaufel.
 static func _hand_truck(geo: Geo) -> void:
-	var gold := Geo.material(Color(1.0, 0.75, 0.22), 0.22, 0.7)
+	var gold := _gold(0.2)
 	var dark := Geo.material(Color(0.05, 0.055, 0.06), 0.7)
 	var card := Geo.material(Color(0.52, 0.36, 0.2), 0.95)
 	var strap := Geo.material(Color(0.10, 0.075, 0.05), 0.8)
