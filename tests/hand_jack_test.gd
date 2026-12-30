@@ -334,6 +334,29 @@ func test_handjack_saving_keeps_whose_pallet_it_is() -> void:
 	_game.free()
 
 
+## Ältere Spielstände sagen nicht, wer gepackt hat: Ohne Personal war es der Spieler, sonst weiß man es nicht.
+func test_handjack_old_save_guesses_who_packed() -> void:
+	await _start()
+	_mixed_order()
+	for post: StringName in Staffing.PICKERS:
+		_game.progress.owned.erase(post)
+	var mine := _game._add_pallet([&"aepfel"], Transform3D(Basis.IDENTITY, _jack.global_position + Vector3(4, 0, 0)))
+	var spot := mine.global_position
+	var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
+	data.pallets = data.pallets.map(func(entry: Array) -> Array: return entry.slice(0, 3))
+	for hired: int in [0, 1]:
+		data.progress.owned[&"personal"] = hired
+		_game.free()
+		_game = load("res://scenes/main.tscn").instantiate()
+		_game._saved = data.duplicate(true)
+		add_child(_game)
+		await physics_frames(5)
+		check(_game.may_save, "%d Packer: Nach dem Laden wird nicht mehr gespeichert" % hired)
+		var again := get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.global_position.distance_to(spot) < 0.3)
+		check(again.size() == 1 and (again[0].begun >= 0.0) == (hired == 0) and not again[0].by_crew, "%d Packer: %s" % [hired, again.map(func(pallet: Pallet) -> Array: return [pallet.begun, pallet.by_crew])])
+	_game.free()
+
+
 func _mixed_order() -> Order:
 	var order := _game.orders[0]
 	order.quirks.clear()

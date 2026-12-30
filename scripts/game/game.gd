@@ -174,6 +174,8 @@ var _counted: Variant = null
 var _saved := {}
 ## Erst wenn der Stand ganz geladen ist, darf ein neuer an seine Stelle.
 var may_save := false
+## Der letzte Versuch zu schreiben schlug fehl, zum Beispiel weil die Platte voll ist.
+static var write_failed := false
 var _backed_up := true
 ## Beim Start lag ein Spielstand vor.
 var loaded := false
@@ -501,8 +503,6 @@ func _process(delta: float) -> void:
 		if _keeps_save():
 			if may_save:
 				_save_aside(to_save())
-			else:
-				message.emit("Spielstand unvollständig geladen: Der alte bleibt, gesichert wird nicht")
 
 
 ## Was nur in der Schicht läuft: Aufträge, Fristen, Personal. Vor dem Stempeln und danach ruht es, nichts verfällt.
@@ -1911,7 +1911,8 @@ func _deliver(delivery: Dictionary) -> void:
 ## nur dann sicher der Spieler begonnen, wenn es noch niemanden sonst gibt.
 func _guess_owner(pallet: Pallet) -> void:
 	pallet.by_crew = Flow.station_at(pallet.global_position) == Flow.VERSAND or orders.any(func(order: Order) -> bool: return order.packed and order.matches(pallet))
-	if not pallet.by_crew and staff.pickers() == 0:
+	# Das Personal selbst ist hier noch nicht geladen.
+	if not pallet.by_crew and Staffing.PICKERS.all(func(post: StringName) -> bool: return progress.count(post) == 0):
 		pallet.begun = _clock
 
 
@@ -3180,6 +3181,15 @@ func save_game() -> void:
 	_write_save(to_save())
 
 
+## Warum Fortschritt gerade verloren ginge, sonst "". Die Oberfläche zeigt es, solange es so ist, siehe SaveWarning.
+func save_trouble() -> String:
+	if not may_save:
+		return "Speichern gesperrt: Der Spielstand wurde nicht vollständig geladen. Neuer Fortschritt geht beim Beenden verloren, dein alter Stand bleibt erhalten."
+	if write_failed:
+		return "Speichern fehlgeschlagen: Ist auf der Festplatte noch Platz? Neuer Fortschritt geht sonst beim Beenden verloren."
+	return ""
+
+
 ## Sichert, ohne das Bild anzuhalten. Der Stand ist eine Kopie, das Spiel darf weiterlaufen.
 func _save_aside(data: Dictionary, path := SAVE_PATH) -> void:
 	if not may_save:
@@ -3217,10 +3227,11 @@ static func _write_file(data: Dictionary, path: String) -> void:
 	var fresh := path + ".neu"
 	var file := FileAccess.open(fresh, FileAccess.WRITE)
 	if file == null or not file.store_var(data):
+		write_failed = true
 		push_warning("Spielstand nicht geschrieben: %s" % error_string(FileAccess.get_open_error()))
 		return
 	file.close()
-	DirAccess.rename_absolute(fresh, path)
+	write_failed = DirAccess.rename_absolute(fresh, path) != OK
 
 
 ## Der letzte Spielstand oder leer.
