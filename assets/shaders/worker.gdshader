@@ -194,12 +194,12 @@ void vertex() {
 		float limb = smoothstep(0.17, 0.24, side);
 		float front = 1.0 - smoothstep(-0.03, 0.03, rest.y);
 		float along = arm(rest);
-		float grow = 0.013 * bump(along + 0.87, 0.075) * limb;
+		float grow = 0.016 * bump(along + 0.87, 0.075) * limb;
 		grow += 0.015 * bump(along + 0.735, 0.07) * limb;
 		grow += 0.008 * bump(along + 0.53, 0.07) * limb;
 		VERTEX += NORMAL * grow * muscle;
 		vec3 trunk = vec3(0.0, 0.0, 0.0);
-		trunk.z += 0.017 * bump(side - 0.085, 0.06) * bump(rest.z - 1.345, 0.06) * front;
+		trunk.z += 0.021 * bump(side - 0.085, 0.06) * bump(rest.z - 1.345, 0.06) * front;
 		trunk.x += sign(rest.x) * 0.014 * smoothstep(0.08, 0.15, side) * bump(rest.z - 1.3, 0.1) * (1.0 - limb);
 		trunk.z -= 0.01 * bump(rest.z - 1.36, 0.1) * bump(side - 0.09, 0.07) * (1.0 - front);
 		trunk.y += 0.012 * bump(side - 0.095, 0.04) * bump(rest.z - 1.485, 0.045);
@@ -208,7 +208,7 @@ void vertex() {
 	}
 	if ((jersey > 0 || shirt_color.a > 0.0) && abs(rest.x) > 0.25) {
 		// Bloßer Unterarm: dünner als der Ärmel, der ihn sonst umgibt.
-		VERTEX -= NORMAL * 0.013 * smoothstep(SLEEVE, SLEEVE + 0.015, arm(rest)) * (1.0 - smoothstep(wrist - 0.06, wrist, arm(rest)));
+		VERTEX -= NORMAL * 0.013 * smoothstep(SLEEVE, SLEEVE + 0.015, arm(rest)) * (1.0 - smoothstep(wrist - (shirt_color.a > 0.0 ? 0.012 : 0.06), wrist, arm(rest)));
 	}
 	if (gloves.a > 0.0 && !bare_hands && abs(rest.x) > 0.42 && UV.y > hand_top) {
 		// Der Handschuh ist dicker als die Haut, am Bund und an den Fingerkuppen am meisten.
@@ -308,7 +308,9 @@ void fragment() {
 		color = mix(color, cross_cloth, blue * plaid.a * smoothstep(0.98, 1.0, rest.z));
 	}
 	float smooth_part = 0.0;
-	if ((jersey > 0 || shirt_color.a > 0.0) && fabric && rest.z > 0.93) {
+	// Der helle Saum der Weste reicht tiefer als das Trikot und gehört beim Arbeitshemd mit zum Hemd.
+	bool hem = shirt_color.a > 0.0 && rest.z > 0.8 && blue < 0.5 && abs(rest.x) < 0.25;
+	if ((jersey > 0 || shirt_color.a > 0.0) && fabric && (rest.z > 0.93 || hem)) {
 		float outer = step(0.25, abs(rest.x));
 		float along = arm(rest);
 		float bare = outer * smoothstep(SLEEVE - 0.002, SLEEVE + 0.002, along);
@@ -352,6 +354,8 @@ void fragment() {
 		warm = max(max(warm * keep, bare), palm);
 		orange = 0.0;
 		smooth_part = (1.0 - palm) * (1.0 + 0.25 * max(smoothstep(0.15, 0.18, abs(rest.x)), smoothstep(1.34, 1.4, rest.z)));
+		// Das Hemd behält seine Falten, das Trikot liegt glatt.
+		smooth_part *= shirt_color.a > 0.0 ? 0.35 : 1.0;
 	}
 	vec3 weave = vec3(0.0, 0.0, 0.5);
 	float near = 0.0;

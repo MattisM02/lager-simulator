@@ -38,6 +38,10 @@ func _run() -> void:
 		var turned := func(at: Vector3) -> Vector3: return figure.global_position + figure.global_basis.orthonormalized() * Vector3(-at.x, at.y, -at.z)
 		camera.look_at_from_position(turned.call(VIEWS[n][0]), turned.call(VIEWS[n][1]))
 		for i in 40 if n == 0 else 12:
+			# Er sieht den Betrachter an, solange der vor ihm steht.
+			figure._rig.face._target = WorkerFace.Target.WATCHER
+			figure._rig.face._aim_wait = 1.0
+			figure._rig.face._blink_in = 1.0
 			figure.update(null, 0.0, false, 0.0, false)
 			await process_frame
 		await RenderingServer.frame_post_draw
