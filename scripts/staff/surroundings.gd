@@ -19,11 +19,17 @@ class Block:
 	var moves := Vector2.ZERO
 	## Fahrzeuge weichen niemandem aus.
 	var drives := false
+	## Dreht sich um pivot, in Bogenmaß je Sekunde: Eine Hand-Ameise schwenkt weit aus, auch wenn sie nicht vom Fleck kommt.
+	var spin := 0.0
+	var pivot := Vector2.ZERO
 
 
 	## Abstand vom Rand nach t Sekunden, innen negativ.
 	func gap(at: Vector2, t := 0.0) -> float:
 		var way := at - middle - moves * t
+		if spin != 0.0 and t > 0.0:
+			# Statt des Rechtecks dreht sich die Stelle andersherum.
+			way = (at - moves * t - pivot).rotated(spin * t) + pivot - middle
 		var off := Vector2(absf(way.dot(side)), absf(way.dot(long))) - half
 		return Vector2(maxf(off.x, 0.0), maxf(off.y, 0.0)).length() + minf(maxf(off.x, off.y), 0.0)
 
@@ -45,6 +51,8 @@ var version := 0
 var _pallets: Array[Block] = []
 var _age := 0
 var _known := 0
+## Ort, Drehung, Bild und Ergebnis von eben, je Fahrzeug und je Mitarbeiter.
+var _before := {}
 
 
 static func flat(at: Vector3) -> Vector2:
@@ -71,6 +79,10 @@ func refresh(game: Game, members: Array[CrewMember]) -> void:
 			_standing[vehicle] = [VEHICLES_EVERY, vehicle.global_transform, vehicle.load_pallet, block]
 		if block:
 			blocks.append(block)
+			var turned: float = _since(vehicle, vehicle.global_position, vehicle.global_rotation.y)[1]
+			if absf(turned) > 0.3:
+				block.spin = turned
+				block.pivot = flat(vehicle.global_position)
 			if not block.drives:
 				parked.append([block.middle.snappedf(0.2), block.long.snappedf(0.2)])
 	_age -= 1
@@ -93,7 +105,23 @@ func refresh(game: Game, members: Array[CrewMember]) -> void:
 		if thing is LooseCrate and thing.flying:
 			add_walker(thing, thing.global_position, thing.linear_velocity, 0.3)
 	for member in members:
-		add_walker(member, member.global_position, member.gait.moves(), Balance.CREW_BODY)
+		# Wer ein Gerät zieht, geht nicht selbst, sondern mit ihm.
+		var pulled: Vector3 = _since(member, member.global_position, 0.0)[0]
+		add_walker(member, member.global_position, pulled if member.jack and member.errand.rides() else member.gait.moves(), Balance.CREW_BODY)
+
+
+## [Geschwindigkeit, Drehung je Sekunde] seit dem letzten Mal. Liegt kein Physikschritt dazwischen, gilt das Ergebnis von eben.
+func _since(thing: Node3D, at: Vector3, yaw: float) -> Array:
+	var frame := Engine.get_physics_frames()
+	var last: Array = _before.get(thing, [at, yaw, frame, [Vector3.ZERO, 0.0]])
+	if frame == last[2] and _before.has(thing):
+		return last[3]
+	var time := (frame - int(last[2])) / float(Engine.physics_ticks_per_second)
+	var found := [Vector3.ZERO, 0.0]
+	if time > 0.0 and time < 0.2:
+		found = [((at - last[0]) / time).limit_length(3.0), clampf(angle_difference(last[1], yaw) / time, -3.0, 3.0)]
+	_before[thing] = [at, yaw, frame, found]
+	return found
 
 
 func add_walker(thing: Object, at: Vector3, moves: Vector3, radius: float) -> void:

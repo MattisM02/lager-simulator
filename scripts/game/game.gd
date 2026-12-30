@@ -2946,16 +2946,27 @@ func from_save(data: Dictionary) -> void:
 		orders.append(Order.from_save(entry))
 	var in_the_way := []
 	for entry: Array in data.racks.map(func(rack: Array) -> Array: return [&"regal"] + rack) + data.get("floors", []).map(func(row: Array) -> Array: return [&"boden"] + row):
-		if _is_built_over(entry[1], data.get("layout", 1) < Hall.LAYOUT):
+		if _is_built_over(entry[1], data.get("layout", 1)):
 			in_the_way.append(entry)
 		else:
 			_load_store(entry, entry[1].origin)
 	# Was in älteren Spielständen dort steht, wo jetzt Räume sind, rückt samt Ware auf den nächsten freien Platz.
+	# Paletten und Fahrzeuge stehen noch nicht in der Halle, zählen aber schon.
+	var taken: Array[Vector2] = []
+	for place: Transform3D in (data.pallets as Array).map(func(entry: Array) -> Transform3D: return entry[0]) + data.get("vehicles", []).map(func(entry: Array) -> Transform3D: return entry[1]):
+		taken.append(Vector2(place.origin.x, place.origin.z))
+	var moved := false
 	for entry: Array in in_the_way:
-		_load_store(entry, ($Planner as Planner).nearest_free(entry[0], entry[1].origin, entry[1].basis.get_euler().y))
+		var from: Vector3 = entry[1].origin
+		var spot := ($Planner as Planner).nearest_free(entry[0], from, entry[1].basis.get_euler().y, taken)
+		_load_store(entry, spot)
+		if data.get("layout", 1) < Hall.LAYOUT and spot != from and Areas.TURNING.grow(0.6).has_point(Vector2(from.x, from.z)):
+			moved = true
 	hall.keep_aside(get_tree().get_nodes_in_group("stores").all(
 			func(store: Store) -> bool: return not Planner.area_of(store).intersects(Hall.ASIDE_AREA)))
 	_make_room(data)
+	if _clear_turning(data) or moved:
+		_tell_moved.call_deferred()
 	var placed: Array[Pallet] = []
 	for entry: Array in data.pallets:
 		# Draußen liegt der Boden tiefer als in älteren Spielständen.
@@ -3039,7 +3050,7 @@ func _open_zones(data: Dictionary) -> void:
 	open_bought()
 	for zone: StringName in data.get("zones", []):
 		_give_zone(zone)
-	if data.get("layout", 1) >= Hall.LAYOUT:
+	if data.get("layout", 1) >= Hall.LAYOUT_LARGE:
 		return
 	_give_zone(&"gang_1")
 	_give_zone(&"obst")
@@ -3049,11 +3060,13 @@ func _open_zones(data: Dictionary) -> void:
 		_give_zone(Areas.zone_at(Vector2(entry[0].origin.x, entry[0].origin.z)))
 
 
-func _is_built_over(place: Transform3D, old: bool) -> bool:
+func _is_built_over(place: Transform3D, layout: int) -> bool:
 	var size := (place.basis * Vector3(Store.LENGTH, 0, 1.2)).abs()
 	var area := Rect2(place.origin.x - size.x / 2, place.origin.z - size.z / 2, size.x, size.z)
 	var lanes := range(Hall.EXPRESS_LANE + 1).map(Hall.outbound_lane)
-	if old:
+	if layout < Hall.LAYOUT:
+		lanes.append(Areas.TURNING)
+	if layout < Hall.LAYOUT_LARGE:
 		# Fahrwege und Plätze am Tor lagen früher woanders.
 		lanes += Hall.WAYS + [Hall.INBOUND_AREA, Hall.ASIDE_AREA, Areas.STAGING, Areas.SHIPPING]
 	for at in Hall.columns():
@@ -3061,10 +3074,34 @@ func _is_built_over(place: Transform3D, old: bool) -> bool:
 	return (Hall.KEPT_CLEAR + lanes).any(func(kept: Rect2) -> bool: return kept.intersects(area))
 
 
+## Zwischen „Sonstige ab“ und Versand wendet jetzt der BT. Paletten von dort rücken auf den nächsten freien Stellplatz
+## ihrer Fläche, sonst auf freien Boden.
+func _clear_turning(data: Dictionary) -> bool:
+	if data.get("layout", 1) >= Hall.LAYOUT:
+		return false
+	var spot_of := func(entry: Array) -> Vector2: return Vector2(entry[0].origin.x, entry[0].origin.z)
+	var inside: Array = data.pallets.filter(func(entry: Array) -> bool: return Areas.TURNING.grow(0.3).has_point(spot_of.call(entry)))
+	var taken: Array[Vector2] = []
+	for entry: Array in data.pallets:
+		if entry not in inside:
+			taken.append(spot_of.call(entry))
+	for entry: Array in inside:
+		var area := Flow.BEREIT if entry[0].origin.z < Areas.TURNING.get_center().y else Flow.VERSAND
+		var spots := range(Flow.room(area)).map(func(index: int) -> Vector3: return Flow.slot(area, index)).filter(func(at: Vector3) -> bool:
+			return taken.all(func(other: Vector2) -> bool: return other.distance_to(Vector2(at.x, at.z)) > 1.2))
+		entry[0].origin = spots[0] if spots else ($Planner as Planner).clear_spot(entry[0].origin, taken)
+		taken.append(spot_of.call(entry))
+	return not inside.is_empty()
+
+
+func _tell_moved() -> void:
+	message.emit(tr("Zwischen „Sonstige ab“ und Versand wendet jetzt der BT. Was dort stand, ist umgezogen"))
+
+
 ## Spielstände von vor dem Umbau: Was jetzt in einer Wand oder im geschlossenen Lagerraum stünde, rückt
 ## auf den nächsten freien Platz in der Halle. Verloren geht nichts.
 func _make_room(data: Dictionary) -> void:
-	if data.get("layout", 1) >= Hall.LAYOUT:
+	if data.get("layout", 1) >= Hall.LAYOUT_LARGE:
 		return
 	# [Eintrag, Stelle darin], dort steht eine Lage oder ein Ort.
 	var things: Array[Array] = []

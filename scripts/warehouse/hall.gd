@@ -108,7 +108,9 @@ const STORE_ROOM := Rect2(Areas.WORKSHOP.position.x, Areas.WORKSHOP.end.y, Areas
 ## Steht hier in älteren Spielständen etwas, rückt es beim Laden zur Seite: Chefbüro, Platz vor dem Eingang, Ladestation, Müll.
 const KEPT_CLEAR: Array[Rect2] = [BOSS_OFFICE, Rect2(20.0, 20.5, 4.0, 8.0), Areas.CHARGING, Areas.WASTE, CLEANING_AREA]
 ## Steigt mit jedem Umbau der Wände und steht im Spielstand.
-const LAYOUT := 3
+const LAYOUT := 4
+## Ab hier steht die große Halle. Ältere Spielstände haben noch die alten Räume.
+const LAYOUT_LARGE := 3
 ## Bis hier reichen Eingang und Parkplätze nach Süden.
 const PUBLIC_EDGE := 88.0
 ## Bleibt davor frei: Stapel und ein Stück Anfahrt.

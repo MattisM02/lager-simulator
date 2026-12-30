@@ -14,6 +14,10 @@ const SHARE := 0.85
 const IDLES := 20
 ## So lange (s) darf jemand mitten in der Arbeit am selben Fleck stehen.
 const STANDS := 60
+## So lange (s) darf jemand insgesamt an derselben Sache sitzen, über alle Versuche hinweg, siehe _check_tasks.
+const TRIES := 60
+## So lange (s) darf jemand zu Fuß in der Grundfläche eines Regals stehen. Dort hat niemand etwas zu suchen.
+const INSIDE := 10
 ## Alle so viele Sekunden der Stand.
 const EVERY := 20
 
@@ -52,6 +56,9 @@ var _lost := {}
 ## Je Person: Auftrag, gepackte Einheiten, seit wann.
 var _progress := {}
 var _still := {}
+## Je Person die laufende Aufgabe, ihr Schritt und die Sekunden je Sache, die noch nicht geschafft ist.
+var _tasks := {}
+var _walled := {}
 ## Seit wann (s) Gepacktes liegt, ohne dass etwas hinausgeht.
 var _lies := 0
 var _lies_failed := false
@@ -134,6 +141,8 @@ func second(number: int) -> void:
 	_pallets_before = shown
 	_tell_nets()
 	_check_people()
+	_check_tasks()
+	_check_racks()
 	_check_leaving()
 	if number % EVERY == 0:
 		_check_free()
@@ -262,6 +271,69 @@ func _check_people() -> void:
 			_outside[member] = true
 			_say("DRAUSSEN %s bei %s" % [entry.doing, at.snappedf(0.1)])
 			_faults.append("%s draußen" % entry.doing)
+
+
+## Wer scheitert, beginnt mit einer neuen Aufgabe von vorn und geht dabei vielleicht ein paar Schritte. Hier zählt darum die
+## Zeit an derselben Sache (Art, Schritt, Ziel), bis dieser Schritt geschafft ist. Greifen und Abstellen löscht alles davor.
+func _check_tasks() -> void:
+	const HANDLES := [Duty.Step.TAKE, Duty.Step.PUT, Duty.Step.GRAB, Duty.Step.DROP, Duty.Step.SET_DOWN]
+	for entry: Dictionary in game.staff.people():
+		var member: Variant = entry.get("member")
+		var errand: Variant = member.get("errand") if is_instance_valid(member) else null
+		if errand == null:
+			continue
+		var was: Dictionary = _tasks.get_or_add(member, {"duty": null, "at": 0, "spent": {}})
+		var duty: Duty = errand._duty
+		var last: Duty = was.duty
+		if last:
+			var passed: int = last.steps.size() if last.is_done() else last.at
+			# Beim Scheitern springt sie ans Ende ihrer Schritte und räumt nur noch auf. Geschafft ist davon nichts.
+			if last.is_over() and not last.is_done() or last == errand._duty and errand._ending != &"":
+				passed = was.at
+			for i in range(was.at, passed):
+				if last.steps[i][0] in HANDLES:
+					was.spent.clear()
+				was.spent.erase(_matter(last, i))
+		was.duty = duty
+		was.at = duty.at if duty else 0
+		if duty == null or duty.step().is_empty():
+			continue
+		var matter := _matter(duty, duty.at)
+		was.spent[matter] = was.spent.get(matter, 0) + 1
+		if was.spent[matter] == TRIES:
+			_say("KOMMT NICHT VORAN %s seit %d s an derselben Sache: %s" % [entry.name, TRIES, duty.kind])
+			_tell(member)
+			_faults.append("%s kommt ab %d s nicht voran (%s)" % [entry.name, _second - TRIES, duty.kind])
+
+
+func _check_racks() -> void:
+	var racks: Array[Rect2] = []
+	for store: Store in game.get_tree().get_nodes_in_group("stores"):
+		if store.kind() == &"regal":
+			racks.append(Planner.area_of(store).grow(-0.1))
+	for member in game.crew.members():
+		var at := Vector2(member.global_position.x, member.global_position.z)
+		if member.errand.rides() or not racks.any(func(rack: Rect2) -> bool: return rack.has_point(at)):
+			_walled.erase(member)
+			continue
+		_walled[member] = _walled.get(member, 0) + 1
+		if _walled[member] == INSIDE:
+			_say("STECKT IM REGAL %s bei %s" % [member.nickname, member.global_position.snappedf(0.1)])
+			_tell(member)
+			_faults.append("%s steckt ab %d s im Regal" % [member.nickname, _second - INSIDE])
+
+
+## Woran ein Schritt arbeitet, unabhängig davon, der wievielte Versuch es ist.
+func _matter(duty: Duty, index: int) -> String:
+	var now: Array = duty.steps[index]
+	var goal: Variant = now[1] if now.size() > 1 else null
+	if goal is Object:
+		goal = goal.get_instance_id() if is_instance_valid(goal) else 0
+	elif goal is Transform3D:
+		goal = goal.origin.round()
+	elif goal is Vector3:
+		goal = goal.round()
+	return "%s %s %s" % [duty.kind, now[0], goal]
 
 
 ## Hänger ist auch, wer herumläuft und nichts auf die Palette bringt.
