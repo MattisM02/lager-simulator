@@ -49,7 +49,7 @@ func take(pallet: Pallet, amount: int, good: StringName) -> bool:
 	_wanted.clear()
 	for i in amount:
 		_wanted.append(good)
-	_there = spots
+	_there = _by_unit(_wanted, spots)
 	_begin(Phase.REACH)
 	return true
 
@@ -61,9 +61,19 @@ func put(pallet: Pallet, plan: Stack = null) -> bool:
 		return false
 	_pallet = pallet
 	_plan = plan
-	_there = spots
+	_there = _by_unit(goods, spots)
 	_begin(Phase.LOWER)
 	return true
+
+
+## Aus einem Platz je Packung einen je Umkarton oder Kiste: Man trägt und sieht nur ihn.
+static func _by_unit(what: Array[StringName], spots: Array[Transform3D]) -> Array[Transform3D]:
+	var result: Array[Transform3D] = []
+	var first := 0
+	for unit in Goods.units(what):
+		result.append(spots[first])
+		first += unit[1]
+	return result
 
 
 ## Steht noch etwas im Griff nach einer Palette, die es nicht mehr gibt?
@@ -107,7 +117,7 @@ func _next_places(pallet: Pallet, plan: Stack) -> Array[Transform3D]:
 	for piece in stack.pieces:
 		for k in piece.count:
 			if i >= first and result.size() < goods.size():
-				result.append(wood * PackView.spot(piece, k))
+				result.append(wood * PackView.spot(piece))
 			i += 1
 	return result
 
@@ -169,22 +179,23 @@ func _finish() -> void:
 func _show() -> void:
 	var home := who.global_transform.affine_inverse()
 	var way := smoothstep(0.0, 1.0, _part)
-	while _nodes.size() < goods.size():
+	var units := Goods.units(goods)
+	while _nodes.size() < units.size():
 		var node := MeshInstance3D.new()
 		node.layers = Layers.INDOOR
 		who.add_child(node)
 		_nodes.append(node)
 	for i in _nodes.size():
-		_nodes[i].visible = i < goods.size()
+		_nodes[i].visible = i < units.size()
 	var held: Array[Transform3D] = []
-	for i in goods.size():
+	for i in units.size():
 		var at := _places[i].translated(Vector3.UP * _pose.height)
 		if phase == Phase.LIFT or phase == Phase.LOWER:
 			var spot := home * _there[i]
 			at = spot.interpolate_with(at, way if phase == Phase.LIFT else 1.0 - way)
 			at.origin.y += sin(way * PI) * 0.1
 		held.append(at)
-		_nodes[i].mesh = Goods.crate_mesh(goods[i])
+		_nodes[i].mesh = Goods.unit_mesh(units[i][0], units[i][1])
 		_nodes[i].transform = at
 	_avatar.hugs = goods and Goods.is_pack(goods[0]) and phase == Phase.NONE
 	if goods.is_empty() and phase == Phase.NONE:
@@ -222,10 +233,10 @@ func _local(home: Transform3D) -> Array[Transform3D]:
 
 ## Umriss der Kisten im Raum der Figur, höchstens so breit, wie die Arme reichen.
 func _box_of(places: Array[Transform3D]) -> AABB:
-	var good := goods[0] if goods else _wanted[0] if phase == Phase.REACH else &""
-	var size: Vector3 = Packs.CATALOG[good].size if Goods.is_pack(good) else Goods.CRATE_SIZE
+	var units := Goods.units(goods if goods else _wanted)
 	var result := AABB()
 	for i in places.size():
+		var size := Goods.unit_size(units[i][0], units[i][1]) if i < units.size() else Goods.CRATE_SIZE
 		var one := places[i] * AABB(Vector3(-size.x / 2, 0, -size.z / 2), size)
 		result = result.merge(one) if i else one
 	var middle := result.get_center()

@@ -1,6 +1,6 @@
 class_name Fallen
 extends Node3D
-## Heruntergefallene Regalware: ein Griff Packungen, der als ein Bündel am Boden liegt, ein Druck hebt ihn auf. Er fliegt
+## Heruntergefallene Regalware: ein Umkarton, der am Boden liegt, ein Druck hebt ihn auf. Er fliegt
 ## einmal kurz und ruht dann ohne Physik. Von Zerbrochenem bleibt je Griff ein Rest. Alles in der Gruppe „lying“ lässt sich aufheben: good, count, grip_point(), frame() und take().
 
 const FLIGHT := 0.55
@@ -60,7 +60,7 @@ func frame() -> Transform3D:
 
 ## Nimmt eine Packung weg, heile zuerst.
 func take() -> StringName:
-	take_some(1)
+	take_some(1 if broken else Goods.unit(good))
 	return good
 
 
@@ -79,6 +79,13 @@ func take_some(most: int) -> int:
 	return crushed
 
 
+func _packs() -> Array[StringName]:
+	var result: Array[StringName] = []
+	result.resize(count)
+	result.fill(good)
+	return result
+
+
 func _scatter() -> void:
 	var rng := RandomNumberGenerator.new()
 	# Aus dem Ort gewürfelt: Nach dem Laden liegt alles wie vorher.
@@ -86,8 +93,9 @@ func _scatter() -> void:
 	if not neat:
 		rotation.y = rng.randf() * TAU
 	_to.clear()
-	for i in count:
-		var place := Transform3D(Basis.IDENTITY, Stack.cell(good, i))
+	var parts := Goods.units(_packs())
+	for i in parts.size():
+		var place := Transform3D(Basis.IDENTITY, Vector3.UP * i * Stack.block(good, Goods.unit(good)).y)
 		if not neat:
 			place.basis = Basis(Vector3.UP, rng.randf_range(-TWIST, TWIST))
 			place.origin += Vector3(rng.randf_range(-SLIP, SLIP), 0, rng.randf_range(-SLIP, SLIP))
@@ -95,17 +103,18 @@ func _scatter() -> void:
 	for node in _nodes:
 		node.queue_free()
 	_nodes.clear()
-	for crushed: bool in [false, true]:
-		var places := _to.slice(count - hurt) if crushed else _to.slice(0, count - hurt)
-		if places.is_empty():
-			continue
+	for i in parts.size():
+		# Eingedrücktes steckt in den obersten.
+		var crushed := (parts.size() - 1 - i) * Goods.unit(good) < hurt
+		var many: int = parts[i][1]
+		var places: Array[Transform3D] = [_to[i]]
 		var node := MultiMeshInstance3D.new()
 		node.layers = Layers.INDOOR
-		node.multimesh = PackView.multi(Packs.damaged(good, PackModels.Damage.BURST if broken else PackModels.Damage.DENTED) if crushed else Packs.mesh(good), places)
-		node.set_meta("first", count - hurt if crushed else 0)
+		node.multimesh = PackView.multi(Packs.case_damaged(good, many, PackModels.Damage.BURST if broken else PackModels.Damage.DENTED) if crushed else Packs.case_mesh(good, many), places)
+		node.set_meta("first", i)
 		add_child(node)
 		_nodes.append(node)
-	_way = 0.0 if _from.size() >= count else 1.0
+	_way = 0.0 if _from.size() >= _to.size() else 1.0
 	set_process(_way < 1.0)
 	_show_flight()
 
@@ -118,7 +127,7 @@ func _process(delta: float) -> void:
 
 
 func _show_flight() -> void:
-	if _from.size() < count:
+	if _from.size() < _to.size():
 		return
 	var back := global_transform.affine_inverse()
 	for node in _nodes:

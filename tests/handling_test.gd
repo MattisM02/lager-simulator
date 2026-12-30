@@ -489,13 +489,14 @@ func test_handling_throw_never_leaves_through_a_wall() -> void:
 ## Regalware: Wein bricht bei hartem Wurf, die Lache bleibt, die Scherben kommen in den Sack und in die Tonne.
 func test_handling_thrown_wine_breaks_and_gets_cleaned_up() -> void:
 	await _start()
-	var heavy := LooseCrate.drop(_game, &"rotwein", Transform3D(Basis.IDENTITY, FREE))
-	check(heavy.size == Packs.CATALOG[&"rotwein"].size and is_equal_approx(heavy.mass, Packs.CATALOG[&"rotwein"].weight), "Maß und Gewicht der Packung fehlen")
+	var many := Goods.unit(&"rotwein")
+	var heavy := LooseCrate.drop(_game, &"rotwein", Transform3D(Basis.IDENTITY, FREE), Vector3.ZERO, many)
+	check(heavy.size == Stack.block(&"rotwein", many) and is_equal_approx(heavy.mass, Packs.case_kilo(&"rotwein", many)), "Maß und Gewicht des Umkartons fehlen")
 	var saved := _game.to_save()
 	heavy.free()
 	await _restart(saved)
 	var back: LooseCrate = _lying()[0]
-	check(back.scale.is_equal_approx(Vector3.ONE) and back.size == Packs.CATALOG[&"rotwein"].size, "Packung nach dem Laden verzerrt")
+	check(back.scale.is_equal_approx(Vector3.ONE) and back.size == Stack.block(&"rotwein", many) and back.count == many, "Umkarton nach dem Laden verzerrt oder leerer")
 	await _stand(FREE)
 	Spills.clear()
 	Breakage.last = []

@@ -475,6 +475,28 @@ func test_forklift_stores_delivery_in_top_level() -> void:
 	check(pallet.global_position.distance_to(slot) < 0.01, "Palette sitzt schief")
 
 
+## Der Hinweis beim Abstellen sagt, wie viele Packungen danach darauf stehen, und warnt, wenn der Umkarton zu viel bringt.
+func test_the_hint_counts_every_pack_in_the_case() -> void:
+	await _start()
+	var order := _game.orders[0]
+	order.lines = {&"mehl": 20}
+	_game.orders.assign([order])
+	var jack := _vehicle("Ameise")
+	_put(jack, Hall.EMPTY_STACK - Vector3(jack.load_z, 0, 0), PI / 2)
+	_player.enter(jack)
+	await _hold([KEY_R], 20)
+	_put(jack, Vector3(-5, 0, 4.5), 0.0)
+	_player.leave()
+	await physics_frames(3)
+	var hand: Array[StringName] = []
+	hand.resize(Goods.unit(&"mehl"))
+	hand.fill(&"mehl")
+	_player.carry(hand)
+	check(_game.crate_hint(jack.load_pallet, true).text == "%d/20" % hand.size(), "Hinweis: %s" % _game.crate_hint(jack.load_pallet, true))
+	order.lines = {&"mehl": hand.size() - 1}
+	check(_game.crate_hint(jack.load_pallet, true).text == "zu viel", "Hinweis: %s" % _game.crate_hint(jack.load_pallet, true))
+
+
 func test_whole_packing_marks_the_crate_that_counts() -> void:
 	await _start()
 	var order := _game.orders[0]

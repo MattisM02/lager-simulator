@@ -313,6 +313,36 @@ func test_crew_packs_an_order_crate_by_crate() -> void:
 		check(_watch.total([kind]) == 0, "%s: %s" % [kind, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == kind).slice(0, 3)])
 
 
+## Regalware packt das Personal umkartonweise, und keine Packung verschwindet dabei.
+func test_crew_packs_a_shelf_order_and_loses_nothing() -> void:
+	await _start(1)
+	var lines: Dictionary[StringName, int] = {&"tomaten": 12, &"milch": 6}
+	var rack := _game.add_rack(FREE + Vector3(0, 0, -2), 0.0)
+	var i := 0
+	for good: StringName in lines:
+		var crates: Array[StringName] = []
+		crates.resize(Goods.per_pallet(good))
+		crates.fill(good)
+		rack.put(_game._add_pallet(crates, rack.slot_transform(i)), i)
+		i += 1
+	await physics_frames(5)
+	_game.crew.members()[0].position = _game.hall.empty_stacks()[0].origin + Vector3(0, 0, 4)
+	_game.orders.resize(1)
+	_game.orders[0].lines = lines
+	var member := _game.crew.members()[0]
+	var pallet: Pallet = null
+	for frame in 60 * 100:
+		await physics_frames(1)
+		pallet = member.picking.pallet if member.picking and is_instance_valid(member.picking.pallet) else pallet
+		if pallet and pallet.crates.size() == 18:
+			break
+	check(pallet != null and pallet.contents() == lines, "Auf der Palette: %s" % [pallet.contents() if pallet else {}])
+	check(pallet != null and pallet.stack.pieces.size() == 2, "Nicht zwei Umkartons")
+	for slot in 2:
+		var good: StringName = lines.keys()[slot]
+		check(rack.slots[slot].crates.size() == Goods.per_pallet(good) - lines[good], "%s: im Fach liegen %d" % [good, rack.slots[slot].crates.size()])
+
+
 ## Ein BT-Fahrer bringt Geliefertes vom Wareneingang zu „Sonstige ab“, ohne dass etwas springt.
 func test_hauler_drives_from_the_inbound() -> void:
 	await _start(0)
