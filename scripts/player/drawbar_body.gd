@@ -19,6 +19,8 @@ const KNEES := 0.025
 const SHOULDER := 0.12
 const STEERING := 0.75
 const TURNED_MOST := 0.6
+## Schneller (m/s) geht niemand an der Deichsel.
+const JUMPS := 6.0
 ## So schnell folgt der Körper (je Sekunde): Tempo, Neigung
 const FEELS := 12.0
 const FOLLOWS := 7.0
@@ -40,9 +42,12 @@ func follow(body: Transform3D, steer: float, faces_jack: bool, hands: Array[Node
 		_side = 1.0 if hands[1] == null else -1.0
 	var last := _at
 	_at = body.origin
-	if step <= 0.0 or not last.is_finite() or last.distance_squared_to(_at) > 1.0:
+	if step <= 0.0 or not last.is_finite():
 		_speed = Vector3.ZERO
 		_push = Vector3.ZERO
+		return
+	if last.distance_to(_at) > JUMPS * step:
+		# Versetzt, nicht gelaufen
 		return
 	var before := _speed
 	_speed = _speed.lerp((_at - last) / step, 1.0 - exp(-FEELS * step))
@@ -58,6 +63,16 @@ func follow(body: Transform3D, steer: float, faces_jack: bool, hands: Array[Node
 	# Eine Hand hält hinter dem Rücken: Die Schultern drehen sich zu ihr. Halten beide, bleiben sie gerade.
 	var turned := 0.0 if faces_jack or both else _side * minf(SHOULDER + STEERING * absf(steer), TURNED_MOST) * clampf(_speed.length() / FULL * 2.0, 0.0, 1.0)
 	twist = lerpf(twist, turned, soft)
+
+
+## Wirkliches Tempo der Figur über dem Boden (m/s) und wohin sie vom Körper aus geht, siehe Legs.way.
+func pace() -> float:
+	return _speed.length()
+
+
+func way(body: Basis) -> Vector2:
+	var goes := body.inverse() * _speed
+	return Vector2(-goes.x, -goes.z).normalized()
 
 
 func rest() -> void:

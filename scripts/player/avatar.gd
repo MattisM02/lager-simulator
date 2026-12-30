@@ -11,6 +11,10 @@ const AIR_STEP := 4.0
 ## Die ersten Schritte sind um so viel kürzer, und so lange (s) dauert es bis zur vollen Länge.
 const FIRST_STEPS := 0.74
 const FIRST_TIME := 0.55
+## Zeigt die Laufrichtung so weit nach hinten, laufen die Schritte rückwärts. So nah (Anteil des Doppelschritts) muss ein
+## Fuß dabei an der Mitte seines Stands sein.
+const BACKS := -0.2
+const SAME_STEP := 0.12
 ## So lange (s) gehen Bewegungen ineinander über: los und in den Lauf, und zurück in den Stand.
 const EASE := 0.32
 ## So viel (rad je rad/s) sind Kopf und Schultern beim Drehen voraus.
@@ -82,6 +86,7 @@ var _way := Vector2(0, 1)
 var _going := 0.0
 var _momentum := Momentum.new()
 var _drawbar := DrawbarBody.new()
+var _backs := false
 var _rig: WorkerRig
 var _agree := 0.0
 var _model: Node3D
@@ -961,11 +966,19 @@ func _steps(speed: float, heads: Vector2) -> float:
 	var legs := _rig.legs
 	var mix := _rig.mix
 	var back := signf(speed)
-	if heads.y < -0.2:
+	if _going == 0.0:
+		_backs = heads.y < BACKS
+	elif _backs != (heads.y < (0.0 if _backs else BACKS)):
+		# Gewechselt wird nur, wenn ein Fuß gerade unter dem Körper steht: Dort sind Vorwärts- und Rückwärtsschritt gleich.
+		var stand: Vector2 = mix.stands[0]
+		if absf(wrapf(stand.x + stand.y - 2.0 * legs.phase, -0.5, 0.5)) < SAME_STEP:
+			_backs = not _backs
+	if _backs:
 		# Rückwärts läuft der Schritt rückwärts.
 		heads = -heads
 		back = -back
 	legs.walks = true
+	legs.backs = back < 0.0
 	legs.way = heads.normalized() if heads.length() > 0.1 else Vector2(0, 1)
 	legs.stands = mix.stands
 	legs.shift = mix.shift
@@ -1032,16 +1045,16 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_rig.feet = vehicle.feet
 		_rig.lean = vehicle.lean
 		_rig.legs.plants = led != null
-		if led and not first_person:
+		if led:
 			_drawbar.follow(global_transform, led.steer, cos(led.walker_turn - led.steer) < 0.0, led.hands, step)
-			_rig.legs.carry = Vector3(0, -_drawbar.sinks, 0)
+			_rig.legs.carry = Vector3(0, 0.0 if first_person else -_drawbar.sinks, 0)
 		else:
 			_drawbar.rest()
-		if led and absf(led.steps_pace) > 0.12:
+		if led and _drawbar.pace() > 0.12:
 			clip = "worker/walk"
 			_rig.mix.single(_player.get_animation(clip))
 			# Die Füße gehen dorthin, wohin sich der Körper wirklich bewegt, auch zur Seite.
-			pace = _steps(absf(led.steps_pace), heads) * _rig.mix.length
+			pace = _steps(_drawbar.pace(), _drawbar.way(global_basis)) * _rig.mix.length
 		if vehicle.hip.is_finite():
 			clip = "worker/sit"
 			_rig.hip = (vehicle.hip - vehicle.seat).rotated(Vector3.UP, -vehicle.seat_turn)
@@ -1098,7 +1111,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		# Gas, Bremse und Kurven spürt man im Sitz stärker als das Fahrzeug selbst.
 		# Auf dem Fahrrad neigt sich der Fahrer schon mit dem Rad.
 		_rig.sway = (Vector2(-vehicle.body.rotation.x, -vehicle.body.rotation.z) * 2.5).limit_length(0.2) if vehicle.has_fork else Vector2.ZERO
-		if led:
+		if led and not first_person:
 			_rig.sway = _drawbar.lean
 			_rig.twist = _drawbar.twist
 		if vehicle.seat_turn != 0.0:

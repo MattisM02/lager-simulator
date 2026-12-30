@@ -52,6 +52,8 @@ var legs := Legs.new()
 var mix := GaitMix.new()
 ## Weiter weg (m) sieht niemand die Füße. Das Prüfwerkzeug schaut trotzdem hin.
 const FEET_SEEN := 18.0
+## So schnell dreht sich der Kopf höchstens, in Bogenmaß je Sekunde.
+const HEAD_TURNS := 7.0
 ## Ab hier sind auch die Finger nur noch, wie sie die Aufnahme lässt.
 const FINGERS_SEEN := 8.0
 ## Und die Mimik: Ein Lid ist dort kleiner als ein Bildpunkt.
@@ -183,7 +185,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	var away := 0.0 if steps_afar else _away(skeleton)
 	_fine = away < FINGERS_SEEN
 	var soft := 1.0 - exp(-9.0 * delta)
-	_look = lerpf(_look, look if absf(look) > 0.05 else _toward_watcher(to_skeleton), soft if absf(look) > 0.05 else soft * 0.35)
+	# Wer sich umdreht, nimmt den Kopf mit: Er schlägt nicht in einem Zug von der einen Schulter auf die andere.
+	var glance := lerpf(_look, look if absf(look) > 0.05 else _toward_watcher(to_skeleton), soft if absf(look) > 0.05 else soft * 0.35)
+	_look = move_toward(_look, glance, HEAD_TURNS * delta)
 	_sway = _sway.lerp(sway, soft)
 	_twist = lerpf(_twist, twist, soft * 0.7)
 	_nod = lerpf(_nod, nod, soft)
