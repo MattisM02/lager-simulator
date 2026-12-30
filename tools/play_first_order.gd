@@ -614,6 +614,9 @@ func _means(step: Dictionary) -> bool:
 	if step.sign == &"bt" and tr("E  %s führen").trim_prefix("E  ") % Words.inside("Hand-Ameise") in text:
 		return true
 	var wanted := "E  %s abstellen   ·   %s%s" if step.sign == &"abstellen" else "E  %s zurücknehmen   ·   %s%s" if step.get("wrong", false) else "E  %s nehmen   ·   %s%s" if step.good != &"" else "E  %s fahren"
+	# An der eigenen Ware heißt es „zurücklegen“ statt „abstellen“.
+	if step.sign == &"abstellen" and step.good != &"" and tr("E  %s zurücklegen").trim_prefix("E  ") % Goods.title(step.good) in text:
+		return true
 	# Derselbe Satz, den das Spiel schreibt, in der eingestellten Sprache; ohne Taste und ohne das, was dahinter steht.
 	var words := tr(wanted).trim_prefix("E  ").get_slice("   ·   ", 0)
 	if step.good != &"":
