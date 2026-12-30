@@ -33,6 +33,7 @@ func _run() -> void:
 	add_long_jack(_game)
 	_game.progress.owned[&"personal"] = int(values.leute)
 	await _wait(2.0)
+	WorkerRig.steps_afar = true
 	_watch = CrewWatch.new(_game)
 	_bot = Bot.new(_game, int(values.saat))
 	process_frame.connect(_look)
