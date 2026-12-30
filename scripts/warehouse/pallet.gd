@@ -8,6 +8,8 @@ extends StaticBody3D
 signal collapsed(pieces: Array[Stack.Piece])
 
 const SIZE := Vector3(0.8, 0.144, 1.2)
+## Gruppe der Paletten, die geschoben oder bepackt wurden und noch nicht wieder ruhen, siehe Jobs.
+const RESTLESS := &"restless"
 ## Obstkisten je Lage.
 const LAYER := 4
 const MAX_CRATES := Balance.PALLET_LAYERS * LAYER
@@ -71,6 +73,9 @@ var staged: Order:
 var slipped: Order
 ## In welchem Physikbild sie zuletzt geschoben wurde, sonst -1. Ruht sie danach in einer Ladebahn, zählt sie, siehe Jobs.
 var pushed := -1
+## In welchem Physikbild sich zuletzt geändert hat, was auf ihr liegt, sonst -1: In der Bahn fertig gepackt zählt sie auch.
+var packed := -1
+var _packed_state := -1
 ## Wie weit die Palette selbst beim letzten Einlagern neben der Fachmitte stand (m) und wie schief (rad), siehe Store.miss().
 var missed := INF
 var askew := 0.0
@@ -337,6 +342,8 @@ func fill(data: Array) -> void:
 	else:
 		crates.assign(data)
 	_refresh()
+	# Aus dem Spielstand: Das hat niemand gerade gepackt.
+	packed = -1
 
 
 ## Regalware, sortenrein im Raster.
@@ -776,6 +783,7 @@ func set_carried(carried: bool) -> void:
 		# Auf der Gabel entscheidet das Absetzen neu.
 		slipped = null
 		pushed = -1
+		packed = -1
 	show_bonus()
 	show_waiting()
 
@@ -846,6 +854,13 @@ func _refresh() -> void:
 	_sync_stack()
 	show_bonus()
 	show_waiting()
+	var state := crates.hash()
+	if state != _packed_state:
+		# Der erste Stand ist der, mit dem sie kam; danach hat jemand an ihr gepackt.
+		if _packed_state != -1 and rack == null and collision_layer != 0 and is_inside_tree():
+			packed = Engine.get_physics_frames()
+			add_to_group(RESTLESS)
+		_packed_state = state
 	if stack or is_sorted():
 		if stack:
 			for piece in stack.pieces:

@@ -187,7 +187,7 @@ static func _next_step(game: Game) -> Dictionary:
 		if player.vehicle == carrier:
 			var lane := Hall.outbound_lane(order.lane).get_center()
 			var way := _step(Words.of("Auftrag #%d zu WA %d") % [order.number, order.lane + 1], Vector3(lane.x, 0, lane.y), 1.5, &"", &"verladen", "WA %d" % (order.lane + 1))
-			way["ready"] = Game.lane_at(carrier.load_point()) == order.lane
+			way["ready"] = Game.lane_at(carrier.load_point(), Balance.LANE_SLACK) == order.lane
 			if way.ready:
 				way.text = "Hier absetzen"
 			return way

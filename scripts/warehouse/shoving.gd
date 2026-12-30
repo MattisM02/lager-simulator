@@ -62,10 +62,6 @@ static func pace(pallet: Pallet) -> float:
 	return lerpf(Balance.PUSH_PACE.x, Balance.PUSH_PACE.y, clampf(kilo(pallet) / Balance.PUSH_FULL, 0.0, 1.0))
 
 
-## Gruppe der Paletten, die geschoben wurden und noch nicht wieder ruhen.
-const PUSHED := &"pushed"
-
-
 ## Nur was am Boden steht und nicht im Lkw liegt.
 static func can_move(pallet: Pallet) -> bool:
 	return pallet.collision_layer != 0 and pallet.global_position.y < 0.05 and not pallet.get_parent() is Truck
@@ -95,7 +91,7 @@ static func move(pallet: Pallet, by: Vector3, turn: float, but: Array[RID] = [])
 	pallet.global_transform = there
 	# Wo sie danach zur Ruhe kommt, sieht Jobs nach: In der Ladebahn zählt sie wie abgesetzt.
 	pallet.pushed = Engine.get_physics_frames()
-	pallet.add_to_group(PUSHED)
+	pallet.add_to_group(Pallet.RESTLESS)
 	_leave_slot(pallet)
 	return true
 

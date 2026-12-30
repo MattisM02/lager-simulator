@@ -2183,10 +2183,12 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 		_reward_storing(pallet)
 	if flow.take_back(pallet):
 		return
-	# Während die Gabel sinkt, rollt man oft noch ein Stück: Was eben noch als „Verladen“ dastand, zählt trotzdem.
-	var lane := lane_at(pallet.global_position, LANE_SLACK)
+	# Der Hinweis „Verladen“ steht überall, wo sie zählt. Während die Gabel sinkt, rollt man oft noch ein Stück:
+	# Stand er eben noch da, gibt es dafür etwas Spielraum dazu.
+	var promised := pallet.promised >= 0.0 and _clock - pallet.promised < PROMISE
+	var lane := lane_at(pallet.global_position, LANE_SLACK + (Balance.LANE_ROLL if promised else 0.0))
 	if lane < 0:
-		if pallet.promised >= 0.0 and _clock - pallet.promised < PROMISE:
+		if promised:
 			message.emit("Zu weit gerollt: Palette auf die Ladebahn stellen")
 		return
 	var packed := flow.packed_order(pallet)
@@ -2261,7 +2263,8 @@ func drop_hint(vehicle: Vehicle) -> String:
 	var what := tr("Alle %d Paletten absetzen") % loads.size() if many else Player.DROP
 	var done: Array[Order] = []
 	for pallet: Pallet in loads:
-		var lane := lane_at(pallet.global_position)
+		# Dieselbe Grenze wie beim Absetzen: Was hier steht, gilt dann auch.
+		var lane := lane_at(pallet.global_position, LANE_SLACK)
 		if lane < 0:
 			continue
 		var here: Array[Order] = _orders_at(lane).filter(func(order: Order) -> bool: return order not in done)

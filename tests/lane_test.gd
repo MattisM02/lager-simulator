@@ -81,6 +81,38 @@ func _rest() -> void:
 	await physics_frames(int((Balance.LANE_REST + 2.0 * Jobs.LOOK) * 60.0) + 6)
 
 
+## Lang genug, dass eine in der Bahn gepackte Palette als ruhend gilt und Jobs nachgesehen hat.
+func _rest_packed() -> void:
+	await physics_frames(int((Balance.LANE_PACKED_REST + 2.0 * Jobs.LOOK) * 60.0) + 6)
+
+
+## Ein zweiter offener Auftrag neben dem ersten.
+func _other(lines: Dictionary, lane: int) -> Order:
+	var order := Order.new()
+	order.number = _order.number + 1
+	order.lane = lane
+	order.lines = lines
+	order.reward = 50
+	_game.orders.append(order)
+	return order
+
+
+## Eine Ameise, auf deren Gabel die Palette genau über at steht; die Gabel zeigt in die Bahn.
+func _carry(lines: Dictionary, at: Vector3) -> Vehicle:
+	var jack := _game.add_vehicle(PalletJack.new(), at + Vector3(4, 0, 0), -PI / 2)
+	jack.grab(_pallet(lines, at))
+	jack.fork_height = 0.12
+	jack.global_transform = Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(at.x + jack.load_z, 0, at.z))
+	jack.reset_physics_interpolation()
+	await physics_frames(3)
+	return jack
+
+
+## Setzt ab, wie es die Gabel am Boden tut.
+func _let_down(jack: Vehicle) -> void:
+	jack._drop(Transform3D(Basis(Vector3.UP, jack.load_pallet.global_rotation.y), jack.load_point()), {})
+
+
 func _is_shipped(pallet: Pallet) -> bool:
 	return _order not in _game.orders and (not is_instance_valid(pallet) or not pallet.is_in_group("pallets"))
 
@@ -137,7 +169,7 @@ func test_lane_pushed_through_does_not_count() -> void:
 	await _shove(pallet, Vector3(1.7, 0, 0))
 	await _rest()
 	check(_lies(pallet), "Vorbeigeschoben zählt")
-	check(not pallet.is_in_group(Shoving.PUSHED) and pallet.pushed == -1, "Sie gilt weiter als geschoben")
+	check(not pallet.is_in_group(Pallet.RESTLESS) and pallet.pushed == -1, "Sie gilt weiter als geschoben")
 
 
 func test_lane_on_the_fork_does_not_count() -> void:
@@ -328,3 +360,167 @@ func test_lane_shipping_field_takes_what_is_pushed_onto_it() -> void:
 		_game.flow.tick(0.25)
 		_game._let_staff_work(0.25)
 	check(_paid.size() == 1 and _order not in _game.orders, "Hineingeschoben holt sie niemand ab: bezahlt %s" % [_paid])
+
+
+## Anzeige und Wirkung stimmen überein: Wo am Bildrand „Verladen“ steht und der Wegweiser „Hier absetzen“ sagt, zählt
+## das Absetzen, und wo nicht, zählt es nicht.
+func test_lane_hint_shows_wherever_dropping_counts() -> void:
+	for d: float in [-1.0, 0.3, Balance.LANE_SLACK - 0.05, Balance.LANE_SLACK + 0.1, 1.2]:
+		await _start()
+		var jack := await _carry(_order.lines, _end(d))
+		var pallet := jack.load_pallet
+		var off := pallet.global_position.x - _lane.end.x
+		check(absf(off - d) < 0.02, "Palette steht %.2f statt %.2f m vor dem Bahnende" % [off, d])
+		var shown := "Verladen" in _game.drop_hint(jack)
+		check(shown == (d < Balance.LANE_SLACK), "%+.2f m vor dem Bahnende: Hinweis %s" % [d, _game.drop_hint(jack)])
+		_player.global_position = jack.global_position + Vector3(1.7, 0, 0)
+		_player.enter(jack)
+		var step := Guide.next_step(_game)
+		check(step.get("ready", false) == shown, "%+.2f m vor dem Bahnende: Wegweiser %s" % [d, step.text])
+		_player.leave()
+		_let_down(jack)
+		await physics_frames(5)
+		check(_is_shipped(pallet) == shown, "%+.2f m vor dem Bahnende: Hinweis %s, aber gezählt %s" % [d, shown, _is_shipped(pallet)])
+		await clean_up()
+
+
+## Stand „Verladen“ eben noch da und man rollt beim Absenken ein Stück weiter, zählt es trotzdem. Rollt man ganz davon,
+## sagt es einem das Spiel. Ohne den Hinweis gibt es den Spielraum nicht.
+func test_lane_rolling_on_after_the_hint_still_counts() -> void:
+	check(Balance.LANE_ROLL > 0.0 and Balance.LANE_SLACK + Balance.LANE_ROLL < Balance.STAGED_SLACK, "Spielraum %.2f m" % Balance.LANE_ROLL)
+	var from := Balance.LANE_SLACK - 0.1
+	var edge := Balance.LANE_SLACK + Balance.LANE_ROLL
+	# [so weit vor dem Bahnende setzt man ab, Hinweis vorher gesehen, zählt]
+	for way: Array in [[edge - 0.05, true, true], [edge - 0.05, false, false], [edge + 0.15, true, false]]:
+		await _start()
+		var jack := await _carry(_order.lines, _end(from))
+		var pallet := jack.load_pallet
+		if way[1]:
+			check("Verladen" in _game.drop_hint(jack), "Kein Hinweis %.2f m vor dem Bahnende" % from)
+		jack.global_position.x += way[0] - from
+		jack.reset_physics_interpolation()
+		await physics_frames(2)
+		_let_down(jack)
+		await physics_frames(5)
+		var what := "%.2f m vor dem Bahnende, Hinweis %s" % [way[0], "gesehen" if way[1] else "nie gesehen"]
+		check(_is_shipped(pallet) == way[2], "%s: zählt %s" % [what, "nicht" if way[2] else "doch"])
+		var told := _said.any(func(text: String) -> bool: return "Ladebahn" in text)
+		check(told == (way[1] and not way[2]), "%s: gesagt %s" % [what, _said])
+		await clean_up()
+
+
+## In der Bahn fertig gepackt: Nach etwas Ruhe zählt sie von selbst, genau einmal.
+func test_lane_packed_in_it_counts_once_it_rests() -> void:
+	check(Balance.LANE_PACKED_REST > Balance.LANE_REST, "Gepackt ruht nicht länger als geschoben")
+	await _start(1, 3)
+	var pallet := _pallet({}, _end(-1.5), 20.0)
+	await _rest_packed()
+	check(_lies(pallet), "Leer in der Bahn zählt schon")
+	check(pallet.add_crates(GOOD, 2), "Kisten passen nicht darauf")
+	await _rest_packed()
+	check(_lies(pallet) and _paid.is_empty(), "Halb gepackt zählt schon")
+	check(pallet.add_crate(GOOD), "Die letzte Kiste passt nicht darauf")
+	await physics_frames(int(Balance.LANE_PACKED_REST * 60.0) - 20)
+	check(_lies(pallet) and _paid.is_empty(), "Zählt, bevor sie geruht hat")
+	await physics_frames(20 + int(2.0 * Jobs.LOOK * 60.0) + 6)
+	check(_is_shipped(pallet) and _paid.size() == 1, "Fertig gepackt und geruht zählt nicht: bezahlt %s" % [_paid])
+	await physics_frames(90)
+	check(_paid.size() == 1, "Doppelt bezahlt: %s" % [_paid])
+
+
+## Solange man noch eine Einheit in der Hand hält, packt man noch.
+func test_lane_packed_waits_while_a_unit_is_in_the_hand() -> void:
+	await _start()
+	var pallet := _pallet({}, _end(-1.5))
+	await physics_frames(5)
+	pallet.add_crates(GOOD, 2)
+	_player.carried.append(GOOD)
+	await _rest_packed()
+	check(_lies(pallet) and _paid.is_empty(), "Zählt, obwohl man noch etwas in der Hand hält")
+	_player.carried.clear()
+	await physics_frames(int(2.0 * Jobs.LOOK * 60.0) + 6)
+	check(_is_shipped(pallet) and _paid.size() == 1, "Mit leeren Händen zählt sie nicht: bezahlt %s" % [_paid])
+
+
+## Nur wenn genau ein Auftrag an diesem Tor in Frage kommt.
+func test_lane_packed_counts_only_when_one_order_fits() -> void:
+	# Derselbe Auftrag noch einmal am selben Tor: Welcher gemeint ist, entscheidet erst das Absetzen.
+	await _start()
+	var twin := _other(_order.lines.duplicate(), 1)
+	var pallet := _pallet({}, _end(-1.5))
+	await physics_frames(5)
+	pallet.add_crates(GOOD, 2)
+	await _rest_packed()
+	check(_lies(pallet) and twin in _game.orders and _paid.is_empty(), "Zwei Aufträge kommen in Frage, und sie zählt")
+	await clean_up()
+	# Derselbe Auftrag an einem anderen Tor stört nicht.
+	await _start()
+	twin = _other(_order.lines.duplicate(), 0)
+	pallet = _pallet({}, _end(-1.5))
+	await physics_frames(5)
+	pallet.add_crates(GOOD, 2)
+	await _rest_packed()
+	check(_is_shipped(pallet) and twin in _game.orders and _paid.size() == 1, "Nur einer an diesem Tor, und sie zählt nicht: bezahlt %s" % [_paid])
+	await clean_up()
+	# Zu viel darauf passt zu keinem.
+	await _start()
+	pallet = _pallet({}, _end(-1.5))
+	await physics_frames(5)
+	pallet.add_crates(GOOD, 3)
+	await _rest_packed()
+	check(_lies(pallet) and _paid.is_empty(), "Eine Kiste zu viel, und sie zählt")
+
+
+## Kann sie der Zwischenstand eines größeren offenen Auftrags sein, packt man vielleicht noch weiter.
+func test_lane_packed_does_not_count_as_part_of_a_larger_order() -> void:
+	await _start()
+	var big := _other({GOOD: 4}, 1)
+	var pallet := _pallet({}, _end(-1.5))
+	await physics_frames(5)
+	pallet.add_crates(GOOD, 2)
+	await _rest_packed()
+	check(_lies(pallet) and _paid.is_empty(), "Zwischenstand des größeren Auftrags zählt für den kleinen")
+	# Stößt man sie dabei an, bleibt es dabei.
+	await _shove(pallet, Vector3(-0.3, 0, 0))
+	await _rest()
+	check(_lies(pallet) and _paid.is_empty(), "Angestoßen zählt der Zwischenstand doch")
+	pallet.add_crates(GOOD, 2)
+	await _rest_packed()
+	check(big not in _game.orders and _order in _game.orders and _paid.size() == 1, "Der größere Auftrag ist fertig und zählt nicht: bezahlt %s" % [_paid])
+	await clean_up()
+	# Der größere Auftrag darf auch an einem anderen Tor warten.
+	await _start()
+	big = _other({GOOD: 4, &"gurken": 1}, 0)
+	pallet = _pallet({}, _end(-1.5))
+	await physics_frames(5)
+	pallet.add_crates(GOOD, 2)
+	await _rest_packed()
+	check(_lies(pallet) and _paid.is_empty(), "Zwischenstand eines größeren Auftrags an WA 1 zählt an WA 2")
+	await clean_up()
+	# Hineingeschoben ist kein Zwischenstand: Wer sie fertig in die Bahn schiebt, gibt sie ab.
+	await _start()
+	big = _other({GOOD: 4}, 1)
+	pallet = _drop(_order.lines, _end(0.9))
+	await _shove(pallet, Vector3(-1.7, 0, 0))
+	await _rest()
+	check(_is_shipped(pallet) and big in _game.orders and _paid.size() == 1, "Fertig hineingeschoben zählt nicht: bezahlt %s" % [_paid])
+
+
+## Neben der Bahn und auf der Gabel zählt auch fertig gepackt nichts.
+func test_lane_packed_beside_it_or_on_the_fork_does_not_count() -> void:
+	await _start()
+	var pallet := _pallet({}, _end(1.5))
+	await physics_frames(5)
+	pallet.add_crates(GOOD, 2)
+	await _rest_packed()
+	check(_lies(pallet) and _paid.is_empty() and not pallet.is_in_group(Pallet.RESTLESS), "1,5 m neben der Bahn gepackt zählt")
+	await clean_up()
+	await _start()
+	var jack := await _carry({}, _end(-1.5))
+	pallet = jack.load_pallet
+	pallet.add_crates(GOOD, 2)
+	await _rest_packed()
+	check(_order in _game.orders and jack.load_pallet == pallet and pallet.staged == null and _paid.is_empty(), "Auf der Gabel gepackt zählt")
+	_let_down(jack)
+	await physics_frames(5)
+	check(_is_shipped(pallet) and _paid.size() == 1, "Abgesetzt zählt sie nicht: bezahlt %s" % [_paid])

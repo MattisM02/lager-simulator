@@ -250,6 +250,10 @@ const STAGED_SLACK := 1.2
 const LANE_NEAR := 1.5
 ## So lange (s) muss eine geschobene Palette stillstehen, bevor sie in der Bahn zählt: Vorbeischieben zählt nicht.
 const LANE_REST := 0.8
+## So lange (s) muss eine Palette unberührt stehen, auf der in der Bahn gepackt wurde, bevor sie von selbst zählt.
+const LANE_PACKED_REST := 2.0
+## Stand am Bildrand eben noch „Verladen“, darf sie beim Absenken so weit (m) weiterrollen und zählt trotzdem.
+const LANE_ROLL := 0.15
 ## So lange (s) nach dem Hinweis „Verladen“ wird gemeldet, dass die Palette daneben steht.
 const LANE_PROMISE := 3.0
 ## Bis so weit (m) sieht man an einer bereitgestellten Palette, die wievielte ihres Auftrags sie ist.
