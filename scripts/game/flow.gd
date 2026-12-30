@@ -369,6 +369,7 @@ func pack(order: Order, pallet: Pallet = null) -> Pallet:
 		pallet.set_carried(false)
 		if not pallet.is_in_group("pallets"):
 			pallet.add_to_group("pallets")
+	pallet.by_crew = true
 	_taken_bays[index] = true
 	order.packed = true
 	order.work = 1.0

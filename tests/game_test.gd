@@ -1233,6 +1233,7 @@ func test_whole_guide_frees_the_only_forklift_for_goods_from_above() -> void:
 	var lift := _vehicle("Gabelstapler")
 	var begun := Pallet.create(&"aepfel", 1)
 	begun.fresh = false
+	begun.begun = 0.0
 	lift.grab(begun)
 	_player.global_position = lift.global_position + Vector3(1.5, 0, 0)
 	await physics_frames(3)
