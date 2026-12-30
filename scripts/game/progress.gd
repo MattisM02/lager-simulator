@@ -112,6 +112,8 @@ var level := 1
 var xp := 0
 var owned := {}
 var rivals := Balance.RIVALS
+## Steht eine Ameise zum Mitfahren in der Halle? Vorher gibt es ihre Ausbauten nicht zu sehen. Das setzt Game.
+var has_jack := true
 ## Wie lange man sich zu Fuß und mit jedem Fahrzeug schon bewegt hat, in Sekunden bis zur ausgelernten Hilfe.
 var learned := {}
 ## Volle Vierergruppen von Regalen, zählt RackRows. Steht nicht im Spielstand.
@@ -159,7 +161,12 @@ func count(id: StringName) -> int:
 
 func is_unlocked(id: StringName) -> bool:
 	# Mitgebrachtes lässt sich gleich weiter ausbauen, außer jede Stufe hat ihre eigene Lagerstufe.
-	return (level >= needed(id) or count(id) > 0 and (is_maxed(id) or not entry(id).has("levels"))) and missing(id).is_empty() and blocked_by(id) == &""
+	return (level >= needed(id) or count(id) > 0 and (is_maxed(id) or not entry(id).has("levels"))) and missing(id).is_empty() and blocked_by(id) == &"" and not lacks_jack(id)
+
+
+## Ein Ausbau für die Ameise, die man noch nicht hat. Was schon gekauft ist, bleibt.
+func lacks_jack(id: StringName) -> bool:
+	return not has_jack and count(id) == 0 and entry(id).get("area", &"") == &"ameise"
 
 
 ## Vorgänger, die noch fehlen. Was man schon hat, darf man immer weiter ausbauen.
@@ -302,6 +309,8 @@ func effect(id: StringName, at: int) -> String:
 		&"serie": return tr("Serie hält %d s") % roundi(Balance.STREAK_TIME + Balance.STREAK_LONGER * at)
 		&"ameise_antritt": return tr("+%d %% Antritt und Bremse") % _percent(Balance.BRAKE_STEP * at)
 		&"ameise_kurve", &"stapler_kurve": return tr("+%d %% Halt in Kurven") % _percent(Balance.GRIP_STEP * at)
+		&"leitstand": return tr("Stapler füllen vor dem Leerlaufen nach") if at else tr("Stapler füllen erst leere Fächer nach")
+		&"sichern": return tr("+%d %% Halt für die Ladung") % _percent(Balance.HOLD_STEP * at)
 		&"stapler_last", &"bt_zug": return tr("–%d %% Gewicht zu spüren") % _percent(Balance.LOAD_EASE * at) if at else tr("Ladung macht träge")
 		&"bt_bremse": return tr("+%d %% Bremskraft") % _percent(Balance.BT_BRAKE_STEP * at)
 		&"schulung": return tr("%d s je Auftrag") % roundi(_work_time(at))
@@ -311,7 +320,6 @@ func effect(id: StringName, at: int) -> String:
 		&"fluegel": return tr("+%s €/s von allein") % Ui.amount(_wing_income(at)) if at else tr("noch ein Bauplatz")
 		&"solar": return tr("+%s €/s aus Strom") % Ui.amount(_solar_income(at)) if at else tr("leeres Dach")
 		&"bahn": return tr("+%s €/s") % Ui.amount(_belt_income(at)) if at else tr("freie Hallendecke")
-		&"einlagerer": return tr("räumt den Wareneingang leer") if at else tr("du lagerst selbst ein")
 		&"einkaeufer": return tr("bestellt fehlende Ware") if at else tr("du bestellst selbst")
 	return ""
 
@@ -912,7 +920,7 @@ func from_save(data: Dictionary) -> void:
 		if is_known(id):
 			owned[id] = clampi(maxi(data.owned[id], count(id)), 0, entry(id).max)
 		for heir: StringName in Balance.OLD_UPGRADES.get(id, [[]])[0]:
-			owned[heir] = clampi(maxi(ceili(data.owned[id] / float(Balance.OLD_UPGRADES[id][1])), count(heir)), 0, UPGRADES[heir].max)
+			owned[heir] = clampi(maxi(ceili(data.owned[id] / float(Balance.OLD_UPGRADES[id][1])), count(heir)), 0, entry(heir).max)
 	if data.has("owned") and not data.get("zones", false):
 		# Vor den Bereichen gab es Regale, Obst und Freifläche von Anfang an.
 		for id: StringName in [&"gang", &"obst", &"ladestation"]:

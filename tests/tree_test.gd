@@ -77,7 +77,7 @@ func test_what_you_own_never_locks() -> void:
 	var progress := Progress.new()
 	progress.level = 30
 	progress.owned = {&"tor": 1}
-	check(&"einlagerer" in progress.missing(&"bahn") and not progress.is_open(&"bahn"), "Neue Bahn ohne Einlagerer")
+	check(&"einkaeufer" in progress.missing(&"bahn") and not progress.is_open(&"bahn"), "Neue Bahn ohne Einkäufer")
 	progress.owned[&"bahn"] = 3
 	check(progress.missing(&"bahn").is_empty() and progress.is_open(&"bahn"), "Alte Bahn lässt sich nicht weiter ausbauen")
 
@@ -153,3 +153,22 @@ func test_foot_and_team_nodes_reach_the_game() -> void:
 	progress.changed.emit()
 	check(is_equal_approx(player.breath_time, Balance.BREATH * (1.0 + Balance.BREATH_STEP)), "Atem unverändert")
 	check(is_equal_approx(player.slide_factor, 1.0 + Balance.SLIDE_STEP), "Rutschweite unverändert")
+
+
+## Die Ausbauten für die Ameise gibt es erst zu sehen und zu kaufen, wenn eine da ist. Die Hand-Ameise zählt nicht.
+func test_jack_upgrades_wait_for_the_jack() -> void:
+	starts_new = true
+	var game: Game = add_scene("res://scenes/main.tscn")
+	await physics_frames(3)
+	game.money = 100000
+	game.progress.level = 10
+	var shop: Shop = (game.get_node("Hud") as Hud)._shop
+	shop.open()
+	check(not shop.skills().tree.nodes.has(&"ameise_tempo") and shop.skills().tree.nodes.has(&"schuhe"), "Ohne Ameise steht ihr Ausbau im Baum")
+	check(not game.buy_upgrade(&"ameise_tempo") and game.money == 100000, "Ohne Ameise ist ihr Ausbau zu haben")
+	shop.close()
+	game.add_vehicle(PalletJack.new(), Vector3(0, 0, 9), 0.0)
+	shop.open()
+	check(shop.skills().tree.nodes.size() == Progress.UPGRADES.size(), "Mit Ameise fehlt etwas im Baum")
+	check(game.buy_upgrade(&"ameise_tempo"), "Mit Ameise ist ihr Ausbau nicht zu haben")
+	shop.close()
