@@ -70,6 +70,7 @@ const LIST := {
 	&"einzelhoerer": {"name": "Einzelhörer", "slot": &"ohr", "tier": 4, "gear": &"einzelhoerer"},
 	&"klebebandkrone": {"name": "Klebebandkrone", "slot": &"kopf", "tier": 4, "gear": &"klebebandkrone"},
 	&"bierhelm": {"name": "Bierhelm", "slot": &"kopf", "tier": 2, "gear": &"bierhelm", "color": Color(0.72, 0.04, 0.035), "covers": true},
+	&"seifenblasenhelm": {"name": "Seifenblasenhelm", "slot": &"kopf", "tier": 3, "gear": &"seifenblasenhelm", "color": Color(0.0, 0.56, 0.6), "covers": true},
 }
 
 

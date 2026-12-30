@@ -1,13 +1,16 @@
 class_name FunHelmets
 ## Spaßhelme aus dem Automaten: dieselbe glänzende Kunststoffschale mit breitem Schirm, links und rechts ein schwarzer Halter,
-## darüber klare Schläuche. Der Bierhelm trägt zwei Dosen und einen Schlauch zum Mund.
+## darüber klare Schläuche. Der Bierhelm trägt zwei Dosen und einen Schlauch zum Mund, der Seifenblasenhelm zwei bunte
+## Fläschchen und oben einen Pustering. Was sich daran bewegt, macht HelmetMotion.
 ## Gebaut wie in WearParts in Metern in der Ruhepose: x zur linken Hand, y nach oben, z nach vorn.
 
 ## Unterer Rand der Schale, wie beim Schutzhelm: Was vom Haar darunter liegt, bleibt sichtbar (HairStyles.RIM).
 const RIM := 1.718
 ## Halbe Breite und halbe Tiefe der Schale am Rand, und ihre Höhe.
 const HALF := Vector2(0.105, 0.126)
-const HIGH := 0.122
+const HIGH := 0.116
+## Hinten ist die Schale um so viel flacher als vorn.
+const BACK := 0.93
 ## So weit (Bogenmaß) reicht der Schirm um die Stirn, und so weit (m) nach vorn.
 const BRIM_TURN := 1.15
 const BRIM_REACH := 0.092
@@ -19,7 +22,7 @@ const CAN := Vector2(0.033, 0.168)
 ## Halbmesser der Schläuche, außen.
 const HOSE := 0.0055
 ## Wo der Verbinder auf der Schale liegt.
-const JOINT := Vector3(0, 1.846, 0.045)
+const JOINT := Vector3(0, 1.84, 0.045)
 ## Der Schlauch zum Mund läuft links am Gesicht herunter: Rechts sitzt der Einzelhörer.
 const MOUTH_SIDE := 1.0
 ## Trifft ein Strahl von vorn (z = 0,3) die Haut nicht, liegt sein Ergebnis weiter vorn als das (Avatar._on_skin).
@@ -27,6 +30,17 @@ const MISS := 0.138
 ## Druckbogen aus tools/wear_prints.py und der Ausschnitt der Bierdose darauf, einen Bildpunkt eingerückt.
 const PRINTS := "res://assets/textures/wear_prints.png"
 const PRINT_BEER := Rect2(1.5 / 1024.0, 0.0, 381.0 / 1024.0, 1.0)
+## Halbmesser und Höhe eines Fläschchens samt Deckel, und der Ausschnitt seines Etiketts.
+const BOTTLE := Vector2(0.033, 0.154)
+const PRINT_BUBBLE := Rect2(385.5 / 1024.0, 0.0, 317.0 / 1024.0, 220.0 / 512.0)
+## Mitte und Halbmesser des Pusterings oben auf dem Seifenblasenhelm. Er steht quer zum Laufwind.
+const RING := Vector3(0, 1.894, 0.0)
+const RING_WIDE := 0.03
+## Die beiden Farben der Fläschchen.
+const PINK := Color(0.93, 0.13, 0.48)
+const BLUE := Color(0.1, 0.33, 0.9)
+## Wo der Schlauch des Bierhelms am freiesten hängt: Dort misst HelmetMotion, wie er schwingt.
+const LOOSE := Vector3(0.09, 1.66, 0.06)
 
 static var _looks := {}
 
@@ -34,35 +48,104 @@ static var _looks := {}
 static func build(item: StringName, geo: Geo, tint: Color, skin: Callable) -> void:
 	match item:
 		&"bierhelm": _beer_helmet(geo, tint, skin)
+		&"seifenblasenhelm": _bubble_helmet(geo, tint)
+
+
+## Was sich am fertigen Helm bewegt: Der Schlauch schwingt leicht, aus dem Ring steigen Blasen. piece: sein Netz.
+static func finish(item: StringName, piece: MeshInstance3D) -> void:
+	if item != &"bierhelm" and item != &"seifenblasenhelm":
+		return
+	var motion := HelmetMotion.new()
+	motion.name = "Motion"
+	motion.blows = item == &"seifenblasenhelm"
+	motion.position = RING if motion.blows else LOOSE
+	piece.add_child(motion)
 
 
 ## Zwei Dosen in den Haltern, von beiden ein Schlauch zum Verbinder oben, von dort einer zum Mund.
 static func _beer_helmet(geo: Geo, tint: Color, skin: Callable) -> void:
 	_shell(geo, tint)
-	var beer := Geo.material(Color(0.93, 0.56, 0.04), 0.15, 0.0, 0.35)
+	var beer := _fill(Color(0.93, 0.56, 0.04), 0.35)
 	for side: float in [-1.0, 1.0]:
 		_holder(geo, side)
 		_can(geo, Vector3(side * SIDE.x, SIDE.y, SIDE.z))
 		var top := Vector3(side * SIDE.x, SIDE.y + CAN.y, SIDE.z)
 		geo.cylinder(_dark(), 0.0085, 0.006, top + Vector3(0, -0.001, 0), Vector3.ZERO, -1.0, 12)
-		var way: Array[Vector3] = [top + Vector3(0, -0.006, 0), top + Vector3(-side * 0.004, 0.026, 0.004),
-				Vector3(side * 0.118, top.y + 0.03, 0.018), Vector3(side * 0.07, 1.872, 0.036), JOINT + Vector3(side * 0.03, 0, 0)]
+		var way := _over(top, side, JOINT + Vector3(side * 0.03, 0, 0))
 		# Ein Rest steht im Bogen über der Dose.
-		_tube(geo, beer, HOSE * 0.66, way, 5, 4, false, 1.0, Vector2(0.0, 0.3))
-		_tube(geo, _clear(), HOSE, way, 7, 4)
+		_tube(geo, beer, HOSE * 0.66, way, 5, 4, false, 1.0, Vector2(0.0, 0.3), _arc)
+		_tube(geo, _clear(), HOSE, way, 7, 4, false, 1.0, Vector2(0, 1), _arc)
 	_joint(geo)
 	var down := _to_mouth(skin)
-	_tube(geo, beer, HOSE * 0.66, down, 5, 4, false, 1.0, Vector2(0.52, 0.985))
-	_tube(geo, _clear(), HOSE, down, 7, 4)
-	# Mundstück
-	geo.rod(_dark(), HOSE * 1.25, down[-1] - (down[-1] - down[-2]).normalized() * 0.012, down[-1] + (down[-1] - down[-2]).normalized() * 0.004, 10)
+	_tube(geo, beer, HOSE * 0.66, down, 5, 4, false, 1.0, Vector2(0.52, 0.985), _hang)
+	_tube(geo, _clear(), HOSE, down, 7, 4, false, 1.0, Vector2(0, 1), _hang)
+	# Mundstück: schwingt mit dem losen Ende.
+	var along := (down[-1] - down[-2]).normalized()
+	var tip: Array[Vector3] = [down[-1] - along * 0.012, down[-1] + along * 0.004]
+	_tube(geo, _dark(), HOSE * 1.25, tip, 8, 1, false, 1.0, Vector2(0, 1), func(_t: float) -> float: return 1.0)
+
+
+## Weg eines Schlauchs vom Gefäß (top: Mitte seines Deckels) im Bogen über die Schale nach to.
+static func _over(top: Vector3, side: float, to: Vector3) -> Array[Vector3]:
+	return [top + Vector3(0, -0.006, 0), top + Vector3(-side * 0.004, 0.026, 0.004), Vector3(side * 0.118, top.y + 0.03, 0.018),
+			Vector3(side * 0.07, RIM + HIGH + 0.032, to.z * 0.5 + 0.019), to]
+
+
+## Wie frei ein Schlauch an der Stelle t (0 bis 1) hängt. Der Bogen ist an beiden Enden fest.
+static func _arc(t: float) -> float:
+	return sin(t * PI) * 0.45
+
+
+## Der Schlauch zum Mund liegt oben auf der Schale auf, unten hängt er frei.
+static func _hang(t: float) -> float:
+	return smoothstep(0.42, 1.0, t)
+
+
+## Zwei bunte Fläschchen in den Haltern, von beiden ein Schlauch zum Sockel oben, darauf der Pustering.
+static func _bubble_helmet(geo: Geo, tint: Color) -> void:
+	_shell(geo, tint)
+	var colors: Array[ShaderMaterial] = [_fill(PINK, 0.12, 0.2), _fill(BLUE, 0.12, 0.2)]
+	var base := Vector3(0, RIM + HIGH + 0.004, 0.0)
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		_holder(geo, side)
+		_bottle(geo, Vector3(side * SIDE.x, SIDE.y, SIDE.z), colors[i], colors[1 - i])
+		var top := Vector3(side * SIDE.x, SIDE.y + BOTTLE.y, SIDE.z)
+		var way := _over(top, side, base + Vector3(side * 0.016, 0.002, 0))
+		# Seifenlauge steht im Bogen und kurz vor dem Sockel.
+		_tube(geo, colors[i], HOSE * 0.66, way, 5, 4, false, 1.0, Vector2(0.0, 0.34), _arc)
+		_tube(geo, colors[i], HOSE * 0.66, way, 5, 4, false, 1.0, Vector2(0.8, 1.0), _arc)
+		_tube(geo, _clear(), HOSE, way, 7, 4, false, 1.0, Vector2(0, 1), _arc)
+	# Sockel, Stiel und Ring
+	geo.cylinder(_dark(), 0.02, 0.012, base, Vector3.ZERO, 0.016, 16)
+	geo.rod(colors[0], 0.0042, base + Vector3(0, 0.008, 0), RING - Vector3(0, RING_WIDE, 0), 8)
+	var ring: Array[Vector3] = []
+	for i in 16:
+		var turn := TAU * i / 16.0
+		ring.append(RING + Vector3(sin(turn), cos(turn), 0) * RING_WIDE)
+	_tube(geo, colors[0], 0.0042, ring, 6, 1, true)
+	# Die Rillen, an denen die Lauge hängt.
+	for i in 16:
+		var turn := TAU * (i + 0.5) / 16.0
+		var out := Vector3(sin(turn), cos(turn), 0)
+		geo.rod(colors[0], 0.0016, RING + out * (RING_WIDE - 0.0075), RING + out * (RING_WIDE - 0.002), 4)
+
+
+## Fläschchen mit Schraubdeckel: Körper in einer Farbe, Deckel in der anderen, darum das Etikett.
+static func _bottle(geo: Geo, foot: Vector3, body: Material, cap: Material) -> void:
+	var r := BOTTLE.x
+	_lathe(geo, body, foot, [Vector2(0.0, 0.004), Vector2(r * 0.8, 0.0), Vector2(r, 0.008), Vector2(r, 0.022)])
+	_lathe(geo, _printed(), foot, [Vector2(r, 0.022), Vector2(r, 0.094)], 28, PRINT_BUBBLE)
+	_lathe(geo, body, foot, [Vector2(r, 0.094), Vector2(r, 0.102), Vector2(r * 0.86, 0.114), Vector2(0.015, 0.124), Vector2(0.015, 0.13)])
+	_lathe(geo, cap, foot, [Vector2(0.0185, 0.127), Vector2(0.0195, 0.129), Vector2(0.0195, 0.149), Vector2(0.017, BOTTLE.y),
+			Vector2(0.0, BOTTLE.y)], 20)
 
 
 ## Weg des Schlauchs vom Verbinder über die Schale, hinter dem Ende des Schirms herunter und an der Wange entlang zum Mund.
 ## skin(von, Richtung) gibt den Punkt auf der Haut: So liegt er an jedem Kopf an, ohne hineinzustechen.
 static func _to_mouth(skin: Callable) -> Array[Vector3]:
 	var s := MOUTH_SIDE
-	var way: Array[Vector3] = [JOINT + Vector3(0, 0, 0.02), Vector3(s * 0.034, 1.817, 0.086), Vector3(s * 0.078, 1.776, 0.073),
+	var way: Array[Vector3] = [JOINT + Vector3(0, 0, 0.02), Vector3(s * 0.034, 1.812, 0.086), Vector3(s * 0.078, 1.773, 0.073),
 			Vector3(s * 0.103, 1.742, 0.044), Vector3(s * 0.105, 1.703, 0.042), Vector3(s * 0.1, 1.668, 0.054)]
 	for spot: Vector2 in [Vector2(0.082, 1.637), Vector2(0.054, 1.616)]:
 		var cheek: Vector3 = skin.call(Vector3(s * spot.x, spot.y, 0.3), Vector3.FORWARD)
@@ -82,7 +165,7 @@ static func _shell(geo: Geo, tint: Color) -> void:
 	var rim: Array[Vector3] = []
 	for i in 30:
 		var turn := TAU * i / 30.0
-		rim.append(Vector3(sin(turn) * (HALF.x + 0.0005), RIM + 0.0025, cos(turn) * (HALF.y + 0.0005)))
+		rim.append(Vector3(sin(turn) * (HALF.x + 0.0005), RIM + 0.0025, _deep(cos(turn)) * (HALF.y + 0.0005)))
 	_tube(geo, plastic, 0.0036, rim, 5, 1, true)
 	_sheet(geo, plastic, _brim(0.0), 36, 5, true)
 	_sheet(geo, plastic, _brim(BRIM_THICK), 36, 5)
@@ -99,7 +182,12 @@ static func _dome(grow: float, upto: float) -> Callable:
 	return func(u: float, v: float) -> Vector3:
 		var lean := v * upto * PI / 2.0
 		var wide := pow(cos(lean), 0.68)
-		return Vector3(sin(u * TAU) * (HALF.x + grow) * wide, RIM + (HIGH + grow) * sin(lean), cos(u * TAU) * (HALF.y + grow) * wide)
+		return Vector3(sin(u * TAU) * (HALF.x + grow) * wide, RIM + (HIGH + grow) * sin(lean), _deep(cos(u * TAU)) * (HALF.y + grow) * wide)
+
+
+## Tiefe der Schale in einer Richtung: forward von -1 (hinten) bis 1 (vorn). Hinten ist sie flacher.
+static func _deep(forward: float) -> float:
+	return forward * (1.0 + (BACK - 1.0) * clampf(-forward, 0.0, 1.0))
 
 
 ## Der Schirm: so breit wie die Schale, vorn rund, zu den Seiten und nach vorn leicht abfallend. drop: so viel tiefer.
@@ -158,22 +246,31 @@ static func _tin() -> StandardMaterial3D:
 	return Geo.material(Color(0.86, 0.87, 0.89), 0.3, 0.6)
 
 
-static func _dark() -> StandardMaterial3D:
-	return Geo.material(Color(0.03, 0.032, 0.036), 0.42)
+## Schwarzer Kunststoff der Halter; auch das Mundstück ist daraus, deshalb kann er mit dem Schlauch schwingen.
+static func _dark() -> ShaderMaterial:
+	return _fill(Color(0.03, 0.032, 0.036), 0.0, 0.42)
 
 
-## Klarer Schlauch: Man sieht hindurch, die Kanten glänzen.
-static func _clear() -> StandardMaterial3D:
+## Klarer Schlauch: Man sieht hindurch, die Kanten glänzen. Er schwingt mit (hose.gdshader).
+static func _clear() -> ShaderMaterial:
 	if not _looks.has(&"clear"):
-		var look := StandardMaterial3D.new()
-		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		look.albedo_color = Color(0.92, 0.96, 1.0, 0.27)
-		look.roughness = 0.06
-		look.rim_enabled = true
-		look.rim = 0.7
-		look.rim_tint = 0.2
+		var look := ShaderMaterial.new()
+		look.shader = load("res://assets/shaders/hose.gdshader")
 		_looks[&"clear"] = look
 	return _looks[&"clear"]
+
+
+## Dichte Farbe, die mit dem Schlauch schwingen kann: was in ihm steht, das Mundstück, die Fläschchen.
+static func _fill(color: Color, glow: float, roughness := 0.15) -> ShaderMaterial:
+	var key := [color, glow, roughness]
+	if not _looks.has(key):
+		var look := ShaderMaterial.new()
+		look.shader = load("res://assets/shaders/hose_fill.gdshader")
+		look.set_shader_parameter(&"tint", color)
+		look.set_shader_parameter(&"glow", glow)
+		look.set_shader_parameter(&"roughness", roughness)
+		_looks[key] = look
+	return _looks[key]
 
 
 static func _printed() -> StandardMaterial3D:
@@ -238,9 +335,10 @@ static func _lathe(geo: Geo, mat: Material, foot: Vector3, profile: Array[Vector
 
 
 ## Glatter Schlauch durch alle Punkte, ein einziges Netz ohne Stoßkanten. closed: ein Ring. flat: quer so viel dünner als
-## hoch. part: nur dieser Abschnitt der Länge, von 0 bis 1.
+## hoch. part: nur dieser Abschnitt der Länge, von 0 bis 1. swing(t): wie frei er an der Stelle t der ganzen Länge hängt,
+## von 0 (fest) bis 1; das steht dann in UV2.x für hose.gdshader.
 static func _tube(geo: Geo, mat: Material, radius: float, path: Array[Vector3], sides := 8, steps := 6, closed := false,
-		flat := 1.0, part := Vector2(0, 1)) -> void:
+		flat := 1.0, part := Vector2(0, 1), swing := Callable()) -> void:
 	var line: Array[Vector3] = []
 	var count := path.size()
 	for i in count if closed else count - 1:
@@ -248,11 +346,16 @@ static func _tube(geo: Geo, mat: Material, radius: float, path: Array[Vector3], 
 		var after := path[posmod(i + 2, count)] if closed else path[mini(i + 2, count - 1)]
 		for step in steps:
 			line.append(path[i].cubic_interpolate(path[(i + 1) % count], before, after, float(step) / steps))
+	var first := 0
+	var whole := line.size()
 	if not closed:
 		line.append(path[-1])
-		line = line.slice(roundi(part.x * (line.size() - 1)), roundi(part.y * (line.size() - 1)) + 1)
+		whole = line.size()
+		first = roundi(part.x * (whole - 1))
+		line = line.slice(first, roundi(part.y * (whole - 1)) + 1)
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
+	var marks := PackedVector2Array()
 	var indices := PackedInt32Array()
 	var rings := line.size()
 	var side := Vector3.UP
@@ -269,6 +372,8 @@ static func _tube(geo: Geo, mat: Material, radius: float, path: Array[Vector3], 
 		for k in sides:
 			var turn := TAU * k / sides
 			points.append(line[i] + (side * cos(turn) + up * sin(turn) * flat) * radius)
+			if swing.is_valid():
+				marks.append(Vector2(swing.call(float(first + i) / maxi(whole - 1, 1)), 0.0))
 			normals.append((side * cos(turn) * flat + up * sin(turn)).normalized())
 	for i in rings if closed else rings - 1:
 		for k in sides:
@@ -277,11 +382,12 @@ static func _tube(geo: Geo, mat: Material, radius: float, path: Array[Vector3], 
 			var next := (i + 1) % rings * sides + k
 			var across := (i + 1) % rings * sides + (k + 1) % sides
 			indices.append_array([at, next, across, at, across, beside])
-	_add(geo, mat, points, normals, indices)
+	_add(geo, mat, points, normals, indices, PackedVector2Array(), marks)
 
 
+## marks: zweite Bildkoordinaten. In x steht bei Schläuchen, wie frei die Stelle hängt.
 static func _add(geo: Geo, mat: Material, points: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array,
-		uvs := PackedVector2Array()) -> void:
+		uvs := PackedVector2Array(), marks := PackedVector2Array()) -> void:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
@@ -289,4 +395,6 @@ static func _add(geo: Geo, mat: Material, points: PackedVector3Array, normals: P
 	arrays[Mesh.ARRAY_INDEX] = indices
 	if not uvs.is_empty():
 		arrays[Mesh.ARRAY_TEX_UV] = uvs
+	if not marks.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV2] = marks
 	geo.append(mat, arrays, Transform3D.IDENTITY, Basis.IDENTITY)

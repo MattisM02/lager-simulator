@@ -380,6 +380,7 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 	if item != look.get("hat", &""):
 		piece.visibility_range_end = GEAR_RANGE
 	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	FunHelmets.finish(item, piece)
 	return holder
 
 

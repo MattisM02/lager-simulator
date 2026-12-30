@@ -1,0 +1,27 @@
+shader_type spatial;
+// Seifenblase (SoapBubbles): in der Mitte fast unsichtbar, am Rand ein schillernder Film, dazu zwei kleine Glanzlichter.
+// Je Blase in INSTANCE_CUSTOM: x eigene Phase von 0 bis 1, y wie weit sie geplatzt ist von 0 bis 1.
+render_mode blend_mix, cull_back, depth_draw_never, unshaded, shadows_disabled;
+
+varying float phase;
+varying float burst;
+
+void vertex() {
+	phase = INSTANCE_CUSTOM.x;
+	burst = INSTANCE_CUSTOM.y;
+	// Sie wabert: mal breiter, mal höher.
+	float beat = TIME * 4.0 + phase * 40.0;
+	VERTEX *= 1.0 + 0.05 * vec3(sin(beat), -sin(beat), sin(beat * 1.3 + 1.0));
+}
+
+void fragment() {
+	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float edge = pow(1.0 - facing, 2.4);
+	// Dünner Film: Die Farbe wandert mit dem Blickwinkel und langsam mit der Zeit.
+	vec3 film = 0.5 + 0.5 * cos(6.2832 * (edge * 1.4 + phase + TIME * 0.05 + vec3(0.0, 0.33, 0.67)));
+	// Glanzlichter wie von den Hallenlampen, eines oben, ein schwaches gegenüber.
+	float shine = pow(max(dot(NORMAL, normalize(vec3(-0.45, 0.62, 0.64))), 0.0), 90.0)
+			+ 0.5 * pow(max(dot(NORMAL, normalize(vec3(0.5, -0.55, 0.67))), 0.0), 140.0);
+	ALBEDO = mix(vec3(0.9, 0.95, 1.0), film, 0.8) + shine;
+	ALPHA = clamp(edge * 0.75 + shine + 0.04, 0.0, 1.0) * (1.0 - burst);
+}

@@ -17,6 +17,11 @@ CREAM = (243, 232, 204)
 AMBER = (236, 160, 28)
 INK = (26, 22, 18)
 WHITE = (250, 248, 242)
+PALE = (238, 246, 252)
+SUN = (255, 205, 40)
+ROSE = (232, 40, 124)
+SEA = (0, 160, 172)
+VIOLET = (88, 52, 168)
 
 
 def font(name, size):
@@ -84,9 +89,33 @@ def beer(sheet, left, wide, high):
     centred(draw, "0,5 l  ·  frisch vom Stapel", font("Barlow-Medium.ttf", 17), middle, high - 50, INK)
 
 
+def bubble(draw, cx, cy, r, colour):
+    """Seifenblase: farbiger Ring mit hellem Inneren und einem Glanzbogen oben links."""
+    draw.ellipse([(cx - r) * ZOOM, (cy - r) * ZOOM, (cx + r) * ZOOM, (cy + r) * ZOOM], fill=PALE, outline=colour, width=round(r * 0.16 * ZOOM) + 2)
+    draw.arc([(cx - r * 0.62) * ZOOM, (cy - r * 0.62) * ZOOM, (cx + r * 0.62) * ZOOM, (cy + r * 0.62) * ZOOM], 190, 262, fill=colour,
+             width=round(r * 0.1 * ZOOM) + 1)
+
+
+def soap(sheet, left, wide, high):
+    """Seifenblasen „Blubberlies“: weißes Etikett mit bunten Blasen, passt auf beide Fläschchen."""
+    draw = ImageDraw.Draw(sheet)
+    box(draw, left, 0, left + wide, high, WHITE)
+    box(draw, left, 0, left + wide, 12, SUN)
+    box(draw, left, high - 12, left + wide, high, SUN)
+    for x, y, r, colour in ((40, 62, 26, ROSE), (96, 40, 14, SEA), (wide - 46, 58, 30, VIOLET), (wide - 104, 36, 12, ROSE),
+                            (wide / 2, 52, 20, SEA), (30, high - 44, 13, VIOLET), (wide - 30, high - 46, 15, SEA)):
+        bubble(draw, left + x, y, r, colour)
+    middle = left + wide / 2
+    face = fitted(draw, "BLUBBERLIES", "Barlow-Black.ttf", wide - 30, 60)
+    tall = centred(draw, "BLUBBERLIES", face, middle, 96, VIOLET)
+    centred(draw, "Seifenblasen", font("Barlow-Bold.ttf", 24), middle, 108 + tall, INK)
+    centred(draw, "60 ml", font("Barlow-Medium.ttf", 17), middle, high - 46, INK)
+
+
 def main():
     sheet = Image.new("RGB", (SIZE[0] * ZOOM, SIZE[1] * ZOOM), (128, 128, 128))
     beer(sheet, 0, 384, 512)
+    soap(sheet, 384, 320, 220)
     sheet = sheet.resize(SIZE, Image.LANCZOS)
     target = ROOT / "assets" / "textures" / "wear_prints.png"
     sheet.save(target, optimize=True)

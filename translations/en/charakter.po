@@ -354,3 +354,6 @@ msgstr "Open another"
 
 msgid "Bierhelm"
 msgstr "Beer helmet"
+
+msgid "Seifenblasenhelm"
+msgstr "Bubble helmet"
