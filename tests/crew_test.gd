@@ -161,14 +161,17 @@ func test_crew_steps_out_of_the_way_of_a_vehicle() -> void:
 
 ## Stichprobe aus tools/check_crew.gd: volles Team, Paletten im Weg, geparkte Fahrzeuge in den Gassen.
 func test_crew_at_work_never_walks_through_anything() -> void:
+	var saat := randi() % 1000
 	await _start(8)
+	seed(saat)
+	_game.rng.seed = saat
 	Checker.fill_hall(_game, 4)
 	await physics_frames(5)
 	for i in 8:
 		_game._new_order(false)
 	await _look(60 * 45)
 	check(_watch.walked + _watch.driven > 100.0, "Das Team ist nur %.0f m gelaufen und %.0f m gefahren" % [_watch.walked, _watch.driven])
-	check(_watch.total(BODIES + ["sprung", "drehung"]) == 0, "Verstöße: %s" % [_watch.events.filter(func(event: Dictionary) -> bool: return event.art in BODIES or event.art in ["sprung", "drehung"])])
+	check(_watch.total(BODIES + ["sprung", "drehung"]) == 0, "Startwert %d, Verstöße: %s" % [saat, _watch.events.filter(func(event: Dictionary) -> bool: return event.art in BODIES or event.art in ["sprung", "drehung"])])
 
 
 ## Der Spieler steht sonst mitten auf der freien Fläche.
