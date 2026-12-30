@@ -326,6 +326,89 @@ func test_never_through_the_real_hall() -> void:
 	check(tried >= 12, "nur %d Läufe" % tried)
 
 
+## Rutschen und Springen auf Treppen und Rampe, hinauf und hinunter: Man bleibt auf den Stufen, fällt nirgends hindurch
+## und kommt danach aus eigener Kraft bis ans andere Ende.
+func test_slides_on_stairs_and_ramp() -> void:
+	await _start()
+	_player.walk_factor = 1.0 + 8 * Balance.WALK_STEP
+	_player.sprint_factor = Balance.SPRINT + 2 * Balance.SPRINT_STEP
+	var flight := Entrance.FLIGHT.get_center().y
+	var ramp := Entrance.RAMP.get_center().y
+	var pit := Entrance.PARKING_Y
+	# Name: unten, oben
+	var ways := {
+		"Bürotreppe": [Vector3(Office.STAIR_MIDDLE, 0, Office.STAIR_FOOT - 1.0), Vector3(Office.STAIR_MIDDLE, Office.FLOOR, Office.STAIR_TOP + 0.4)],
+		"Eingangstreppe": [Vector3(Entrance.FLIGHT.position.x - 2.0, pit, flight), Vector3(Entrance.FLIGHT.end.x + 0.6, Entrance.FLOOR, flight)],
+		"Rampe": [Vector3(Entrance.RAMP.end.x + 2.0, pit, ramp), Vector3(Entrance.RAMP.position.x - 1.0, Hall.ground_at(Vector3(Entrance.RAMP.position.x - 1.0, 0, ramp)), ramp)]
+	}
+	for title: String in ways:
+		for up: bool in [true, false]:
+			for jumps: bool in [false, true]:
+				var from: Vector3 = ways[title][0 if up else 1]
+				var to: Vector3 = ways[title][1 if up else 0]
+				var way := Vector3(to.x - from.x, 0, to.z - from.z).normalized()
+				var name_here := "%s %s%s" % [title, "hinauf" if up else "hinunter", ", Sprünge" if jumps else ""]
+				await _stand(from + Vector3.UP * 0.05)
+				_player.rig.yaw = atan2(-way.x, -way.z)
+				_run(true)
+				var slid := false
+				var far := from.distance_to(to)
+				for i in 400:
+					# Immer wieder ducken und loslassen, bis man am Ende auf dem Boden steht.
+					if i % 40 == 4:
+						_duck(true)
+					elif i % 40 == 30:
+						_duck(false)
+					if jumps and i % 40 == 14:
+						_key(KEY_SPACE, true)
+					elif jumps and i % 40 == 17:
+						_key(KEY_SPACE, false)
+					await physics_frames(1)
+					slid = slid or _player.crouching.state == Crouching.SLIDES
+					var now := _player.global_position
+					check(now.y > minf(from.y, to.y) - 0.15, "%s: unter dem Boden bei %s" % [name_here, now])
+					if (now - from).dot(way) >= (to - from).dot(way) - 0.6 and _player.is_on_floor():
+						far = 0.0
+						break
+					far = (to - now).dot(way)
+				_key(KEY_SPACE, false)
+				_let_go()
+				check(slid, "%s: nie gerutscht" % name_here)
+				check(far == 0.0, "%s: bleibt %.1f m vor dem Ende bei %s" % [name_here, far, _player.global_position])
+				# Mit Sprung landet man auch auf einem Auto am Fuß der Treppe.
+				check(jumps and not up or absf(_player.global_position.y - to.y) < 0.3, "%s: endet auf falscher Höhe %s" % [name_here, _player.global_position])
+
+
+## Gegen geschlossene Tore gerutscht und gesprungen: an der Laderampe, in der Südwand und an der Kühle, deren Tor erst aufgeht.
+func test_slides_never_through_closed_gates() -> void:
+	await _start()
+	Engine.physics_ticks_per_second = 30
+	_player.walk_factor = 1.0 + 8 * Balance.WALK_STEP
+	_player.sprint_factor = Balance.SPRINT + 2 * Balance.SPRINT_STEP
+	var gates: Array[Vector3] = []
+	for z: float in Hall.INBOUND_GATES + Hall.outbound_gates():
+		gates.append(Vector3(Hall.WEST, 0, Hall.gate_z(z)))
+	check(gates.size() >= 4, "nur %d Tore" % gates.size())
+	for gate in gates:
+		for jumps: bool in [false, true]:
+			await _stand(gate + Vector3(6.0, 0.02, 0))
+			_player.rig.yaw = PI / 2
+			_run(true)
+			await physics_frames(4)
+			_duck(true)
+			for i in 45:
+				if jumps and i % 12 == 5:
+					_key(KEY_SPACE, true)
+				elif i % 12 == 8:
+					_key(KEY_SPACE, false)
+				await physics_frames(1)
+				var now := _player.global_position
+				# Steht ein Lkw offen davor, darf man hinein, aber nie in den Hof hinunter.
+				check(now.y > -0.3, "Tor bei z %.1f, Sprung %s: hinaus bei %s" % [gate.z, jumps, now])
+			_key(KEY_SPACE, false)
+			_let_go()
+
+
 func _start() -> void:
 	_game = add_scene("res://scenes/main.tscn")
 	_player = _game.get_node("Player")
