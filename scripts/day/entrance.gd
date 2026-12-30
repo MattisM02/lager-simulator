@@ -381,7 +381,10 @@ func _build_ground() -> void:
 	var geo := Geo.new()
 	var pit := PIT.get_center()
 	var low := PARKING_Y
-	geo.box(asphalt, Vector3(PIT.size.x, 0.1, PIT.size.y), Vector3(pit.x, low - 0.05, pit.y))
+	# Unten in der Senke älter und heller als die Straße, sonst verschluckt der Boden alles.
+	var worn: ShaderMaterial = asphalt.duplicate()
+	worn.set_shader_parameter("tint", Color(0.98, 0.97, 0.95))
+	geo.box(worn, Vector3(PIT.size.x, 0.1, PIT.size.y), Vector3(pit.x, low - 0.05, pit.y))
 	_solid(Vector3(PIT.size.x, 0.4, PIT.size.y), Vector3(pit.x, low - 0.2, pit.y))
 	for i in BAYS + 1:
 		geo.box(line, Vector3(4.6, 0.004, 0.1), Vector3(BAYS_EAST - 2.45, low + 0.002, BAYS_NORTH + i * BAY))
@@ -929,24 +932,26 @@ func _build_shield() -> void:
 ## Im Flur: warmes Licht über der Sitzecke, und eine Röhre, die unter der undichten Decke fast hinüber ist.
 const WARM_LAMP := Color(1.0, 0.74, 0.44)
 const DYING_LAMP := Color(1.0, 0.8, 0.6)
+## In der Kantine gedimmt, dort sollen die Pendelleuchten wirken.
+const CANTEEN_LAMP := Color(1.0, 0.83, 0.62)
 
 
 func _build_lamps() -> void:
 	var geo := Geo.new()
 	var glow := Geo.material(Color(1.0, 0.97, 0.9), 0.5, 0.0, 3.2)
 	var case := Geo.material(Color(0.85, 0.86, 0.85), 0.5)
-	# Mitte, Reichweite, Stärke, auf Wunsch eigene Lichtfarbe
+	# Mitte, Reichweite, Stärke, auf Wunsch eigene Lichtfarbe und Helligkeit des Leuchtfelds
 	for spot: Array in [
 		[Vector2(HALLWAY, 19.8), 8.0, 1.6], [Vector2(HALLWAY, 26.0), 8.0, 1.7], [Vector2(HALLWAY, 32.2), 8.0, 1.6, WARM_LAMP], [Vector2(HALLWAY, 38.4), 7.0, 0.35, DYING_LAMP],
 		[Vector2(HALLWAY, 44.6), 8.0, 1.6], [Vector2(HALLWAY, 50.8), 8.0, 1.7], [Vector2(21.9, FRONT_DOOR), 6.0, 1.5], [Vector2(32.9, 22.0), 8.5, 1.7],
 		[Vector2(38.6, 22.0), 8.5, 1.7], [Vector2(32.9, 31.0), 7.5, 1.6], [Vector2(38.6, 31.0), 7.5, 1.6], [Vector2(35.7, 36.5), 8.0, 1.5], [Vector2(35.7, 40.4), 8.0, 1.2],
-		[Vector2(35.7, 44.7), 8.5, 1.8], [Vector2(32.9, 50.9), 8.0, 1.8], [Vector2(38.6, 50.9), 8.0, 1.8], [Vector2(21.7, 40.8), 5.5, 1.2], [Vector2(21.7, 48.2), 5.5, 1.2],
+		[Vector2(35.7, 44.7), 8.5, 1.8], [Vector2(32.9, 50.9), 8.0, 1.25, CANTEEN_LAMP, 1.1], [Vector2(38.6, 50.9), 8.0, 1.25, CANTEEN_LAMP, 1.1], [Vector2(21.7, 40.8), 5.5, 1.2], [Vector2(21.7, 48.2), 5.5, 1.2],
 		[Vector2(27.0, 58.6), 8.5, 1.6], [Vector2(37.0, 58.6), 8.5, 1.6],
 	]:
 		var at := Vector3(spot[0].x, CEILING, spot[0].y)
 		geo.box(case, Vector3(0.64, 0.04, 1.24), at, Vector3.ZERO, 0.01)
 		var tone: Color = spot[3] if spot.size() > 3 else Color(1.0, 0.95, 0.86)
-		geo.box(glow if spot.size() < 4 else Geo.material(tone, 0.5, 0.0, 3.2 * minf(spot[2], 1.0)), Vector3(0.58, 0.012, 1.18), at + Vector3.DOWN * 0.022)
+		geo.box(glow if spot.size() < 4 else Geo.material(tone, 0.5, 0.0, spot[4] if spot.size() > 4 else 3.2 * minf(spot[2], 1.0)), Vector3(0.58, 0.012, 1.18), at + Vector3.DOWN * 0.022)
 		_lamp(at + Vector3.DOWN * 0.6, spot[1], spot[2])
 		_lamps.back().light_color = tone
 	_fade(geo.instance(_inside, "Lamps"), Layers.INDOOR)

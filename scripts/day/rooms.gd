@@ -231,7 +231,7 @@ func _hallway() -> void:
 	_prints(Vector2(27.6, 51.2), Vector2(31.4, 50.6), 6)
 	_notice(Vector3(west, 1.6, 28.35), 90.0, Vector2(0.42, 0.3), "SCHUHE AN?", Color(0.75, 0.4, 0.02))
 	# Handlauf, blank gegriffen
-	for part: Vector2 in [Vector2(35.6, 44.2)]:
+	for part: Vector2 in [Vector2(28.9, 34.0), Vector2(35.6, 44.2)]:
 		_geo.rod(_wood, 0.025, Vector3(west + 0.07, FLOOR + 0.95, part.x), Vector3(west + 0.07, FLOOR + 0.95, part.y), 10)
 		for i in 5:
 			var z := lerpf(part.x + 0.2, part.y - 0.2, i / 4.0)

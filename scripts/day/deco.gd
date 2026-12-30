@@ -115,9 +115,9 @@ static func floor_paint(tint: Color) -> ShaderMaterial:
 
 ## Streicht ein Stück Wand vom Boden bis zur Decke in eigenen Farben, der Putz darunter bleibt derselbe.
 ## along_x: Wand läuft in x. at: Oberfläche der Wand, hole: Fenster darin als [von, bis, unten, oben].
-func _paint(along_x: bool, from: float, to: float, at: float, wall: Color, dado: Color, hole := [], ground := Entrance.FLOOR, top := Entrance.CEILING) -> void:
+func _paint(along_x: bool, from: float, to: float, at: float, wall: Color, dado: Color, hole := [], ground := Entrance.FLOOR, top := Entrance.CEILING, trims := [], low := 0.0) -> void:
 	var look: ShaderMaterial = wall_paint(wall, dado, ground, top)
-	var pieces := [[from, to, ground, top]]
+	var pieces := [[from, to, ground + low, top]]
 	if hole:
 		pieces = [[from, hole[0], ground, top], [hole[1], to, ground, top],
 				[hole[0], hole[1], ground, hole[2]], [hole[0], hole[1], hole[3], top]]
@@ -128,12 +128,23 @@ func _paint(along_x: bool, from: float, to: float, at: float, wall: Color, dado:
 			size = Vector3(size.z, size.y, size.x)
 			middle = Vector3(at, middle.y, middle.x)
 		_by._geo.box(look, size, middle)
+	# Leiste an den freien Enden, damit die Farbe nicht einfach aufhört
+	for end: float in trims:
+		var strip := Vector3(0.045, top - ground - 0.1, 0.016)
+		var middle := Vector3(end, (ground + 0.1 + top) / 2, at)
+		if not along_x:
+			strip = Vector3(strip.z, strip.y, strip.x)
+			middle = Vector3(at, middle.y, end)
+		_by._geo.box(Geo.material(Color(0.85, 0.82, 0.74), 0.5), strip, middle, Vector3.ZERO, 0.004)
 
 
 ## Farbiges Feld im Bodenbelag quer durch den Flur.
 func _floor_field(from: float, to: float, tint: Color) -> void:
 	var area := Entrance.CORRIDOR
 	_by._geo.sheet(floor_paint(tint), Vector2(area.size.x - 0.16, to - from), Vector3(area.get_center().x, Entrance.FLOOR + 0.0014, (from + to) / 2), Vector3(-90, 0, 0))
+	# Trennschiene wie unter einer Tür
+	for end: float in [from, to]:
+		_by._geo.box(Geo.material(Color(0.62, 0.62, 0.6), 0.4, 0.8), Vector3(area.size.x - 0.16, 0.005, 0.045), Vector3(area.get_center().x, Entrance.FLOOR + 0.0025, end), Vector3.ZERO, 0.002)
 
 
 ## Jeder Abschnitt des Flurs hat seine Farbe, damit er nicht nur eine lange Röhre ist.
@@ -150,22 +161,20 @@ func _corridor_zones(west: float, east: float) -> void:
 	var window := [Entrance.HALLWAY - 1.36, Entrance.HALLWAY + 1.36, Entrance.FLOOR + 0.86, Entrance.FLOOR + 2.46]
 	_paint(true, west, east, Entrance.NORTH + 0.1, YELLOW, NIGHT, window)
 	# Sitzecke zwischen den Umkleiden und dem WC
-	_paint(false, 28.7, 34.2, west, OCHRE, RUST)
-	_paint(false, 31.15, 34.2, east, OCHRE, RUST)
+	_paint(false, 28.7, 34.2, west, OCHRE, RUST, [], Entrance.FLOOR, Entrance.CEILING, [28.7, 34.2])
+	_paint(false, 31.05, 34.2, east, OCHRE, RUST, [], Entrance.FLOOR, Entrance.CEILING, [34.2])
 	_floor_field(28.7, 34.2, Color(0.42, 0.32, 0.23))
 	# Vor Küche und Kantine
-	_paint(false, 45.3, 48.6, west, SALMON, RED)
-	_paint(false, 45.3, 49.5, east, SALMON, RED)
+	_paint(false, 45.3, 48.75, west, SALMON, RED, [], Entrance.FLOOR, Entrance.CEILING, [45.3])
+	_paint(false, 45.3, 49.58, east, SALMON, RED, [], Entrance.FLOOR, Entrance.CEILING, [45.3])
 	_floor_field(45.3, 52.2, Color(0.36, 0.24, 0.21))
-	var place := _by._put(OfficeParts.sofa.bind(Color(0.13, 0.3, 0.29)), west + 0.03, 31.2, 90.0)
+	# Das Sofa steht im Osten: An der Westwand entlang führt der Weg von der Haustür zur Stempeluhr.
+	var place := _by._put(OfficeParts.sofa.bind(Color(0.13, 0.3, 0.29)), east - 0.03, 32.35, -90.0)
 	_by._solid(place, Vector3(1.75, 0.8, 0.84))
 	_by._shade(place, 2.1, 1.2, 0.35)
-	_by._put(OfficeParts.side_table, west + 0.42, 32.5, 70.0)
-	_by._shade(RoomParts.at(west + 0.42, Entrance.FLOOR, 32.5), 0.7, 0.7, 0.001)
-	_by._put(DecoParts.rug.bind(Vector2(2.6, 1.5), Color(0.55, 0.4, 0.2)), west + 1.15, 31.3, 91.0)
-	place = _by._put(OfficeParts.plant.bind(0, 1.9), west + 0.42, 29.6, 30.0)
-	_by._shade(place, 0.7, 0.7, 0.001)
-	_by._home._solid(Vector3(0.34, 0.6, 0.34), place.origin + Vector3.UP * 0.3)
+	_by._put(OfficeParts.side_table, east - 0.42, 33.68, 70.0)
+	_by._shade(RoomParts.at(east - 0.42, Entrance.FLOOR, 33.68), 0.7, 0.7, 0.001)
+	_by._put(DecoParts.rug.bind(Vector2(2.6, 1.5), Color(0.55, 0.4, 0.2)), east - 1.15, 32.4, 91.0)
 
 
 func _corridor() -> void:
@@ -324,11 +333,22 @@ func _mat(x: float, z: float, yaw: float, size: Vector2) -> void:
 	_by._put(DecoParts.rubber_mat.bind(size), x, z, yaw)
 
 
+## Aussparung für ein hohes Fenster in Umkleide oder WC samt Rahmen, für _paint.
+func _high_window(from: float, to: float) -> Array:
+	return [from - 0.06, to + 0.06, Entrance.FLOOR + 1.54, Entrance.FLOOR + 2.26]
+
+
 func _men() -> void:
 	var room := _by._inside(Entrance.MEN)
 	var west := room.position.x
 	var north := room.position.y
 	var middle := west + 8.75
+	# Außenwände in Taubenblau, damit nicht jeder Raum die Farben des Flurs trägt
+	const MIST := Color(0.72, 0.78, 0.82)
+	const NAVY := Color(0.2, 0.27, 0.4)
+	_paint(true, Entrance.HALLWAY_EAST + 0.07, Entrance.EAST - 0.1, Entrance.NORTH + 0.1, MIST, NAVY)
+	_paint(false, Entrance.NORTH + 0.1, 21.5, Entrance.EAST - 0.1, MIST, NAVY, _high_window(18.4, 20.6))
+	_paint(false, 21.5, Entrance.MEN_SOUTH - 0.06, Entrance.EAST - 0.1, MIST, NAVY, _high_window(22.4, 24.6))
 	_mat(middle - 1.4, north + 7.75, 0.0, Vector2(4.0, 1.5))
 	_mat(middle + 2.3, north + 7.75, 0.0, Vector2(2.7, 1.5))
 	_mat(middle + 0.1, north + 3.0, 0.0, Vector2(4.0, 1.5))
@@ -352,6 +372,10 @@ func _women() -> void:
 	var north := room.position.y
 	var east := room.end.x
 	var south := room.end.y
+	const SAND := Color(0.88, 0.8, 0.62)
+	const MOSS := Color(0.36, 0.4, 0.24)
+	_paint(true, Entrance.HALLWAY_EAST + 0.07, Entrance.EAST - 0.1, Entrance.MEN_SOUTH + 0.06, SAND, MOSS)
+	_paint(false, Entrance.MEN_SOUTH + 0.06, Entrance.WOMEN_SOUTH - 0.06, Entrance.EAST - 0.1, SAND, MOSS, _high_window(29.4, 31.6))
 	_mat(west + 6.6, north + 3.4, 0.0, Vector2(3.4, 1.5))
 	_mat(west + 10.2, north + 3.4, 0.0, Vector2(2.8, 1.5))
 	_by._put(DecoParts.scales, east - 0.5, south - 0.55, 174.0)
@@ -373,6 +397,10 @@ func _toilet() -> void:
 	var west := room.position.x
 	var north := room.position.y
 	var east := room.end.x
+	# Über den Fliesen ein warmer Ton gegen das viele Weiß und Blaugrün
+	const CORAL := Color(0.86, 0.71, 0.62)
+	for wall: float in [Entrance.WOMEN_SOUTH + 0.06, Entrance.TOILET_SOUTH - 0.06]:
+		_paint(true, Entrance.HALLWAY_EAST + 0.07, Entrance.EAST - 0.1, wall, CORAL, CORAL, [], Entrance.FLOOR, Entrance.CEILING, [], 1.605)
 	# Je Kabine wie in RoomDetails._toilet: 0,94 m breit, von der Ostwand aus gezählt
 	for i in 8:
 		var x := east - (8 - i) * 0.94
@@ -404,8 +432,66 @@ func outside() -> void:
 		place = _by._put(DecoParts.bicycle.bind(part[1], part[2]), part[0], 56.3, 0.0, 0.0, Vector3(0, 0, part[3]))
 		_by._shade(place, 0.5, 1.7, 0.001)
 	_by._home._solid(Vector3(2.0, 1.0, 1.5), Vector3(17.75, _by._floor + 0.5, 56.3))
+	_parking()
 	_by._floor = Entrance.FLOOR
 	var node := _by._finish(&"Outside", _by._home)
 	node.layers = 1
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	node.visibility_range_end = 45.0
+
+
+## Parkplatz unten in der Senke: Zeichen auf dem Asphalt, Grünstreifen an der Westmauer, Unterstand am Südende.
+func _parking() -> void:
+	var low := Entrance.PARKING_Y
+	var line := Geo.material(Color(0.8, 0.8, 0.77), 0.8)
+	for i in Entrance.BAYS:
+		_by._geo.box(line, Vector3(0.75, 0.004, 0.55), Vector3(14.95, low + 0.0015, Entrance.BAYS_NORTH + (i + 0.5) * Entrance.BAY))
+		RoomPrint.number(_by._geo, "%d" % (i + 1), 0.5, Transform3D(Basis.from_euler(Vector3(-PI / 2, PI / 2, 0)), Vector3(14.95, low + 0.0045, Entrance.BAYS_NORTH + (i + 0.5) * Entrance.BAY)))
+	# Pfeile in der Fahrgasse, Sperrfläche hinter der letzten Bucht
+	for part: Array in [[Vector2(11.0, 66.5), 1.0], [Vector2(12.8, 74.0), -1.0]]:
+		var at: Vector2 = part[0]
+		_by._geo.box(line, Vector3(0.16, 0.004, 1.9), Vector3(at.x, low + 0.002, at.y))
+		for side: float in [-1.0, 1.0]:
+			_by._geo.box(line, Vector3(0.16, 0.004, 0.85), Vector3(at.x + side * 0.26, low + 0.002, at.y - part[1] * 0.72), Vector3(0, side * part[1] * 42.0, 0))
+	var last := Entrance.BAYS_NORTH + Entrance.BAYS * Entrance.BAY
+	for i in 6:
+		_by._geo.box(line, Vector3(0.95, 0.004, 0.1), Vector3(14.75 + i * 0.75, low + 0.002, last + 0.42), Vector3(0, 40, 0))
+	# Grünstreifen mit Bordstein, Hecke und drei Bäumen
+	var bed := Rect2(Entrance.PIT.position.x + 0.02, 57.2, 1.25, 11.2)
+	var middle := bed.get_center()
+	var kerb := Geo.textured("concrete", Color(0.66, 0.66, 0.64), 0.4, 1.0, 0.0, true)
+	_by._geo.box(kerb, Vector3(0.14, 0.16, bed.size.y), Vector3(bed.end.x, low + 0.08, middle.y), Vector3.ZERO, 0.02)
+	for z: float in [bed.position.y + 0.07, bed.end.y - 0.07]:
+		_by._geo.box(kerb, Vector3(bed.size.x, 0.16, 0.14), Vector3(middle.x, low + 0.08, z), Vector3.ZERO, 0.02)
+	_by._geo.box(Geo.textured("concrete", Color(0.2, 0.15, 0.1), 1.2, 1.0, 0.0, true), Vector3(bed.size.x, 0.12, bed.size.y - 0.1), Vector3(middle.x, low + 0.06, middle.y))
+	_by._home._solid(Vector3(bed.size.x + 0.1, 1.2, bed.size.y), Vector3(middle.x, low + 0.6, middle.y))
+	var hedge := RoadKit.hedge(10.0, 0.8)
+	hedge.position = Vector3(middle.x, low + 0.1, middle.y)
+	_by._home.add_child(hedge)
+	var trees := MultiMeshInstance3D.new()
+	trees.layers = Layers.TREES
+	trees.multimesh = MultiMesh.new()
+	trees.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	trees.multimesh.use_colors = true
+	trees.multimesh.mesh = Grounds._tree(2)
+	trees.multimesh.instance_count = 3
+	for i in 3:
+		var size: float = [0.72, 0.62, 0.78][i]
+		trees.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i * 2.1).scaled(Vector3(size * 0.8, size, size * 0.8)), Vector3(middle.x, low, 58.8 + i * 4.0)))
+		trees.multimesh.set_instance_color(i, [Color(1.0, 1.0, 1.0), Color(1.15, 1.0, 0.75), Color(0.95, 1.0, 0.9)][i])
+	_by._home.add_child(trees)
+	# Raucherunterstand hinter den Buchten, offen zur Fahrgasse
+	_by._floor = low
+	var place := _by._put(DecoParts.shelter, 18.7, 82.9, -90.0)
+	_by._put(OfficeParts.slat_bench.bind(1.8), 18.55, 82.6, -90.0)
+	_by._shade(place, 3.6, 2.2, 0.9)
+	_by._home._solid(Vector3(0.7, 2.3, 3.2), Vector3(18.4, low + 1.15, 82.9))
+	var light := OmniLight3D.new()
+	light.position = Vector3(17.9, low + 2.1, 82.9)
+	light.omni_range = 6.0
+	light.light_energy = 0.9
+	light.light_color = Color(1.0, 0.82, 0.58)
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 30.0
+	light.distance_fade_length = 10.0
+	_by._home.add_child(light)

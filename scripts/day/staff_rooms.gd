@@ -81,8 +81,7 @@ func _corridor() -> void:
 	_plant(west + 0.4, north + 0.45, 1, 1.15)
 	_by._radiator(west, 19.4, 90.0, 1.4)
 	_picture("berge", 0.7, west, 19.4, 90.0, 1.65, true)
-	_bench(east, 33.3, -90.0, 1.7)
-	_picture("see", 0.62, east, 33.3, -90.0, 1.7, true)
+	_picture("see", 0.62, east, 32.35, -90.0, 1.7, true)
 	var stand := _by._put(OfficeParts.umbrella_stand, east - 0.2, 34.42, -90.0)
 	_by._shade(stand, 0.45, 0.45, 0.001)
 	_cooler(east, 35.35, -90.0)
@@ -96,7 +95,7 @@ func _corridor() -> void:
 	_picture("urkunde", 0.46, west, 41.3, 90.0, 1.72, true)
 	_picture("urkunde", 0.46, west, 41.85, 90.0, 1.7, true)
 	_by._put(RoomParts.wet_sign, west + 0.35, 36.6, 70.0)
-	_picture("fluchtplan", 0.5, west, 45.2, 90.0, 1.65)
+	_picture("fluchtplan", 0.5, west, 44.88, 90.0, 1.65)
 	_picture("hausordnung", 0.66, west, 46.15, 90.0, 1.6)
 	_picture("jahresplan", 0.6, west, 51.6, 90.0, 1.65)
 

@@ -79,10 +79,12 @@ static func at(x: float, y: float, z: float, turn := Vector3.ZERO) -> Transform3
 
 
 ## Spind. kind wählt Farbton, Schloss, Aufkleber und Delle; Kind 5 steht einen Spalt offen.
-static func locker(kind: int) -> Geo:
+## tone: Lack der Türen, 0 blaugrau, 1 ziegelrot, 2 grün.
+static func locker(kind: int, tone := 0) -> Geo:
 	var geo := Geo.new()
 	var body := Wear.lacquer(Color(0.62, 0.64, 0.65))
-	var door := Wear.lacquer([Color(0.36, 0.46, 0.54), Color(0.33, 0.43, 0.51), Color(0.4, 0.48, 0.55)][kind % 3])
+	var door := Wear.lacquer([[Color(0.36, 0.46, 0.54), Color(0.33, 0.43, 0.51), Color(0.4, 0.48, 0.55)], [Color(0.56, 0.28, 0.21), Color(0.52, 0.25, 0.19), Color(0.58, 0.31, 0.23)],
+			[Color(0.33, 0.47, 0.38), Color(0.3, 0.43, 0.35), Color(0.36, 0.49, 0.4)]][tone][kind % 3])
 	var ajar := kind == 5
 	geo.box(dark(), Vector3(0.37, 0.08, 0.42), Vector3(0, 0.04, 0.22))
 	# Hinter dem Türblatt bleibt Luft, damit Dellen Platz haben.

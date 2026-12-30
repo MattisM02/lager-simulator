@@ -740,6 +740,28 @@ static func pallet_sign() -> Geo:
 	return geo
 
 
+## Unterstand aus Stahlrohr und Glas, Rückwand bei z = 0, offen nach +Z, 3,2 m breit. Leuchtröhre unter dem Dach.
+static func shelter() -> Geo:
+	var geo := Geo.new()
+	var pipe := Wear.lacquer(Color(0.16, 0.24, 0.36), 0.4)
+	const WIDE := 3.2
+	const DEEP := 1.5
+	for x: float in [-WIDE / 2, 0.0, WIDE / 2]:
+		geo.box(pipe, Vector3(0.06, 2.3, 0.06), Vector3(x, 1.15, 0.03))
+	for side: float in [-1.0, 1.0]:
+		geo.box(pipe, Vector3(0.06, 2.42, 0.06), Vector3(side * WIDE / 2, 1.21, DEEP))
+		for y: float in [0.22, 2.05]:
+			geo.box(pipe, Vector3(0.04, 0.04, DEEP), Vector3(side * WIDE / 2, y, DEEP / 2))
+		geo.box(Entrance.clear_glass(), Vector3(0.01, 1.78, DEEP - 0.1), Vector3(side * WIDE / 2, 1.135, DEEP / 2))
+		geo.box(Geo.material(Color(0.9, 0.93, 0.95), 0.9), Vector3(0.014, 0.04, DEEP - 0.1), Vector3(side * WIDE / 2, 1.4, DEEP / 2))
+	for y: float in [0.22, 2.05]:
+		geo.box(pipe, Vector3(WIDE, 0.04, 0.04), Vector3(0, y, 0.03))
+	geo.box(Entrance.clear_glass(), Vector3(WIDE - 0.1, 1.78, 0.01), Vector3(0, 1.135, 0.03))
+	geo.box(pipe, Vector3(WIDE + 0.3, 0.07, DEEP + 0.45), Vector3(0, 2.42, DEEP / 2 + 0.05), Vector3(-4, 0, 0), 0.01)
+	geo.box(Geo.material(Color(1.0, 0.88, 0.68), 0.5, 0.0, 2.2), Vector3(1.3, 0.03, 0.07), Vector3(0, 2.355, DEEP / 2))
+	return geo
+
+
 # --- Leuchten -----------------------------------------------------------------------------------
 
 

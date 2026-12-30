@@ -37,7 +37,7 @@ func test_room_details_leave_doors_and_ways_free() -> void:
 			Vector3(21.9, 0, 44.0), Vector3(21.9, 0, 48.0), Vector3(Entrance.LANDING.get_center().x, 0, Entrance.FRONT_DOOR),
 			Office.FOOT, Office.LANDING, Office.DESK, Office.BOARD, Office.RADIO, Office.TROPHIES + Vector3.FORWARD * 0.8]
 	# Vor beiden Längsseiten des Tischkickers, vor Wertfächern und Postfächern, neben den Fahrrädern
-	spots.append_array([Vector3(41.0, 0, 50.4), Vector3(41.0, 0, 52.2), Vector3(28.5, 0, 20.2), Vector3(26.2, 0, 31.2), Vector3(28.5, 0, 53.1), Vector3(14.8, Entrance.PARKING_Y, Entrance.CAR_SPOT.z)])
+	spots.append_array([Vector3(41.0, 0, 50.4), Vector3(41.0, 0, 52.2), Vector3(28.5, 0, 20.2), Vector3(27.6, 0, 32.35), Vector3(25.1, 0, 32.4), Vector3(28.5, 0, 53.1), Vector3(14.8, Entrance.PARKING_Y, Entrance.CAR_SPOT.z)])
 	for x: float in Entrance.TABLES_X:
 		for z: float in Entrance.TABLES_Z:
 			spots.append(Vector3(x + 1.5, 0, z - 1.05))
