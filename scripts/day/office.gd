@@ -109,9 +109,10 @@ func _shell() -> void:
 	# Das Licht der Hallenleuchten darf nicht durchs Dach ins Büro und auf den Boden darunter fallen.
 	skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
-	var carpet := Geo.textured("floor", Color(0.75, 0.79, 0.84), 0.8, 1.0, 0.0, true)
+	var carpet := Geo.textured("floor", Color(1.05, 1.09, 1.14), 0.8, 1.0, 0.0, true)
 	var size := Vector3(EAST - WEST, 0.05, SOUTH - NORTH)
 	# Das Hallenlicht fiele nur schräg durch die Scheiben darauf, mit einem groben, gezackten Schattenrand.
+	# Dafür ist der Teppich selbst heller.
 	var floor_geo := Geo.new()
 	floor_geo.box(carpet, size, MIDDLE + Vector3.DOWN * 0.025)
 	_home._fade(floor_geo.instance(_up, "Floor"), Layers.OFFICE_FLOOR)
