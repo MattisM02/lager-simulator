@@ -210,18 +210,30 @@ func test_takes_four_back_from_the_own_pallet() -> void:
 	check(_player.carried == _many(&"aepfel", 4) and own.crates.size() == 4, "Zurück: %s" % [_player.carried])
 
 
-## Vier auf einmal zahlen so viel wie vier nacheinander, sonst kostete der Ausbau Geld.
-func test_four_at_once_pay_like_four_in_a_row() -> void:
-	var paid: Array[int] = []
-	for many: int in [1, 4]:
-		await _start()
-		var pallet := _supply(&"aepfel", 0)
-		var order := Order.new()
-		order.lines = {&"aepfel": 8}
-		var sum := 0
-		for i in 8 / many:
-			pallet.add_crates(&"aepfel", many)
-			sum += _game._reward_grip(order, pallet)
-		paid.append(sum)
-		_game.free()
-	check(paid[0] > 0 and absi(paid[0] - paid[1]) <= 1, "Einzeln und zu viert: %s €" % [paid])
+## Derselbe Auftrag über eine volle Palette zahlt mit und ohne Ausbau gleich viel: Griffbonus auf den Euro, auch wenn man
+## zwischendurch weiter läuft, und derselbe Lohn bei gleicher Zeit. Sonst kostete der Ausbau Geld.
+func test_same_order_pays_the_same_with_the_upgrade() -> void:
+	# Sekunden je Kiste. Bei 12 reißt die Folge ohne Ausbau nach jeder Kiste ab.
+	for pace: float in [2.0, 8.0, 12.0]:
+		var grips: Array[int] = []
+		var wages: Array[int] = []
+		for owned: Dictionary in [{&"tragen": 1}, {&"tragen": 1, &"vierergriff": 1}]:
+			await _start(owned)
+			_game.progress.level = 6
+			var many := _player.fruit_grip
+			var pallet := _supply(&"aepfel", 0)
+			var order := Order.new()
+			order.lines = {&"aepfel": Pallet.MAX_CRATES}
+			order.reward = 124
+			var before := _game.money
+			var sum := 0
+			for i in Pallet.MAX_CRATES / many:
+				_game._fade_grips(pace * many)
+				pallet.add_crates(&"aepfel", many)
+				sum += _game._reward_grip(order, pallet)
+			check(_game.money - before == sum, "Gutgeschrieben %d, gezeigt %d" % [_game.money - before, sum])
+			grips.append(sum)
+			wages.append(_game.reward_for(order, true))
+			_game.free()
+		check(wages[0] == wages[1] and wages[0] > 0, "Lohn %s" % [wages])
+		check(grips[1] == grips[0] if pace < Balance.GRIP_TIME else grips[1] >= grips[0], "%s s je Kiste: Griffbonus %s" % [pace, grips])

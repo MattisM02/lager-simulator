@@ -208,6 +208,8 @@ var _worth_seeing := 0.0
 ## Richtige Griffe in Folge und die Zeit, die der nächste noch hat.
 var grips := 0
 var grip_left := 0.0
+## So viel Zeit gab der letzte Druck.
+var grip_span := GRIP_TIME
 ## So viele Paletten sind in dieser Tour schon eingelagert.
 var tour := 0
 var tour_left := 0.0
@@ -420,9 +422,7 @@ func _process(delta: float) -> void:
 		_run_shift(delta)
 	report.tick(delta, maxi(staff.pickers() - Report.packing(self), 0))
 	_run_wing(delta)
-	grip_left = maxf(grip_left - delta, 0.0)
-	if grip_left == 0.0:
-		grips = 0
+	_fade_grips(delta)
 	if tour > 0:
 		tour_left = maxf(tour_left - delta, 0.0)
 		if tour_left == 0.0:
@@ -2037,6 +2037,12 @@ func _tip(base: float) -> int:
 	return amount
 
 
+func _fade_grips(delta: float) -> void:
+	grip_left = maxf(grip_left - delta, 0.0)
+	if grip_left == 0.0:
+		grips = 0
+
+
 func tip_amount(base: float) -> int:
 	return maxi(roundi(base * progress.income_factor()), 1)
 
@@ -2123,13 +2129,14 @@ func _reward_grip(order: Order, pallet: Pallet) -> int:
 	var steps := 1 if Goods.is_pack(pallet.crates.back()) else right - order.gripped
 	progress.stats[&"gripped"] += right - order.gripped
 	order.gripped = right
-	var pay := 0.0
+	var pay := 0
 	for i in steps:
 		grips = mini(grips + 1, MAX_GRIPS)
-		pay += GRIP_PAY * grips
-	grip_left = GRIP_TIME
+		pay += _tip(GRIP_PAY * grips)
+	grip_span = GRIP_TIME * steps
+	grip_left = grip_span
 	gripped.emit(grips)
-	return _tip(pay)
+	return pay
 
 
 ## Zählt die Meter jeder Palette auf der Gabel. Wer weit genug kam, ohne anzustoßen, sieht den Zuschlag.

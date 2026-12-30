@@ -356,6 +356,7 @@ const INBOUND_SPARE := 2
 # --- Selbst packen und fahren ---
 
 ## So lange zählt der nächste Griff noch zur Folge; je Griff gibt es so viele Euro mehr.
+## Bringt ein Druck vier Obstkisten, sind das vier Griffe mit viermal so viel Zeit.
 const GRIP_TIME := 9.0
 const MAX_GRIPS := 10
 const GRIP_PAY := 1.0
