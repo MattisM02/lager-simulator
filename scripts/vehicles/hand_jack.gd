@@ -52,6 +52,8 @@ var _both := false
 var _spin := 0.0
 ## Hält das Personal gerade, und bei welchem Einschlag zuletzt?
 var _grips := false
+## Der haltende Arm ist fast gestreckt: Dann hebt man den Griff an.
+var _strains := false
 ## Kommt man nicht weiter, zwängt man sich dichter am Gerät vorbei, 0 bis 1.
 var _tight := 0.0
 ## Schulter der Person: neben der Körpermitte und über dem Boden (m). So weit reicht der Arm von ihr bis zum Griff.
@@ -287,7 +289,9 @@ func _closest() -> float:
 	var far := Drawbar.length(HandJackModel.JOINT, _spot)
 	# Man geht nie innen am Griff vorbei, sonst läge er hinter dem Rücken: Näher kommt man erst, wenn die Deichsel steiler steht.
 	var grip := HandJackModel.LONG * sin(_tilt_now) - HandJackModel.PIVOT.z
-	near_by = maxf(near_by, minf(far, grip + (Pose.gap as Vector4).x))
+	# Im Bogen kürzt die Person auf der Sehne ab. Darum führt der kleine Zuschlag sie weich wieder nach außen.
+	var outward := 0.0 if _to_fork and _faces_jack() else float(Pose.outward) * (1.0 - _tight)
+	near_by = maxf(near_by, minf(far + outward, grip + (Pose.gap as Vector4).x))
 	return near_by if _to_fork else clampf(far, near_by, maxf(near_by, (Walk.reach as Vector2).x))
 
 
@@ -397,7 +401,7 @@ func _animate(delta: float) -> void:
 		if driver:
 			beside *= _room_beside(beside)
 		_aside = _aside.move_toward(beside, float(Pose.sidles) * delta)
-		_lifted = move_toward(_lifted, 1.0 if _swaps else 0.0, 3.0 * delta)
+		_lifted = move_toward(_lifted, 1.0 if _swaps or _strains else 0.0, 3.0 * delta)
 		_aside += _step_aside(_spot + _aside)
 		# Zieht eine Hand hinter dem Rücken, reicht sie weiter, als wenn beide vor dem Bauch greifen.
 		var gap: Vector4 = Pose.gap
@@ -582,9 +586,11 @@ func _off_the_grip(from: Vector3) -> Vector3:
 	# Je tiefer der Griff, desto weniger bleibt dem Arm zur Seite.
 	var drop := SHOULDER.y - (model.grips[0].global_position.y - Hall.ground_at(to_global(from)))
 	var spans := sqrt(maxf(SPANS * SPANS - drop * drop, 0.04))
+	_strains = false
 	for side: float in [-1.0, 1.0]:
 		if _both or (side < 0.0) == _left_pulls:
 			var arm := to + right * side
+			_strains = _strains or arm.length() > spans - 0.03
 			to -= arm.normalized() * maxf(arm.length() - spans, 0.0)
 	if to.length() < nearest:
 		to = (to if to.length() > 0.02 else off).normalized() * nearest
