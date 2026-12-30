@@ -14,7 +14,7 @@ const GOODS := {
 	&"salzstangen": {"title": "Salzstangen", "size": Vector3(0.4, 0.28, 0.2), "weight": 2.9, "bears": 12.0, "buy": 0.9, "sell": 2.2,
 		"look": {"form": "regalkarton", "item": "beutel", "grid": Vector3i(5, 1, 2), "low": 0.36, "board": PackModels.WHITE, "paper": Color(0.12, 0.36, 0.6), "accent": Color(0.94, 0.74, 0.4), "motif": "stangen", "brand": "Knusperkarl", "note": "10 × 250 g"}},
 	&"popcorn": {"title": "Popcorn", "size": Vector3(0.4, 0.36, 0.3), "weight": 1.7, "bears": 6.0, "buy": 1.3, "level": 13, "trait": &"empfindlich",
-		"look": {"form": "karton", "board": Color(0.94, 0.92, 0.86), "accent": Color(0.8, 0.1, 0.12), "motif": "popcorn", "brand": "Ploppino", "note": "12 × 100 g", "layout": "feld"}},
+		"look": {"form": "karton", "board": Color(0.94, 0.92, 0.86), "accent": Color(0.8, 0.1, 0.12), "motif": "popcorn", "brand": "Maismoritz", "note": "12 × 100 g", "layout": "feld"}},
 	&"bonbons": {"title": "Bonbons", "size": Vector3(0.3, 0.14, 0.2), "weight": 5.4, "bears": 50.0, "buy": 1.6, "level": 17,
 		"look": {"form": "regalkarton", "item": "beutel", "grid": Vector3i(3, 1, 3), "low": 0.42, "board": Color(0.24, 0.66, 0.72), "paper": Color(0.98, 0.94, 0.86), "accent": Color(0.86, 0.16, 0.26), "motif": "bonbon", "brand": "Lutschibald", "note": "18 × 300 g", "layout": "ecke"}},
 	&"erdnuesse": {"title": "Erdnüsse", "size": Vector3(0.27, 0.13, 0.2), "weight": 4.6, "bears": 70.0, "buy": 1.8, "level": 24,

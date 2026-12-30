@@ -14,7 +14,7 @@ const GOODS := {
 	&"schwaemme": {"title": "Putzschwämme", "size": Vector3(0.4, 0.42, 0.3), "weight": 1.9, "bears": 14.0, "buy": 1.1, "level": 12,
 		"look": {"form": "folie", "item": "block", "grid": Vector3i(4, 6, 2), "paper": Color(0.98, 0.84, 0.3), "accent": Color(0.16, 0.5, 0.3), "motif": "schwamm", "brand": "Wischhelga", "note": "48 × 3 Stück"}},
 	&"besen": {"title": "Besen", "size": Vector3(0.8, 0.15, 0.3), "weight": 8.4, "bears": 60.0, "buy": 2.1, "level": 19, "trait": &"sperrig",
-		"look": {"form": "karton", "board": PackModels.KRAFT, "accent": Color(0.62, 0.14, 0.1), "motif": "besen", "brand": "Kehrwieder", "note": "10 Stück", "layout": "stempel"}},
+		"look": {"form": "karton", "board": PackModels.KRAFT, "accent": Color(0.62, 0.14, 0.1), "motif": "besen", "brand": "Kehrkarla", "note": "10 Stück", "layout": "stempel"}},
 	&"putzeimer": {"title": "Putzeimer", "size": Vector3(0.3, 0.34, 0.3), "weight": 3.2, "bears": 20.0, "buy": 1.5, "level": 23, "case": {"high": 1},
-		"look": {"form": "folie", "item": "becher", "grid": Vector3i(1, 1, 1), "paper": Color(0.16, 0.5, 0.78), "accent": Color(0.98, 0.82, 0.2), "tint": Color(0.16, 0.5, 0.78), "cap": Color(0.1, 0.38, 0.64), "motif": "eimer", "brand": "Kehrwieder", "note": "8 Stück"}},
+		"look": {"form": "folie", "item": "becher", "grid": Vector3i(1, 1, 1), "paper": Color(0.16, 0.5, 0.78), "accent": Color(0.98, 0.82, 0.2), "tint": Color(0.16, 0.5, 0.78), "cap": Color(0.1, 0.38, 0.64), "motif": "eimer", "brand": "Kehrkarla", "note": "8 Stück", "layout": "feld"}},
 }

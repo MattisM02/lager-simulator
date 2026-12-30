@@ -5,10 +5,10 @@ extends Node3D
 
 const LIVERY := [
 	["NORDHUB", "NH·LK 101", Color(0.1, 0.3, 0.55)],
-	["FRUCHTEXPRESS", "FX·P 2207", Color(0.75, 0.1, 0.06)],
+	["FRUCHTFUHRE", "FF·P 2207", Color(0.75, 0.1, 0.06)],
 	["AGRARLINIE", "AL·T 418", Color(0.8, 0.8, 0.79)],
-	["GRÜNTAL", "GT·K 93", Color(0.07, 0.34, 0.19)],
-	["BLITZ-EXPRESS", "BX·E 300", Color(0.95, 0.62, 0.02)],
+	["GURKENTAXI", "GT·K 93", Color(0.07, 0.34, 0.19)],
+	["EIL-IGEL", "EI·G 300", Color(0.95, 0.62, 0.02)],
 ]
 ## So viele Aufträge passen hinein.
 const CAPACITY := 6
