@@ -39,6 +39,9 @@ var _stall := 0.0
 var _stall_at := Vector3.ZERO
 var _stall_mark := []
 var _restarts := 0
+## Wie lange sie beim Fahren schon in diesem Umkreis hin und her rangiert.
+var _circles := 0.0
+var _circles_at := Vector3.ZERO
 
 
 ## Wer neu ansetzen musste, für Prüfungen.
@@ -176,6 +179,11 @@ func _fail(reason: StringName) -> void:
 ## Kommt sie nicht voran, legt sie zurück, was sie hat, und fängt neu an. Hilft auch das nicht, hört sie ganz auf.
 func watch(delta: float) -> void:
 	var mark := [_duty, _duty.at, who.grip.goods.size()] if _duty else []
+	_circles += delta
+	if mark != _stall_mark or not _duty or not _duty.step() or _duty.step()[0] != Duty.Step.DRIVE \
+			or who.position.distance_to(_circles_at) > Balance.CREW_CIRCLES.within:
+		_circles = 0.0
+		_circles_at = who.position
 	if _duty == null or who.position.distance_to(_stall_at) > 0.6 or mark != _stall_mark:
 		if _stall_mark and mark and who.position.distance_to(_stall_at) > 5.0:
 			_restarts = 0
@@ -187,6 +195,11 @@ func watch(delta: float) -> void:
 	if _stall < Balance.CREW_STALLS:
 		return
 	restart()
+
+
+## Fährt und kommt doch nicht vom Fleck, weil ihm einer entgegenkommt.
+func circles() -> bool:
+	return _duty != null and _circles > Balance.CREW_CIRCLES.after
 
 
 func stalled() -> float:

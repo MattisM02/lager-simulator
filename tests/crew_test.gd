@@ -892,6 +892,31 @@ func test_picker_on_foot_steps_aside_when_asked() -> void:
 	check(picking.pallet.crates.size() > before, "Packt danach nicht weiter")
 
 
+## Ein BT kommt ihm entgegen, beide rangieren hin und her: Das ist auch ein Stau, obwohl sich beide bewegen.
+func test_crew_notices_someone_who_only_shuffles_back_and_forth() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := _game.crew.members()[0]
+	for i in 60 * 60:
+		await _look(1)
+		if member.duty and member.duty.step() and member.duty.step()[0] == Duty.Step.DRIVE:
+			break
+	check(member.duty != null and member.duty.step()[0] == Duty.Step.DRIVE, "Fährt nicht")
+	_game.crew.set_physics_process(false)
+	_game.crew.set_process(false)
+	member.set_physics_process(false)
+	member.set_process(false)
+	var at := member.position
+	for i in 60 * 11:
+		member.position = at + Vector3(sin(i / 60.0 * TAU / 4.0) * 1.2, 0, 0)
+		member.errand.watch(1.0 / 60.0)
+	check(member.errand.circles() and member.errand.stalled() < 6.0, "Rangieren fällt nicht auf")
+	for i in 60 * 11:
+		member.position = at + Vector3(i / 60.0, 0, 0)
+		member.errand.watch(1.0 / 60.0)
+	check(not member.errand.circles(), "Wer vorankommt, steht nicht im Stau")
+
+
 func test_picker_who_cannot_reach_his_jack_packs_on_foot() -> void:
 	await _start(1)
 	_send_player_away()

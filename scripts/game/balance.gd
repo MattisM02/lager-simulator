@@ -860,6 +860,8 @@ const HAULER_HURRIES := 2
 const HAULER_FETCHES_BETWEEN := 1
 ## So lange (s) fährt man um etwas herum, das einem im Weg stand, und lässt eine Palette liegen, die nicht wegzubringen war.
 const CREW_SHUNS := 30.0
+## Wer beim Fahren so lange (s) nicht weiter als so viele Meter kommt, rangiert nur hin und her und zählt auch als wartend.
+const CREW_CIRCLES := {"after": 10.0, "within": 3.0}
 ## Warten zwei so lange (s) aufeinander und näher als so viele Meter, weicht einer, höchstens alle so viele Sekunden.
 const CREW_JAM := {"after": 6.0, "near": 9.0, "rest": 10.0, "away": 6.0, "pause": 4.0}
 ## So viele Meter tritt er zu Fuß beiseite, wenn er jemandem im Weg steht.
