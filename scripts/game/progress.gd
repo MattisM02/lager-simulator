@@ -164,9 +164,9 @@ func is_unlocked(id: StringName) -> bool:
 	return (level >= needed(id) or count(id) > 0 and (is_maxed(id) or not entry(id).has("levels"))) and missing(id).is_empty() and blocked_by(id) == &"" and not lacks_jack(id)
 
 
-## Ein Ausbau für die Ameise, die man noch nicht hat. Was schon gekauft ist, bleibt.
+## Ein Ausbau für die Ameise, die man noch nicht hat. Was schon gekauft ist, bleibt. Für die Hand-Ameise genügt der erste Auftrag.
 func lacks_jack(id: StringName) -> bool:
-	return not has_jack and count(id) == 0 and entry(id).get("area", &"") == &"ameise" and not entry(id).has("by_hand")
+	return not has_jack and count(id) == 0 and entry(id).get("area", &"") == &"ameise" and (not entry(id).has("by_hand") or stats[&"shipped"] == 0)
 
 
 ## Vorgänger, die noch fehlen. Was man schon hat, darf man immer weiter ausbauen.

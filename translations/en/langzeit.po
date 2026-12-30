@@ -259,6 +259,9 @@ msgstr "Forklift"
 msgid "Halle"
 msgstr "Building"
 
+msgid "%s   ·   nach dem ersten Auftrag"
+msgstr "%s   ·   after your first order"
+
 msgid "Laufschritt"
 msgstr "Jog"
 

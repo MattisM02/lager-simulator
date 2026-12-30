@@ -155,7 +155,9 @@ func test_handjack_walker_stays_out_of_walls() -> void:
 ## Umschalt rennt, solange man zieht, und pumpt nicht nebenbei die Gabel hoch. Der Laufschritt macht jede Stufe schneller.
 func test_handjack_runs_and_the_jog_makes_it_faster() -> void:
 	await _start()
-	check(_game.progress.is_open(&"laufschritt") and not _game.progress.is_open(&"ameise_tempo"), "Laufschritt gibt es nicht von Anfang an")
+	check(not _game.progress.is_open(&"laufschritt"), "Laufschritt schon vor dem ersten Auftrag")
+	_game.progress.stats[&"shipped"] = 1
+	check(_game.progress.is_open(&"laufschritt") and not _game.progress.is_open(&"ameise_tempo"), "Laufschritt gibt es nicht nach dem ersten Auftrag")
 	var paces: Array[float] = []
 	for step in 5:
 		if step > 1:
