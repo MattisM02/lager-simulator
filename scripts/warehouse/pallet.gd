@@ -166,7 +166,6 @@ static func film_mesh() -> BoxMesh:
 	if _film_mesh == null:
 		var film := ShaderMaterial.new()
 		film.shader = load("res://assets/shaders/film.gdshader")
-		film.set_shader_parameter("wrinkles", load("res://assets/textures/floor_stains.jpg"))
 		_film_mesh = BoxMesh.new()
 		_film_mesh.size = Vector3(0.815, Balance.PALLET_LAYERS * Goods.CRATE_SIZE.y + 0.04, 1.215)
 		_film_mesh.material = film
