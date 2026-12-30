@@ -14,7 +14,7 @@ const PEOPLE: Array[Dictionary] = [
 	{"look": {&"bare": 1, &"hairdo": 1}, "worn": {&"weste": &"weste_gold"}},
 	{"look": {&"bare": 1, &"hairdo": 1, &"girth": 7, &"bulk": 7}, "worn": {&"weste": &"weste_blau"}},
 	{"look": {&"bare": 1, &"hairdo": 1, &"body": 1}, "worn": {&"weste": &"weste_limette"}},
-	{"look": {&"bare": 1, &"hairdo": 1, &"body": 2}, "worn": {&"weste": &"weste_pink"}},
+	{"look": {&"bare": 1, &"head": 1, &"body": 2}, "worn": {&"weste": &"weste_pink"}},
 	{"look": {&"bare": 1, &"hairdo": 1}, "worn": {&"ruecken": &"sackkarre", &"guertel": &"trinkflasche"}},
 	{"look": {&"bare": 1, &"hairdo": 1}, "worn": {&"schuhe": &"schuhe_gold", &"haende": &"handschuhe_gold"}},
 ]
@@ -69,7 +69,12 @@ func _run() -> void:
 	if "film" in args:
 		await _film(chosen, args[0])
 	if "fps" in args:
-		await _measure(chosen[0])
+		var old: Shader = null
+		for arg in args:
+			if arg.begins_with("alt="):
+				old = Shader.new()
+				old.code = FileAccess.get_file_as_string(arg.trim_prefix("alt=")).replace('include "', 'include "res://assets/shaders/')
+		await _measure(chosen[0], old)
 	quit()
 
 
@@ -227,7 +232,9 @@ func _moving(person: Dictionary) -> Image:
 
 
 ## Zeit der Grafikkarte je Bild ohne Figuren, mit einer ganz nah und mit zwölf aus 4 m, je mit altem und neuem Stoff.
-func _measure(person: Dictionary) -> void:
+## old: früherer Figuren-Shader zum Vergleich; ohne ihn wird nur der Westenschnitt aus- und eingeschaltet.
+func _measure(person: Dictionary, old: Shader = null) -> void:
+	const NOW := preload("res://assets/shaders/worker.gdshader")
 	var at := _floor_at("halle")
 	var turn := deg_to_rad(PLACES.halle[1])
 	var ahead := Vector3.FORWARD.rotated(Vector3.UP, turn)
@@ -245,7 +252,11 @@ func _measure(person: Dictionary) -> void:
 		for case: String in ["leer", "nah alt", "nah neu", "zwoelf alt", "zwoelf neu"]:
 			for i in 12:
 				crowd[i].visible = case.begins_with("zwoelf") or (case.begins_with("nah") and i == 2)
-				crowd[i]._body_look.set_shader_parameter("tailored", case.ends_with("neu"))
+				if old:
+					for look: ShaderMaterial in [crowd[i]._body_look, crowd[i]._head_look]:
+						look.shader = NOW if case.ends_with("neu") else old
+				else:
+					crowd[i]._body_look.set_shader_parameter("tailored", case.ends_with("neu"))
 			var near := crowd[2].global_position
 			if case.begins_with("nah"):
 				_camera.look_at_from_position(near + ahead * 0.6 + Vector3.UP * 1.3, near + Vector3.UP * 1.25)
