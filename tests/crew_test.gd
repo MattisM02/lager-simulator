@@ -1229,7 +1229,6 @@ func _drives_against(other: Node3D, begins: Callable) -> Array[float]:
 		close = minf(close, hauler.jack.position.distance_to(other.global_position))
 		if is_inf(beside) and hauler.jack.position.distance_to(other.global_position) < 4.0:
 			beside = absf(other.global_position.z - 2.5)
-	#DBG
 	check(there.reason == Duty.DONE, "Der BT kommt nicht an: %s bei %s" % [there.reason, hauler.jack.position])
 	return [stands / 60.0, close, beside] as Array[float]
 

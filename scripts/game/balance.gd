@@ -902,6 +902,7 @@ const CREW_CLIMB := 0.6
 ## Fahren: pace = Teil des Höchsttempos, turn = Grad/s, ahead = so weit voraus (m) zielt man in die Kurve, patience = Sekunden
 ## vor einem Hindernis bis zum nächsten Weg, tries = so viele Wege, bis man aufgibt,
 ## wedged = so lange probiert er zu drehen, bevor er sich Platz verschafft, jam = nach so vielen Sekunden Stillstand lassen sich Kollegen gegenseitig durch,
+## back = so weit (m) setzt ein BT zurück, damit ihm gegenüber jemand herauskommt, gives = so lange (s) lässt er ihm Zeit,
 ## lets_pass = so lange (s) hält er bei Gegenverkehr an und lässt den mit Vorfahrt vorbei,
 ## apart = näher (m) sollen sich zwei Wege nicht kommen, sonst zieht er nach rechts, passes = so lange (s) bleibt er dann dabei,
 ## queue = so lange (s) wartet ein BT höchstens vor dem Wendeplatz, wenn dort schon einer steht.
