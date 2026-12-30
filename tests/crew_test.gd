@@ -1493,6 +1493,26 @@ func test_the_way_to_the_drawbar_leads_around_the_jack() -> void:
 	check(inside == 0, "Der Weg führt an %d Stellen durch die Hand-Ameise" % inside)
 
 
+## Neben dem Aufstieg ist etwas abgestellt. Ab 28 cm Platz steigt man dort auf, in einen engeren Spalt kommt niemand hinein.
+func test_nobody_mounts_from_a_gap_too_narrow_to_enter() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := _vehicle("Ameise")
+	jack.position = FREE + Vector3(4, 0, 0)
+	jack.rotation.y = 0.0
+	await _look(5)
+	_game.crew._around.refresh(_game, _game.crew.members())
+	var usual := member.errand._beside(jack)
+	for wide: float in [0.34, 0.26]:
+		var near := _pallet(Vector3(usual.x - Pallet.SIZE.x / 2 - wide, 0, usual.z), 12)
+		await _look(Surroundings.PALLETS_EVERY + 1)
+		_game.crew._around.refresh(_game, _game.crew.members())
+		var spot := member.errand._beside(jack)
+		check((spot.distance_to(usual) < 0.05) == (wide > 0.3), "Bei %.2f m Platz will er nach %s, der Aufstieg ist bei %s" % [wide, spot, usual])
+		near.queue_free()
+
+
 ## Während er zu seiner Hand-Ameise geht, stellt jemand etwas an die Deichsel. Er steigt von einer anderen Seite auf.
 func test_nobody_waits_for_a_blocked_drawbar() -> void:
 	await _start(1)
