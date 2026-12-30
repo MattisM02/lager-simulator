@@ -249,6 +249,9 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 			return to
 		var before := _threshold(here, 0.7)
 		return before if absf(from.z - before.z) > 0.3 else _threshold(here, -0.7)
+	# Aus der Halle erst ganz durch die Öffnung, sonst zeigt der Pfeil gegen ihre Ecke.
+	if from.x < WEST + 0.6 and absf(from.z - HALL_DOOR) < Hall.EAST_OPENING.x / 2 and there not in [&"lager", &"buero"]:
+		return Vector3(WEST + 0.9, FLOOR, HALL_DOOR)
 	# Der Vorraum gehört zum Flur, liegt aber um die Ecke.
 	var corner := Vector3(HALLWAY_WEST + 1.2, FLOOR, FRONT_DOOR)
 	# Auch die Schwelle zum Lager liegt noch westlich von WEST, dort geht es normal weiter.

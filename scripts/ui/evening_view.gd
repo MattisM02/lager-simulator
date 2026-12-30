@@ -246,7 +246,7 @@ func _fill_money() -> void:
 		Ui.tint(_trend, Ui.MONEY if change >= 0 else Ui.BAD)
 	var goal: Dictionary = _result.get("goal", {})
 	if goal:
-		_part(Briefing.FOCUS[goal.focus].sign, goal.bonus if goal.done >= goal.target else 0, "verfehlt" if goal.done < goal.target else "")
+		_part(Briefing.FOCUS[goal.focus].sign if goal.done >= goal.target else &"ziel", goal.bonus if goal.done >= goal.target else 0, "verfehlt" if goal.done < goal.target else "")
 	var record: Dictionary = _result.get("record", {})
 	if record.get("pay", 0) > 0:
 		_part(&"stern", record.pay)

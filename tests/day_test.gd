@@ -841,6 +841,20 @@ func _key(key: Key, pressed: bool) -> void:
 	Input.flush_buffered_events()
 
 
+## Wer abends stur dem Wegweiser folgt, bleibt an keiner Ecke hängen.
+func test_the_way_home_leads_from_the_hall_to_the_car() -> void:
+	await _start()
+	_day.arrive()
+	_begin()
+	_day.changed = true
+	await _stand(Entrance.HALL_SPOT)
+	_day.minutes = Balance.DAY_END
+	_day.phase = Day.Phase.EVENING
+	for i in 2:
+		await _follow(func() -> bool: return "Feierabend" in _day.offer())
+	check("Feierabend" in _day.offer(), "Kein Feierabend am Auto, steht bei %s" % _player.global_position)
+
+
 func test_the_radio_changes_the_focus_once_and_counts_from_there() -> void:
 	await _start()
 	_day.arrive()
