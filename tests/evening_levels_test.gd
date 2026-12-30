@@ -56,6 +56,8 @@ func test_levels_wait_for_the_evening() -> void:
 	check(Goods.listed().size() > listed, "Kein neues Sortiment")
 	check(_day.feast.steps.map(func(step: Dictionary) -> int: return step.level) == [2, 3, 4], "Gefeiert wird %s" % [_day.feast])
 	check(progress.news.has(&"tor") and not progress.news.has(&"schuhe"), "Neu markiert: %s" % [progress.news])
+	check(HallPage.states_of(progress)[&"obst"].fresh and not HallPage.states_of(progress)[&"kuehle"].fresh, "Der neue Bereich trägt keinen Stern")
+	check(StaffPage.posts_of(_game).any(func(post: Dictionary) -> bool: return post.id == &"kommi_hand" and post.fresh), "Die neue Stelle trägt keinen Stern")
 
 
 func test_levels_play_before_the_balance_without_a_ride() -> void:
@@ -68,7 +70,7 @@ func test_levels_play_before_the_balance_without_a_ride() -> void:
 	_view.proceed()
 	check(_view.parade._at == 0, "Der Druck vom Einsteigen überspringt schon")
 	await _press()
-	check(_view.parade != null and _view.parade._caption.text == "Neu ab morgen" and _view.parade._badge.text == "7", "Einmal drücken zeigt nicht die Zusammenfassung")
+	check(_view.parade != null and _view.parade._caption.text == "Neu ab morgen" and _view.parade._badge.text == "7" and _view.parade._title.text == "Lagerstufe 1 → 7", "Einmal drücken zeigt nicht die Zusammenfassung")
 	check(_view.parade._signs.get_child_count() <= LevelParade.MOST_SIGNS + 1, "Zu viele Zeichen")
 	await _press()
 	check(_view.parade == null and _view._card.visible and _day.feast.is_empty(), "Danach steht die Bilanz nicht da")

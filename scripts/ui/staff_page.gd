@@ -60,6 +60,8 @@ class Row extends PanelContainer:
 	var hover := -1
 	var ringed := -1
 	var _wait: Glyph
+	## Seit gestern neu und noch niemand eingestellt.
+	var _spark := Control.new()
 	## Lohn der Zeile oder die gemeinte Person.
 	var _about: Label
 	var _rings: Dictionary[Button, Panel] = {}
@@ -68,6 +70,9 @@ class Row extends PanelContainer:
 		var line := Ui.row(self, 14)
 		_sign = Glyph.new(&"tragen", 28)
 		line.add_child(_sign)
+		_spark.mouse_filter = MOUSE_FILTER_IGNORE
+		_spark.draw.connect(func() -> void: Ui.spark(_spark, Vector2(-1, -1)))
+		_sign.add_child(_spark)
 		var words := Ui.column(line, 0)
 		words.alignment = BoxContainer.ALIGNMENT_CENTER
 		words.custom_minimum_size.x = 290
@@ -172,6 +177,7 @@ class Row extends PanelContainer:
 		var locked: bool = to.level > 0
 		_sign.id = SIGNS.get(to.role, &"personal")
 		_sign.color = Ui.MUTED if locked else Ui.TEXT
+		_spark.visible = to.get("fresh", false)
 		_name.text = to.name
 		Ui.tint(_name, Ui.MUTED if locked else Ui.TEXT)
 		_wait.modulate.a = 1.0 if to.idle > 0 and WAITS.has(to.waits) else 0.0

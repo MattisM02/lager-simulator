@@ -12,8 +12,8 @@ signal stepped
 ## Ein Punkt für jede Lagerstufe, die heute schon verdient ist und am Feierabend kommt.
 class LevelDots extends Control:
 	const MOST := 5
-	const DOT := 5.0
-	const APART := 7.0
+	const DOT := 6.0
+	const APART := 8.0
 	var count := 0
 	## So hell leuchtet der neueste gerade auf, 0 bis 1.
 	var glow := 0.0:
@@ -23,8 +23,8 @@ class LevelDots extends Control:
 	var _tween: Tween
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(DOT, APART * MOST)
-		size_flags_vertical = SIZE_SHRINK_CENTER
+		custom_minimum_size = Vector2(APART * MOST, DOT)
+		size = custom_minimum_size
 		mouse_filter = MOUSE_FILTER_IGNORE
 		hide()
 
@@ -45,7 +45,7 @@ class LevelDots extends Control:
 	func _draw() -> void:
 		var shown := mini(count, MOST)
 		for i in shown:
-			var at := size / 2 + Vector2(0, (shown - 1) / 2.0 - i) * Vector2(0, APART)
+			var at := size / 2 + Vector2(i - (shown - 1) / 2.0, 0) * APART
 			if i == shown - 1 and glow > 0.0:
 				draw_circle(at, DOT * (0.5 + glow), Color(Ui.ACCENT, 0.35 * glow), true, -1.0, true)
 			draw_circle(at, DOT / 2, Ui.ACCENT.lerp(Color.WHITE, glow * 0.7), true, -1.0, true)
@@ -141,9 +141,17 @@ func _build_money() -> void:
 	below.add_child(_star)
 	_stars = Ui.label(below, Ui.SMALL, Ui.ACCENT, Ui.BOLD)
 	_badge = Glyph.new(&"stufe", 34)
-	line.add_child(_badge)
+	# Fester Platz: Kommen Punkte dazu, rückt nur das Sechseck etwas hinauf.
+	var seat := Control.new()
+	seat.custom_minimum_size = Vector2(34, 34)
+	seat.size_flags_vertical = SIZE_SHRINK_CENTER
+	seat.mouse_filter = MOUSE_FILTER_IGNORE
+	line.add_child(seat)
+	seat.add_child(_badge)
+	_badge.size = Vector2(34, 34)
 	_dots = LevelDots.new()
-	line.add_child(_dots)
+	_dots.position = Vector2(17, 35.5) - _dots.custom_minimum_size / 2
+	seat.add_child(_dots)
 	_xp = Meter.new(4)
 	rows.add_child(_xp)
 
@@ -316,6 +324,7 @@ func refresh(offers: int) -> void:
 	_level = progress.level
 	if due < _dots.count or _dots.count == 0 and due > 0:
 		_dots.show_count(due)
+	_badge.position.y = -5.0 if due > 0 else 0.0
 	_star.visible = progress.stars > 0
 	_between.visible = _rate.visible and _star.visible
 	_stars.visible = progress.stars > 0

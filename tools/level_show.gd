@@ -1,6 +1,7 @@
 extends SceneTree
 ## Bilder der Lagerstufen: verdient am Tag, gefeiert am Auto, neu im Ausbau am Morgen.
 ## godot --path . -s res://tools/level_show.gd -- ordner [en] [gross] [film]
+## Verdient fünf Stufen; der Laden dazwischen zeigt, was erst morgen frei ist.
 ## Mit film ohne Halt hintereinander, für --write-movie.
 
 var _game: Game
@@ -42,13 +43,23 @@ func _run() -> void:
 	_game.player.reset_physics_interpolation()
 	hud.show()
 	await _wait(2.0)
-	for part in 6:
+	for part in 4 if _film else 8:
 		progress.add_xp(roundi(progress.xp_needed(progress.reached_level()) * 0.7))
 		await _wait(0.7 if _film else 0.42)
 		if part == 1:
 			await _shoot("tag_leuchtet")
 	await _wait(1.6)
 	await _shoot("tag")
+	if not _film:
+		hud._shop.open()
+		await _wait(0.8)
+		hud._shop._skills.tree.choose(&"tor")
+		await _wait(0.8)
+		await _shoot("ab_morgen")
+		hud._shop._show_page(Shop.STAFF)
+		await _wait(0.5)
+		await _shoot("ab_morgen_personal")
+		hud._shop.close()
 	day.phase = Day.Phase.EVENING
 	day._go_home()
 	await _wait(0.6)
@@ -78,6 +89,12 @@ func _run() -> void:
 	hud._shop.open()
 	await _wait(1.0)
 	await _shoot("ausbau")
+	hud._shop._show_page(Shop.HALL)
+	await _wait(0.6)
+	await _shoot("halle")
+	hud._shop._show_page(Shop.STAFF)
+	await _wait(0.6)
+	await _shoot("personal")
 	quit()
 
 

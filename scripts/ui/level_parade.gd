@@ -108,9 +108,10 @@ func _go_on() -> void:
 	var step: Dictionary = steps[mini(_at, steps.size() - 1)]
 	_left = REST if whole else pace(steps.size())
 	_badge.text = str(step.level)
-	_title.text = tr("Lagerstufe %d") % step.level
+	# Die Zusammenfassung zählt den ganzen Abend, der Aufschlag darunter also auch.
+	_title.text = tr("Lagerstufe %d → %d") % [int(steps[0].level) - 1, step.level] if whole and steps.size() > 1 else tr("Lagerstufe %d") % step.level
 	var rise := steps.size() if whole else 1
-	_reward.text = tr("+%d %% Erlös") % roundi(rise * Progress.LEVEL_BONUS * 100.0)
+	_reward.text = (tr("Heute +%d %% Erlös") if rise > 1 else tr("+%d %% Erlös")) % roundi(rise * Progress.LEVEL_BONUS * 100.0)
 	var ids: Array = []
 	if whole:
 		for one: Dictionary in steps:
@@ -118,7 +119,7 @@ func _go_on() -> void:
 	else:
 		ids = step.signs
 	_show_signs(ids)
-	_caption.text = "Neu ab morgen" if whole and ids else ""
+	_caption.text = "Neu ab morgen" if ids else ""
 	if not whole:
 		stepped.emit()
 	if _tween:

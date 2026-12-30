@@ -703,3 +703,9 @@ msgstr "from tomorrow"
 
 msgid "ab Lagerstufe %d"
 msgstr "from level %d"
+
+msgid "Lagerstufe %d → %d"
+msgstr "Warehouse level %d → %d"
+
+msgid "Heute +%d %% Erlös"
+msgstr "+%d%% revenue today"

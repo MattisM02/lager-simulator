@@ -216,13 +216,15 @@ func tick(delta: float, quiet: bool) -> void:
 		day.feast = {}
 	clock.visible = not quiet and drive == null and not is_open
 	hint.visible = drive != null and not quiet or not quiet and not is_open and day.running and day.can_skip() \
-			and _game.player.has_control() and not _veil.visible
+			and _game.player.has_control() and not _veil.visible or parade != null
 	if hint.visible:
 		# Bei der Arbeit hängen dort die Auftragskarten.
 		if drive == null:
 			var beside := day.is_working()
 			Ui.place(hint, PRESET_TOP_RIGHT, Rect2((-WIDTH - Ui.MARGIN) - (WIDTH + Ui.GAP if beside else 0.0), Ui.MARGIN if beside else BELOW, WIDTH, HEIGHT))
 		_hint_text.text = "Überspringen" if parade or day.tour.is_on() and not drive else "Abkürzen"
+		# Über der Abdunklung und hell, denn jetzt braucht man ihn.
+		Ui.tint(_hint_text, Ui.TEXT if parade else Ui.MUTED)
 		_hold.show_value(drive.skipping if drive else day.skipping, false)
 	# Fünf-Minuten-Schritte: Eine Uhr, die jede Sekunde springt, macht nervös.
 	var text := Day.clock_text(floorf(day.minutes / 5.0) * 5.0)
@@ -264,6 +266,7 @@ func _start_parade(on: Control) -> LevelParade:
 		parade = null
 		_game.day.feast = {})
 	on.add_child(parade)
+	move_child(hint, -1)
 	return parade
 
 

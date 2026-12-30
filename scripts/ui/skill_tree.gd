@@ -147,13 +147,8 @@ class Knot extends Control:
 			draw_circle(at + Vector2(22, -22), 8.0, Color(0.085, 0.1, 0.13), true, -1.0, true)
 			draw_circle(at + Vector2(22, -22), 5.5, Ui.MONEY, true, -1.0, true)
 		if fresh:
-			# Links oben, wo sonst nichts sitzt: ein heller Funke für Neues.
-			var spot := at + Vector2(-22, -22)
-			draw_circle(spot, 10.0, Color(0.085, 0.1, 0.13), true, -1.0, true)
-			var star := PackedVector2Array()
-			for i in 8:
-				star.append(spot + Vector2.UP.rotated(i * TAU / 8) * (8.0 if i % 2 == 0 else 3.0))
-			draw_colored_polygon(star, Ui.ACCENT)
+			# Links oben, wo sonst nichts sitzt.
+			Ui.spark(self, at + Vector2(-22, -22))
 
 
 ## Alles hinter den Knoten: Stamm, Äste und die Zeichen der Bereiche.

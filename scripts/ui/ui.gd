@@ -385,6 +385,15 @@ static func place(control: Control, preset: Control.LayoutPreset, rect: Rect2) -
 	control.offset_bottom = rect.end.y
 
 
+## Kleiner Stern für das, was seit gestern neu ist, siehe Progress.news.
+static func spark(on: CanvasItem, at: Vector2) -> void:
+	on.draw_circle(at, 10.0, Color(0.085, 0.1, 0.13), true, -1.0, true)
+	var star := PackedVector2Array()
+	for i in 8:
+		star.append(at + Vector2.UP.rotated(i * TAU / 8) * (8.0 if i % 2 == 0 else 3.0))
+	on.draw_colored_polygon(star, ACCENT)
+
+
 ## Diese Lagerstufe ist heute schon verdient und gilt ab morgen.
 static func is_due(level: int) -> bool:
 	return level > Progress.gate.x and level <= Progress.gate.y
