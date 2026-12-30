@@ -87,8 +87,8 @@ func _pull(rate: int) -> void:
 			Input.action_press("move_forward")
 		if leg[2]:
 			Input.action_press("sprint")
-		for i in roundi(float(leg[1]) * 60):
-			player.rig.yaw = lerp_angle(player.rig.yaw, leg[0], 0.05)
+		for i in roundi(float(leg[1]) * rate):
+			player.rig.yaw = lerp_angle(player.rig.yaw, leg[0], 1.0 - pow(0.95, 60.0 / rate))
 			await physics_frames(1)
 		Input.action_release("move_forward")
 		Input.action_release("sprint")
@@ -103,6 +103,9 @@ func _watch(person: Node) -> void:
 
 
 func _look() -> void:
+	if _rig._arm_step == 0.0:
+		# Dasselbe Bild wird noch einmal gerechnet. Gezeichnet wird erst das Ergebnis danach.
+		return
 	for i in 2:
 		var side := "L" if i == 0 else "R"
 		if _rig._weights[i] < 1.0 or _jack.hands.size() < 2 or _jack.hands[i] == null or _jack._to_fork:
@@ -114,7 +117,7 @@ func _look() -> void:
 		var hand := _skeleton.get_bone_global_pose(_skeleton.find_bone("Bip01 %s Hand" % side)).origin
 		var way := shoulder.direction_to(hand)
 		var off := (elbow - shoulder).slide(way)
-		var found: Dictionary = _found.get_or_add(side, {"turn": 0.0, "pace": 0.0, "out": 1.0, "bend": 180.0, "slides": 0.0, "count": 0, "back_and_forth": 0, "way": 0.0})
+		var found: Dictionary = _found.get_or_add(side, {"turn": 0.0, "pace": 0.0, "round": 0.0, "out": 1.0, "bend": 180.0, "slides": 0.0, "count": 0, "back_and_forth": 0, "way": 0.0})
 		found.count += 1
 		found.out = minf(found.out, off.x * out)
 		found.bend = minf(found.bend, rad_to_deg((elbow - shoulder).angle_to(hand - elbow)))
@@ -123,7 +126,9 @@ func _look() -> void:
 			var was: Array = _before[side]
 			var turn := rad_to_deg((was[0] as Vector3).slide(way).signed_angle_to(off, way)) * _rate
 			found.turn = maxf(found.turn, absf(turn))
-			found.pace = maxf(found.pace, ((elbow - shoulder) - was[1]).length() * _rate)
+			# Beim Umdrehen geht der Arm einmal um den Körper herum. Das darf schneller sein als beim Ziehen.
+			var kind := "round" if absf(_jack._spin) > 1.0 else "pace"
+			found[kind] = maxf(found[kind], ((elbow - shoulder) - was[1]).length() * _rate)
 			found.slides = maxf(found.slides, absf(grip - was[2]))
 			if absf(turn) > 20.0:
 				if signf(turn) == -found.way:
@@ -139,9 +144,10 @@ func _judge(who: String) -> void:
 		var it: Dictionary = _found[side]
 		count += it.count
 		var trembles: float = it.back_and_forth * _rate / maxf(it.count, _rate)
-		print("    Arm %s %s, %d Bilder am Griff: dreht %.0f Grad/s, %.2f m/s, außen %.0f cm, Beuge ab %.0f Grad, wechselt %.1f-mal je s, Hand wandert %.1f mm" % [who, side, it.count, it.turn, it.pace, it.out * 100, it.bend, trembles, it.slides * 1000])
+		print("    Arm %s %s, %d Bilder am Griff: dreht %.0f Grad/s, %.2f m/s, beim Umdrehen %.2f, außen %.0f cm, Beuge ab %.0f Grad, wechselt %.1f-mal je s, Hand wandert %.1f mm" % [who, side, it.count, it.turn, it.pace, it.round, it.out * 100, it.bend, trembles, it.slides * 1000])
 		check(it.turn < 360.0, "%s %s: Ellbogen kippt mit %.0f Grad je Sekunde" % [who, side, it.turn])
 		check(it.pace < 2.0, "%s %s: Ellbogen springt mit %.1f m/s" % [who, side, it.pace])
+		check(it.round < 3.0, "%s %s: Ellbogen springt beim Umdrehen mit %.1f m/s" % [who, side, it.round])
 		check(it.out > 0.02, "%s %s: Ellbogen klappt nach innen: %.2f m" % [who, side, it.out])
 		check(it.bend > 20.0, "%s %s: Arm durchgestreckt: %.0f Grad" % [who, side, it.bend])
 		check(trembles < 6.0, "%s %s: Ellbogen zittert, %.1f Wechsel je Sekunde" % [who, side, trembles])

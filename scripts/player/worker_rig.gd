@@ -483,6 +483,8 @@ func _grasp(skeleton: Skeleton3D, side: String, tube: Dictionary, weight: float)
 	var thick: float = tube.radius
 	var knuckle := frame.origin - palm * (thick + PALM_THICK) + around * KNUCKLE_AHEAD
 	var wrist := knuckle - turned * (rest.basis.inverse() * (knuckles - rest.origin))
+	var upper := skeleton.find_bone("Bip01 %s UpperArm" % side)
+	var shoulder := skeleton.get_bone_pose_position(upper)
 	_stretch(skeleton, side, wrist, weight)
 	var arm := ARM.map(func(part: StringName) -> int: return skeleton.find_bone("Bip01 %s %s" % [side, part]))
 	var hung := arm.map(func(bone: int) -> Quaternion: return skeleton.get_bone_pose_rotation(bone))
@@ -499,6 +501,8 @@ func _grasp(skeleton: Skeleton3D, side: String, tube: Dictionary, weight: float)
 		var roll := _ease_angle(side + "roll", signf(bent) * clampf(absf(bent) - Balance.WRIST_FREE.x, 0.0, Balance.WRIST_ROLL.x))
 		var skew := _ease_angle(side + "skew", signf(aside) * clampf(absf(aside) - Balance.WRIST_FREE.y, 0.0, Balance.WRIST_ROLL.y))
 		if roll != 0.0 or skew != 0.0:
+			# Auch die Schulter fängt von vorn an, sonst rückte sie zweimal nach.
+			skeleton.set_bone_pose_position(upper, shoulder)
 			var again := tube.duplicate()
 			again.eased = true
 			again.frame = Transform3D(Basis(axis, roll) * frame.basis, frame.origin)
@@ -602,6 +606,10 @@ func _elbow_way(skeleton: Skeleton3D, side: String, wrist: Vector3, fingers: Vec
 	if behind > 0.0:
 		var back := (Balance.ELBOW_BEHIND * Vector3(outward.x, 1, 1)).slide(forward).normalized() * maxf(pole.length(), Balance.ELBOW_OUT)
 		pole = pole.lerp(back, behind)
+	# Nach innen zeigt er nie.
+	var off := pole.slide(forward).normalized()
+	var aside := outward.slide(forward)
+	pole = (off + aside * maxf(Balance.ELBOW_LEAST - off.dot(outward), 0.0) / maxf(aside.length_squared(), 0.2)) * maxf(pole.length(), Balance.ELBOW_OUT)
 	# Läge er im eigenen Oberkörper, geht er nach außen, so weit es braucht.
 	var long := shoulder.distance_to(skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Forearm" % side)).origin)
 	var distance := clampf(shoulder.distance_to(wrist), absf(long - fore) + 0.02, long + fore - 0.005)

@@ -18,11 +18,15 @@ const HELD := deg_to_rad(61.0)
 const PULLED := deg_to_rad(76.0)
 ## Griffstange eines Bügels: Halbmesser und Mitte neben der Deichsel.
 const TUBE := 0.0155
+## So weit rollt die ziehende Hand um das Rohr, und so schräg liegt sie darauf (rad).
+const ROLLED := 0.6
+const SLANTED := -0.3
 const GRIP := 0.118
 
 ## [bei −x, bei +x]
 var grips: Array[HandGrip] = []
 var _thumbs: Array[Node3D] = []
+var _rests: Array[Basis] = []
 var _stay := 0.0
 var _pressed := 0.0
 var _key := 1
@@ -47,6 +51,14 @@ func point(swing: float, tilt: float, wish := 0.0) -> void:
 	_head.rotation.y = swing
 	_lean.rotation.x = -tilt
 	_switch.rotation.x = wish * Balance.THUMB_TURN
+
+
+## Beim Ziehen kommt der Unterarm von oben vorn statt von hinten: Die Hand rollt um das Rohr mit und liegt schräger darauf,
+## statt im Gelenk zu knicken. pulls 0 bis 1.
+func loosen(pulls: float) -> void:
+	for i in grips.size():
+		grips[i].basis = _rests[i] * Basis(Vector3.RIGHT, lerpf(0.0, ROLLED, pulls))
+		grips[i].slant = lerpf(0.3, SLANTED, pulls)
 
 
 ## Der Daumen dieses Griffs geht vom Fahrschalter zur Taste auf dem Kopf, solange die Gabel hebt oder senkt.
@@ -181,3 +193,4 @@ func _build_tiller(yellow: Material, dark: Material, steel: Material) -> void:
 		# In der Hand liegt die Deichsel flach: Ihr +z zeigt dann nach oben.
 		grips.append(HandGrip.create(_lean, Vector3(side * GRIP, LONG, 0), Vector3(-side, 0, 0), Vector3(0, 0.55, 0.85), TUBE, thumb))
 		_thumbs.append(thumb)
+		_rests.append(grips[-1].basis)
