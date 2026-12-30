@@ -191,3 +191,116 @@ func _start() -> void:
 	_game._order_timer = 1000.0
 	_player.crew = null
 	_jack = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v is HandJack)[0]
+
+
+## Wer eine Ameise gekauft hat, wird zu ihr geschickt, auch wenn die Hand-Ameise näher steht.
+func test_handjack_steps_back_once_there_is_a_better_one() -> void:
+	await _start()
+	_player.global_position = _jack.global_position + Vector3(1.5, 0, 0)
+	check(Guide.next_step(_game).at.distance_to(_jack.global_position) < 0.1, "Ohne Ameise geht es nicht zur Hand-Ameise")
+	var bought := _game.add_vehicle(PalletJack.new(), _jack.global_position + Vector3(8, 0, 0), 0.0)
+	await physics_frames(5)
+	check(Guide.next_step(_game).at.distance_to(bought.global_position) < 0.1, "Die gekaufte Ameise bleibt stehen: %s" % Guide.next_step(_game))
+
+
+## Am Rand der Bahn abgesetzt und dabei noch ein Stück gerollt: Der Auftrag zählt trotzdem, weiter weg nicht.
+func test_handjack_order_counts_at_the_edge_of_the_lane() -> void:
+	await _start()
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 2}
+	order.lane = 1
+	order.job = null
+	_game.orders.assign([order])
+	var goods: Array[StringName] = [&"aepfel", &"aepfel"]
+	var lane := Hall.outbound_lane(1)
+	var money := _game.money
+	for past: float in [Game.LANE_SLACK + 0.3, 0.25]:
+		var pallet := _game._add_pallet(goods, Transform3D(Basis.IDENTITY, Vector3(lane.end.x + past, 0, lane.get_center().y)))
+		_game._on_pallet_dropped(pallet)
+		check((_game.money > money) == (past < Game.LANE_SLACK), "%.2f m neben der Bahn: %d statt %d €" % [past, _game.money, money])
+
+
+## Beim Vorbeifahren vom Platz geschobene Ware ist keine angefangene Palette: Der Wegweiser bleibt bei der leeren.
+func test_handjack_pushed_stock_is_no_started_order() -> void:
+	await _start()
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 8}
+	_game.orders.assign([order])
+	var goods: Array[StringName] = [&"aepfel", &"aepfel", &"aepfel", &"aepfel"]
+	var pallet := _game._add_pallet(goods, Transform3D(Basis.IDENTITY, _jack.global_position + Vector3(4, 0, 0)))
+	_player.enter(_jack)
+	await physics_frames(5)
+	check(Guide.next_step(_game).text == "Leere Palette aufnehmen", "Schickt zu verschobener Ware: %s" % Guide.next_step(_game))
+	pallet.begun = 1.0
+	check(Guide.next_step(_game).text == "Angefangene Palette aufnehmen", "Angefangene Palette vergessen: %s" % Guide.next_step(_game))
+
+
+## Dasselbe bei zwei Paletten je Auftrag: Die erste bleibt bereitgestellt, statt gleich wieder als angefangen zu gelten.
+func test_handjack_first_of_two_stays_at_the_edge_of_the_lane() -> void:
+	await _start()
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 2}
+	order.lane = 1
+	_game.orders.assign([order])
+	_game.jobs._open(order, 2)
+	var goods: Array[StringName] = [&"aepfel", &"aepfel"]
+	var lane := Hall.outbound_lane(1)
+	var pallet := _game._add_pallet(goods, Transform3D(Basis.IDENTITY, Vector3(lane.end.x + 0.25, 0, lane.get_center().y)))
+	pallet.begun = 1.0
+	_game._on_pallet_dropped(pallet)
+	await physics_frames(90)
+	check(pallet.staged == order, "Nicht mehr bereitgestellt")
+
+
+## Wo „Bereitstellen“ steht, gilt es auch, mit jedem Gerät: Rollt man beim Absetzen ein Stück weiter, zählt die Palette.
+## Rollt man ganz davon, sagt es einem das Spiel.
+func test_handjack_and_all_others_keep_what_the_hint_promises() -> void:
+	await _start()
+	var said: Array[String] = []
+	_game.message.connect(func(text: String) -> void: said.append(text))
+	var goods: Array[StringName] = [&"aepfel", &"aepfel"]
+	var lane := Hall.outbound_lane(1)
+	var order := _game.orders[0]
+	var counted := 0
+	for vehicle: Vehicle in [_jack, _game.add_vehicle(PalletJack.new(), FREE, 0.0), _game.add_vehicle(LongJack.new(), FREE, 0.0),
+			_game.add_vehicle(Forklift.new(), FREE, 0.0)]:
+		for pace: float in [0.6, 1.6, 4.0]:
+			var what := "%s mit %.1f m/s" % [vehicle.title, pace]
+			order.lines = {&"aepfel": 2}
+			order.lane = 1
+			order.job = null
+			_game.orders.assign([order])
+			_game.jobs._open(order, 2)
+			if _player.vehicle:
+				_player.leave()
+			vehicle.global_transform = Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(lane.end.x - 0.1 + vehicle.load_z, 0, lane.get_center().y))
+			vehicle.reset_physics_interpolation()
+			_player.global_position = vehicle.global_position + Vector3(1.7, 0, 0)
+			_player.enter(vehicle)
+			var pallet := Pallet.create()
+			pallet.crates.assign(goods)
+			vehicle.grab(pallet)
+			vehicle.fork_height = 0.12
+			vehicle.speed = 0.0
+			await physics_frames(5)
+			check("Bereitstellen" in _player.prompt(), "%s: Hinweis %s" % [what, _player.prompt()])
+			said.clear()
+			vehicle.speed = pace
+			Input.action_press("fork_down")
+			for i in 90:
+				_player.prompt()
+				await physics_frames(1)
+				if vehicle.load_pallet == null:
+					break
+			Input.action_release("fork_down")
+			await physics_frames(60)
+			check(vehicle.load_pallet == null, what + ": nicht abgesetzt")
+			if pallet.staged == order:
+				counted += 1
+			else:
+				check(said.any(func(text: String) -> bool: return "Ladebahn" in text), "%s: %.2f m neben der Bahn, zählt nicht und niemand sagt es" % [what, pallet.global_position.x - lane.end.x])
+			pallet.free()
+			vehicle.speed = 0.0
+		_player.leave()
+		vehicle.global_position = FREE + Vector3(0, 0, 30)
+	check(counted >= 4, "Nur %d zählten" % counted)

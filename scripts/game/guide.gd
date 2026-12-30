@@ -150,8 +150,11 @@ static func _next_step(game: Game) -> Dictionary:
 			return _step("Angefangene Palette aufnehmen", left.global_position, 1.0, &"", &"palette")
 		if player.vehicle and player.vehicle.has_fork:
 			return _step("Leere Palette aufnehmen", _handiest_stack(game.hall, player.vehicle), 1.0, &"", &"palette")
-		var jack := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
-				func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle != player.vehicle))
+		var jacks := player.get_tree().get_nodes_in_group("vehicles").filter(
+				func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle != player.vehicle)
+		# Wer eine Ameise hat, soll sie nehmen, auch wenn die Hand-Ameise näher steht.
+		var better := jacks.filter(func(vehicle: Vehicle) -> bool: return vehicle is not HandJack)
+		var jack := _nearest(player, better if better else jacks)
 		return _step("Hand-Ameise holen" if jack is HandJack else "Ameise holen", jack.global_position, 1.2, &"", &"bt") if jack else {}
 	# Sack voll oder alles Kaputte aufgesammelt: weg damit.
 	if not player.tidy.scraps.is_empty() and not player.tidy.more_scrap_near() and player.tidy.nearest_bin():
@@ -612,7 +615,12 @@ static func _put_there(text: String, spot: Vector3, good: StringName, vehicle: V
 ## Eine angefangene Auftragspalette, die jemand abgesetzt hat.
 static func _started(player: Player, open: Array[Order]) -> Pallet:
 	return _nearest(player, player.get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool:
-			return pallet.rack == null and pallet.collision_layer != 0 and pallet.staged == null and not _blocks_inbound(pallet) and _is_begun(pallet, open))) as Pallet
+			return pallet.rack == null and pallet.collision_layer != 0 and pallet.staged == null and not _blocks_inbound(pallet) and _is_packed(pallet) and _is_begun(pallet, open))) as Pallet
+
+
+## Hat jemand daran gepackt? Sortenreine Ware, die nur vom Platz geschoben wurde, ist keine angefangene Palette.
+static func _is_packed(pallet: Pallet) -> bool:
+	return pallet.begun >= 0.0 or pallet.stack != null or pallet.contents().size() > 1
 
 
 ## Liegt nur darauf, was einer der Aufträge will?
