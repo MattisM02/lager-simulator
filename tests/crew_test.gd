@@ -332,3 +332,32 @@ func test_hauler_drives_from_the_inbound() -> void:
 	check(brought.size() == 1 and Flow.station_at(brought[0].pallet.global_position) == Flow.BEREIT, "Nichts bei „Sonstige ab“ angekommen")
 	check(_watch.total(BODIES + ["sprung"]) == 0, "%s" % [_watch.events.filter(func(event: Dictionary) -> bool: return event.art in BODIES + ["sprung"]).slice(0, 5)])
 	check(_watch.seconds.wagen_fest < 0.3, "BT %.1f s in etwas Festem: %s" % [_watch.seconds.wagen_fest, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == "wagen_fest").slice(0, 4)])
+
+
+## Drei Paletten nebeneinander: Er nimmt alle auf einmal mit und stellt jede auf ihren eigenen Platz.
+func test_hauler_takes_three_at_once() -> void:
+	await _start(0)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_bt"] = 1
+	_game.progress.changed.emit()
+	_game.flow.phase = maxi(_game.flow.phase, 3)
+	for i in 3:
+		_pallet(Hall.inbound_slot(1 + i), 12).fresh = true
+	var brought: Array[Pallet] = []
+	_game.flow.work_done.connect(func(work: Flow.Work) -> void: brought.append(work.pallet))
+	await _look(120)
+	_watch = CrewWatch.new(_game)
+	var driver := _game.crew.haulers()[0]
+	var most := 0
+	for i in 60 * 150:
+		await _look(1)
+		most = maxi(most, (driver.jack as LongJack).loads().size() if driver.jack else 0)
+		if brought.size() == 3:
+			break
+	check(most == 3, "Nur %d auf einmal geladen" % most)
+	check(brought.size() == 3 and brought.all(func(pallet: Pallet) -> bool: return Flow.station_at(pallet.global_position) == Flow.BEREIT), "Nur %d angekommen" % brought.size())
+	for i in brought.size():
+		for k in i:
+			check(brought[i].global_position.distance_to(brought[k].global_position) > 0.9, "Zwei Paletten ineinander")
+	check(_watch.total(BODIES + ["sprung"]) == 0, "%s" % [_watch.events.filter(func(event: Dictionary) -> bool: return event.art in BODIES + ["sprung"]).slice(0, 5)])
+	check(_watch.seconds.wagen_fest < 0.3, "BT %.1f s in etwas Festem: %s" % [_watch.seconds.wagen_fest, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == "wagen_fest").slice(0, 4)])

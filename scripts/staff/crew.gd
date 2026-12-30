@@ -551,8 +551,11 @@ static func bay_place(lane: int, index: int) -> Transform3D:
 
 ## Steht dort nichts, und will kein anderer gerade dorthin?
 func is_bay_free(place: Transform3D, who: CrewMember) -> bool:
+	var mine: Array[Pallet] = []
+	if who and who.jack is LongJack:
+		mine = (who.jack as LongJack).loads()
 	for pallet: Node3D in get_tree().get_nodes_in_group("pallets"):
-		if pallet.global_position.distance_to(place.origin) < 0.9:
+		if pallet not in mine and pallet.global_position.distance_to(place.origin) < 0.9:
 			return false
 	for member in _members:
 		if member == who:
