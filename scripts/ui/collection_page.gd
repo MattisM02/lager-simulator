@@ -6,7 +6,7 @@ const COLUMNS := 6
 ## So viele Doppeltage passen darunter: die, denen am wenigsten fehlt.
 const TWINS := 3
 ## So hoch wird eine Kachel höchstens, wenn noch wenig zu sehen ist, und ab dieser Höhe hat sie größere Schrift.
-const HIGHEST := 74.0
+const HIGHEST := 100.0
 const LARGE_FROM := 62.0
 
 

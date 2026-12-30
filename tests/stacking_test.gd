@@ -984,7 +984,7 @@ func test_goods_sheet_folds_far_locked_goods() -> void:
 	await physics_frames(3)
 	(sheet._tiles[GoodsSheet.FOLD] as PlanBar.Tile).pressed.emit()
 	check(sheet._spots.size() == Goods.listed().size() + Goods.locked().size(), "Aufgeklappt fehlen Waren: %d" % sheet._spots.size())
-	check(sheet._zoom() >= 0.99 and sheet._zoom() < large, "Viele Waren stehen zu groß da: %.2f" % sheet._zoom())
+	check(sheet._zoom() >= 0.99 and sheet._zoom() < minf(large, 1.2), "Viele Waren stehen zu groß da: %.2f" % sheet._zoom())
 
 
 func test_goods_sheet_shows_locked_goods_last() -> void:

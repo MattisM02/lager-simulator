@@ -1,6 +1,6 @@
 extends SceneTree
 ## Fotografiert Anzeigen, die man selten sieht: Sonderfälle des Wegweisers, Zielhilfe am Stapler, Planung und Laden.
-##   godot --path . --audio-driver Dummy --screen 1 [--resolution 960x540] -s res://tools/ui_scenes.gd -- <Ordner> [en] [spaet]
+##   godot --path . --audio-driver Dummy --screen 1 [--resolution 960x540] -s res://tools/ui_scenes.gd -- <Ordner> [en] [gross] [spaet]
 ## spaet: nur Planung und Laden in einem weiten Spielstand.
 
 var _game: Game
@@ -20,6 +20,8 @@ func _run() -> void:
 	_folder = OS.get_cmdline_user_args()[0]
 	if "en" in OS.get_cmdline_user_args():
 		Settings.change(&"sprache", 1)
+	if "gross" in OS.get_cmdline_user_args():
+		Settings.change(&"groesse", UiScale.LARGE)
 	DirAccess.make_dir_recursive_absolute(_folder)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_player = _game.get_node("Player")

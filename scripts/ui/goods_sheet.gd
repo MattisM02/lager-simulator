@@ -432,9 +432,6 @@ func take_key(event: InputEvent) -> bool:
 func _fit() -> void:
 	if size.x < 1.0:
 		return
-	var room := Vector2(minf(size.x - 2 * Ui.MARGIN, Shop.WIDEST) - 2 * Shop.EDGE, size.y - 2 * Ui.MARGIN - 2 * Shop.EDGE - 38 - 14)
-	# Die Kacheln füllen die Breite genau, sonst steht rechts Leere.
-	var columns := int((room.x - Shop.SLIDER + GAP) / (PlanBar.TILE.x + GAP))
-	_scroll.custom_minimum_size = Vector2(columns * (PlanBar.TILE.x + GAP) - GAP + Shop.SLIDER, room.y)
+	_scroll.custom_minimum_size = Vector2(minf(size.x - 2 * Ui.MARGIN, Shop.WIDEST) - 2 * Shop.EDGE, size.y - 2 * Ui.MARGIN - 2 * Shop.EDGE - 38 - 14)
 	if is_open:
 		refresh()

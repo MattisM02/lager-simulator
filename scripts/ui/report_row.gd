@@ -149,7 +149,6 @@ func refresh(stock: Dictionary, worded := false) -> void:
 	Ui.tint(_note, tint)
 	_sign.color = tint
 	var orders: bool = advice.action == &"order" and basket.want > 0
-	_show_kinds(orders)
 	if orders:
 		_picture.visible = false
 		_sign.visible = false
@@ -161,6 +160,7 @@ func refresh(stock: Dictionary, worded := false) -> void:
 	if _cap.visible:
 		_cap_sign.id = CAPS[basket.cap][0]
 		_cap.text = cap_text(basket)
+	_show_kinds(orders)
 	_help_price.visible = orders and basket.price > 0
 	_help_price.text = Ui.euro(basket.price) if _help_price.visible else ""
 	_show_missing()
@@ -202,6 +202,11 @@ func _show_kinds(shown: bool) -> void:
 		var named := "%s  %s" % [Goods.title(goods[0]), _counts[0].text]
 		if Ui.width(named, Ui.TITLE, Ui.font(Ui.BOLD)) + 150.0 < _place.size.x:
 			_counts[0].text = named
+	# Lieber eine Ware weniger als eine halbe; auf den Kacheln darunter stehen sie ohnehin.
+	for i in range(KINDS - 1, -1, -1):
+		if _place.size.x > 1.0 and _counts[i].visible and _brief.get_combined_minimum_size().x > _place.size.x:
+			_kinds[i].hide()
+			_counts[i].hide()
 	if shown:
 		_brief.tooltip_text = ", ".join(goods.map(func(good: StringName) -> String: return "%s %d" % [Goods.title(good), amounts[good]]))
 
