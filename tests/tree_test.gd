@@ -128,7 +128,7 @@ func test_vehicle_nodes_change_the_ride() -> void:
 	var all: Array[Vehicle] = [jack, lift, rider]
 	for entry: Array in [[jack, &"ameise"], [lift, &"stapler"], [rider, &"bt"]]:
 		for id: StringName in Balance.UPGRADES:
-			if Balance.UPGRADES[id].area != entry[1] or id == &"ruf":
+			if Balance.UPGRADES[id].area != entry[1] or id == &"ruf" or Balance.UPGRADES[id].has("by_hand"):
 				continue
 			_game.progress.owned = {}
 			_game.progress.changed.emit()

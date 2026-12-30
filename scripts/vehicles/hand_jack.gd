@@ -36,6 +36,8 @@ var _joined := false
 ## In der Kurve übernimmt die linke Hand, sonst verdrehte sich der rechte Arm hinter dem Rücken.
 var _left_pulls := false
 var _loosened := 0.0
+## So lange kommt man schon nicht dorthin, wohin man will (s).
+var _blocked := 0.0
 ## So viel schneller ist man, wenn man rennt; der Ausbau erhöht es.
 var run_factor: float = Balance.HAND_RUN[0]
 
@@ -154,8 +156,14 @@ func _follow(brake: bool, delta: float) -> void:
 	var out := (_stand - from * joint) * Vector3(1, 0, 1)
 	out = out.normalized()
 	# Auf die Deichsel zu schiebt man. Dabei bleibt es, bis man klar von der Gabel weg geht: Beim Schieben schwenkt man selbst
-	# um die Deichsel, sonst spränge es ständig hin und her.
-	_pushes = wish != Vector3.ZERO and (wish.normalized().dot(from.basis.z) > Walk.stays if _pushes else wish.normalized().dot(out) < -Walk.begins)
+	# um die Deichsel, sonst spränge es ständig hin und her. Wer nur seitlich vorbei will, geht herum, solange Platz ist.
+	var ways := wish.normalized()
+	var fits: bool = ways.dot(out) < -Walk.begins and ways.dot(from.basis.z) > Walk.begins
+	if _pushes:
+		fits = ways.dot(from.basis.z) > Walk.stays
+	elif _blocked > Walk.gives_up:
+		fits = ways.dot(out) < -Walk.stays
+	_pushes = wish != Vector3.ZERO and fits
 	var pace := (max_reverse if _pushes else max_forward) * lerpf(Balance.LOAD_SPEED.x, Balance.LOAD_SPEED.y, heavy) * drive_factor \
 			* (run_factor if driver.sprinting and not _pushes else 1.0) * remap(clampf(fork_height, raised.x, raised.y), raised.x, raised.y, 1.0, Balance.RAISED_PACE)
 	var rush: float = (acceleration * start_factor if wish else braking) * lerpf(1.0, Balance.LOAD_START, heavy) * Walk.nimble
@@ -186,7 +194,11 @@ func _follow(brake: bool, delta: float) -> void:
 		_drawn = move_toward(_drawn, clampf(wanted, -max_reverse, pace * 1.2), (braking if absf(wanted) < absf(_drawn) else acceleration * 3.0) * delta)
 		at = held
 	var turned := Drawbar.swing(joint, at)
-	if turned != steer and (_head_fits(turned) or _head_depth(turned) < _head_depth(steer)):
+	var held_up := false
+	if turned != steer:
+		var deep := _head_depth(turned)
+		held_up = deep > Walk.grazes and deep >= _head_depth(steer)
+	if not held_up:
 		steer = turned
 		_head.position = _fit_head(_head.shape, steer)
 	speed = _drawn * cos(steer)
@@ -199,11 +211,12 @@ func _follow(brake: bool, delta: float) -> void:
 	else:
 		_sway(Vector2.ZERO, delta)
 	at = Drawbar.hold(joint, global_transform.affine_inverse() * (to_global(at) if _pushes else _stand + _walk * delta), Walk.reach if _pushes else Vector2(Walk.beside, (Walk.reach as Vector2).y), max_steer)
-	if _pushes:
+	if _pushes or held_up:
 		at = Drawbar.place(joint, steer, Drawbar.length(joint, at))
 	var stands := _clear_of_walls(global_transform * at)
 	_stand = Vector3(stands.x, global_position.y, stands.z)
 	var went := (_stand - before) / delta
+	_blocked = _blocked + delta if wish and went.length() < pace * 0.3 else 0.0
 	if went.length() < _walk.length():
 		_walk = _walk.move_toward(went * Vector3(1, 0, 1), braking * 4.0 * delta)
 
@@ -237,12 +250,16 @@ func _head_depth(swing: float) -> float:
 	var at := _fit_head(_probe, swing)
 	query.shape = _probe
 	query.transform = global_transform * Transform3D(Basis.IDENTITY, at)
-	query.collision_mask = Layers.SOLID | Layers.LOOSE
+	query.collision_mask = Layers.WORLD | Layers.VEHICLE
 	query.exclude = [get_rid()]
 	var points := get_world_3d().direct_space_state.collide_shape(query, 8)
 	var deep := 0.0
 	for i in range(0, points.size(), 2):
 		deep = maxf(deep, ((points[i + 1] - points[i]) * Vector3(1, 0, 1)).length())
+	# Eine flache Palette läge nur in der Höhe an: Für Paletten zählt der Grundriss.
+	var rect := Shoving.rect(query.transform, Vector2(_probe.size.x, _probe.size.z))
+	for pallet: Pallet in contact._near():
+		deep = maxf(deep, Shoving.overlap(rect, Shoving.rect_of(pallet)).get("depth", 0.0))
 	return deep
 
 
@@ -340,7 +357,7 @@ func _face(delta: float) -> void:
 			_to_fork = _pushes
 			way = angle_difference(global_rotation.y, atan2(-_walk.x, -_walk.z))
 		if not is_nan(way):
-			goal = clampf(angle_difference(steer + (PI if _to_fork else 0.0), way), -Walk.twists, Walk.twists) * (0.75 if _to_fork else 1.0)
+			goal = clampf(angle_difference(steer + (PI if _to_fork else 0.0), way), -Walk.twists, Walk.twists) * (0.4 if _to_fork else 1.0)
 		elif not _to_fork:
 			goal = clampf(angle_difference(steer, walker_turn), -Walk.twists, Walk.twists)
 	elif absf(speed) > 0.2:

@@ -192,6 +192,9 @@ func test_handjack_wrists_stay_natural() -> void:
 		_player.rig.yaw = yaw
 		await physics_frames(70)
 		var most := Vector3.ZERO
+		if yaw:
+			# Zur Gabel hin schiebt man und lenkt dabei.
+			Input.action_press("move_forward")
 		for key: String in ["move_left", "move_right"]:
 			Input.action_press(key)
 			for i in 60:
@@ -204,6 +207,7 @@ func test_handjack_wrists_stay_natural() -> void:
 					if _jack.hands.size() == 2 and _jack.hands[side]:
 						most = most.max(Vector3(absf(rig.strain[side].x), rig.strain[side].y, -rig.strain[side].y))
 			Input.action_release(key)
+		Input.action_release("move_forward")
 		print("    Gelenk Hand-Ameise %.0f %s: beugt %.0f, Kleinfingerseite %.0f, Daumenseite %.0f" % [yaw, "dicht" if shot[1] else "", rad_to_deg(most.x), rad_to_deg(most.y), rad_to_deg(most.z)])
 		check(most.x > 0.0 and most.x < Balance.WRIST_BEND and most.y < Balance.WRIST_LITTLE and most.z < Balance.WRIST_THUMB, "Handgelenk knickt: %s" % most)
 		_player.leave()

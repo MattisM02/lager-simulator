@@ -116,11 +116,12 @@ func _turn_around(kind: GDScript, spot: Vector2) -> float:
 	var last := vehicle.global_rotation.y
 	var back := false
 	var still := 0
+	var at := _player.global_position
 	var frames := 0
 	while absf(turned) < PI and frames < 60 * 20:
 		if vehicle.walks:
-			# Wer wendet, geht zur Seite um das Gerät herum und zieht es hinter sich her.
-			_player.rig.yaw = vehicle.global_rotation.y + (0.0 if back else 1.4)
+			# Beim Ziehen schaut man voraus in die Kurve.
+			_player.rig.yaw = vehicle.global_rotation.y + (0.0 if back else 0.6)
 		for action: String in ["move_forward", "move_left", "move_back", "move_right"]:
 			if (action in ["move_back", "move_right"]) == back:
 				Input.action_press(action)
@@ -131,7 +132,10 @@ func _turn_around(kind: GDScript, spot: Vector2) -> float:
 		var step := angle_difference(last, vehicle.global_rotation.y)
 		turned += step
 		last = vehicle.global_rotation.y
-		still = still + 1 if absf(vehicle.speed) < 0.3 and absf(step) < 0.003 else maxi(still - 1, 0)
+		# Zu Fuß steht man erst, wenn auch die Person nicht mehr vorankommt.
+		var stands := not vehicle.walks or _player.global_position.distance_to(at) < 0.005
+		at = _player.global_position
+		still = still + 1 if absf(vehicle.speed) < 0.3 and absf(step) < 0.003 and stands else maxi(still - 1, 0)
 		if still > 25:
 			back = not back
 			still = 0
@@ -201,6 +205,7 @@ func _line_up() -> void:
 			crates.resize(28)
 			crates.fill(&"aepfel")
 			_row[i].crates = crates
+			_row[i]._refresh()
 		_row[i].global_transform = Transform3D(Basis.IDENTITY, Vector3(-4.0 + i * 0.95, 0, ROW_Z))
 
 
