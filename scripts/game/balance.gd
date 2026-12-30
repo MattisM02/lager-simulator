@@ -821,8 +821,11 @@ const CREW_CLOSES_IN := 2.0
 const CREW_STEERS := 1.0
 ## So lange (s) darf jemand mitten in der Arbeit nicht vorankommen, dann setzt er neu an.
 const CREW_STALLS := 25.0
+## So lange (s) darf ein Packer nichts auf seine Palette bringen und der Ware nicht näher kommen, obwohl sie da ist. Dann
+## plant er neu: erst ein anderer Halteplatz, dann zu Fuß.
+const CREW_REPLANS := 45.0
 ## Warten zwei so lange (s) aufeinander und näher als so viele Meter, weicht einer, höchstens alle so viele Sekunden.
-const CREW_JAM := {"after": 6.0, "near": 5.0, "rest": 10.0, "away": 6.0, "pause": 4.0}
+const CREW_JAM := {"after": 6.0, "near": 9.0, "rest": 10.0, "away": 6.0, "pause": 4.0}
 ## Abstand (m) zwischen zwei Halteplätzen an der Ware.
 const CREW_STAND_GAP := 1.7
 ## So schnell (m/s) schwenkt sie dort beim Drehen höchstens mit.

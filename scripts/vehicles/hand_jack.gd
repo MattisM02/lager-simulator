@@ -78,6 +78,11 @@ func let_go() -> void:
 	_walker.disabled = true
 
 
+## Steht die Deichsel wieder aufrecht?
+func is_upright() -> bool:
+	return is_equal_approx(_tilt_now, HandJackModel.UPRIGHT)
+
+
 ## Losgelassen steht sie sofort, statt auszurollen.
 func roll_out() -> void:
 	rolling = braking if speed != 0.0 else 0.0
@@ -131,6 +136,8 @@ func _animate(delta: float) -> void:
 		# Wer zugreift, geht das letzte Stück zur Deichsel, statt zu springen.
 		if driver:
 			seat = (global_transform.affine_inverse() * driver.global_position) * Vector3(1, 0, 1)
+		elif is_instance_valid(worker):
+			seat = (global_transform.affine_inverse() * (worker as Node3D).global_position) * Vector3(1, 0, 1)
 		walker_turn = PI if _to_fork else 0.0
 	_led = led
 	if led:
