@@ -4,6 +4,8 @@ extends SceneTree
 ##
 ## Nur ein Teil: hinten "-- <Text>" anhängen, dann laufen Tests, deren Name ihn enthält.
 ## In Teilen, z. B. gleichzeitig: "-- teil=1/4" bis "-- teil=4/4", zusammen genau alle Tests.
+## Verteilt wird nach den Dauern in tests/durations.json, damit alle Teile etwa gleich lang laufen. Neu messen:
+##   python tools/test_durations.py <Nummer eines grünen CI-Laufs>
 ##
 ## Führt in jeder Datei tests/*_test.gd alle Methoden test_* aus. Ein Test ist rot,
 ## wenn ein check() fehlschlägt, die Engine einen Fehler oder eine Warnung meldet
@@ -12,6 +14,9 @@ extends SceneTree
 
 const TEST_DIR := "res://tests"
 const TIMEOUT_SECONDS := 30.0
+const DURATIONS := "res://tests/durations.json"
+## Tests, die nicht in der Liste stehen, sind kurz oder neu.
+const USUAL_SECONDS := 0.5
 
 
 ## Sammelt Fehler und Warnungen der Engine, damit sie Tests rot machen.
@@ -69,30 +74,43 @@ func _run() -> void:
 				quit(1)
 				return
 
-	var found := 0
-	var passed := 0
-	var failed := 0
+	var scripts := {}
+	var broken := {}
+	var wanted: Array[String] = []
 	for file in DirAccess.get_files_at(TEST_DIR):
 		if not file.ends_with("_test.gd"):
 			continue
 		_current = file
 		var script: GDScript = load(TEST_DIR.path_join(file))
+		scripts[file] = script
+		broken[file] = Array(_errors.take())
+		if script:
+			for method in script.get_script_method_list():
+				var title := "%s :: %s" % [file, method.name]
+				if method.name.begins_with("test_") and (filters.is_empty() or filters.any(func(text: String) -> bool: return title.contains(text))):
+					wanted.append(title)
+	var part_of := _share_out(wanted, parts)
+
+	var passed := 0
+	var failed := 0
+	for file: String in scripts:
+		_current = file
+		_restart_timeout()
+		var script: GDScript = scripts[file]
 		var suite: TestCase = null
 		if script and script.can_instantiate():
 			suite = script.new() as TestCase
 		if not suite:
 			failed += 1
-			_report(file, ["Datei lädt nicht oder erweitert nicht TestCase"] + Array(_errors.take()))
+			_report(file, ["Datei lädt nicht oder erweitert nicht TestCase"] + broken[file] + Array(_errors.take()))
 			continue
+		if broken[file]:
+			failed += 1
+			_report(file, broken[file])
 		root.add_child(suite)
 		for method in script.get_script_method_list():
-			if not method.name.begins_with("test_"):
-				continue
 			_current = "%s :: %s" % [file, method.name]
-			if not filters.is_empty() and not filters.any(func(text: String) -> bool: return _current.contains(text)):
-				continue
-			found += 1
-			if (found - 1) % parts != part:
+			if part_of.get(_current, -1) != part:
 				continue
 			_restart_timeout(script.get_script_constant_map().get("TEST_SECONDS", {}).get(StringName(method.name), TIMEOUT_SECONDS))
 			await suite.call(method.name)
@@ -105,10 +123,29 @@ func _run() -> void:
 				failed += 1
 		suite.queue_free()
 
-	print("\n%d bestanden, %d fehlgeschlagen (Teil %d von %d, insgesamt %d Tests)" % [passed, failed, part + 1, parts, found])
+	print("\n%d bestanden, %d fehlgeschlagen (Teil %d von %d, insgesamt %d Tests)" % [passed, failed, part + 1, parts, wanted.size()])
 	if passed + failed == 0:
 		print("Keine Tests gefunden.")
 	quit(0 if failed == 0 and passed > 0 else 1)
+
+
+## Test -> Teil: der längste zuerst, jeder in den bis dahin kürzesten Teil. Gleich in jedem Lauf, sonst fiele ein Test weg.
+func _share_out(titles: Array[String], parts: int) -> Dictionary:
+	var known: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DURATIONS)) if FileAccess.file_exists(DURATIONS) else {}
+	var ordered := titles.duplicate()
+	ordered.sort_custom(func(a: String, b: String) -> bool:
+		var long_a: float = known.get(a, USUAL_SECONDS)
+		var long_b: float = known.get(b, USUAL_SECONDS)
+		return long_a > long_b if long_a != long_b else a < b)
+	var full: Array[float] = []
+	full.resize(parts)
+	full.fill(0.0)
+	var result := {}
+	for title in ordered:
+		var least := full.find(full.min())
+		full[least] += known.get(title, USUAL_SECONDS)
+		result[title] = least
+	return result
 
 
 func _restart_timeout(seconds := TIMEOUT_SECONDS) -> void:
