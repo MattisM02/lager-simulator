@@ -103,6 +103,8 @@ func offer(id: StringName) -> String:
 	var progress := _game.progress
 	var title := tr(Progress.UPGRADES[id].name)
 	var missing := progress.missing(id)
+	if progress.lacks_jack(id):
+		return tr("%s   ·   erst %s") % [title, tr("Ameise")]
 	if progress.level >= progress.needed(id) and missing:
 		return tr("%s   ·   erst %s") % [title, tr(Progress.UPGRADES[missing[0]].name)]
 	if not progress.is_unlocked(id):

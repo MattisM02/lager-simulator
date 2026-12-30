@@ -19,7 +19,7 @@ func _start(hired := false) -> void:
 		pallet.set_carried(true)
 		pallet.free()
 	if hired:
-		_game.progress.owned[&"einlagerer"] = 1
+		_game.progress.owned[&"fahrer_stapler"] = 1
 	_game.player.global_position = Vector3(0, 0, 9)
 	for store: Store in get_tree().get_nodes_in_group("stores"):
 		store.wares.fill(&"")

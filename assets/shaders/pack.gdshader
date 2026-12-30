@@ -1,5 +1,5 @@
 shader_type spatial;
-// Alle Handelsverpackungen (siehe PackModels): ein Bild mit allen Aufdrucken, mal Punktfarbe.
+// Alle Handelsverpackungen (siehe PackModels): je Ware ein Bild mit ihren Aufdrucken, mal Punktfarbe. Unter 0 liegt kein Bild.
 // Der Stoff steht in der Deckkraft der Punktfarbe: Pappe, Papier, Folie, Glas oder Blech.
 
 #include "res://assets/shaders/wear.gdshaderinc"
@@ -31,7 +31,7 @@ void fragment() {
 
 	float cloud = texture(stains, uv * 0.9).r;
 	float fine = texture(stains, uv * vec2(3.1, 2.3)).r;
-	vec3 base = texture(prints, UV).rgb * COLOR.rgb;
+	vec3 base = mix(texture(prints, UV).rgb, vec3(1.0), step(UV.x, -0.5)) * COLOR.rgb;
 	base *= mix(1.0, mix(0.86, 1.08, fine), board);
 
 	// Kanten sind abgestoßen, dort scheint die helle Pappe durch. Aus der Ferne verschwimmt das.

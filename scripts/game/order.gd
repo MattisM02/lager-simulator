@@ -117,7 +117,7 @@ static func mix(order_number: int, rng: RandomNumberGenerator, sure: StringName,
 			pool.append(good)
 	if sure == &"":
 		# Reihum, sonst kämen fast nur schwere Waren vor: Leichtes und Empfindliches passt erst oben darauf.
-		var news := listed.filter(func(good: StringName) -> bool: return good in Goods.unsold)
+		var news := listed.filter(func(good: StringName) -> bool: return good in Goods.unsold).slice(0, Balance.NEW_GOODS_AT_ONCE)
 		var picks: Array = news if news and rng.randf() < Balance.NEW_GOOD_SHARE else pool
 		sure = picks[rng.randi_range(0, picks.size() - 1)]
 	var result := _gentle(pool, stage, rng, sure)
@@ -151,7 +151,7 @@ static func _gentle(pool: Array[StringName], stage: Dictionary, rng: RandomNumbe
 ## Wie knifflig es ist, wächst mit dem Sortiment und damit mit der Lagerstufe.
 static func stage_for(listed: int) -> Dictionary:
 	var level := 1
-	while level < Balance.GOODS_LEVELS.size() and Goods.packs_at(level).size() < listed:
+	while level < Packs.levels().size() and Goods.packs_at(level).size() < listed:
 		level += 1
 	level += int(Stack.strict().level)
 	return Balance.SHELF_STAGES.filter(func(stage: Dictionary) -> bool: return stage.level <= maxi(level, 1)).back()
@@ -386,6 +386,14 @@ static func clock(time: float) -> String:
 	return "%d:%02d" % [left / 60, left % 60]
 
 
+## So viele Griffe sind es, siehe Goods.units_in().
+func units() -> int:
+	var result := 0
+	for good: StringName in lines:
+		result += Goods.units_in(good, lines[good])
+	return result
+
+
 func crates() -> int:
 	var result := 0
 	for amount: int in lines.values():
@@ -504,7 +512,7 @@ func difference(pallet: Pallet) -> String:
 	for good: StringName in goods:
 		var missing: int = lines.get(good, 0) - contents.get(good, 0)
 		if missing > 0:
-			parts.append(tr("%d× %s fehlt") % [missing, Goods.title(good)])
+			parts.append(tr("%d× %s fehlt") % [Goods.units_in(good, missing), Goods.title(good)])
 		elif missing < 0:
-			parts.append(tr("%d× %s zu viel") % [-missing, Goods.title(good)])
+			parts.append(tr("%d× %s zu viel") % [Goods.units_in(good, -missing), Goods.title(good)])
 	return ", ".join(parts)

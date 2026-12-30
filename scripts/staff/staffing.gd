@@ -23,7 +23,10 @@ const WATCH := 0.5
 ## Schrifthöhe des Wartegrunds (m) aus der Ferne, und ab welcher Entfernung (m) sie voll gilt.
 const MARK_SIZE := 0.42
 const MARK_FULL := 20.0
-## Kurz und groß über dem Kopf: warum jemand steht.
+## Nur bei dem, den man aus so vielen Metern ansieht (Cosinus zur Blickrichtung), steht der Grund; über allen anderen ein kleines „!“.
+const READ_NEAR := 7.0
+const READ_AIM := 0.96
+## Warum jemand steht.
 const WAIT_NAMES := {&"ware": "Ware fehlt", &"geraet": "Kein Gerät", &"platz": "Kein Platz", &"weg": "Kein Weg", &"auftrag": "Frei"}
 const TASK_NAMES := {&"packen": "Packen", &"nachstellen": "Nachstellen", &"einlagern": "Einlagern", &"annahme": "Annahme", &"verladen": "Verladen"}
 ## Wer in einer Rolle alles macht, heißt nach ihr.
@@ -39,11 +42,6 @@ const CHOICES: Array[StringName] = [&"personal", &"fahrer_stapler", &"fahrer_bt"
 var _people: Array[Dictionary] = []
 ## Geräte des Betriebs fürs Personal: Art -> Anzahl.
 var gear := {}
-## So viele alte Ausbauten „einlagerer“ sind schon zu Gabelstaplerfahrern geworden.
-var _legacy := 0
-var _old_hands := 0
-## Ist _legacy schon bestimmt, aus dem Spielstand oder beim ersten Abgleich?
-var _seen := false
 ## Lohn, der zuletzt zum Feierabend abging.
 var last_wages := 0
 var _stowers: Array[Stower] = []
@@ -85,6 +83,8 @@ func _physics_process(delta: float) -> void:
 func _process(_delta: float) -> void:
 	var working := _game.day.is_working()
 	var camera := get_viewport().get_camera_3d()
+	var read := -1
+	var best := READ_AIM
 	for index in maxi(_people.size(), _marks.size()):
 		if index >= _marks.size():
 			_marks.append(CrewMember.make_tag(self, Vector3.ZERO))
@@ -103,10 +103,16 @@ func _process(_delta: float) -> void:
 				at = (body as Node3D).global_position + Vector3(0, 2.0, 0)
 		mark.visible = camera != null and at.is_finite() and WAIT_NAMES.has(state.get("waits", &""))
 		if mark.visible:
-			mark.text = tr(WAIT_NAMES[state.waits])
 			mark.global_position = at
+			mark.text = "!"
+			var aim := -camera.global_basis.z.dot(camera.global_position.direction_to(at - Vector3.UP * 0.6))
+			if aim > best and camera.global_position.distance_to(at) < READ_NEAR:
+				best = aim
+				read = index
 			# Aus der Nähe klein, von oben so groß wie die Namensschilder.
 			mark.pixel_size = MARK_SIZE * clampf(camera.global_position.distance_to(at) / MARK_FULL, 0.3, 1.0) / mark.font_size
+	if read >= 0:
+		_marks[read].text = tr(WAIT_NAMES[_states[read].waits])
 
 
 # --- Zählen und einstellen --------------------------------------------------------------------------
@@ -156,6 +162,17 @@ func dismiss(post: StringName) -> bool:
 	_game.progress.owned[post] = count_of(post) - 1
 	_sync()
 	return true
+
+
+## Entlässt genau diese Person.
+func dismiss_person(index: int) -> bool:
+	_sync()
+	if index < 0 or index >= _people.size():
+		return false
+	# Ganz hinten ist sie die zuletzt Eingestellte ihrer Rolle.
+	_people.append(_people.pop_at(index))
+	_states.append(_states.pop_at(index))
+	return dismiss(_people[-1].post)
 
 
 ## Einer wechselt die Rolle: der Letzte, der in from ist.
@@ -530,7 +547,7 @@ func stowers() -> Array[Stower]:
 
 func to_save() -> Dictionary:
 	return {"people": _people.map(func(person: Dictionary) -> Array: return [person.post, person.task, person.name, int(person.worth)]), "gear": gear.duplicate(),
-			"legacy": _legacy, "named": _named}
+			"named": _named}
 
 
 ## Ältere Spielstände kennen nur Köpfe je Rolle: Daraus entstehen die Leute, der Einlagerer wird Gabelstaplerfahrer.
@@ -549,10 +566,6 @@ func from_save(data: Dictionary) -> void:
 			_people.append({"post": post, "task": entry[1] if entry[1] in tasks_of(post) else &"", "name": entry[2], "transit": null,
 					"worth": int(entry[3]) if known else _switch_price_at(post, place, 0)})
 	gear = (data.get("gear", {}) as Dictionary).duplicate()
-	# Wer aus einem alten Spielstand schon einen Staplerfahrer mitbringt, bekommt für den Einlagerer keinen zweiten.
-	_legacy = data.get("legacy", mini(_game.progress.count(&"einlagerer"), count_of(&"fahrer_stapler")))
-	_seen = true
-	_old_hands = 0
 	_named = data.get("named", _people.size())
 	_sync()
 
@@ -582,26 +595,13 @@ func _sync() -> void:
 	if not is_node_ready():
 		return
 	var progress := _game.progress
-	var legacy := progress.count(&"einlagerer")
-	if not _seen:
-		# Ohne Spielstand der Einteilung (neues Spiel, neuer Standort): Wer schon einen Staplerfahrer mitbringt, bekommt für
-		# den alten Einlagerer keinen zweiten.
-		_seen = true
-		_legacy = mini(legacy, count_of(&"fahrer_stapler"))
-	if legacy != _legacy:
-		progress.owned[&"fahrer_stapler"] = maxi(count_of(&"fahrer_stapler") + legacy - _legacy, 0)
-		_old_hands = maxi(_old_hands + legacy - _legacy, 0)
-	_legacy = legacy
 	var moved := false
 	for post: StringName in Balance.ROLES:
 		var there := _people.filter(func(person: Dictionary) -> bool: return person.post == post).size()
 		while there < count_of(post):
-			# Die Einlagerin von früher behält ihren Namen.
-			var old := post == &"fahrer_stapler" and _old_hands > 0
-			_old_hands -= 1 if old else 0
-			_people.append({"post": post, "task": &"", "name": Stower.NAME if old else NAMES[_named % NAMES.size()], "transit": null,
+			_people.append({"post": post, "task": &"", "name": NAMES[_named % NAMES.size()], "transit": null,
 						"worth": _switch_price_at(post, there, 0)})
-			_named += 0 if old else 1
+			_named += 1
 			there += 1
 			gear[device_of(post)] = maxi(int(gear.get(device_of(post), 0)), _needed(device_of(post)))
 			moved = true

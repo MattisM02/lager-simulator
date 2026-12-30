@@ -55,7 +55,7 @@ static func own_work(game: Game) -> Dictionary:
 ## oder abgesetzt am Boden, und ihr Auftrag bleibt der eigene.
 static func left_work(game: Game) -> Dictionary:
 	var own := own_work(game)
-	if own:
+	if own and not own.pallet.by_crew:
 		return own
 	var player := game.player
 	var open: Array[Order] = game.orders.filter(func(order: Order) -> bool: return order.helper < 0)
@@ -175,7 +175,7 @@ static func _next_step(game: Game) -> Dictionary:
 			return away
 		# Es waren die letzten: Es gibt keine Palette mehr, auf die sie zurückkönnten, und auf die eigene passen sie nicht.
 		var over: int = pallet.contents().get(spare, 0) + player.carried.count(spare) - order.lines.get(spare, 0)
-		var beside := _step(Words.of("%d× %s zu viel: daneben abstellen") % [over, Goods.title(spare)] if over > 0 else Words.of("%s kommt später: daneben abstellen") % Goods.title(spare),
+		var beside := _step(Words.of("%d× %s zu viel: daneben abstellen") % [Goods.units_in(spare, over), Goods.title(spare)] if over > 0 else Words.of("%s kommt später: daneben abstellen") % Goods.title(spare),
 				pallet.global_position, 1.0, &"", &"abstellen", "umstapeln" if over > 0 else "später")
 		beside["key"] = "put_down"
 		return beside
@@ -193,15 +193,15 @@ static func _next_step(game: Game) -> Dictionary:
 		var extra: int = contents[good] - order.lines.get(good, 0)
 		# Gestapelte Packungen gehen nur von oben herunter: Was über der falschen steht, kommt erst daneben.
 		if extra > 0 and pallet.stack and (player.carried or pallet.stack.pieces[-1].good != good):
-			var under := _step(Words.of("%d× %s zu viel") % [extra, Goods.title(good)], pallet.global_position, 1.0, &"", &"abstellen", "umstapeln")
+			var under := _step(Words.of("%d× %s zu viel") % [Goods.units_in(good, extra), Goods.title(good)], pallet.global_position, 1.0, &"", &"abstellen", "umstapeln")
 			under["key"] = "interact"
 			if player.carried:
-				under.text = Words.of("%d× %s zu viel: daneben abstellen") % [extra, Goods.title(good)]
+				under.text = Words.of("%d× %s zu viel: daneben abstellen") % [Goods.units_in(good, extra), Goods.title(good)]
 				under["key"] = "put_down"
 			return _on_foot(under, player)
 		# Mit vollen Händen kann man nichts herunternehmen: Dann kommt erst das Abstellen.
 		if extra > 0 and player.carried.is_empty():
-			var back := _step(Words.of("%d× %s zu viel") % [extra, Goods.title(good)], pallet.global_position, 1.0, good, &"", "−%d" % extra)
+			var back := _step(Words.of("%d× %s zu viel") % [Goods.units_in(good, extra), Goods.title(good)], pallet.global_position, 1.0, good, &"", "−%d" % Goods.units_in(good, extra))
 			back["wrong"] = true
 			return _on_foot(back, player)
 	var plan := {"rest": true, "hand": true}
@@ -291,7 +291,7 @@ static func _pack(game: Game, carrier: Vehicle, order: Order, hand: bool) -> Dic
 			continue
 		if heap is Fallen and (turn == &"" or heap.good == turn) and not heap.broken and player.has_free_hands() and contents.get(heap.good, 0) + player.carried.count(heap.good) < order.lines.get(heap.good, 0) \
 				and heap.global_position.distance_to(pallet.global_position) < 6.0:
-			return _on_foot(_step(Words.of("%s aufheben") % heap.title(), heap.global_position, 0.8, heap.good, &"", "%d×" % heap.count), player)
+			return _on_foot(_step(Words.of("%s aufheben") % heap.title(), heap.global_position, 0.8, heap.good, &"", "%d×" % Goods.units_in(heap.good, heap.count)), player)
 	var in_hand := {}
 	for good in player.carried:
 		in_hand[good] = in_hand.get(good, 0) + 1
@@ -338,11 +338,11 @@ static func _pack(game: Game, carrier: Vehicle, order: Order, hand: bool) -> Dic
 			var aside := _step("Passt nirgends mehr: erst auf den Boden, dann umstapeln", pallet.global_position, 1.0, top, &"abstellen", "umstapeln")
 			aside["key"] = "put_down"
 			return aside
-		return _step(Words.of("Packungen auf %s stellen" if order.is_stacked() else "Kisten auf %s stellen") % Words.onto(carrier.title), pallet.global_position, 1.0, &"", &"abstellen")
+		return _step(Words.of("Umkarton auf %s stellen" if order.is_stacked() else "Kisten auf %s stellen") % Words.onto(carrier.title), pallet.global_position, 1.0, &"", &"abstellen")
 	if where:
 		if order.is_stacked() and _too_far(game, carrier, where, order):
 			return _step(Words.of("Weiter weg: %s mitnehmen") % Words.onto(carrier.title), carrier.global_position, 1.2, &"", _sign_of(carrier))
-		return _on_foot(_step(Words.of("%d× %s holen") % [missing, Goods.title(fetch)], where.global_position, 1.0, fetch, &"", "%d×" % missing), player)
+		return _on_foot(_step(Words.of("%d× %s holen") % [Goods.units_in(fetch, missing), Goods.title(fetch)], where.global_position, 1.0, fetch, &"", "%d×" % Goods.units_in(fetch, missing)), player)
 	var high := game.sources_of(fetch)
 	if not high.is_empty():
 		# Liegt die angefangene Palette selbst auf dem einzigen Stapler, muss sie erst herunter. Sonst käme niemand an das Fach.
@@ -509,7 +509,7 @@ static func _make_room(game: Game, carrier: Vehicle) -> Dictionary:
 	if pallet == null:
 		return {}
 	if player.carried:
-		return _step(Words.of("Packungen auf %s stellen" if Goods.is_pack(player.carried.back()) else "Kisten auf %s stellen") % Words.onto(carrier.title),
+		return _step(Words.of("Umkarton auf %s stellen" if Goods.is_pack(player.carried.back()) else "Kisten auf %s stellen") % Words.onto(carrier.title),
 				carrier.load_pallet.global_position, 1.0, &"", &"abstellen")
 	var forks := player.get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool:
 			return vehicle.has_fork and (vehicle.load_pallet == null or vehicle == carrier))
@@ -556,7 +556,7 @@ static func _lower(game: Game, open: Array[Order]) -> Dictionary:
 		if sources and sources[0].global_position.y < HAND_HEIGHT:
 			if load == null and sources[0].rack == null and not _blocks_inbound(sources[0]):
 				var missing: int = order.lines[good] - there.get(good, 0)
-				brought = _on_foot(_step(Words.of("%d× %s holen") % [missing, Goods.title(good)], sources[0].global_position, 1.0, good, &"", "%d×" % missing), player)
+				brought = _on_foot(_step(Words.of("%d× %s holen") % [Goods.units_in(good, missing), Goods.title(good)], sources[0].global_position, 1.0, good, &"", "%d×" % Goods.units_in(good, missing)), player)
 			continue
 		if load:
 			var spot := _aside(game, player.vehicle)
@@ -576,7 +576,7 @@ static func _is_single(pallet: Pallet) -> bool:
 ## Die angefangene Auftragspalette, während man auf einem anderen Fahrzeug sitzt.
 static func _waiting(player: Player, open: Array[Order]) -> Pallet:
 	var begun := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
-			func(vehicle: Vehicle) -> bool: return vehicle != player.vehicle and vehicle.load_pallet != null and not vehicle.load_pallet.fresh)) as Vehicle
+			func(vehicle: Vehicle) -> bool: return vehicle != player.vehicle and vehicle.load_pallet != null and not vehicle.load_pallet.fresh and not vehicle.load_pallet.by_crew)) as Vehicle
 	return begun.load_pallet if begun else _started(player, open)
 
 
@@ -618,14 +618,14 @@ static func _started(player: Player, open: Array[Order]) -> Pallet:
 			return pallet.rack == null and pallet.collision_layer != 0 and pallet.staged == null and not _blocks_inbound(pallet) and _is_packed(pallet) and _is_begun(pallet, open))) as Pallet
 
 
-## Keine Lagerware? Sortenreine Ware, die nur vom Platz geschoben wurde, ist keine angefangene Palette.
+## Keine Lagerware? Sortenreine Ware, die nur geschoben oder vom Stapler abgestellt wurde, hat niemand angefangen.
 static func _is_packed(pallet: Pallet) -> bool:
-	return not pallet.shoved_off or pallet.begun >= 0.0 or pallet.stack != null or pallet.contents().size() > 1
+	return pallet.begun >= 0.0 or pallet.stack != null or pallet.contents().size() > 1
 
 
-## Liegt nur darauf, was einer der Aufträge will?
+## Liegt nur darauf, was einer der Aufträge will, und hat es nicht das Personal gepackt?
 static func _is_begun(pallet: Pallet, open: Array[Order]) -> bool:
-	if pallet.fresh or pallet.crates.is_empty():
+	if pallet.fresh or pallet.by_crew or pallet.crates.is_empty():
 		return false
 	var there := pallet.contents()
 	return open.any(func(order: Order) -> bool:

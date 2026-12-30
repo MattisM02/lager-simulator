@@ -2,6 +2,8 @@ extends TestCase
 ## Der Einlagerer: räumt den Wareneingang in freie Fächer, ohne jemandem etwas wegzunehmen.
 
 const MINUTE := 60 * 60
+## Bis zu drei Minuten Spielzeit.
+const TEST_SECONDS := {&"test_he_clears_the_inbound": 60.0}
 
 var _game: Game
 
@@ -17,7 +19,7 @@ func _start(hired := true) -> void:
 		if pallet.rack == null:
 			pallet.free()
 	if hired:
-		_game.progress.owned[&"einlagerer"] = 1
+		_game.progress.owned[&"fahrer_stapler"] = 1
 	_game.player.global_position = Vector3(0, 0, 9)
 	await physics_frames(3)
 
@@ -40,16 +42,12 @@ func _free_slots(kind: StringName) -> int:
 
 func test_he_is_for_sale_at_his_level() -> void:
 	await _start(false)
-	var data: Dictionary = Balance.UPGRADES[&"einlagerer"]
-	_game.money = data.base
-	_game.progress.level = data.level
-	check(not _game.buy_upgrade(&"einlagerer"), "Ohne Einkäufer zu haben")
-	_game.progress.add(&"einkaeufer")
-	_game.progress.level = data.level - 1
-	check(not _game.buy_upgrade(&"einlagerer"), "Zu früh zu haben")
-	_game.progress.level = data.level
+	_game.money = _game.progress.price(&"fahrer_stapler")
+	_game.progress.level = Balance.ROLES[&"fahrer_stapler"].level - 1
+	check(not _game.staff.hire(&"fahrer_stapler"), "Zu früh zu haben")
+	_game.progress.level += 1
 	check(_game.stower.truck == null, "Er ist schon da")
-	check(_game.buy_upgrade(&"einlagerer") and _game.money == 0, "Nicht zu haben")
+	check(_game.staff.hire(&"fahrer_stapler") and _game.money == 0, "Nicht zu haben")
 	await physics_frames(3)
 	check(_game.stower.truck != null, "Er kommt nicht")
 	check(not _game.stower.truck.is_in_group("vehicles") and _game.stower.truck.collision_layer == Layers.VEHICLE, "Man läuft durch ihn hindurch oder steigt bei ihm auf")
@@ -264,7 +262,7 @@ func test_without_the_upgrade_he_leaves() -> void:
 	await _start()
 	var pallet := _game._spawn_inbound(&"aepfel", 7)
 	check(await _until(func() -> bool: return not _game.stower.cargo().is_empty()), "Er nimmt nichts auf")
-	_game.progress.owned.erase(&"einlagerer")
+	_game.progress.owned.erase(&"fahrer_stapler")
 	# Er bringt zu Ende, was er auf der Gabel hat, stellt den Stapler ab und geht: Niemand verschwindet mitten in der Halle.
 	await physics_frames(3)
 	check(not _game.stower.is_hired() and _game.staff.count_of(&"fahrer_stapler") == 0, "Er bleibt ohne Ausbau eingestellt")
@@ -341,3 +339,57 @@ func test_he_is_solid_but_traps_nobody() -> void:
 	check(player.global_position.distance_to(he.truck.position) > 1.0 and player.global_position.y < 0.2, "Man kommt nicht heraus: %s" % player.global_position)
 	await physics_frames(3)
 	check(he.truck.collision_layer == Layers.VEHICLE, "Danach bleibt er durchlässig")
+
+
+## Stellt sich jemand vor das Fach, in das er gerade einfährt, wartet er mit Abstand und fährt weiter, sobald frei ist.
+func test_he_keeps_his_distance_to_people() -> void:
+	await _start()
+	var pallet := _game._spawn_inbound(&"aepfel", 0)
+	check(await _until(func() -> bool: return not _game.stower.cargo().is_empty() and _game.stower._steps and _game.stower._steps[0][0] == Stower.Step.LIFT and _game.stower._slot), "Kommt nicht bis vor das Fach")
+	var truck: Vehicle = _game.stower.truck
+	var goal: Vector3 = _game.stower.claims()[0]
+	var yaw: float = _game.stower._steps[0][2]
+	# Zwischen Gabel und Fach.
+	var spot := goal + Basis(Vector3.UP, yaw) * Vector3(0.9, 0, -0.6)
+	_game.player.global_position = spot
+	var near := INF
+	for i in 60 * 20:
+		_game.player.global_position = spot
+		await physics_frames(1)
+		var local := truck.to_local(spot)
+		if absf(local.x) < 1.2 and local.z < 0.0:
+			near = minf(near, -local.z)
+	check(near > 2.1, "Kommt bis auf %.2f m heran" % near)
+	check(pallet.rack == null, "Stellt sie jemandem vor die Füße")
+	_game.player.global_position = Vector3(0, 0, 9)
+	check(await _until(func() -> bool: return pallet.rack != null), "Fährt danach nicht weiter")
+
+
+## Unten liegt noch etwas, aber für den Auftrag zu wenig: So wird der Greifplatz nie leer. Die Reserve muss trotzdem herunter.
+func test_he_refills_when_the_rest_is_too_little() -> void:
+	await _start()
+	_game.money = 100000
+	_game.buy_upgrade(&"gang")
+	_game.flow.phase = maxi(_game.flow.phase, 2)
+	await physics_frames(60)
+	var stores := get_tree().get_nodes_in_group("stores")
+	var good := &""
+	var reserve: Pallet
+	var low: Pallet
+	for store: Store in stores:
+		for column in Store.PER_LEVEL:
+			if low == null and store.slots[column] and store.slots[column].crates.size() > 4 and store.reserve_above(column).any(func(p: Pallet) -> bool: return p.crates and p.crates[0] == store.slots[column].crates[0]):
+				low = store.slots[column]
+				good = low.crates[0]
+				reserve = store.reserve_above(column)[0]
+	check(low != null, "Kein Fach mit Reserve")
+	if low == null:
+		return
+	for pallet: Pallet in _game.pick_sources(good):
+		while pallet.crates.size() > (3 if pallet == low else 0):
+			pallet.remove_crate(good)
+	var order := Order.new()
+	order.lines = {good: 20} as Dictionary[StringName, int]
+	_game.orders.append(order)
+	check(await _until(func() -> bool: return reserve.global_position.y < 0.5 and reserve.rack != null, MINUTE * 3), "Reserve bleibt oben: %s" % [_game.flow.waiting([Flow.NACHSTELLEN]).map(func(work: Flow.Work) -> Vector3: return work.to)])
+	check(low.crates.size() == 3, "Der Rest ist weg")

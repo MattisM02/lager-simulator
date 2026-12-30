@@ -162,6 +162,10 @@ func note(duty: Duty, reason: StringName) -> void:
 
 
 func _next() -> Duty:
+	if _plans > 1 and is_instance_valid(pallet) and jack.load_pallet == pallet and pallet.crates.size() < goods.size():
+		# Zu Fuß geht alles ohne das Gerät, sonst käme er hier nie weiter, wenn er gerade nicht an die Deichsel kommt.
+		_backs_off = false
+		return _pick(pallet.crates.size())
 	if _backs_off:
 		# Verkeilt: erst einmal Platz machen.
 		_backs_off = false
@@ -197,6 +201,7 @@ func _fetch_empty() -> Duty:
 	if stacks.is_empty():
 		return null
 	pallet = Pallet.create()
+	pallet.by_crew = true
 	game.add_child(pallet)
 	pallet.global_transform = stacks[0]
 	# Sie gehört dem Personal: nicht greifbar, nicht im Bestand.
@@ -249,7 +254,9 @@ func _pick(there: int) -> Duty:
 	claim.assign(stop.get("stands", []))
 	stuck = &""
 	_from = source
-	var duty := Duty.new(&"packen", order).mount(jack)
+	var duty := Duty.new(&"packen", order)
+	if not walks:
+		duty.mount(jack)
 	if not walks and jack.position.distance_to(stop.at) > 0.3:
 		duty.drive(stop.at, stop.look)
 	# Alles, was hier liegt, in einem Halt, Einheit für Einheit.
@@ -297,6 +304,10 @@ func _stop_beside(source: Pallet) -> Dictionary:
 
 ## Will dort schon ein anderer halten?
 func _is_claimed(stands: Array[Vector3]) -> bool:
+	for stower in game.stowers():
+		for theirs in stower.claims():
+			if stands.any(func(at: Vector3) -> bool: return at.distance_to(theirs) < Balance.CREW_STAND_GAP):
+				return true
 	for other in game.crew.members():
 		if other == who or other.picking == null or other.picking == self:
 			continue

@@ -1,0 +1,59 @@
+extends "res://tools/play_first_order.gd"
+## Prüft, ob das Personal wirklich Ware auf die Paletten bringt: neues Spiel, Gang 1, Packer, Stapler- und BT-Fahrer.
+##   godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/check_packing.gd -- [saat=3] [sekunden=930] [packer=2] [spieler=0] [voll=0]
+## Endet mit „BESTANDEN“ und Code 0 oder „NICHT BESTANDEN“, den Gründen und Code 1. Fasst keinen Spielstand an.
+## STOCKT: nichts auf die Palette gebracht. NETZ: Das Auffangnetz des Packers griff. FREI: Ein Packer hat keinen Auftrag, mit Grund.
+## LIEGT: Gepacktes geht nicht hinaus, mit dem, was der BT-Fahrer tut.
+## BESTAND: Ware verschwand oder entstand. HAENGT: steht mitten in der Arbeit still. DRAUSSEN: außerhalb der Halle.
+## spieler=1: Jemand geht und fährt dazwischen, packt eigene Aufträge, verlädt sie und bestellt nach (Bot aus play_first_order.gd). Sonst steht
+## die Figur still am Startplatz. Dann bestellt niemand nach und der Eilauftrag bleibt dem Spieler: Fehlt Ware, darf ein Packer frei sein.
+
+## Kommt der Bot so viele Sekunden nicht vom Fleck, wird es gemeldet: Dann kann auch sein Ungeschick schuld sein.
+const RESTS := 45
+
+
+func _run() -> void:
+	var errors := PackingWatch.ScriptErrors.new()
+	OS.add_logger(errors)
+	await process_frame
+	var values := {"saat": "3", "sekunden": "930", "packer": "2", "spieler": "0", "voll": "0"}
+	for arg in OS.get_cmdline_user_args():
+		if not arg.get_slice("=", 0) in values or not arg.get_slice("=", 1).is_valid_int():
+			print("Unbekannt: %s" % arg)
+			quit(2)
+			return
+		values[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
+	seed(int(values.saat))
+	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_player = _game.get_node("Player")
+	_player.capture_mouse = false
+	root.add_child(_game)
+	_hud = _game.get_node("Hud")
+	for i in 30:
+		await physics_frame
+	var watch := PackingWatch.new(_game, errors)
+	watch.open(int(values.saat), int(values.packer), values.voll != "0")
+	var plays: bool = values.spieler != "0"
+	_game.crew._grid.scan(Hall.room_rect())
+	var since := 0
+	var place := Vector3.ZERO
+	for i in int(values.sekunden):
+		watch.second(i)
+		if plays:
+			_order_goods()
+			var who: Node3D = _player.vehicle if _player.vehicle else _player
+			if who.global_position.distance_to(place) > 0.5:
+				place = who.global_position
+				since = i
+			if i % PackingWatch.EVERY == 0:
+				print("%4d s  SPIELER bei %s%s, %s" % [i, place.snappedf(0.1), " auf %s" % _player.vehicle.title if _player.vehicle else "", _hud._waypoint.step().get("text", "")])
+			if i - since == RESTS:
+				print("%4d s  SPIELER kommt seit %d s nicht vom Fleck" % [i, RESTS])
+		for k in Engine.physics_ticks_per_second:
+			if plays:
+				_frame += 1
+				_play()
+			await physics_frame
+	_release()
+	var title := "Saat %s, %s s, %s Packer%s" % [values.saat, values.sekunden, values.packer, (", Spieler packt mit" if plays else "") + (", Wareneingang voll" if values.voll != "0" else "")]
+	quit(0 if watch.close(title, plays) else 1)

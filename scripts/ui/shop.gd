@@ -182,19 +182,11 @@ func _init(game: Game) -> void:
 	_content = Ui.column(_scroll, 14)
 	_content.minimum_size_changed.connect(_fit)
 	resized.connect(_fit)
-	_skills = SkillPage.new(Balance.AREAS, Progress.UPGRADES)
-	_skills.wanted.connect(_click)
-	_skills.held.connect(_hold.bind(false))
-	_skills.released.connect(_let_go)
-	_skills.picked.connect(func() -> void:
-		_let_go()
-		picked.emit())
-	_content.add_child(_skills)
+	_build_skills()
 	_confirm = MoveConfirm.new()
 	_content.add_child(_confirm)
 	_confirm.cancelled.connect(_ask_move.bind(false))
 	_confirm.confirmed.connect(_move_on)
-	_skills.move.wanted.connect(_ask_move.bind(true))
 	_milestones = MilestonePage.new()
 	_content.add_child(_milestones)
 	_collection = CollectionPage.new()
@@ -210,11 +202,42 @@ func _init(game: Game) -> void:
 	_staff.gear_wanted.connect(func(kind: StringName) -> void:
 		bought.emit(FlowChain.part(_game, "staff").buy_gear(kind), false)
 		_refresh_hall())
-	_staff.moved.connect(func(from: StringName, to: StringName) -> void:
-		bought.emit(FlowChain.part(_game, "staff").move(from, to), false)
+	_staff.price_to = func(index: int, to: StringName) -> int: return FlowChain.part(_game, "staff").price_to(index, to)
+	_staff.moved.connect(func(index: int, to: StringName) -> void:
+		bought.emit(FlowChain.part(_game, "staff").assign(index, to), false)
+		_refresh_hall())
+	_staff.dismissed.connect(func(index: int) -> void:
+		bought.emit(FlowChain.part(_game, "staff").dismiss_person(index), false)
 		_refresh_hall())
 	_content.add_child(_staff)
 	_show_page(0)
+
+
+## Die Ausbauten für die Ameise stehen erst im Baum, wenn eine da ist.
+func _build_skills() -> void:
+	var progress := _game.progress
+	var nodes: Dictionary[StringName, Dictionary] = {}
+	var areas := {}
+	for id: StringName in Progress.UPGRADES:
+		if not progress.lacks_jack(id):
+			nodes[id] = Progress.UPGRADES[id]
+	for area: StringName in Balance.AREAS:
+		if nodes.values().any(func(data: Dictionary) -> bool: return data.area == area):
+			areas[area] = Balance.AREAS[area]
+	var before := _skills
+	_skills = SkillPage.new(areas, nodes)
+	_skills.wanted.connect(_click)
+	_skills.held.connect(_hold.bind(false))
+	_skills.released.connect(_let_go)
+	_skills.picked.connect(func() -> void:
+		_let_go()
+		picked.emit())
+	_skills.move.wanted.connect(_ask_move.bind(true))
+	_content.add_child(_skills)
+	_content.move_child(_skills, 0)
+	if before:
+		_skills.visible = before.visible
+		before.free()
 
 
 func skills() -> SkillPage:
@@ -235,6 +258,8 @@ func open() -> void:
 	visible = true
 	_earning = _game.report.per_minute() / 60.0
 	_shown = []
+	if _skills.tree.nodes.has(&"ameise_tempo") == _game.progress.lacks_jack(&"ameise_tempo"):
+		_build_skills()
 	_show_hint()
 	_skills.clear()
 	refresh()
@@ -266,6 +291,7 @@ func _fit() -> void:
 	for tab in _tabs:
 		tab.add_theme_font_size_override("font_size", Ui.SMALL if _narrow() else Ui.BODY)
 		tab.custom_minimum_size.x = 0.0 if _narrow() else float(tab.get_meta(&"wide"))
+	_milestones.grow(not _narrow())
 	var room := _room()
 	var page := _pages()[_page]
 	var fits := _confirm.visible or page.get_minimum_size().y <= room.y
@@ -379,7 +405,7 @@ func _refresh_hall() -> void:
 		_hall.refresh(areas, _game.money)
 	if _staff.visible:
 		var staff := FlowChain.part(_game, "staff")
-		_staff.refresh(StaffPage.posts_of(_game), staff.wages() if staff else _game.progress.wages(), _game.money)
+		_staff.refresh(StaffPage.posts_of(_game), staff.wages() if staff else _game.progress.wages(), _game.money, staff.people() if staff else ([] as Array[Dictionary]))
 
 
 func _change_staff(id: StringName, way: int) -> void:

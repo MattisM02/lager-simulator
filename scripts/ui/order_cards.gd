@@ -18,6 +18,59 @@ const GLANCE := 6
 const LOOK_EVERY := 5
 
 
+## Bild einer Ware mit demselben Farbstreifen wie auf den Kisten.
+static func picture(side: float) -> TextureRect:
+	var result := TextureRect.new()
+	result.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	result.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	result.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	result.custom_minimum_size = Vector2(side, side)
+	result.mouse_filter = MOUSE_FILTER_IGNORE
+	var stripe := ColorRect.new()
+	stripe.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	stripe.offset_top = -3
+	stripe.mouse_filter = MOUSE_FILTER_IGNORE
+	result.add_child(stripe)
+	return result
+
+
+## Eine Ware der großen Karte: Bild, Menge, Name. Rechts steht nur dann ein Zeichen, wenn etwas zu tun oder fertig ist.
+class Line extends HBoxContainer:
+	const PICTURE := 30.0
+	var sign := Glyph.new(&"haken", 18)
+	var amount: Label
+	var title: Label
+	var _picture := OrderCards.picture(PICTURE)
+
+	func _init() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+		add_theme_constant_override("separation", 8)
+		add_child(_picture)
+		amount = Ui.label(self, Ui.BODY, Ui.TEXT, Ui.BOLD)
+		title = Ui.label(self, Ui.BODY)
+		title.size_flags_horizontal = SIZE_EXPAND_FILL
+		title.clip_text = true
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		add_child(sign)
+
+	## have: schon auf der Palette, −1 wenn man an diesem Auftrag nicht packt. lack: Wagen, Lkw oder nichts.
+	func show_good(good: StringName, texture: Texture2D, wanted: int, have: int, hot: bool, lack: StringName) -> void:
+		_picture.texture = texture
+		(_picture.get_child(0) as ColorRect).color = Goods.mark(good)
+		title.text = Goods.title(good)
+		amount.text = Goods.share_text(good, have, wanted) if have >= 0 else "%d×" % Goods.units_in(good, wanted)
+		amount.custom_minimum_size.x = 46 if have >= 0 else 30
+		# Fertiges tritt zurück und trägt den Haken, zu viel ist rot: Dann ist die erste Zahl größer als die zweite.
+		var done := have == wanted
+		var over := have > wanted
+		sign.id = &"haken" if done else lack
+		sign.color = Ui.MONEY if done else Ui.ACCENT if lack == &"einkaeufer" else Ui.TEXT
+		# Behält seinen Platz, damit nichts wandert.
+		sign.modulate.a = 1.0 if done or lack else 0.0
+		Ui.tint(title, Ui.MUTED if done else Ui.ACCENT if hot else Ui.TEXT)
+		Ui.tint(amount, Ui.MUTED if done else Ui.BAD if over else Ui.ACCENT if hot else Ui.TEXT)
+
+
 class Card extends PanelContainer:
 	var number := 0
 	var slide: Tween
@@ -30,8 +83,8 @@ class Card extends PanelContainer:
 	## Kiste oder Karton: Obst oder Regalware.
 	var _kind: Glyph
 	var _payout: Label
-	var _cells: Array[HBoxContainer] = []
-	var _grid: GridContainer
+	var _lines: Array[Line] = []
+	var _grid: VBoxContainer
 	## Die Waren in der einzeiligen Karte: nur Bild und Anzahl.
 	var _minis: Array[HBoxContainer] = []
 	var _slim := false
@@ -82,7 +135,7 @@ class Card extends PanelContainer:
 			top.add_child(_signs[i])
 		for i in Order.MOST_KINDS:
 			var mini := Ui.row(top, 2)
-			mini.add_child(_picture(18))
+			mini.add_child(OrderCards.picture(18))
 			Ui.label(mini, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 			_minis.append(mini)
 		_load = Ui.row(top, 4)
@@ -97,27 +150,10 @@ class Card extends PanelContainer:
 		_mini_lack.visible = false
 		top.add_child(_mini_lack)
 		_payout = Ui.label(top, Ui.BODY, Ui.MONEY, Ui.BOLD)
-		var grid := GridContainer.new()
-		_grid = grid
-		grid.columns = 2
-		grid.add_theme_constant_override("h_separation", 4)
-		grid.add_theme_constant_override("v_separation", 3)
-		grid.mouse_filter = MOUSE_FILTER_IGNORE
-		lines.add_child(grid)
+		_grid = Ui.column(lines, 2)
 		for i in Order.MOST_KINDS:
-			var cell := Ui.row(grid, 5)
-			cell.custom_minimum_size.x = (WIDTH - 24.0) / 2
-			cell.add_child(_picture(18))
-			# Zweistellige Mengen und der längste Name müssen in die halbe Karte passen.
-			var text := Ui.label(cell, Ui.SMALL)
-			text.size_flags_horizontal = SIZE_EXPAND_FILL
-			text.clip_text = true
-			text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			var mark := Glyph.new(&"einkaeufer", 16)
-			mark.visible = false
-			cell.add_child(mark)
-			cell.move_child(mark, 1)
-			_cells.append(cell)
+			_lines.append(Line.new())
+			_grid.add_child(_lines[i])
 		lines.add_child(_job)
 		_rare = Ui.row(lines, 6)
 		_rare_sign = Glyph.new(&"stern", QuirkRow.SIDE)
@@ -139,20 +175,6 @@ class Card extends PanelContainer:
 		if now and now.state == Supply.MISSING:
 			return &"einkaeufer"
 		return &"unterwegs" if now and now.state == Supply.COMING and now.need > now.have else &""
-
-	func _picture(side: float) -> TextureRect:
-		var picture := TextureRect.new()
-		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		picture.custom_minimum_size = Vector2(side, side)
-		picture.mouse_filter = MOUSE_FILTER_IGNORE
-		# Derselbe Farbstreifen wie auf den Kisten
-		var stripe := ColorRect.new()
-		stripe.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
-		stripe.offset_top = -3
-		stripe.mouse_filter = MOUSE_FILTER_IGNORE
-		picture.add_child(stripe)
-		return picture
 
 	## known: Der jetzige Auftrag zeigt seine Waren, kommende nur, wie viel Arbeit sie machen.
 	## bare: Der Auftrag steht schon auf dem Klemmbrett, hier läuft nur seine Uhr.
@@ -207,20 +229,13 @@ class Card extends PanelContainer:
 		if closing:
 			_payout.text = "+" + Ui.euro(job.amount())
 		_grid.visible = not slim and not bare and not closing
-		# Lange Namen der Regalware brauchen die ganze Breite.
-		_grid.columns = 1 if order.is_stacked() else 2
-		for cell: Control in _grid.get_children():
-			cell.custom_minimum_size.x = (WIDTH - 28.0) / _grid.columns
-		# In der schmalen Karte ein Zeichen für alles zusammen, sonst verdeckt es die Bilder.
+		# Ein Zeichen für alles zusammen, wenn die Karte schmal ist oder jeder Ware dasselbe fehlt. Sonst steht es nur an der einen Zeile.
 		var lacks := goods.map(_lack)
+		var all_alike := goods.size() > 1 and lacks.all(func(id: StringName) -> bool: return id == lacks[0])
 		_mini_lack.id = &"einkaeufer" if &"einkaeufer" in lacks else &"unterwegs"
 		_mini_lack.color = Ui.ACCENT if _mini_lack.id == &"einkaeufer" else Ui.TEXT
-		_mini_lack.visible = slim and lacks.any(func(id: StringName) -> bool: return id != &"")
-		for i in mini(_cells.size(), goods.size()):
-			var mark: Glyph = _cells[i].get_child(1)
-			mark.visible = lacks[i] != &""
-			mark.id = lacks[i] if mark.visible else mark.id
-			mark.color = Ui.ACCENT if mark.id == &"einkaeufer" else Ui.TEXT
+		# In der Halle steht der Wagen schon mit Taste über den Karten.
+		_mini_lack.visible = (slim or all_alike and lacks[0] == &"unterwegs") and lacks.any(func(id: StringName) -> bool: return id != &"")
 		for i in _minis.size():
 			_minis[i].visible = slim and known and i < goods.size()
 			if _minis[i].visible:
@@ -228,18 +243,10 @@ class Card extends PanelContainer:
 				(_minis[i].get_child(0).get_child(0) as ColorRect).color = Goods.mark(goods[i])
 				(_minis[i].get_child(1) as Label).text = str(order.lines[goods[i]]) if not order.is_stacked() else ""
 				Ui.tint(_minis[i].get_child(1) as Label, Ui.ACCENT if goods[i] == hot else Ui.TEXT)
-		for i in _cells.size():
-			_cells[i].visible = i < goods.size()
+		for i in _lines.size():
+			_lines[i].visible = i < goods.size()
 			if i < goods.size():
-				(_cells[i].get_child(0) as TextureRect).texture = pictures.get(goods[i])
-				(_cells[i].get_child(0).get_child(0) as ColorRect).color = Goods.mark(goods[i])
-				var text := _cells[i].get_child(2) as Label
-				var wanted: int = order.lines[goods[i]]
-				var have: int = own.have.get(goods[i], 0) if mine else 0
-				# Fertiges tritt zurück, damit das Fehlende auffällt.
-				_cells[i].modulate.a = 0.55 if mine and have == wanted else 1.0
-				text.text = "%d/%d %s" % [have, wanted, Goods.title(goods[i])] if mine else "%d× %s" % [wanted, Goods.title(goods[i])]
-				Ui.tint(text, (Ui.ACCENT if goods[i] == hot else Ui.TEXT) if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
+				_lines[i].show_good(goods[i], pictures.get(goods[i]), order.lines[goods[i]], own.have.get(goods[i], 0) if mine else -1, goods[i] == hot, &"" if all_alike else lacks[i])
 		_rare.visible = order.rare != &"" and not slim
 		_rare_mini.visible = order.rare != &"" and slim
 		if order.rare:
@@ -310,6 +317,8 @@ var below := BELOW
 ## Seit so vielen Auffrischungen ist das Klemmbrett nicht im Blick.
 var _unseen := GLANCE
 ## In der Halle: so viele Paletten fehlen, und wo man sie bestellt. Nur wenn wirklich etwas fehlt.
+## Der Wegweiser sagt schon, dass bestellt werden muss: Dann steht es hier nicht noch einmal.
+var told := false
 var _lack: PanelContainer
 var _lack_text: Label
 ## Die Station, die gerade alles aufhält, siehe FlowChain.
@@ -461,12 +470,14 @@ func refresh() -> void:
 		pallets += _supply[good].pallets
 		marks.append(_supply[good].state if _supply[good].need > 0 else 0)
 	# Fehlende Ware geht vor, sonst die Station, an der es klemmt.
-	_lack.visible = (pallets > 0 or not _stuck.is_empty()) and not slim and _game.player.has_control()
+	_lack.visible = (pallets > 0 or not _stuck.is_empty()) and not slim and not told and _game.player.has_control()
 	_lack_sign.id = &"einkaeufer" if pallets > 0 or _stuck.is_empty() else FlowChain.SIGNS.get(_stuck.id, &"einkaeufer")
 	_lack_text.text = str(pallets if pallets > 0 or _stuck.is_empty() else _stuck.amount)
 	for card in _cards:
 		card.supply = _supply
-	var now := [marks, _game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have")]
+	var now := [marks, _game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have"),
+			# Bilder neuer Ware entstehen erst nach und nach: Dann zeichnet die Karte sich noch einmal.
+			_pictures.size()]
 	var factor := _game.reward_factor(true)
 	for order in orders:
 		now.append([order.number, order.packed, order.lane, _game.reward_for(order, true, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare, JobRow.key(order)])

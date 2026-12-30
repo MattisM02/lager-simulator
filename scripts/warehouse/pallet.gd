@@ -180,7 +180,7 @@ static func slip_mesh(good: StringName) -> ArrayMesh:
 		for side: float in [-1.0, 1.0]:
 			var turn := Vector3(0, 0 if side > 0 else 180, 0)
 			geo.sheet(Geo.paper(true), Vector2(0.17, 0.17), Vector3(0, 0, side * 0.612), turn)
-			geo.sheet(Geo.material(Goods.mark(good) if Goods.is_pack(good) else Goods.CATALOG[good].color, 0.75), Vector2(0.17, 0.07), Vector3(0, 0.12, side * 0.612), turn)
+			geo.sheet(Geo.material(Goods.mark(good) if Goods.is_pack(good) else Goods.FRUITS[good].color, 0.75), Vector2(0.17, 0.07), Vector3(0, 0.12, side * 0.612), turn)
 		_slip_meshes[good] = geo.mesh_with_lods()
 	return _slip_meshes[good]
 
@@ -246,9 +246,11 @@ static func _stack(variant: int, far: bool) -> Geo:
 ## Baut beim Laden, was sonst mitten im Spiel entstünde.
 static func warm_up() -> void:
 	Goods.warm_up()
-	for good in Goods.listed():
-		if Goods.is_pack(good):
-			Packs.case_mesh(good, Goods.unit(good))
+	# Der allererste Umkarton braucht am längsten. Die übrigen kommen nach und nach, sonst lüde jede neue Ware das Spiel länger.
+	var packs: Array[StringName] = Goods.listed().filter(Goods.is_pack)
+	if packs:
+		Packs.case_mesh(packs[0], Goods.unit(packs[0]))
+	Packs.fetch(packs)
 	for variant in VARIANTS:
 		for far: bool in [false, true]:
 			stack_mesh(variant, MAX_CRATES, far)
@@ -366,6 +368,10 @@ func wrap() -> void:
 
 ## Spielzeit, zu der die erste Kiste von Hand daraufkam, −1 = nicht von Hand begonnen.
 var begun := -1.0
+## War sie leer, bevor zuletzt etwas daraufkam? Dann hat, wer es ablegte, sie angefangen.
+var was_empty := false
+## Vom Personal gepackt oder angefangen: nie die angefangene Palette des Spielers, bis er selbst etwas darauflegt.
+var by_crew := false
 ## Lagerware, die jemand von ihrem Platz geschoben hat.
 var shoved_off := false
 ## Wann der Hinweis zuletzt „Verladen“ zu ihr zeigte (Spieluhr), sonst -1.
@@ -392,6 +398,7 @@ func add_crate(good: StringName) -> bool:
 func add_crates(good: StringName, count: int) -> bool:
 	if not accepts(good) or crates.size() + count > capacity():
 		return false
+	was_empty = crates.is_empty()
 	if Goods.is_pack(good) and not is_sorted() and rack == null:
 		if stack == null:
 			stack = Stack.new()
@@ -412,6 +419,7 @@ func add_crates(good: StringName, count: int) -> bool:
 
 ## Stellt einen Block genau dorthin, wo er ist.
 func put_piece(piece: Stack.Piece) -> void:
+	was_empty = crates.is_empty()
 	if stack == null:
 		stack = Stack.new()
 	stack.add(piece)
@@ -806,7 +814,7 @@ func _refresh() -> void:
 	if stack or is_sorted():
 		if stack:
 			for piece in stack.pieces:
-				Packs.prepare(piece.good)
+				Packs.prepare(piece.good, piece.count)
 		_show_packs()
 		_fit()
 		return

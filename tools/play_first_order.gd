@@ -160,7 +160,10 @@ func _run() -> void:
 	# Ohne Personal kennt noch niemand die Wege zu Fuß.
 	_game.crew._grid.scan(Hall.room_rect())
 	if "regal" in args:
-		# Gleich mit Regalware anfangen, statt erst das Obst zu verladen.
+		# Gleich mit Regalware anfangen, statt erst das Obst zu verladen. Die gibt es ab Gang 1, ohne ihn sucht er endlos.
+		_game.progress.owned[&"gang"] = 1
+		_game.open_bought()
+		_game.fit_out_aisle()
 		_game.orders.clear()
 		_game._order_count = Balance.FRUIT_FIRST
 		while _game.orders.is_empty() or not _game.orders[0].is_stacked():
@@ -824,7 +827,8 @@ func _steer_to(point: Vector3, back: bool) -> void:
 		_move(ways[0], ways[1])
 		return
 	# Einmal entschieden, bleibt er dabei: Sonst wechselt er an der Grenze ständig die Richtung.
-	var other := not back and absf(off) > (1.6 if _other else 2.2)
+	# Mit Last fährt er früher rückwärts: Zum Wenden ist im Obstgang wenig Platz.
+	var other := not back and absf(off) > ((1.2 if _other else 1.6) if vehicle.load_pallet else 1.6 if _other else 2.2)
 	_other = other
 	var turn := &"left" if off > 0.0 else &"right"
 	if back != other:

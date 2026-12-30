@@ -244,6 +244,7 @@ func _ready() -> void:
 	add_child(spills)
 	var guard := SaveGuard.new()
 	OS.add_logger(guard)
+	progress.has_jack = false
 	var before := _saved
 	if not fresh_start:
 		from_save(_saved)
@@ -758,6 +759,7 @@ func add_vehicle(vehicle: Vehicle, at: Vector3, yaw: float) -> Vehicle:
 	vehicle.pallet_dropped.connect(_on_pallet_dropped)
 	vehicle.jolted.connect(_on_jolted.bind(vehicle))
 	add_child(vehicle)
+	progress.has_jack = progress.has_jack or vehicle is PalletJack and vehicle is not HandJack and vehicle is not LongJack
 	_tune(vehicle)
 	vehicle.rest_on_ground()
 	return vehicle
@@ -780,6 +782,7 @@ func _tune(vehicle: Vehicle) -> void:
 	vehicle.fork_factor = progress.fork_factor(kind)
 	vehicle.start_factor = 1.0 + Balance.START_STEP * progress.count(StringName(kind + "_antritt"))
 	vehicle.brake_factor = 1.0 + Balance.BRAKE_STEP * progress.count(StringName(kind + "_antritt")) + Balance.BT_BRAKE_STEP * progress.count(StringName(kind + "_bremse"))
+	vehicle.load_hold = 1.0 + Balance.HOLD_STEP * progress.count(&"sichern")
 	vehicle.grip_factor = 1.0 + Balance.GRIP_STEP * curves
 	vehicle.curve_loss = 1.0 - Balance.CURVE_STEP * curves
 	vehicle.load_share = 1.0 - Balance.LOAD_EASE * (progress.count(StringName(kind + "_last")) + progress.count(StringName(kind + "_zug")))
@@ -982,8 +985,6 @@ func buy_upgrade(id: StringName) -> bool:
 		message.emit("Gang 1 ist offen, der Stapler gehört dazu")
 	elif hall.open_zones.size() > opened:
 		message.emit(tr("%s ist offen") % tr(Areas.TITLES[hall.open_zones[-1]]))
-	if id == &"einlagerer":
-		message.emit(tr("%s räumt jetzt den Wareneingang leer") % Stower.NAME)
 	return true
 
 
@@ -1895,7 +1896,8 @@ func _deliver(delivery: Dictionary) -> void:
 	var truck := hall.trucks[Hall.INBOUND_GATES.find(_inbound_gate(slot))]
 	if not truck.has_room():
 		message.emit(tr("%s kommen mit dem nächsten Lkw") % Goods.title(good))
-	while not truck.has_room():
+	# Und nie in die Reihe, aus der gerade jemand etwas holt: Er käme nicht mehr heraus.
+	while not truck.has_room() or _is_row_busy(slot):
 		await get_tree().physics_frame
 		if delivery not in _coming:
 			return
@@ -1903,6 +1905,20 @@ func _deliver(delivery: Dictionary) -> void:
 	truck.unload()
 	_roll_in(_spawn_inbound(good, slot), slot)
 	message.emit(tr("%s sind da") % Goods.title(good))
+
+
+## Ältere Spielstände wissen nicht, wer eine Palette gepackt hat. Fertige am Versandplatz sind vom Personal. Sortenreine hat
+## nur dann sicher der Spieler begonnen, wenn es noch niemanden sonst gibt.
+func _guess_owner(pallet: Pallet) -> void:
+	pallet.by_crew = Flow.station_at(pallet.global_position) == Flow.VERSAND or orders.any(func(order: Order) -> bool: return order.packed and order.matches(pallet))
+	if not pallet.by_crew and staff.pickers() == 0:
+		pallet.begun = _clock
+
+
+func _is_row_busy(slot: int) -> bool:
+	var at := Hall.inbound_slot(slot)
+	return crew != null and crew.haulers().any(func(member: CrewMember) -> bool: return member.hauling != null and member.hauling.uses_row(at)) \
+			or get_tree().get_nodes_in_group("vehicles").any(func(vehicle: Vehicle) -> bool: return Hauling.is_in_row(vehicle.global_position, at))
 
 
 func _spawn_inbound(good: StringName, slot := 0) -> Pallet:
@@ -2466,7 +2482,7 @@ func _note_unsold() -> void:
 		return Goods.is_pack(good) and Goods.level_of(good) > 1 and not progress.sold.has(good)))
 
 
-## Mit der Lagerstufe wächst das Sortiment. Die neuen Netze entstehen eines je Bild.
+## Mit der Lagerstufe wächst das Sortiment. Die neuen Umkartons entstehen nebenbei.
 func _grow_listing(level: int) -> void:
 	var before := Goods.listed()
 	Goods.level = level
@@ -2474,10 +2490,7 @@ func _grow_listing(level: int) -> void:
 	var fresh := Goods.listed().filter(func(good: StringName) -> bool: return good not in before)
 	if fresh:
 		message.emit(tr("Neu im Sortiment: %s") % ", ".join(fresh.map(_with_trait)))
-	for good: StringName in fresh:
-		await get_tree().process_frame
-		if Goods.is_pack(good):
-			Packs.case_mesh(good, Goods.unit(good))
+	Packs.fetch(fresh.filter(Goods.is_pack))
 
 
 ## „Rotwein (zerbrechlich)“
@@ -2687,7 +2700,7 @@ func crate_hint(pallet: Pallet, puts: bool, seen := &"") -> Dictionary:
 		# Ein Umkarton bringt mehrere Packungen auf einmal.
 		var then := there + (player.carried.size() if puts else 0)
 		var over := then > wanted
-		var text := "%d/%d" % [then, wanted]
+		var text := Goods.share_text(good, then, wanted)
 		if puts and wanted > 0 and not over and _comes_early(work, good):
 			return {"text": "später", "tone": -1, "back": false, "own": true}
 		if wanted == 0:
@@ -2718,7 +2731,7 @@ func _fetch_hint(work: Dictionary, good: StringName) -> Dictionary:
 	if missing > 0 and _comes_early(work, good):
 		return {"text": "später", "tone": -1, "back": false}
 	if missing > 0:
-		return {"text": tr("noch %d") % missing, "tone": 1, "back": false, "left": missing}
+		return {"text": tr("noch %d") % Goods.units_in(good, missing), "tone": 1, "back": false, "left": missing}
 	for other in orders:
 		# Mit leerer Palette ist noch alles offen.
 		if work.has("fresh") and other.helper < 0 and other.lines.has(good):
@@ -2786,8 +2799,9 @@ func settle(crate: LooseCrate) -> void:
 
 ## Nach jedem Griff zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
 func _show_packed(pallet: Pallet) -> void:
-	if pallet.begun < 0.0 and (pallet.stack.pieces.size() == 1 if pallet.stack else pallet.crates.size() == 1):
+	if pallet.begun < 0.0 and (pallet.by_crew or pallet.was_empty):
 		pallet.begun = _clock
+	pallet.by_crew = false
 	var work := Guide.own_work(self)
 	if work.is_empty() or work.pallet != pallet:
 		return
@@ -2795,7 +2809,7 @@ func _show_packed(pallet: Pallet) -> void:
 	var good: StringName = pallet.crates.back()
 	var have: int = pallet.contents()[good]
 	var wanted: int = order.lines.get(good, 0)
-	var text := "%d/%d %s" % [have, wanted, Goods.title(good)]
+	var text := "%s %s" % [Goods.share_text(good, have, wanted), Goods.title(good)]
 	if pallet.stack and wanted > 0 and have <= wanted and pallet.stack.risk() < 0.5:
 		var even := pallet.stack.even()
 		if even > pallet.evened + 0.1:
@@ -2854,11 +2868,11 @@ func to_save() -> Dictionary:
 		if pallet.rack == null and pallet.collision_layer != 0:
 			if pallet.staged:
 				places[pallet] = pallets.size()
-			pallets.append([pallet.global_transform, pallet.data(), pallet.fresh])
+			pallets.append([pallet.global_transform, pallet.data(), pallet.fresh, pallet.begun >= 0.0, pallet.by_crew])
 	for he in stowers():
 		for pallet in he.strays():
 			var there := he.truck.global_transform
-			pallets.append([Transform3D(there.basis, Vector3(there.origin.x, 0, there.origin.z)), pallet.data(), pallet.fresh])
+			pallets.append([Transform3D(there.basis, Vector3(there.origin.x, 0, there.origin.z)), pallet.data(), pallet.fresh, pallet.begun >= 0.0, pallet.by_crew])
 	# Bestellte Ware ist bezahlt: Sie steht beim nächsten Mal auf ihrem Platz.
 	for slot: int in _reserved:
 		var coming: Array[StringName] = []
@@ -2877,7 +2891,8 @@ func to_save() -> Dictionary:
 		vehicles.append([vehicle.key, vehicle.global_transform, vehicle.load_pallet.data() if vehicle.load_pallet else null,
 				vehicle.load_pallet != null and vehicle.load_pallet.fresh,
 				# Nur der BT trägt mehr als eine.
-				vehicle.loads().slice(0, -1).map(func(pallet: Pallet) -> Array: return [pallet.data(), pallet.fresh]), vehicle.worn, vehicle.to_save()])
+				vehicle.loads().slice(0, -1).map(func(pallet: Pallet) -> Array: return [pallet.data(), pallet.fresh, pallet.by_crew, pallet.begun >= 0.0]), vehicle.worn, vehicle.to_save(),
+				vehicle.load_pallet != null and vehicle.load_pallet.by_crew, vehicle.load_pallet != null and vehicle.load_pallet.begun >= 0.0])
 	# Je Ausgang die Ladung samt angesammeltem Lohn. Ist der Lkw voll oder unterwegs, zählt,
 	# was am Tor auf den nächsten wartet.
 	var trucks := []
@@ -2949,6 +2964,11 @@ func from_save(data: Dictionary) -> void:
 		var pallet := _add_pallet(entry[1], place)
 		# Ältere Spielstände kennen die Prämie noch nicht.
 		pallet.fresh = entry.size() > 2 and entry[2]
+		if entry.size() > 4:
+			pallet.begun = _clock if entry[3] else -1.0
+			pallet.by_crew = entry[4]
+		elif not pallet.fresh:
+			_guess_owner(pallet)
 		placed.append(pallet)
 	jobs.from_save(data.get("jobs", []), placed)
 	_keep_goods()
@@ -2975,11 +2995,14 @@ func from_save(data: Dictionary) -> void:
 		has_scrubber = has_scrubber or vehicle is Scrubber
 		var loads: Array = entry[4] if entry.size() > 4 else []
 		if entry[2] != null:
-			loads.append([entry[2], entry.size() > 3 and entry[3]])
+			loads.append([entry[2], entry.size() > 3 and entry[3], entry.size() > 7 and entry[7], entry.size() > 8 and entry[8]])
 		for crates: Array in loads:
 			var held := Pallet.create()
 			held.fill(crates[0])
 			held.fresh = crates[1]
+			held.by_crew = crates.size() > 2 and crates[2]
+			if crates.size() > 3 and crates[3]:
+				held.begun = _clock
 			vehicle.grab(held)
 		seats.append(vehicle)
 	if not has_scrubber:

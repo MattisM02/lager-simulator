@@ -9,7 +9,8 @@ class_name Balance
 const START_MONEY := 1200
 ## Startgeld obendrauf je Stern nach einem Umzug.
 const STAR_MONEY := 1000
-const RACK_PRICE := 450
+## Fünfzehn Plätze: 50 € je Platz, wie früher bei neun.
+const RACK_PRICE := 750
 ## Ein Stück Bodenreihe mit drei Plätzen für Obstpaletten.
 const FLOOR_PRICE := 150
 ## Freier Gang zwischen zwei Bodenreihen: Hier muss die Ameise mit Palette durch und an den Enden wenden.
@@ -73,6 +74,8 @@ const CASE_KILO := 24.0
 const CASE_HEAVY := 110.0
 ## So hoch steht Vorrat samt Palette höchstens, damit er unter die nächste Regalebene passt (m).
 const SUPPLY_TOP := 2.0
+## Verkaufspreis von Regalware, wenn ihr Eintrag nur den Einkauf nennt: mal x, plus y.
+const PACK_SELL := Vector2(1.985, 0.37)
 ## So viele Griffe hat ein Auftrag höchstens.
 const MOST_GRIPS := 16
 ## Eine volle, ebene Lage bringt sofort so viel Trinkgeld (€, wächst mit dem Lohn).
@@ -99,7 +102,7 @@ const STACK_STEP := 0.3
 ## Stürzt etwas herunter, ist jede Packung mit dieser Wahrscheinlichkeit eingedrückt.
 const CRUSH_CHANCE := 0.15
 ## Bruch nach Tempo beim Aufprall (m/s), für jede lose Packung, ob gestürzt oder geworfen: Bis x hält sie immer, ab y nie,
-## dazwischen steigt die Gefahr gleichmäßig. Was überhaupt bricht, steht in Packs.BREAKS.
+## dazwischen steigt die Gefahr gleichmäßig. Was überhaupt bricht, steht bei der Ware unter „spill“.
 const BREAK_GLASS := Vector2(2.0, 7.0)
 const BREAK_SOFT := Vector2(4.0, 12.0)
 ## Was heil bleibt, sieht man trotzdem an: ab so viel Tempo (m/s) verbeult, ab so viel aufgerissen. Nur Aussehen, verkauft wird es normal.
@@ -256,6 +259,7 @@ const FRUIT_FIRST := 2
 const SHELF_SHARE := 0.4
 ## Regalware je Lagerstufe, ab 1: Damit fängt das Lager an, danach kommt mit jeder Stufe eine Zeile dazu. Erst Festes,
 ## das alles trägt; Schwieriges (GOOD_TRAITS) später und immer neben etwas Einfachem.
+## Weitere Ware nennt ihre Stufe selbst (scripts/goods/, „level“) und kommt danach.
 const GOODS_LEVELS: Array[Array] = [
 	[&"mehl", &"reis", &"wasser", &"penne", &"milch", &"muesli", &"toastbrot", &"toilettenpapier", &"zucker", &"tomaten"],
 	[&"spaghetti", &"mais", &"spiralnudeln", &"salz"],
@@ -275,6 +279,7 @@ const GOODS_LEVELS: Array[Array] = [
 ]
 ## Was schwerer zu packen ist und darum mehr bringt: so viel mal Verkaufspreis. Schwer macht es der Stapel selbst: Glas
 ## zerspringt beim Sturz, Empfindliches trägt fast nichts, Schweres gehört nach unten, Sperriges lässt wenig Partner zu.
+## Ware mit eigener Stufe nennt ihre Eigenschaft selbst (scripts/goods/, „trait“).
 const GOOD_TRAITS := {
 	&"zerbrechlich": {"pay": 1.25, "goods": [&"marmelade", &"nudelsosse", &"gurkenglas", &"rotwein", &"weisswein", &"rosewein", &"sekt", &"oel", &"essig"]},
 	&"schwer": {"pay": 1.15, "goods": [&"waschpulver", &"wasserkasten", &"bierkasten"]},
@@ -286,6 +291,8 @@ const NEW_GOOD_GRIPS := 2
 const NEW_GOOD_TRIES := 3
 ## So oft fragt ein Auftrag ausdrücklich nach etwas, das noch nie verladen wurde.
 const NEW_GOOD_SHARE := 0.35
+## So viele noch nie verladene Waren sind dafür auf einmal im Rennen, sonst füllt sich das Lager mit lauter angebrochenen Paletten.
+const NEW_GOODS_AT_ONCE := 4
 ## So knifflig ist ein Auftrag mit Regalware ab dieser Lagerstufe: wie viele Sorten, wie viele verschiedene Formen
 ## (Viertel, halbes Viertel, langer Riegel) mindestens, und wie viele gleiche Griffe höchstens.
 const SHELF_STAGES: Array[Dictionary] = [
@@ -436,6 +443,8 @@ const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration"
 ## Der Einlagerer (Stower). speed in m/s, turn in Grad je Sekunde, beide ohne Ausbauten. rest: Sekunden zwischen zwei Paletten.
 ## patience: So lange wartet er vor einem Hindernis. keep_off: So nah an der Palette steht man, wenn man sie selbst nehmen will.
 ## around: So weit neben dem Wareneingang (m) holt er auch, was jemand verschoben hat.
+## So viel Luft (m) lassen Stapler seitlich und nach vorn zu jedem, der zu Fuß ist. Sonst warten sie.
+const STOWER_KEEPS := 0.7
 const STOWER := {"speed": 2.2, "turn": 100.0, "rest": 1.5, "patience": 4.0, "keep_off": 2.2, "around": 5.0}
 ## Anteil vom Tempo mit ganz gehobener Gabel; was die Ladung ausmacht, steht unter LOAD_*.
 const RAISED_PACE := 0.45
@@ -541,6 +550,7 @@ const ZONES := {
 ## Kühlware bringt so viel mal Verkaufspreis. Dafür ist der Kühlbereich-Spezialist der teuerste.
 const COOL_PAY := 1.8
 ## Kühlware je Ausbaustufe der Kühle. Sie steht nicht in GOODS_LEVELS: Ohne Kühle gibt es sie nicht.
+## Weitere nennt ihre Ausbaustufe selbst (scripts/goods/, „cool“).
 const COOL_GOODS: Array[Array] = [[&"frischmilch", &"butter", &"kaese"], [&"joghurt", &"tiefkuehlpizza"], [&"eis"]]
 ## Dieser Teil der Regalaufträge ist reine Kühlware, sobald es die Kühle gibt, und so gemischt.
 const COOL_SHARE := 0.3
@@ -549,6 +559,8 @@ const COOL_STAGE := {"kinds": Vector2i(2, 3), "shapes": 1, "same": 6}
 const PROMO_PAY := 1.6
 ## Die Pappresse macht aus dem Karton jeder leeren Palette so viel Anteil am üblichen Verdienst eines Auftrags zu Geld.
 const PRESS_PAY := 0.06
+## „Ladung sichern“: so viel mehr Querkraft hält ein Stapel je Stufe aus, auf jedem Gerät.
+const HOLD_STEP := 0.12
 ## Mit dem Rolltor hält der BT nicht mehr an: So viel schneller sind seine Fahrten.
 const GATE_PACE := 1.3
 
@@ -602,9 +614,9 @@ const WAGES_MOST := 0.2
 const PHASES := [
 	{"name": "Tutorial", "needs": {}},
 	{"name": "Gang 1", "needs": {&"gang": 1}},
-	{"name": "Erste Mitarbeiter", "needs": {&"kommi_hand": 1, &"personal": 1, &"kommi_doppel": 1, &"fahrer_stapler": 1, &"fahrer_bt": 1, &"einlagerer": 1}},
+	{"name": "Erste Mitarbeiter", "needs": {&"kommi_hand": 1, &"personal": 1, &"kommi_doppel": 1, &"fahrer_stapler": 1, &"fahrer_bt": 1}},
 	{"name": "Lagerwachstum", "needs": {&"gang": 2, &"obst": 1, &"aktuell": 1, &"kuehle": 1}},
-	{"name": "Automatisierung", "needs": {&"rolltor": 1}},
+	{"name": "Automatisierung", "needs": {&"leitstand": 1}},
 ]
 ## So lange muss an einer Station etwas warten, bevor sie als Engpass gilt (s).
 const FLOW_WAIT := 20.0
@@ -635,8 +647,6 @@ const UPGRADES := {
 			"words": "bestellen ware automatisch buyer order goods automatic"},
 	&"ansporn": {"name": "Teamgeist", "area": &"team", "base": 700, "growth": 2.5, "max": 2, "level": 9, "needs": {&"personal": 1},
 			"words": "anspornen motivation schneller cheer boost spirit"},
-	&"einlagerer": {"name": "Einlagerer", "area": &"team", "base": 12000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"einkaeufer": 1},
-			"words": "wareneingang regal isabella stapler putaway shelf inbound"},
 	# Geschäft
 	&"vertraege": {"name": "Bessere Verträge", "area": &"geschaeft", "base": 220, "growth": 1.45, "max": 30, "level": 1,
 			"words": "erlös geld preis contracts money pay"},
@@ -653,7 +663,7 @@ const UPGRADES := {
 			"words": "anbau geld nebenbei wing building income"},
 	&"solar": {"name": "Solardach", "area": &"halle", "base": 20000, "growth": 1.9, "max": 10, "level": 16, "needs": {&"tor": 1},
 			"words": "strom dach geld nebenbei solar roof power income"},
-	&"bahn": {"name": "Förderbahn", "area": &"halle", "base": 60000, "growth": 1.25, "max": 20, "level": 20, "needs": {&"tor": 1, &"einlagerer": 1},
+	&"bahn": {"name": "Förderbahn", "area": &"halle", "base": 60000, "growth": 1.25, "max": 20, "level": 20, "needs": {&"tor": 1, &"einkaeufer": 1},
 			"words": "band kisten decke geld nebenbei conveyor belt crates income"},
 	# Mobilität
 	&"schuhe": {"name": "Leichte Schuhe", "area": &"mobil", "base": 180, "growth": 1.55, "max": 8, "level": 1,
@@ -675,6 +685,10 @@ const UPGRADES := {
 			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},
 	&"ameise_hub": {"name": "Schneller Hub", "area": &"ameise", "base": 500, "growth": 2.0, "max": 3, "level": 6, "needs": {&"ameise_tempo": 1},
 			"words": "heben senken gabel hydraulik lift fork hydraulics"},
+	&"leitstand": {"name": "Leitstand", "area": &"team", "base": 14000, "growth": 1.0, "max": 1, "level": 13, "needs": {&"einkaeufer": 1},
+			"words": "automatisierung automatik nachschub anfordern stapler control room automation refill"},
+	&"sichern": {"name": "Ladung sichern", "area": &"team", "base": 2500, "growth": 2.5, "max": 3, "level": 9, "needs": {&"schulung": 1},
+			"words": "gurt spannen folie halt kippen rutschen secure load strap wrap"},
 	# Bequemlichkeit, kein Zeitgewinn: Gemessen dauert ein Auftrag mit Stufe 1 und 3 so lang wie ohne, man steigt nur seltener auf.
 	# Darum je Stufe etwa zweieinhalb Minuten Einkommen, so viel wie Schuhe oder Antrieb.
 	&"ruf": {"name": "Ameise auf Ruf", "area": &"ameise", "base": 1200, "growth": 1.0, "max": 3, "level": 7, "needs": {&"ameise_tempo": 1},
@@ -707,6 +721,7 @@ const UPGRADES := {
 const OLD_UPGRADES := {
 	&"antrieb": [[&"ameise_tempo", &"stapler_tempo", &"bt_tempo", &"rad_tempo"], 2.0],
 	&"hydraulik": [[&"ameise_hub", &"stapler_hub", &"bt_hub"], 2.0],
+	&"einlagerer": [[&"fahrer_stapler"], 1.0],
 }
 ## Was jede Stufe eines Ausbaus bringt. Die ersten drei wirken mit jeder Stufe als Faktor auf das
 ## Ergebnis der vorigen, die übrigen zählen einfach zusammen.
@@ -778,6 +793,8 @@ const CREW_HURRY := 2.3
 ## So kommt man in Gang (m/s²), und so schnell dreht man sich höchstens (rad/s).
 const CREW_START := 4.0
 const CREW_TURN := 4.2
+## Schneller (rad/s) dreht sich auch beim flottesten Packen niemand, sonst wirkt es ruckartig. CrewWatch meldet ab 7.
+const CREW_TURN_MOST := 6.0
 ## Halbe Breite des Körpers beim Gehen (Meter), und ab diesem Abstand zur Ecke geht es schon in den nächsten Abschnitt.
 const CREW_BODY := 0.23
 const CREW_CORNER := 0.5
@@ -795,6 +812,15 @@ const CREW_DETOUR := 1.25
 const CREW_TRIES := 4
 ## Sekunden für hinlangen, anheben, absetzen, loslassen, nach Grip.Phase.
 const CREW_GRIP: Array[float] = [1.0, 0.45, 0.55, 0.6, 0.25]
+## So lange (s) braucht das Personal je Obstkiste, wenn die Palette daneben steht. Danach richten sich Handgriffe und Drehen.
+const CREW_CRATE := 2.0
+## So lange (s) dauerte dasselbe, bevor Greifen und Drehen ineinander übergingen, gemessen.
+const CREW_CRATE_EASY := 3.5
+## Ab so viel vom Anheben dreht man sich bei Obst schon weiter, und bis zu diesem Winkel (rad) setzt man schon an.
+const CREW_TURNS_ON := 0.45
+const CREW_LEANS_IN := 0.8
+## Schneller (m/s) schwingt niemand eine Kiste vom Stapel in den Arm oder zurück.
+const CREW_CRATE_PACE := 5.0
 ## So weit auseinander (m) greifen die Hände höchstens.
 const CREW_SPAN := 0.62
 ## So nah (m) tritt man an eine Palette heran, von ihrem Rand.
@@ -817,6 +843,11 @@ const CREW_STALLS := 25.0
 ## So lange (s) darf ein Packer nichts auf seine Palette bringen und der Ware nicht näher kommen, obwohl sie da ist. Dann
 ## plant er neu: erst ein anderer Halteplatz, dann zu Fuß.
 const CREW_REPLANS := 45.0
+## So lange (s) darf ein BT-Fahrer seinem Ziel nicht näher kommen. Dann setzt er neu an, beim zweiten Mal bringt er die Palette
+## zurück und nimmt eine andere.
+const HAULER_REPLANS := 30.0
+## So lange (s) fährt man um etwas herum, das einem im Weg stand, und lässt eine Palette liegen, die nicht wegzubringen war.
+const CREW_SHUNS := 30.0
 ## Warten zwei so lange (s) aufeinander und näher als so viele Meter, weicht einer, höchstens alle so viele Sekunden.
 const CREW_JAM := {"after": 6.0, "near": 9.0, "rest": 10.0, "away": 6.0, "pause": 4.0}
 ## Abstand (m) zwischen zwei Halteplätzen an der Ware.

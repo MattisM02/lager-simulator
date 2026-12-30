@@ -4,7 +4,7 @@ extends RefCounted
 ## hindurch. Der Körper stößt wirklich an, siehe _push(). Werte in Balance unter „Personal“.
 
 ## So oft je Sekunde wählt jemand neu, wohin er ausweicht; wenn es eng wird, öfter.
-const LOOKS := 7.0
+const LOOKS := 6.0
 const LOOKS_URGENT := 20.0
 ## So weit voraus (Sekunden) prüft er.
 const AHEAD: Array[float] = [0.2, 0.5, 0.9, 1.4]
@@ -13,6 +13,8 @@ const TURNS: Array[float] = [0.0, -0.35, 0.35, -0.75, 0.75, -1.25, 1.25, -1.9, 1
 ## Ist er so lange kaum vorangekommen, braucht er einen anderen Weg.
 const PATIENCE := 1.6
 
+## So viel flotter dreht sie sich gerade als gewöhnlich.
+var brisk := 1.0
 var who: Node3D
 var yaw := 0.0
 var speed := 0.0
@@ -132,7 +134,8 @@ func step(delta: float, pace: float, faces: Vector3, around: Surroundings, grid:
 	_velocity = _velocity.move_toward(goal, (Balance.CREW_DODGE_START if _threat else Balance.CREW_START) * delta)
 	_turn(delta, faces, off)
 	var before := who.position
-	_push(_velocity * delta)
+	if _velocity.length_squared() > 0.0001:
+		_push(_velocity * delta)
 	var made := Surroundings.flat(who.position - before)
 	speed = made.length() / maxf(delta, 0.0001)
 	if _velocity.length() > 0.05 and speed < _velocity.length() * 0.5:
@@ -261,8 +264,9 @@ func _turn(delta: float, faces: Vector3, off: float) -> void:
 		goal = atan2(-_choice.x, -_choice.y)
 	elif faces.is_finite() and Surroundings.flat(faces - who.position).length() > 0.05:
 		goal = atan2(who.position.x - faces.x, who.position.z - faces.z)
-	var wanted := clampf(angle_difference(yaw, goal) * 6.0, -Balance.CREW_TURN, Balance.CREW_TURN)
-	_spin = move_toward(_spin, wanted, 22.0 * delta)
+	var most := minf(Balance.CREW_TURN * brisk, Balance.CREW_TURN_MOST)
+	var wanted := clampf(angle_difference(yaw, goal) * 6.0 * brisk, -most, most)
+	_spin = move_toward(_spin, wanted, 22.0 * brisk * delta)
 	yaw = wrapf(yaw + _spin * delta, -PI, PI)
 
 

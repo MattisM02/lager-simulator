@@ -31,8 +31,8 @@ msgstr "Not everything will fit like this: take some off again"
 msgid "Passt nirgends mehr: erst auf den Boden, dann umstapeln"
 msgstr "No room left: put it on the floor first, then restack"
 
-msgid "Packungen auf %s stellen"
-msgstr "Put the packs on %s"
+msgid "Umkarton auf %s stellen"
+msgstr "Put the case on %s"
 
 msgid "Reinigungsplatz freihalten"
 msgstr "Keep the cleaning bay clear"
