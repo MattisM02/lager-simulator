@@ -8,6 +8,8 @@ extends RefCounted
 var inside: Array[Pallet] = []
 ## Diese Palette schiebt das Fahrzeug gerade, sonst null.
 var pushes: Pallet
+## Woran der Körper im letzten Schritt hängen blieb, siehe Shoving.overlap; leer, wenn er frei ist oder nur die Gabel ansteht.
+var stuck := {}
 var _vehicle: Vehicle
 ## So lange klingt derselbe Anstoß nicht noch einmal (s).
 var _silent := 0.0
@@ -22,6 +24,7 @@ func step(next: Transform3D, delta: float) -> bool:
 	var now := _vehicle.global_transform
 	var before := pushes
 	pushes = null
+	stuck = {}
 	_silent = maxf(_silent - delta, 0.0)
 	var free := true
 	var from_boxes := _boxes(now)
@@ -38,6 +41,7 @@ func step(next: Transform3D, delta: float) -> bool:
 			for turn in 3:
 				if not _shove(pallet, hit, delta):
 					free = false
+					stuck = hit
 					break
 				hit = Shoving.overlap(box.rect, Shoving.rect_of(pallet))
 				if hit.is_empty():
@@ -52,6 +56,29 @@ func step(next: Transform3D, delta: float) -> bool:
 	if pushes and before:
 		_silent = maxf(_silent, 0.3)
 	return free
+
+
+## Weicht von next aus so weit zurück, bis nichts mehr übersteht, ohne etwas zu schieben. Klappt das nicht, kommt null.
+func ease_out(next: Transform3D, most: float) -> Variant:
+	var now := _vehicle.global_transform
+	var from_boxes := _boxes(now)
+	var near := _near()
+	for turn in 4:
+		var out := Vector3.ZERO
+		var boxes := _boxes(next)
+		for pallet in near:
+			for i in boxes.size():
+				if boxes[i].low > pallet.global_position.y + pallet.height() - 0.02 or boxes[i].high < pallet.global_position.y + 0.02:
+					continue
+				var hit := Shoving.overlap(boxes[i].rect, Shoving.rect_of(pallet))
+				if not hit.is_empty() and not _was_deeper(from_boxes[i].rect, pallet, hit) and hit.depth > out.length():
+					out = -hit.way * (hit.depth + 0.001)
+		if out == Vector3.ZERO:
+			return next
+		next.origin += out
+		if next.origin.distance_to(now.origin) > most + 0.02:
+			return null
+	return null
 
 
 ## Leere Stapel geben nicht nach: Die Gabel kommt nur von vorn hinein.

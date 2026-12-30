@@ -340,11 +340,18 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 			if absf(speed) > JOLT:
 				jolted.emit(absf(speed))
 			_tilt_velocity.x += speed * 0.25
+			var way := signf(speed)
 			speed = 0.0
+			if contact.stuck and throttle * way > 0.0:
+				if not _veer(contact.stuck.at, turn, way, delta) and absf(turn) > Balance.VEER.steer:
+					_veer(_far_corner(turn, way), turn, way, delta)
 		yaw_step = 0.0
 	if yaw_step != 0.0 and not _can_turn(yaw_step):
 		yaw_step = 0.0
 		speed = move_toward(speed, 0.0, braking * delta)
+		# Nebenan steht etwas im Weg der Drehung: Wer fast steht und lenkt, schwenkt um die hintere Ecke.
+		if driver and absf(speed) < Balance.VEER.held and absf(turn) > Balance.VEER.steer and throttle != 0.0:
+			_veer(_far_corner(turn, signf(throttle)), turn, signf(throttle), delta)
 	var motion := _after(yaw_step, delta).origin - global_position
 	rotate_y(yaw_step)
 	velocity = Vector3(motion.x, 0, motion.z) / delta
@@ -998,6 +1005,55 @@ func would_hit(turn: float, shift: Vector3) -> bool:
 
 
 ## Dreht nur, wenn dabei nichts gestreift wird. Wer schon feststeckt, kommt frei.
+## Hängt an der Stelle at fest: dreht sich dort weg, wohin man lenkt, und ohne Lenken sacht von der Berührung fort.
+func _veer(at: Vector3, turn: float, way: float, delta: float) -> bool:
+	const Veer := Balance.VEER
+	if contact.inside:
+		return false
+	var side := to_local(at).x
+	var pace := 0.0
+	if absf(turn) > Veer.steer:
+		pace = Veer.turn * turn * way
+	elif absf(side) > Veer.outside * _half_wide():
+		pace = Veer.turn * Veer.ease * signf(side) * way
+	if pace == 0.0:
+		return false
+	var turned := Basis(Vector3.UP, pace * delta)
+	# Erst auf der Stelle, sonst ein wenig zurück.
+	for part in 4:
+		var back := global_basis.z * way * Veer.give * part / 3.0
+		var next: Variant = contact.ease_out(Transform3D(turned * global_basis, at + turned * (global_position - at) + back), Veer.give)
+		if next != null and _is_free_at(next):
+			global_transform = next
+			return true
+	return false
+
+
+## Die Ecke am nachlaufenden Ende, auf der Seite, von der man weglenkt.
+func _far_corner(turn: float, way: float) -> Vector3:
+	var end := 0.0
+	for shape in _shapes:
+		if not shape.disabled:
+			end = maxf(end, shape.position.z * way + (shape.shape as BoxShape3D).size.z / 2.0)
+	return to_global(Vector3(signf(turn) * _half_wide(), 0, end * way))
+
+
+func _half_wide() -> float:
+	var result := 0.0
+	for shape in _shapes:
+		if not shape.disabled:
+			result = maxf(result, (shape.shape as BoxShape3D).size.x / 2.0)
+	return result
+
+
+## Stößt dort nichts an, was jetzt noch frei ist?
+func _is_free_at(there: Transform3D) -> bool:
+	for shape in _shapes:
+		if not shape.disabled and _overlaps(shape.shape, there * shape.transform) and not _overlaps(shape.shape, shape.global_transform):
+			return false
+	return true
+
+
 func _can_turn(yaw_step: float) -> bool:
 	var axle := to_global(Vector3(0, 0, axle_z))
 	for shape in _shapes:

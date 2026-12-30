@@ -155,20 +155,26 @@ func test_handjack_walker_stays_out_of_walls() -> void:
 func test_handjack_wrists_stay_natural() -> void:
 	await _start()
 	var rig: WorkerRig = _player._avatar._rig
-	for yaw: float in [0.0, PI]:
+	# Auch neben der Deichsel, wohin man tritt, wenn es klemmt, und auf dem Weg dorthin und zurück.
+	for shot: Array in [[0.0, false], [PI, false], [0.0, true], [PI, true]]:
+		var yaw: float = shot[0]
 		_place()
 		_player.rig.yaw = yaw
 		await physics_frames(70)
 		var most := Vector3.ZERO
+		if shot[1]:
+			_jack._tight = 1.6
 		for key: String in ["move_left", "move_right"]:
 			Input.action_press(key)
 			for i in 60:
+				if shot[1] and i == 20 and key == "move_right":
+					_jack._tight = 0.4
 				await physics_frames(1)
 				for side in 2:
 					if _jack.hands.size() == 2 and _jack.hands[side]:
 						most = most.max(Vector3(absf(rig.strain[side].x), rig.strain[side].y, -rig.strain[side].y))
 			Input.action_release(key)
-		print("    Gelenk Hand-Ameise %.0f: beugt %.0f, Kleinfingerseite %.0f, Daumenseite %.0f" % [yaw, rad_to_deg(most.x), rad_to_deg(most.y), rad_to_deg(most.z)])
+		print("    Gelenk Hand-Ameise %.0f %s: beugt %.0f, Kleinfingerseite %.0f, Daumenseite %.0f" % [yaw, "dicht" if shot[1] else "", rad_to_deg(most.x), rad_to_deg(most.y), rad_to_deg(most.z)])
 		check(most.x > 0.0 and most.x < Balance.WRIST_BEND and most.y < Balance.WRIST_LITTLE and most.z < Balance.WRIST_THUMB, "Handgelenk knickt: %s" % most)
 		_player.leave()
 
@@ -331,6 +337,37 @@ func test_handjack_saving_keeps_whose_pallet_it_is() -> void:
 		if pallet.by_crew or pallet.begun >= 0.0:
 			found[pallet.contents().size()] = [pallet.by_crew, pallet.begun >= 0.0]
 	check(found == {1: [false, true], 2: [true, false]}, "Nach dem Laden: %s" % found)
+	_game.free()
+
+
+## Ältere Spielstände sagen nicht, wer gepackt hat: Ohne Personal war es der Spieler, sonst weiß man es nicht.
+func test_handjack_old_save_guesses_who_packed() -> void:
+	await _start()
+	_mixed_order()
+	for post: StringName in Staffing.PICKERS:
+		_game.progress.owned.erase(post)
+	var mine := _game._add_pallet([&"aepfel"], Transform3D(Basis.IDENTITY, _jack.global_position + Vector3(4, 0, 0)))
+	var spot := mine.global_position
+	var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
+	data.pallets = data.pallets.map(func(entry: Array) -> Array: return entry.slice(0, 3))
+	for hired: int in [0, 1]:
+		var save: Dictionary = data.duplicate(true)
+		save.progress.owned[&"personal"] = hired
+		# Laden, sichern und das Gesicherte noch einmal laden.
+		for turn in ["alt", "neu"]:
+			_game.free()
+			_game = load("res://scenes/main.tscn").instantiate()
+			_game._saved = save
+			add_child(_game)
+			await physics_frames(5)
+			check(_game.may_save, "%d Packer, %s: Nach dem Laden wird nicht mehr gespeichert" % [hired, turn])
+			var again := get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.global_position.distance_to(spot) < 0.3)
+			check(again.size() == 1 and (again[0].begun >= 0.0) == (hired == 0) and not again[0].by_crew,
+					"%d Packer, %s: %s" % [hired, turn, again.map(func(pallet: Pallet) -> Array: return [pallet.begun, pallet.by_crew])])
+			const PATH := "user://test_schutz.dat"
+			_game._write_save(_game.to_save(), PATH)
+			save = FileAccess.open(PATH, FileAccess.READ).get_var()
+			DirAccess.remove_absolute(PATH)
 	_game.free()
 
 
