@@ -800,6 +800,9 @@ func test_every_good_can_be_ordered() -> void:
 	var bar := sheet._bar
 	check(bar.get_viewport_rect().encloses(bar.get_global_rect()), "Leiste ragt aus dem Bild: %s" % bar.get_global_rect())
 	check(bar._goods.size() < PlanBar.MOST * PlanBar.Shelf.ROWS, "In der Leiste stehen %d Waren" % bar._goods.size())
+	check(sheet._heads.size() > 3, "Viele Waren stehen ohne Abteilungen da")
+	if sheet._spots.has(GoodsSheet.FOLD):
+		sheet._unfold()
 	check(sheet._spots.size() == Goods.listed().size() + Goods.locked().size(), "Nur %d Waren in der Ansicht" % sheet._spots.size())
 	var window := sheet._scroll.get_global_rect()
 	check(sheet.get_viewport_rect().encloses(sheet._window.get_global_rect()), "Fenster ragt hinaus: %s" % sheet._window.get_global_rect())
@@ -818,8 +821,8 @@ func test_goods_can_be_searched() -> void:
 	_game.progress.changed.emit()
 	var sheet := await _open_sheet()
 	for asked: String in ["gurk", "cucum", "gurkem"]:
-		check(GoodsSheet.find(asked, Goods.listed())[0] == &"gurken", "„%s“ findet %s" % [asked, GoodsSheet.find(asked, Goods.listed())])
-	check(GoodsSheet.find("xqxqxq", Goods.listed()).is_empty(), "Findet Unsinn")
+		check(Goods.search(asked, Goods.listed())[0] == &"gurken", "„%s“ findet %s" % [asked, Goods.search(asked, Goods.listed())])
+	check(Goods.search("xqxqxq", Goods.listed()).is_empty(), "Findet Unsinn")
 	for letter in "gurk":
 		var event := InputEventKey.new()
 		event.pressed = true
@@ -829,9 +832,6 @@ func test_goods_can_be_searched() -> void:
 	await physics_frames(5)
 	check(sheet.field.text == "gurk" and sheet._chosen == &"gurken", "Im Feld steht „%s“, gewählt ist %s" % [sheet.field.text, sheet._chosen])
 	_game.money = 5000
-	var enter := InputEventAction.new()
-	enter.action = &"ui_accept"
-	enter.pressed = true
 	var before := _game.crates_coming(&"gurken")
 	var press := InputEventKey.new()
 	press.pressed = true
@@ -1044,7 +1044,7 @@ func test_the_pad_reaches_every_good_in_the_plan() -> void:
 	for i in Goods.listed().size():
 		sheet.step(Vector2i.RIGHT)
 		seen[sheet._chosen] = true
-	check(seen.size() == Goods.listed().size(), "Nach rechts kommt man nur an %d Waren" % seen.size())
+	check(seen.has_all(Goods.listed()), "Nach rechts kommt man nur an %d Waren" % seen.size())
 	for i in Goods.listed().size():
 		sheet.step(Vector2i.UP)
 	check(sheet._spots[sheet._chosen].y == sheet._spots[sheet._first()].y, "Hoch führt nicht nach oben")

@@ -135,6 +135,10 @@ func _large() -> void:
 	await _wait(2.0)
 	await _shot("k_planung_worte")
 	_hud._help_full = false
+	_hud._open_sheet()
+	await _wait(0.8)
+	await _shot("k_waren")
+	_hud._sheet.close()
 	_player.rig.toggle_plan()
 	await _wait(1.0)
 

@@ -17,6 +17,8 @@ const WAYS := {"ui_left": Vector2i.LEFT, "ui_right": Vector2i.RIGHT, "ui_up": Ve
 ## Von den gesperrten Waren stehen nur die der nächsten Stufen da und höchstens so viele Reihen; der Rest liegt hinter einer Kachel.
 const SOON_LEVELS := 2
 const SOON_LINES := 2
+## Mehr Übrige als so viele Reihen stehen nach Abteilungen geordnet da.
+const REST_LINES := 3
 ## Steht in _spots für diese Kachel.
 const FOLD := &"_weitere"
 
@@ -272,16 +274,16 @@ func _arrange() -> void:
 	_columns = maxi(int((wide + GAP) / (PlanBar.TILE.x + GAP)), 1)
 	var y := 0.0
 	if field.text:
-		y = _lay(find(field.text, Goods.listed() + Goods.locked()), y)
+		y = _lay(Goods.search(field.text, Goods.listed() + Goods.locked()), y)
 	else:
 		var groups := groups_of(_bar.supply, _bar.ranks())
 		for group: int in groups:
-			if groups[group].is_empty():
-				continue
-			var label := Ui.caption(_board, NAMES[group])
-			label.position = Vector2(0, y)
-			_heads.append(label)
-			y = _lay(_soon(groups[group]) if group == LATER else groups[group], y + HEAD) + 8.0
+			if group == REST and groups[group].size() > REST_LINES * _columns:
+				var shelves := by_department(groups[group])
+				for shelf: String in shelves:
+					y = _lay_group(shelf, shelves[shelf], y)
+			elif groups[group]:
+				y = _lay_group(NAMES[group], _soon(groups[group]) if group == LATER else groups[group], y)
 	_none.visible = _spots.is_empty()
 	_board.custom_minimum_size = Vector2(wide, y)
 	for good: StringName in _tiles.keys():
@@ -290,10 +292,27 @@ func _arrange() -> void:
 			_tiles.erase(good)
 
 
+func _lay_group(title: String, goods: Array, y: float) -> float:
+	var label := Ui.caption(_board, title)
+	label.position = Vector2(0, y)
+	_heads.append(label)
+	return _lay(goods, y + HEAD) + 8.0
+
+
 func _lay(goods: Array, y: float) -> float:
 	for i in goods.size():
 		_spots[goods[i]] = Vector2(i % _columns * (PlanBar.TILE.x + GAP), y + i / _columns * LINE)
 	return y + ceili(goods.size() / float(_columns)) * LINE
+
+
+## Name der Abteilung -> Waren, in der Reihenfolge der Abteilungen; Obst zuerst.
+static func by_department(goods: Array) -> Dictionary:
+	var result := {}
+	for department: StringName in [&""] + Packs.DEPARTMENTS:
+		var here := goods.filter(func(good: StringName) -> bool: return (Packs.CATALOG[good].department if Goods.is_pack(good) else &"") == department)
+		if here:
+			result["Obst" if department == &"" else Packs.title_of(department)] = here
+	return result
 
 
 ## Zustand -> Waren, das Dringende zuerst.
@@ -305,28 +324,6 @@ static func groups_of(supply: Dictionary, ranks: Dictionary) -> Dictionary:
 		var state: int = supply[good].state
 		result[state if NAMES.has(state) else REST].append(good)
 	result[LATER] = Goods.locked()
-	return result
-
-
-## Waren, deren Name in einer der beiden Sprachen passt: erst Wortanfänge, dann Treffer mitten im Wort, sonst mit kleinen Tippfehlern.
-static func find(text: String, goods: Array) -> Array[StringName]:
-	var asked := SkillSearch.fold(text)
-	var hits: Array = [[], [], []]
-	for good: StringName in goods:
-		var name: String = Goods.all()[good].name
-		var there := " %s %s" % [SkillSearch.fold(name), SkillSearch.fold(Words.in_english(name))]
-		if (" " + asked) in there:
-			hits[0].append(good)
-		elif asked in there:
-			hits[1].append(good)
-	if hits[0].is_empty() and hits[1].is_empty():
-		for good: StringName in goods:
-			var name: String = Goods.all()[good].name
-			var words := (SkillSearch.fold(name) + " " + SkillSearch.fold(Words.in_english(name))).split(" ", false)
-			if asked and Array(words).any(func(word: String) -> bool: return SkillSearch._match(asked, word) > 0.0):
-				hits[2].append(good)
-	var result: Array[StringName] = []
-	result.assign(hits[0] + hits[1] + hits[2])
 	return result
 
 
