@@ -16,16 +16,19 @@ void vertex() {
 
 void fragment() {
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float edge = pow(1.0 - facing, 1.6);
-	// Dünner Film: Die Farbe wandert mit dem Blickwinkel und langsam mit der Zeit.
-	vec3 film = 0.5 + 0.5 * cos(6.2832 * (edge * 1.4 + phase + TIME * 0.05 + vec3(0.0, 0.33, 0.67)));
+	// Breiter Rand: Auch aus fünf Metern bleibt ein farbiger Ring.
+	float edge = pow(1.0 - facing, 1.25);
+	// Dünner Film: zwei, drei Farbbänder über den Rand, sie wandern mit dem Blickwinkel und mit der Zeit.
+	vec3 film = 0.5 + 0.5 * cos(6.2832 * (edge * 2.1 + phase + TIME * 0.08 + vec3(0.0, 0.33, 0.67)));
 	// Kräftiger als in echt, sonst verschwindet sie vor den hellen Hallenwänden.
-	film = clamp(mix(vec3(dot(film, vec3(0.333))), film, 2.2), 0.0, 1.0);
+	film = clamp(mix(vec3(dot(film, vec3(0.333))), film, 2.6), 0.0, 1.0);
 	// Glanzlichter wie von den Hallenlampen, eines oben, ein schwaches gegenüber.
 	float shine = pow(max(dot(NORMAL, normalize(vec3(-0.45, 0.62, 0.64))), 0.0), 48.0)
 			+ 0.5 * pow(max(dot(NORMAL, normalize(vec3(0.5, -0.55, 0.67))), 0.0), 80.0);
 	// Ganz außen eine dunklere Linie in der Farbe des Films: Die zeichnet die Blase auch vor Weiß.
-	float line = smoothstep(0.5, 1.0, edge);
-	ALBEDO = mix(mix(vec3(0.92, 0.97, 1.0), film, 0.9), film * 0.5, line * 0.65) + shine;
-	ALPHA = clamp(edge * 1.2 + shine + 0.12, 0.0, 1.0) * (1.0 - burst);
+	float line = smoothstep(0.45, 1.0, edge);
+	ALBEDO = mix(mix(vec3(0.94, 0.98, 1.0), film, 0.92), film * 0.6, line * 0.55) + shine;
+	// Dicht vor der Kamera löst sie sich auf, statt im Bild zu hängen.
+	float near = smoothstep(0.45, 1.3, length(VERTEX));
+	ALPHA = clamp(edge * 1.7 + shine + 0.16, 0.0, 1.0) * (1.0 - burst) * near;
 }

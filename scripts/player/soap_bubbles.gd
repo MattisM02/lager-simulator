@@ -1,19 +1,21 @@
 class_name SoapBubbles
 extends MultiMeshInstance3D
-## Alle Seifenblasen der Halle in einem Zeichenaufruf. Sparsam: je Person und insgesamt gedeckelt, auf niedriger Grafik
+## Alle Seifenblasen der Halle in einem Zeichenaufruf. Je Person und insgesamt gedeckelt, auf niedriger Grafik
 ## weniger. Gibt es gerade keine, ruht der Knoten ganz. Wer pustet: HelmetMotion.
 
 const GROUP := &"soap_bubbles"
 const LOOK := "res://assets/shaders/soap_bubble.gdshader"
 ## Höchstens so viele zugleich, je Grafikstufe (hoch, mittel, niedrig): in der Halle und je Person.
 const MOST: Array[int] = [40, 28, 14]
-const MOST_EACH: Array[int] = [6, 5, 3]
+const MOST_EACH: Array[int] = [12, 9, 5]
 ## So lange lebt eine Blase (s), so groß ist ihr Halbmesser (m), so schnell steigt sie (m/s).
-const LIFE := Vector2(2.4, 5.0)
-const SIZE := Vector2(0.022, 0.052)
+const LIFE := Vector2(2.0, 3.8)
+const SIZE := Vector2(0.04, 0.12)
 const RISE := Vector2(0.1, 0.28)
-## Näher an der Kamera platzt jede sofort: Keine hängt einem vor dem Gesicht.
-const NEAR := 0.3
+## Zur Kamera hin wird jede durchsichtig (Shader), näher als das verschwindet sie: Keine hängt einem vor dem Gesicht.
+const NEAR := 0.45
+## So lange wächst eine Blase aus dem Ring, je Meter Halbmesser (s): Die großen brauchen länger.
+const GROW := 6.0
 ## So lange dauert das Platzen (s), und so viel Abstand halten die leisen Geräusche dazu (s).
 const POP := 0.09
 const POP_GAP := 0.18
@@ -98,9 +100,10 @@ func blow(owner: int, at: Vector3, drift: Vector3) -> bool:
 	bubble.at = at
 	bubble.rise = randf_range(RISE.x, RISE.y)
 	# Sie bleibt hinter dem zurück, der läuft, und treibt etwas zur Seite.
-	bubble.speed = drift * randf_range(0.1, 0.3) + Vector3(randf_range(-0.15, 0.15), bubble.rise, randf_range(-0.15, 0.15))
+	bubble.speed = drift * randf_range(0.2, 0.45) + Vector3(randf_range(-0.15, 0.15), bubble.rise, randf_range(-0.15, 0.15))
 	bubble.life = randf_range(LIFE.x, LIFE.y)
-	bubble.size = randf_range(SIZE.x, SIZE.y)
+	# Gemischt: viele kleine, ab und zu eine große.
+	bubble.size = lerpf(SIZE.x, SIZE.y, pow(randf(), 1.6))
 	bubble.phase = randf()
 	_bubbles.append(bubble)
 	blown += 1
@@ -117,7 +120,11 @@ func _process(delta: float) -> void:
 	for i in range(_bubbles.size() - 1, -1, -1):
 		var bubble := _bubbles[i]
 		bubble.age += delta
-		if bubble.pop < 0.0 and (bubble.age >= bubble.life or bubble.at.distance_squared_to(eye) < NEAR * NEAR):
+		if bubble.at.distance_squared_to(eye) < NEAR * NEAR:
+			# Dort ist sie schon durchsichtig: Sie verschwindet ohne Platzen und ohne Geräusch.
+			_bubbles.remove_at(i)
+			continue
+		if bubble.pop < 0.0 and bubble.age >= bubble.life:
 			bubble.pop = 0.0
 			if _quiet <= 0.0:
 				_quiet = POP_GAP
@@ -135,7 +142,7 @@ func _process(delta: float) -> void:
 	for bubble in _bubbles:
 		var burst := maxf(bubble.pop, 0.0) / POP
 		# Sie wächst aus dem Ring und bläht sich beim Platzen kurz.
-		var grown := bubble.size * smoothstep(0.0, 0.25, bubble.age) * (1.0 + 0.35 * burst)
+		var grown := bubble.size * smoothstep(0.0, GROW * bubble.size, bubble.age) * (1.0 + 0.35 * burst)
 		multimesh.set_instance_transform(shown, Transform3D(Basis.from_scale(Vector3.ONE * maxf(grown, 0.0005)), bubble.at))
 		multimesh.set_instance_custom_data(shown, Color(bubble.phase, burst, 0.0, 0.0))
 		shown += 1

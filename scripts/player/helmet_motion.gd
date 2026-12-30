@@ -11,14 +11,14 @@ const CALM := 0.32
 ## Langsamer als das (m/s) entsteht keine Blase.
 const BLOW_FROM := 1.2
 ## Pause zwischen zwei Stößen (s, von bis) und Blasen je Stoß: beim Gehen und beim Rennen.
-const PAUSE_WALK := Vector2(2.6, 4.4)
-const PAUSE_RUN := Vector2(1.1, 2.0)
+const PAUSE_WALK := Vector2(1.0, 1.9)
+const PAUSE_RUN := Vector2(0.4, 0.8)
 const PUFF_WALK := Vector2i(1, 3)
 const PUFF_RUN := Vector2i(2, 4)
 ## Abstand zwischen zwei Blasen eines Stoßes (s).
 const GAP := Vector2(0.07, 0.16)
 ## In der Ich-Sicht ist der eigene Kopf weggeschrumpft: Dann pustet es so weit über und hinter der Kamera.
-const OVER_EYES := Vector2(0.42, 0.15)
+const OVER_EYES := Vector2(0.55, 0.2)
 
 ## Pustet dieser Helm Seifenblasen?
 var blows := false

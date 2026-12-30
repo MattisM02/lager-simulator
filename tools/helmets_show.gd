@@ -2,7 +2,7 @@ extends SceneTree
 ## Ein Spaßhelm (FunHelmets) im Licht der Halle, als Bogen:
 ##   godot --path . --audio-driver Dummy --screen 1 --resolution 640x640 -s res://tools/helmets_show.gd -- <Datei.jpg> <Teil> [Bogen]
 ## Ohne Bogen: von vorn, schräg, von links, von hinten, von rechts und im Ganzen aus 2 m.
-## film: Die Figur geht und rennt vor einer stehenden Kamera hin und her und bleibt stehen. Für ein Video:
+## film: Die Figur geht und rennt eine Strecke hin und her und bleibt stehen, die Kamera fährt vor ihr her. Für ein Video:
 ##   godot ... --resolution 1280x720 --write-movie <Datei.avi> --fixed-fps 30 -s res://tools/helmets_show.gd -- - <Teil> film
 ## messen: GPU-Zeit je Bild mit vollem Vorrat an Seifenblasen, abwechselnd gezeigt und versteckt, auf hoher Grafik.
 ## haltung: gebückt, tragend, geduckt und gebückt tragend.
@@ -116,8 +116,9 @@ func _run() -> void:
 	quit()
 
 
-## Geht vor einer stehenden Kamera zweimal hin und her, rennt zweimal hin und her und bleibt vor ihr stehen.
-## Die Blasen bleiben dort in der Luft, wo sie entstanden sind: Eine mitfahrende Kamera sähe sie kaum.
+## Geht eine freie Strecke hin, rennt zurück, geht wieder hin, rennt zurück und bleibt stehen.
+## Die Kamera fährt vor der Figur her und sieht zurück: So liegt die Spur der Blasen hinter ihr im Bild.
+## Die Figur füllt etwa die halbe Bildhöhe. An jeder Wende ein Schnitt.
 func _film() -> void:
 	_wear({})
 	var space := _avatar.get_world_3d().direct_space_state
@@ -126,45 +127,54 @@ func _film() -> void:
 	var far := 0.0
 	for i in 24:
 		var tried := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 24.0)
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + tried * 30.0))
-		var free: float = from.distance_to(hit.position) if hit else 30.0
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + tried * 40.0))
+		var free: float = from.distance_to(hit.position) if hit else 40.0
 		if free > far:
 			far = free
 			way = tried
-	far = minf(far - 2.0, 6.0)
+	# Vor und hinter der Strecke braucht die Kamera Platz.
+	var start := _avatar.global_position + way * 5.5
+	far = minf(far - 12.0, 18.0)
 	var side := way.cross(Vector3.UP)
-	if space.intersect_ray(PhysicsRayQueryParameters3D.create(from + way * far * 0.5, from + way * far * 0.5 + side * 4.5)):
-		side = -side
-	print("FILM Strecke %.1f m" % far)
-	var start := _avatar.global_position
-	var middle := start + way * far * 0.5
-	var tripod := middle + side * 2.7 + Vector3.UP * 1.75
-	_camera.fov = 56.0
+	_camera.fov = 40.0
 	var run := Balance.WALK_SPEED * Balance.SPRINT
 	# [Tempo, Ziel auf der Strecke von 0 bis 1]
-	var legs := [[Balance.WALK_SPEED, 1.0], [Balance.WALK_SPEED, 0.0], [Balance.WALK_SPEED, 1.0], [Balance.WALK_SPEED, 0.0],
-			[run, 1.0], [run, 0.0], [run, 1.0], [run, 0.0], [Balance.WALK_SPEED, 0.5]]
+	var legs := [[Balance.WALK_SPEED, 1.0], [run, 0.0], [Balance.WALK_SPEED, 1.0], [run, 0.0]]
 	var gone := 0.0
-	var aim := middle + Vector3.UP * 2.05
+	var travel := way
+	_avatar.global_position = start
+	_avatar.rotation.y = atan2(-way.x, -way.z)
+	for frame in 20:
+		_avatar.update(null, 0.0, false, 0.0, false)
+		_aim(travel, side)
+		await process_frame
+	# Ab hier zählt der Film: Davor liegen Laden und Startbild.
+	print("FILM Strecke %.1f m, Beginn bei Bild %d" % [far, Engine.get_frames_drawn()])
 	for leg: Array in legs:
 		var to: float = leg[1] * far
 		var forth := signf(to - gone)
+		travel = way * forth
+		_avatar.rotation.y = atan2(-travel.x, -travel.z)
 		while (to - gone) * forth > 0.0:
 			var step := root.get_process_delta_time()
 			gone += leg[0] * forth * step
 			_avatar.global_position = start + way * gone
-			# Am Ende der Strecke dreht sie sich in einer Viertelsekunde um.
-			_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-way.x * forth, -way.z * forth), minf(step * 14.0, 1.0))
 			_avatar.update(null, leg[0], false, 0.0, false)
-			aim = aim.lerp(middle.lerp(_avatar.global_position, 0.45) + Vector3.UP * 2.05, minf(step * 3.0, 1.0))
-			_camera.look_at_from_position(tripod, aim)
+			_aim(travel, side)
 			await process_frame
-	var left := 5.0
+	var left := 3.5
 	while left > 0.0:
 		left -= root.get_process_delta_time()
-		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-side.x, -side.z), minf(root.get_process_delta_time() * 6.0, 1.0))
 		_avatar.update(null, 0.0, false, 0.0, false)
+		_aim(travel, side)
 		await process_frame
+	print("FILM Ende bei Bild %d" % Engine.get_frames_drawn())
+
+
+## Stellt die Kamera schräg vor die Figur, die in Richtung travel unterwegs ist.
+func _aim(travel: Vector3, side: Vector3) -> void:
+	var feet := _avatar.global_position
+	_camera.look_at_from_position(feet + travel * 4.4 + side * 1.1 + Vector3.UP * 1.7, feet - travel * 0.6 + Vector3.UP * 1.5)
 
 
 ## GPU-Zeit je Bild mit vollem Vorrat an Blasen rund um die Figur, abwechselnd je zehn Bilder gezeigt und versteckt.

@@ -55,6 +55,13 @@ func _points(id: StringName) -> PackedVector3Array:
 	return result
 
 
+func _mean(list: Array[int]) -> float:
+	var sum := 0
+	for value in list:
+		sum += value
+	return float(sum) / maxi(list.size(), 1)
+
+
 ## Die Figur läuft so lange geradeaus. each(): nach jedem Bild.
 func _walk(seconds: float, speed: float, first_person := false, each := Callable()) -> void:
 	for i in roundi(seconds * 60.0):
@@ -161,8 +168,12 @@ func test_bubbles_rise_when_walking_and_more_when_running() -> void:
 	var motion := _piece(&"seifenblasenhelm").get_node("Motion") as HelmetMotion
 	var most := [0]
 	var off := [0.0]
+	# Wie viele Blasen in jedem Bild zugleich da sind.
+	var seen: Array[int] = []
 	var count := func() -> void:
+		seen.append(0)
 		for each: SoapBubbles in get_tree().get_nodes_in_group(SoapBubbles.GROUP):
+			seen[-1] = each.count()
 			most[0] = maxi(most[0], each.count())
 			for bubble in each._bubbles:
 				if bubble.age < 0.02:
@@ -170,13 +181,18 @@ func test_bubbles_rise_when_walking_and_more_when_running() -> void:
 	await _walk(20.0, Balance.WALK_SPEED, false, count)
 	var pool := SoapBubbles.of(_avatar)
 	var walked := pool.blown
-	check(walked >= 3 and walked <= 24, "Beim Gehen entstanden in 20 s %d Blasen" % walked)
+	check(walked >= 12 and walked <= 34, "Beim Gehen entstanden in 20 s %d Blasen" % walked)
 	check(pool._bubbles.all(func(bubble: SoapBubbles.Bubble) -> bool: return bubble.age < 0.6 or bubble.at.y > 1.9), "Die Blasen steigen nicht")
 	await _walk(20.0, Balance.WALK_SPEED * Balance.SPRINT, false, count)
 	var ran := pool.blown - walked
 	check(ran > walked, "Beim Rennen entstanden %d Blasen, beim Gehen %d" % [ran, walked])
 	check(most[0] > 0 and most[0] <= SoapBubbles.MOST_EACH[0], "Eine Person hatte %d Blasen zugleich" % most[0])
 	check(off[0] < 0.25, "Eine Blase entstand %.2f m neben dem Ring" % off[0])
+	# Auf den ersten Blick: im Gehen 3 bis 5 zugleich, im Rennen 8 bis 12. Gezählt ab der achten Sekunde.
+	var walking := _mean(seen.slice(480, 1200))
+	var running := _mean(seen.slice(1680, 2400))
+	check(walking > 2.5 and walking < 6.0, "Im Gehen sind im Mittel %.1f Blasen zugleich da" % walking)
+	check(running > 7.5 and running <= 12.0, "Im Rennen sind im Mittel %.1f Blasen zugleich da" % running)
 	# Bleibt sie stehen, platzen die letzten, und der Vorrat ruht.
 	await _walk(SoapBubbles.LIFE.y + SoapBubbles.POP + 0.5, 0.0)
 	check(pool.count() == 0 and not pool.visible and not pool.is_processing(), "Nach dem Stehenbleiben sind noch %d Blasen da" % pool.count())
