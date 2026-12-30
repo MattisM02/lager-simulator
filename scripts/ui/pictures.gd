@@ -14,12 +14,19 @@ func _init() -> void:
 ## Neu ins Sortiment Gekommenes bekommt sein Bild, zwei je Bild, damit nichts stockt.
 func _process(_delta: float) -> void:
 	var taken := 0
-	for good: StringName in Goods.listed() + Goods.locked().slice(0, PlanBar.PREVIEW):
+	for good: StringName in Goods.listed():
 		if not goods.has(good):
 			_take(good)
 			taken += 1
 			if taken == 2:
 				return
+
+
+## Bild einer Ware, auch einer gesperrten. Es entsteht erst, wenn es jemand sehen will.
+func of_good(good: StringName) -> Texture2D:
+	if not goods.has(good):
+		_take(good)
+	return goods[good]
 
 
 func _take(good: StringName) -> void:

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Fotografiert Anzeigen, die man selten sieht: Sonderfälle des Wegweisers, Zielhilfe am Stapler, Planung und Laden.
-##   godot --path . --audio-driver Dummy --screen 1 [--resolution 960x540] -s res://tools/ui_scenes.gd -- <Ordner> [en]
+##   godot --path . --audio-driver Dummy --screen 1 [--resolution 960x540] -s res://tools/ui_scenes.gd -- <Ordner> [en] [spaet]
+## spaet: nur Planung und Laden in einem weiten Spielstand.
 
 var _game: Game
 var _player: Player
@@ -28,14 +29,15 @@ func _run() -> void:
 	# Fest auf Hoch: Sonst stuft die Automatik mitten im Lauf ab, und die Bilder sind nicht vergleichbar.
 	_game.choose_quality(0)
 	await _wait(1.5)
-	await _plan("a_planung_neu")
-	await _shop("b_laden_neu")
-	_player.rig.toggle_plan()
-	await _wait(2.0)
-	await _guide()
-	await _fork()
-	await _vehicles()
-	await _pause()
+	if "spaet" not in OS.get_cmdline_user_args():
+		await _plan("a_planung_neu")
+		await _shop("b_laden_neu")
+		_player.rig.toggle_plan()
+		await _wait(2.0)
+		await _guide()
+		await _fork()
+		await _vehicles()
+		await _pause()
 	_game.progress.goal = 5
 	_game.progress.level = 5
 	_game.progress.stars = 2
@@ -47,6 +49,24 @@ func _run() -> void:
 		_hud._plan.point_at(_hud._plan._tools[item])
 		await _wait(0.4)
 		await _shot("a_zeigt_" + item)
+	# Es fehlt etwas: Die Zeile nennt es, die Bestellansicht zeigt es zuerst.
+	var lines: Dictionary = _game.orders[0].lines.duplicate()
+	_game.orders[0].lines = {&"aepfel": 400}
+	await _wait(0.4)
+	await _shot("a_es_fehlt_eins")
+	_game.orders[0].lines = {&"aepfel": 400, &"gurken": 600}
+	await _wait(0.4)
+	await _shot("a_es_fehlt")
+	if "_sheet" in _hud:
+		_hud._open_sheet()
+		await _wait(0.8)
+		await _shot("a_waren")
+		_hud._sheet.field.ask("mil")
+		await _wait(0.4)
+		await _shot("a_waren_suche")
+		_hud._sheet.field.ask("")
+		_hud._sheet.close()
+	_game.orders[0].lines = lines
 	_hud._plan.point_at(_hud._plan._goods[&"aepfel"])
 	await _wait(0.4)
 	await _shot("a_zeigt_ware")
@@ -98,8 +118,9 @@ func _large() -> void:
 	await _wait(1.2)
 	await _shot("k_spaet")
 	_hud.toggle_shop()
-	for page: String in ["ausbauten", "meilensteine", "boni"]:
-		_hud._shop._show_page(["ausbauten", "meilensteine", "boni"].find(page))
+	var pages := ["ausbauten", "meilensteine", "boni", "sammlung", "halle", "personal"]
+	for page: String in pages:
+		_hud._shop._show_page(pages.find(page))
 		await _wait(0.6)
 		await _shot("k_laden_" + page)
 	_hud.toggle_shop()

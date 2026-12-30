@@ -1177,7 +1177,7 @@ func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
 	_player.rig.toggle_plan()
 	await _frames(90)
 	var bar := (_game.get_node("Hud") as Hud)._plan
-	check(bar._roll.get_global_rect().encloses((bar._goods[&"nektarinen"] as Control).get_global_rect()), "Die Kachel der fehlenden Ware ist nicht zu sehen")
+	check(bar.get_global_rect().encloses((bar._goods[&"nektarinen"] as Control).get_global_rect()), "Die Kachel der fehlenden Ware ist nicht zu sehen")
 	_player.rig.toggle_plan()
 	await _frames(60)
 	for slot in _game.free_inbound_slots():

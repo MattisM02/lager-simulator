@@ -14,6 +14,12 @@ var advice := {}
 var missing := Button.new()
 ## Siehe Supply.basket().
 var basket := {"goods": [], "price": 0, "want": 0}
+## Was fehlt: Ware -> Paletten. Steht als Bild mit Zahl neben dem Knopf, bei nur einer Sorte mit Namen.
+var lacking := {}
+## So viele Sorten zeigt die Zeile, der Rest ist eine Zahl.
+const KINDS := 3
+var _kinds: Array[TextureRect] = []
+var _counts: Array[Label] = []
 var _missing_text: Label
 var _missing_price: Label
 var _missing_sign: Glyph
@@ -54,6 +60,11 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	_picture.custom_minimum_size = Vector2(28, 28)
 	_picture.mouse_filter = MOUSE_FILTER_IGNORE
 	_brief.add_child(_picture)
+	for i in KINDS:
+		var picture: TextureRect = _picture.duplicate()
+		_brief.add_child(picture)
+		_kinds.append(picture)
+		_counts.append(Ui.label(_brief, Ui.TITLE, Ui.ACCENT, Ui.BOLD))
 	_note = Ui.label(_brief, Ui.TITLE, Ui.TEXT, Ui.BOLD)
 	_advice = Ui.label(place, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	_advice.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -123,19 +134,41 @@ func refresh(stock: Dictionary, worded := false) -> void:
 	Ui.tint(_advice, tint)
 	Ui.tint(_note, tint)
 	_sign.color = tint
-	if advice.action == &"order" and basket.want > 0:
+	var orders: bool = advice.action == &"order" and basket.want > 0
+	_show_kinds(orders)
+	if orders:
 		var now: int = basket.goods.size()
 		_picture.visible = false
-		_sign.visible = true
-		_sign.id = &"einkaeufer"
-		_note.text = "%s  %s" % [str(now) if now == basket.want else tr("%d von %d") % [now, basket.want], Ui.euro(basket.price)]
-		_sign.tooltip_text = missing.tooltip_text
+		_sign.visible = false
+		_note.text = Ui.euro(basket.price) if now == basket.want else "%s  %s" % [tr("%d von %d") % [now, basket.want], Ui.euro(basket.price)]
+		Ui.tint(_note, Ui.TEXT)
 	_show_missing()
 	_help_text.text = advice.button
 	# Behält seinen Platz, damit nichts wandert.
 	_help.modulate.a = 1.0 if advice.action != &"" else 0.0
 	_help.mouse_filter = MOUSE_FILTER_STOP if advice.action != &"" else MOUSE_FILTER_IGNORE
 	_game.marks.point(advice)
+
+
+## Welche Ware fehlt und wie viele Paletten davon. Ein Name steht nur da, wo er hineinpasst.
+func _show_kinds(shown: bool) -> void:
+	var goods := lacking.keys()
+	var most := KINDS if goods.size() <= KINDS else KINDS - 1
+	for i in KINDS:
+		var there: bool = shown and i < mini(goods.size(), most)
+		_kinds[i].visible = there
+		_counts[i].visible = there or shown and i == most and goods.size() > most
+		if there:
+			_kinds[i].texture = _pictures.get(goods[i])
+			_counts[i].text = str(lacking[goods[i]])
+		elif _counts[i].visible:
+			_counts[i].text = "+%d" % (goods.size() - most)
+	if shown and goods.size() == 1:
+		var named := "%s  %s" % [Goods.title(goods[0]), _counts[0].text]
+		if Ui.width(named, Ui.TITLE, Ui.font(Ui.BOLD)) + 150.0 < _place.size.x:
+			_counts[0].text = named
+	if shown:
+		_brief.tooltip_text = ", ".join(goods.map(func(good: StringName) -> String: return "%s %d" % [Goods.title(good), lacking[good]]))
 
 
 ## Steht dasselbe schon neben F, reicht das einmal.

@@ -655,3 +655,24 @@ msgstr "Save only partly loaded: the old one stays, nothing is being saved"
 
 msgid "Gerät kaufen"
 msgstr "Buy equipment"
+
+msgid "Alle Waren"
+msgstr "All goods"
+
+msgid "Fehlt"
+msgstr "Missing"
+
+msgid "Unterwegs"
+msgstr "On the way"
+
+msgid "Knapp"
+msgstr "Running low"
+
+msgid "Übrige"
+msgstr "Others"
+
+msgid "Später"
+msgstr "Later"
+
+msgid "Nichts gefunden"
+msgstr "Nothing found"
