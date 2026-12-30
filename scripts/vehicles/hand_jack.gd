@@ -284,7 +284,11 @@ func _follow(brake: bool, delta: float) -> void:
 ## So dicht kommt man an das Gelenk, ohne zu schieben: mit Blick zum Gerät hinter der steilen Deichsel, sonst mit dem Arm nach hinten.
 func _closest() -> float:
 	var near_by: float = lerpf(Walk.beside, Walk.squeezes, _tight)
-	return near_by if _to_fork else clampf(Drawbar.length(HandJackModel.JOINT, _spot), near_by, (Walk.reach as Vector2).x)
+	var far := Drawbar.length(HandJackModel.JOINT, _spot)
+	# Man geht nie innen am Griff vorbei, sonst läge er hinter dem Rücken: Näher kommt man erst, wenn die Deichsel steiler steht.
+	var grip := HandJackModel.LONG * sin(_tilt_now) - HandJackModel.PIVOT.z
+	near_by = maxf(near_by, minf(far, grip + (Pose.gap as Vector4).x))
+	return near_by if _to_fork else clampf(far, near_by, maxf(near_by, (Walk.reach as Vector2).x))
 
 
 ## Schiebt die Person aus Wänden, Regalen, Paletten und anderen Leuten heraus.
