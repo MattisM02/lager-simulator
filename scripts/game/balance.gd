@@ -816,6 +816,8 @@ const CREW_BLOCK_DETOUR := 40.0
 const CREW_DETOUR := 1.25
 ## So oft sucht man einen anderen Weg, bevor man sich mit dem Platz begnügt.
 const CREW_TRIES := 4
+## Kommt man der Ware so viele Sekunden nicht näher, gibt man sie frei und plant neu.
+const CREW_GIVES_UP := 20.0
 ## Sekunden für hinlangen, anheben, absetzen, loslassen, nach Grip.Phase.
 const CREW_GRIP: Array[float] = [1.0, 0.45, 0.55, 0.6, 0.25]
 ## So lange (s) braucht das Personal je Obstkiste, wenn die Palette daneben steht. Danach richten sich Handgriffe und Drehen.
