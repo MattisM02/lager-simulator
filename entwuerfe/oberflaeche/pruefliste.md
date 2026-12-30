@@ -13,6 +13,16 @@ Kurz und prüfbar. Jede Ansicht muss alle Punkte bestehen; wo zwei sich widerspr
 9. **Fehler sind billig.** Rückgängig statt Nachfrage; nachgefragt wird nur, was nicht zurückgeht. [1]
 10. **Gesperrtes zeigt den Weg.** Blass, mit Schloss und der Stufe, ab der es geht. [1]
 
+## Bremsen, nach Wirkung geordnet
+Stand 30.12.2026, aus den Bildern jeder Ansicht. ✔ = behoben.
+
+1. ✔ Bestellen: sechs Kacheln breit rollen, ein Drittel davon gesperrt. Mit tausend Waren unbrauchbar (Punkt 1, 10).
+2. ✔ Engpassleiste sagt, dass etwas fehlt, aber nicht was (3).
+3. ✔ Auftragskarte: winzige Bilder, Wagen in jeder Zeile, viermal „Packungen“ (1, 4).
+4. Personalseite ohne Einzelwahl, Umteilen am Gamepad umständlich (8).
+5. Halle: „bestellen“ steht dreimal gleichzeitig (1).
+6. ✔ Ausbauten: „oder“ verdeckt Namen (7). Offen: „0 / 8“ neben „1 eingestellt“ (4).
+
 ## Quellen
 [1] NN/g, 10 Usability Heuristics Applied to Video Games: https://www.nngroup.com/articles/usability-heuristics-applied-video-games/
 [2] NN/g, Progressive Disclosure (mehr als zwei Ebenen verwirren meist): https://www.nngroup.com/articles/progressive-disclosure/

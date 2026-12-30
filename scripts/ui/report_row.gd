@@ -165,7 +165,8 @@ func _show_kinds(shown: bool) -> void:
 		elif _counts[i].visible:
 			_counts[i].text = "+%d" % (goods.size() - most)
 	if shown and goods.size() == 1:
-		var named := "%s  %s" % [Goods.title(goods[0]), _counts[0].text]
+		# Reicht es nicht für alles, steht „11 von 12“ schon dahinter.
+		var named := Goods.title(goods[0]) if basket.goods.size() < basket.want else "%s  %s" % [Goods.title(goods[0]), _counts[0].text]
 		if Ui.width(named, Ui.TITLE, Ui.font(Ui.BOLD)) + 150.0 < _place.size.x:
 			_counts[0].text = named
 	if shown:
