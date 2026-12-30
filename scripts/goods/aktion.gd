@@ -47,7 +47,7 @@ const GOODS := {
 		"look": {"form": "lose", "item": "reifen", "grid": Vector3i(1, 1, 1), "paper": Color(0.94, 0.92, 0.88), "accent": Color(0.16, 0.62, 0.9), "tint": Color(0.1, 0.1, 0.11), "cap": Color(0.72, 0.73, 0.75), "motif": "reifen", "brand": "Karrenkuno", "note": "4 Stück"}},
 	&"kopfkissen": {"title": "Kopfkissen", "size": Vector3(0.4, 0.3, 0.3), "weight": 1.0, "bears": 2.0, "buy": 1.1, "level": 13, "slip": 0.5, "trait": &"empfindlich",
 		"look": {"form": "lose", "item": "kissen", "grid": Vector3i(1, 1, 1), "paper": Color(0.96, 0.96, 0.94), "accent": Color(0.45, 0.38, 0.78), "tint": Color(0.95, 0.95, 0.93), "cap": Color(0.6, 0.7, 0.84), "motif": "kissen", "brand": "Schlummerliese", "note": "2 Stück"}},
-	&"trittsteine": {"title": "Trittsteine", "size": Vector3(0.4, 0.12, 0.3), "weight": 14.5, "bears": 220.0, "buy": 1.2, "level": 16, "trait": &"schwer",
+	&"trittsteine": {"title": "Trittsteine", "size": Vector3(0.4, 0.12, 0.3), "weight": 12.0, "bears": 220.0, "buy": 1.2, "level": 16, "trait": &"schwer",
 		"look": {"form": "lose", "item": "platten", "grid": Vector3i(1, 1, 1), "paper": Color(0.92, 0.91, 0.88), "accent": Color(0.36, 0.4, 0.42), "tint": Color(0.62, 0.6, 0.56), "cap": Color(0.36, 0.4, 0.42), "motif": "stein", "brand": "Pflasterpaul", "note": "3 Stück"}},
 	&"teppiche": {"title": "Teppiche", "size": Vector3(0.8, 0.15, 0.15), "weight": 4.0, "bears": 24.0, "buy": 1.5, "level": 18, "trait": &"sperrig",
 		"look": {"form": "lose", "item": "teppich", "grid": Vector3i(1, 1, 1), "paper": Color(0.95, 0.92, 0.86), "accent": Color(0.74, 0.12, 0.72), "tint": Color(0.56, 0.2, 0.22), "cap": Color(0.88, 0.76, 0.56), "motif": "teppich", "brand": "Fransenfranz", "note": "1 Stück"}},
