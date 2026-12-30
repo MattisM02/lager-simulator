@@ -441,8 +441,8 @@ const HAND_JACK := {"price": 500, "forward": 1.6, "reverse": 1.1, "acceleration"
 ## beim Schwenken etwas berühren (m). sideways: Hängt das Gerät
 ## und will man wenigstens so weit zur Seite (0 bis 1), geht man um den Griff herum statt gegen den Zug an. begins und stays: ab welchem Kosinus zur Deichsel man schiebt und bis zu welchem zur Gabel es dabei bleibt. round: wie schnell man dafür um die Deichsel herumgeht, straight: Bis zu diesem Winkel (Bogenmaß) hilft das Andocken.
 ## figure: So viel Platz braucht die Figur ringsum (Halbmesser, m); aside: höchstens so weit rückt sie dafür zur Seite (m).
-const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.36), "pace": 2.8, "near_time": 1.5, "near_steer": 0.5, "near_room": 0.7, "grab": 0.3, "near_tilt": 0.8, "figure": 0.35, "aside": 0.45, "close": 0.45, "tilt": 3.5, "look": 0.25,
-	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36), "reach": Vector2(1.18, 1.46), "nimble": 2.4, "guide": 1.8, "round": 1.1, "straight": 0.35, "swaps": 0.12, "twists": 0.4, "hip": 0.08, "low": 1.22, "beside": 0.8, "gives_up": 0.4, "grazes": 0.02, "sideways": 0.25, "begins": 0.6, "stays": 0.1}
+const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.46), "pace": 2.8, "near_time": 1.5, "near_steer": 0.5, "near_room": 0.7, "grab": 0.3, "near_tilt": 0.8, "figure": 0.35, "aside": 0.45, "close": 0.45, "tilt": 3.5, "look": 0.25,
+	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36), "reach": Vector2(1.18, 1.58), "nimble": 2.4, "guide": 1.8, "round": 1.1, "straight": 0.35, "swaps": 0.3, "twists": 0.4, "hip": 0.08, "low": 1.31, "beside": 0.8, "gives_up": 0.4, "grazes": 0.02, "sideways": 0.25, "begins": 0.6, "stays": 0.1}
 ## Rennen mit der Hand-Ameise: so viel schneller als Gehen.
 const HAND_RUN := 1.2
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
@@ -504,10 +504,24 @@ const WRIST_LITTLE := deg_to_rad(30.0)
 ## Ab hier weicht die Hand schon am Griff aus: rollt um das Rohr und liegt schräger darauf, höchstens so weit.
 const WRIST_FREE := Vector2(0.35, 0.15)
 const WRIST_ROLL := Vector2(1.3, 0.5)
+## So schnell (Bogenmaß je Sekunde) drehen sich Ellbogen, Unterarm und Handgelenk höchstens, und so weit ein Unterarm insgesamt.
+const ARM_TURNS := 6.0
+const ARM_TWISTS := 3.6
+## So schnell greift eine Hand zu und lässt los (Anteil je Sekunde).
+const HAND_REACHES := 4.0
+## So schnell drehen sich Oberarm, Unterarm und Hand dabei höchstens (Bogenmaß je s).
+const ARM_SWEEPS := 12.0
 ## So stark (m) zieht es den Ellbogen nach unten außen, weg vom Körper, statt in Verlängerung der Hand.
 const ELBOW_OUT := 0.1
 ## So viel Abstand hält er vom Oberkörper: 1 = berührt ihn.
 const ELBOW_ROOM := 1.35
+## So viel (m) fehlt einem Arm am Griff immer bis ganz gestreckt; so weit davor beginnt die Schulter nachzugeben.
+const ARM_SLACK := 0.015
+const SHOULDER_SOFT := 0.04
+## Hängt der Arm nach hinten, etwa beim Ziehen, zeigt der Ellbogen immer hierhin: x nach außen, z nach hinten. Ganz gilt das,
+## wenn die Hand so weit (Anteil des Wegs von der Schulter) hinter der Schulter ist wie y, ab x beginnt es.
+const ELBOW_BEHIND := Vector3(0.8, 0.0, -0.6)
+const ELBOW_BACK := Vector2(-0.25, 0.1)
 ## Anteil der Drehung des Unterarms, den der Oberarm übernimmt, damit der Ärmel sich nicht einschnürt.
 const ARM_SHARE := 0.4
 ## Scheuersaugmaschine: schwerfällig. Wendekreis über den Einschlag (Grad), Saugbreite und Tank in m und l.
