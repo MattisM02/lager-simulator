@@ -37,14 +37,79 @@ func test_veer_head_on_stands_still() -> void:
 		await _put_away(vehicle)
 
 
-## Wie ein Mensch: voll eingeschlagen vor, bei Anstoß mit Gegeneinschlag zurück, zwischen zwei Reihen wie im Obstgang.
-func test_veer_hand_jack_turns_between_the_rows() -> void:
+## Wer die Hand-Ameise an einer Wand führt, rückt zur Seite, statt in ihr zu stehen. Die Hände bleiben dran.
+func test_veer_walker_stays_out_of_the_wall() -> void:
 	await _start()
-	_line_up()
-	for i in 8:
-		var twin := _game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, _row[i].global_position - Vector3(0, 0, Balance.FLOOR_AISLE + Pallet.SIZE.z)))
-		_row.append(twin)
-	var vehicle := await _board(HandJack, Vector3(0, 0, ROW_Z - Pallet.SIZE.z / 2.0 - Balance.FLOOR_AISLE / 2.0), PI / 2)
+	for turn: String in ["move_left", "move_right"]:
+		for angle: float in [15.0, 40.0]:
+			var vehicle := await _board(HandJack, Vector3(0, 0, ROW_Z - 2.4), PI + deg_to_rad(angle))
+			Input.action_press("move_forward")
+			await physics_frames(120)
+			Input.action_press(turn)
+			var deep := 0
+			var held := 0
+			for i in 240:
+				await physics_frames(1)
+				deep += int(_stands_in_something(0.05))
+				held += int(not vehicle.hands.is_empty())
+			Input.action_release(turn)
+			Input.action_release("move_forward")
+			check(deep <= 6, "%s %.0f°: %d Bilder in der Wand" % [turn, angle, deep])
+			check(held > 120, "%s %.0f°: Hände nur %d Bilder am Griff" % [turn, angle, held])
+			await _put_away(vehicle)
+
+
+func _stands_in_something(deep: float) -> bool:
+	var body := CylinderShape3D.new()
+	body.radius = Balance.HAND_WALK.figure - deep
+	body.height = 1.4
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = body
+	query.transform = Transform3D(Basis.IDENTITY, _player.global_position + Vector3.UP * 0.9)
+	query.collision_mask = Layers.SOLID
+	query.exclude = [_player.get_rid(), _player.vehicle.get_rid()]
+	return not _player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+## Im echten Obstgang und aus mehreren leicht versetzten Plätzen: An einem einzigen gelingt es leicht zufällig.
+func test_veer_hand_jack_turns_in_the_fruit_aisle() -> void:
+	await _turn_from(HandJack, [Vector2(-14.0, 0.25), Vector2(-13.6, 0.25), Vector2(-13.2, 0.25)])
+
+
+func test_veer_hand_jack_turns_further_down_the_fruit_aisle() -> void:
+	await _turn_from(HandJack, [Vector2(-12.8, -0.25), Vector2(-12.8, 0.25), Vector2(-13.6, -0.25)])
+
+
+func test_veer_jack_turns_in_the_fruit_aisle() -> void:
+	await _turn_from(PalletJack, [Vector2(-14.0, 0.25), Vector2(-13.2, -0.25), Vector2(-12.8, 0.25)])
+
+
+func test_veer_twin_jack_turns_in_the_fruit_aisle() -> void:
+	await _turn_from(TwinJack, [Vector2(-14.0, -0.25), Vector2(-13.6, 0.25), Vector2(-13.2, 0.25)])
+
+
+func _turn_from(kind: GDScript, spots: Array[Vector2]) -> void:
+	_game = add_scene("res://scenes/main.tscn")
+	_player = _game.get_node("Player")
+	await physics_frames(30)
+	_game._order_timer = 1000.0
+	_player.crew = null
+	_game.hall.open_zone(&"obst")
+	_row.assign(get_tree().get_nodes_in_group("pallets").filter(func(one: Node) -> bool: return is_ancestor_of(one)))
+	var places := _row.map(func(one: Pallet) -> Transform3D: return one.global_transform)
+	var times: Array[float] = []
+	for spot in spots:
+		times.append(await _turn_around(kind, spot))
+		for i in _row.size():
+			_row[i].global_transform = places[i]
+		await physics_frames(5)
+	print("    Wenden: ", times)
+
+
+## Wie ein Mensch: voll eingeschlagen vor, und wenn sich nichts mehr rührt, mit Gegeneinschlag zurück. spot: x, und wie
+## weit neben der Mitte des Gangs. Gibt die Sekunden.
+func _turn_around(kind: GDScript, spot: Vector2) -> float:
+	var vehicle := await _board(kind, Vector3(spot.x, 0, 4.4 - Balance.FLOOR_AISLE / 2.0 + spot.y), PI / 2)
 	var turned := 0.0
 	var last := vehicle.global_rotation.y
 	var back := false
@@ -58,16 +123,19 @@ func test_veer_hand_jack_turns_between_the_rows() -> void:
 				Input.action_release(action)
 		await physics_frames(1)
 		frames += 1
-		turned += angle_difference(last, vehicle.global_rotation.y)
+		var step := angle_difference(last, vehicle.global_rotation.y)
+		turned += step
 		last = vehicle.global_rotation.y
-		still = still + 1 if absf(vehicle.speed) < 0.12 else 0
+		still = still + 1 if absf(vehicle.speed) < 0.3 and absf(step) < 0.003 else maxi(still - 1, 0)
 		if still > 25:
 			back = not back
 			still = 0
 	for action: String in ["move_forward", "move_left", "move_back", "move_right"]:
 		Input.action_release(action)
-	print("    Wenden mit der Hand-Ameise: %.1f s" % (frames / 60.0))
-	check(frames < 60 * 20, "Nur %.0f° in 20 s" % rad_to_deg(turned))
+	check(frames < 60 * 20, "%s von %s aus: nur %.0f° in 20 s" % [vehicle.title, spot, rad_to_deg(turned)])
+	_check_clear(vehicle)
+	await _put_away(vehicle)
+	return snappedf(frames / 60.0, 0.1)
 
 
 func _graze(kind: GDScript) -> void:
