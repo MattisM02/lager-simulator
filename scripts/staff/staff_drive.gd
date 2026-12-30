@@ -59,6 +59,12 @@ var _tugs := 0
 ## Bleibt er nach dem Aufnehmen mit der Gabel zwischen den Paletten, und steht er jetzt noch dort?
 var _stays_in := false
 var _inside := false
+## Die Palette steht schon an ihrem Platz, es fehlt nur noch das Stück heraus.
+var _served := false
+## Von hier schiebt er gerade, und so weit (m) setzt er dabei für einen anderen wieder zurück.
+var _slid_from := Vector3.INF
+var _gives := 0.0
+var _gave := false
 ## Was ihm zuletzt im Weg stand, und in wie vielen Bildern er wieder hinsieht.
 var _seen: Variant = null
 var _looks := 0
@@ -290,8 +296,12 @@ func drop(place: Transform3D, slot := {}) -> void:
 
 
 func _begin() -> void:
-	_inside = _stays_in and cargo() != null
+	_inside = _stays_in and (cargo() != null or _served)
 	_stays_in = false
+	_served = false
+	_slid_from = Vector3.INF
+	_gives = 0.0
+	_gave = false
 	result = &""
 	_end = Duty.DONE
 	_way.clear()
@@ -933,7 +943,14 @@ func _slide(goal: Vector3, delta: float) -> void:
 	if gap.length() < 0.008:
 		vehicle.position = goal
 		_speed = 0.0
+		_slid_from = Vector3.INF
+		_gave = false
 		_moves.pop_front()
+		return
+	if not _slid_from.is_finite():
+		_slid_from = vehicle.position
+	if _gives > 0.0:
+		_give_back(delta)
 		return
 	_box.size = Vector3(0.9, 1.0, 0.8)
 	_query.collision_mask = Layers.PLAYER | Layers.STAFF | Layers.VEHICLE
@@ -943,11 +960,30 @@ func _slide(goal: Vector3, delta: float) -> void:
 		_brake(delta)
 		_blocked += delta
 		if _blocked > Balance.CREW_DRIVE.patience * 5.0:
-			result = Duty.NO_WAY
+			if _served and not _moves.any(func(move: Array) -> bool: return move[0] == Move.GRAB):
+				# Abgesetzt ist abgesetzt. Heraus kommt er auch noch, wenn er danach losfährt.
+				_moves.clear()
+				_stays_in = true
+			else:
+				result = Duty.NO_WAY
+		elif vehicle is LongJack and not _gave and _blocked > Balance.CREW_DRIVE.patience * 1.5 and vehicle.position.distance_to(_slid_from) > 0.5:
+			_gives = Balance.CREW_DRIVE.gives
+			_gave = true
+			_blocked = 0.0
 		return
 	# Der BT fährt so auch die lange Gerade vor dem Wareneingang.
 	_speed = move_toward(_speed, minf(_top() * (0.7 if vehicle is LongJack else 0.4), sqrt(1.5 * gap.length()) + 0.03), vehicle.acceleration * delta)
 	vehicle.position += gap.normalized() * minf(_speed * delta, gap.length())
+
+
+## Vor ihm kommt jemand nicht heraus, etwa am Versand: Dann fährt der BT dorthin ein Stück zurück, wo er eben herkam, und wartet.
+func _give_back(delta: float) -> void:
+	_gives -= delta
+	var back := (_slid_from - vehicle.position) * Vector3(1, 0, 1)
+	var by := back.limit_length(_top() * 0.4 * delta)
+	if vehicle.position.distance_to(_moves[0][1]) < Balance.CREW_DRIVE.back and _touches(vehicle.rotation.y, _touches(vehicle.rotation.y), vehicle.position + by).is_empty():
+		vehicle.position += by
+	_speed = 0.0
 
 
 ## Auf der Stelle schwenkt die Last weit aus: Streift sie dabei etwas, wartet er und dreht dann andersherum.
@@ -1040,3 +1076,4 @@ func _drop(place: Transform3D, slot: Dictionary) -> void:
 	vehicle.set_block_signals(false)
 	pallet.reset_physics_interpolation()
 	_moves.pop_front()
+	_served = true

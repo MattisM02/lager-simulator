@@ -1307,6 +1307,47 @@ func test_stower_makes_way_for_a_hauler() -> void:
 	check(met[0] < 0.5, "Der BT steht %.1f s" % met[0])
 
 
+## Aus einem Lauf mit Saat 7: Der BT kommt rückwärts aus „Bereitgestellt“, gegenüber hat gerade jemand am Versand abgesetzt und
+## will heraus. Keiner kam weiter. Der Packer gab auf, holte die fertige Palette wieder und stand damit über zwei Minuten.
+func test_hauler_and_picker_leave_their_places_face_to_face() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.drop_duty()
+	hauler.hauling._pause = INF
+	hauler.jack.position = Vector3(8, 0, 0.7)
+	hauler.jack.rotation.y = PI
+	hauler.position = Vector3(8.8, 0, 1.4)
+	picker.jack.position = Vector3(8, 0, 2.8)
+	picker.jack.rotation.y = 0.0
+	picker.position = Vector3(9, 0, 1.6)
+	await physics_frames(5)
+	picker.jack.grab(_pallet(picker.jack.global_transform * Vector3(0, 0, picker.jack.load_z), 6))
+	var pallet := picker.jack.load_pallet
+	hauler.jack.position = Vector3(8, 0, -2.9)
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).wait(60.0))
+	var sets := Duty.new(&"probe").mount(picker.jack).set_down(Transform3D(Basis.IDENTITY, Vector3(8, 0, 5))).drive(Vector3(13, 0, 9))
+	picker.give(sets)
+	var drive := hauler.errand.drive
+	for i in 60 * 20:
+		await _look(1)
+		if picker.jack.load_pallet == null and hauler.errand.rides() and picker.jack.position.z < 3.8:
+			break
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.SLIDE, Vector3(8, 0, 0.7)]] as Array[Array]
+	drive._slid_from = Vector3(8, 0, -2.9)
+	hauler.jack.position = Vector3(8, 0, 0.3)
+	var seconds := 0.0
+	for i in 60 * 40:
+		await _look(1)
+		seconds = i / 60.0
+		if sets.is_over() and drive.result != &"":
+			break
+	check(sets.reason == Duty.DONE, "Abgesetzt, gilt aber als %s" % sets.reason)
+	check(is_instance_valid(pallet) and pallet.global_position.distance_to(Vector3(8, 0, 5)) < 0.3, "Die Palette steht nicht mehr am Versand")
+	check(drive.result == Duty.DONE, "Der BT endet mit %s bei %s" % [drive.result, hauler.jack.position])
+	check(seconds < 25.0, "Es dauert %.0f s" % seconds)
+
+
 ## Zwei BT: beladen vor leer, bei Gleichstand die niedrigere Nummer. Beide kommen an.
 func test_two_haulers_know_who_goes_first() -> void:
 	var both := await _two_haulers()
