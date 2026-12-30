@@ -88,6 +88,8 @@ var has_break := false
 const SIP_EVERY := 8.0
 const SIP_TIME := 2.4
 var _cup: Node3D
+## Der Becher, den jemand immer dabeihat.
+var _mug: Node3D
 var _cup_hands: Array[Node3D] = []
 var _sip := randf() * SIP_EVERY
 ## Körper und Helm, an denen man Ausrüstung und Rang sieht.
@@ -338,6 +340,8 @@ func _add_gear(item: StringName) -> void:
 	holder.bone_name = bone
 	skeleton.add_child(holder)
 	var piece := geo.instance(holder, "Gear")
+	if item == &"becher":
+		_mug = holder
 	# Die Frauen sind kleiner, ihr Kopf sitzt tiefer und weiter hinten.
 	var shift := Vector3(0, -0.073, -0.064) if woman and bone == "Bip01 Head" else Vector3.ZERO
 	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * place.translated(shift)
@@ -696,6 +700,9 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_rig.palms_inward = vehicle == null
 	if _cup:
 		_cup.hide()
+	if _mug:
+		# Am Steuer und mit Ware braucht man beide Hände.
+		_mug.visible = vehicle == null and not carrying
 	var led := vehicle as HandJack
 	_rig.on_floor = vehicle == null or led != null
 	_rig.low = maxf(low, stoop if not first_person else 0.0) if vehicle == null else 0.0
