@@ -19,6 +19,6 @@ const GOODS := {
 		"look": {"form": "tablett", "item": "dose", "grid": Vector3i(2, 1, 1), "low": 0.12, "board": PackModels.KRAFT, "paper": Color(0.14, 0.34, 0.2), "accent": Color(0.94, 0.78, 0.36), "motif": "fass", "brand": "Hopfenkauz", "note": "2 × 5 l"}},
 	&"kraeuterlikoer": {"title": "Kräuterlikör", "size": Vector3(0.2, 0.21, 0.15), "weight": 4.8, "bears": 60.0, "buy": 2.3, "level": 22, "small": true, "trait": &"zerbrechlich", "spill": [&"rotwein", 3.0, true],
 		"look": {"form": "karton", "board": Color(0.1, 0.2, 0.12), "accent": Color(0.88, 0.6, 0.2), "motif": "keimling", "brand": "Waldgeist", "note": "6 × 0,5 l", "layout": "rahmen"}},
-	&"bierfass": {"title": "Bierfass", "size": Vector3(0.4, 0.36, 0.3), "weight": 26.0, "bears": 160.0, "buy": 2.2, "level": 18, "trait": &"schwer", "spill": [&"bier", 10.0, false],
+	&"bierfass": {"title": "Bierfass", "size": Vector3(0.4, 0.36, 0.3), "weight": 26.0, "bears": 160.0, "buy": 1.7, "level": 18, "trait": &"schwer", "spill": [&"bier", 10.0, false],
 		"look": {"form": "lose", "item": "fass", "grid": Vector3i(1, 1, 1), "paper": Color(0.12, 0.32, 0.2), "accent": Color(0.94, 0.78, 0.36), "tint": Color(0.72, 0.74, 0.76), "cap": Color(0.5, 0.5, 0.5), "motif": "hopfen", "brand": "Hopfenkauz", "note": "20 l"}},
 }

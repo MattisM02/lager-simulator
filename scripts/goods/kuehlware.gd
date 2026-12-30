@@ -27,4 +27,10 @@ const GOODS := {
 		"look": {"form": "lose", "item": "eimer", "grid": Vector3i(1, 1, 1), "paper": Color(0.95, 0.96, 0.97), "accent": Color(0.14, 0.42, 0.72), "tint": Color(0.95, 0.96, 0.97), "cap": Color(0.2, 0.5, 0.8), "motif": "kuh", "brand": "Cremelda", "note": "5 kg"}},
 	&"eiswuerfel": {"title": "Eiswürfel", "size": Vector3(0.4, 0.12, 0.3), "weight": 4.0, "bears": 30.0, "buy": 0.8, "cool": 3, "slip": 0.4,
 		"look": {"form": "sack", "paper": Color(0.74, 0.88, 0.96), "accent": Color(0.1, 0.4, 0.72), "motif": "wuerfel", "brand": "Bibberbert", "note": "4 kg"}},
+	&"bergkaese": {"title": "Bergkäse", "size": Vector3(0.3, 0.14, 0.3), "weight": 7.0, "bears": 70.0, "buy": 2.0, "cool": 1,
+		"look": {"form": "lose", "item": "laib", "grid": Vector3i(1, 1, 1), "paper": Color(0.95, 0.86, 0.6), "accent": Color(0.62, 0.2, 0.1), "tint": Color(0.86, 0.62, 0.2), "cap": Color(0.62, 0.2, 0.1), "motif": "kaese", "brand": "Gipfelgretel", "note": "6 kg"}},
+	&"sahnetorte": {"title": "Sahnetorte", "size": Vector3(0.3, 0.15, 0.3), "weight": 1.4, "bears": 10.0, "buy": 1.5, "cool": 3, "trait": &"empfindlich",
+		"look": {"form": "lose", "item": "torte", "grid": Vector3i(1, 1, 1), "paper": Color(0.97, 0.93, 0.86), "accent": Color(0.7, 0.1, 0.16), "tint": Color(0.36, 0.19, 0.1), "cap": Color(0.7, 0.04, 0.08), "motif": "beere", "brand": "Tortentilda", "note": "1 Stück"}},
+	&"muscheln": {"title": "Muscheln", "size": Vector3(0.4, 0.12, 0.3), "weight": 4.0, "bears": 30.0, "buy": 1.6, "cool": 2,
+		"look": {"form": "sack", "paper": Color(0.16, 0.24, 0.34), "accent": Color(0.92, 0.62, 0.2), "motif": "muschel", "brand": "Wattwilli", "note": "4 kg"}},
 }

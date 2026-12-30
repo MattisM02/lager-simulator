@@ -296,7 +296,7 @@ func _loose(size: Vector3) -> void:
 
 
 ## Was oben spitz ist, trägt nichts: Jede Lage steht in einer Pappsteige, deren Eckpfosten die nächste halten.
-const POINTED: Array[String] = ["kaktus", "zwerg", "giesskanne"]
+const POINTED: Array[String] = ["kaktus", "zwerg", "giesskanne", "torte", "kuerbis", "strauss", "haus", "hase"]
 func _steige(size: Vector3, low: float, high: float) -> void:
 	var board := Color(0.62, 0.46, 0.3)
 	var rim := minf(high * 0.16, 0.04)
@@ -491,8 +491,8 @@ static func _steps(half: float, soft: float, cuts: int) -> PackedFloat32Array:
 
 
 ## Drehkörper aus Ringen: [Radius unten, Höhe unten, Radius oben, Höhe oben, Farbe, Stoff, Bereich].
-## Der Aufdruck läuft zweimal herum.
-func _lathe(at: Vector3, rings: Array, segments := 12) -> void:
+## Der Aufdruck läuft zweimal herum. lobe: so tief liegt jede zweite Kante, wie bei einem Kürbis.
+func _lathe(at: Vector3, rings: Array, segments := 12, lobe := 0.0) -> void:
 	var part := _part()
 	var half := segments / 2
 	for ring: Array in rings:
@@ -504,7 +504,7 @@ func _lathe(at: Vector3, rings: Array, segments := 12) -> void:
 			var base := part.points.size()
 			for i in half + 1:
 				var angle := (float(i) / half - 0.5 + turn) * PI
-				var out := Vector3(sin(angle), 0, cos(angle))
+				var out := Vector3(sin(angle), 0, cos(angle)) * (1.0 - lobe * (i % 2))
 				var normal := out * slope.x + Vector3.UP * slope.y
 				for end in 2:
 					_point(at + out * ring[end * 2] + Vector3.UP * ring[end * 2 + 1], normal, _uv(region, Vector2(float(i) / half, 1.0 - end)), color)
@@ -551,6 +551,7 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 	var paper: Color = _look.get("paper", WHITE)
 	var tint: Color = _look.get("tint", paper)
 	var cap: Color = _look.get("cap", WHITE)
+	var accent: Color = _look.get("accent", cap)
 	var middle := foot + Vector3(0, h / 2, 0)
 	var rings := []
 	# Zwischen Beuteln und Flakons sieht man hindurch, nur der Boden fehlt.
@@ -598,6 +599,54 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 			_body(Vector3.ONE * r * 0.24, foot + Vector3(0, h * 0.54, r * 0.56), {}, skin * 0.92, PAPER, 0.0)
 			# Der Bart läuft nach unten spitz zu.
 			_body(Vector3(r * 0.8, h * 0.24, r * 0.3), foot + Vector3(0, h * 0.4, r * 0.56), {}, WHITE, PAPER, 0.0, "", 0, func(at: Vector3, half: Vector3) -> Vector3: return Vector3(at.x * (0.6 + 0.4 * at.y / half.y), at.y, at.z))
+		"laib":
+			rings = [[r * 0.94, 0.0, r * 0.99, h * 0.14, tint, PAPER], [r * 0.99, h * 0.14, r * 0.99, h * 0.86, tint, PAPER, "label"], [r * 0.99, h * 0.86, r * 0.94, h, tint, PAPER],
+					[r * 0.94, h, r * 0.56, h, tint, PAPER], [r * 0.56, h, r * 0.5, h, cap, PAPER], [r * 0.5, h, 0.0, h, paper, PAPER]]
+		"torte":
+			# Boden, Creme, Boden, Creme und Kirschen auf einer Pappscheibe
+			rings = [[r * 0.99, 0.0, r * 0.99, h * 0.06, WHITE, BOARD], [r * 0.99, h * 0.06, r * 0.86, h * 0.06, WHITE, BOARD], [r * 0.86, h * 0.06, r * 0.86, h * 0.26, tint, PAPER], [r * 0.88, h * 0.26, r * 0.88, h * 0.4, paper, PAPER],
+					[r * 0.86, h * 0.4, r * 0.86, h * 0.58, tint, PAPER], [r * 0.89, h * 0.58, r * 0.87, h * 0.8, paper, PAPER], [r * 0.87, h * 0.8, 0.0, h * 0.8, paper, PAPER]]
+			for i in 0 if hide.contains("o") else 7:
+				var spot := Vector3.ZERO if i == 6 else Vector3(sin(TAU * i / 6.0), 0, cos(TAU * i / 6.0)) * r * 0.66
+				_lathe(foot + spot, [[r * 0.07, h * 0.79, r * 0.13, h * 0.89, cap, FILM], [r * 0.13, h * 0.89, 0.0, h, cap, FILM]], 6)
+		"kuerbis":
+			rings = [[r * 0.4, 0.0, r * 0.86, h * 0.16, tint * 0.85, PAPER], [r * 0.86, h * 0.16, r * 0.99, h * 0.4, tint, PAPER], [r * 0.99, h * 0.4, r * 0.88, h * 0.64, tint, PAPER], [r * 0.88, h * 0.64, r * 0.5, h * 0.78, tint, PAPER],
+					[r * 0.5, h * 0.78, 0.0, h * 0.72, tint * 0.8, PAPER]]
+			_body(Vector3(r * 0.2, h * 0.28, r * 0.2), foot + Vector3(0, h * 0.86, 0), {}, cap, PAPER, 0.0, "u", 0, func(at: Vector3, half: Vector3) -> Vector3: return at + Vector3(r * 0.09 * (at.y / half.y + 1.0), 0, 0))
+		"strauss":
+			# Schnittblumen im Eimer
+			rings = [[r * 0.6, 0.0, r * 0.78, h * 0.44, tint, PAPER, "label"], [r * 0.84, h * 0.44, r * 0.84, h * 0.48, tint, PAPER], [r * 0.7, h * 0.46, r * 0.92, h * 0.68, Color(0.2, 0.42, 0.14), PAPER],
+					[r * 0.92, h * 0.68, r * 0.6, h * 0.8, Color(0.26, 0.5, 0.18), PAPER], [r * 0.6, h * 0.8, 0.0, h * 0.82, Color(0.2, 0.42, 0.14), PAPER]]
+			for i in 7:
+				var ring := 0.0 if i == 6 else 0.7
+				var head := h * (0.8 - ring * 0.16)
+				var bloom: Color = [cap, accent, cap.lerp(WHITE, 0.6)][i % 3]
+				_lathe(foot + Vector3(sin(TAU * i / 6.0), 0, cos(TAU * i / 6.0)) * r * ring, [[r * 0.08, head, r * 0.21, head + h * 0.08, bloom, PAPER], [r * 0.21, head + h * 0.08, r * 0.1, head + h * 0.19, bloom, PAPER], [r * 0.1, head + h * 0.19, 0.0, head + h * 0.15, bloom * 0.6, PAPER]], 6)
+		"haus":
+			# Vogelhaus mit Satteldach, Einflugloch und Stange
+			_body(Vector3(cell.x * 0.98, h * 0.05, cell.z * 0.98), foot + Vector3(0, h * 0.025, 0), {}, tint * 0.7, BOARD)
+			_body(Vector3(cell.x * 0.56, h * 0.62, cell.z * 0.6), foot + Vector3(0, h * 0.36, 0), {}, tint, BOARD, 0.0, "u")
+			_body(Vector3(cell.x * 0.92, h * 0.4, cell.z * 0.8), foot + Vector3(0, h * 0.8, 0), {}, cap, BOARD, 0.0, "", 0, func(at: Vector3, half: Vector3) -> Vector3: return Vector3(at.x * (0.55 - 0.45 * at.y / half.y), at.y, at.z))
+			for wide: Vector2 in [Vector2(0.24, 0.12), Vector2(0.12, 0.24), Vector2(0.19, 0.19)]:
+				_body(Vector3(cell.x * wide.x, cell.x * wide.y, 0.004), foot + Vector3(0, h * 0.44, cell.z * 0.301), {}, Color(0.06, 0.04, 0.03), BOARD, 0.0, "lrouh")
+			_body(Vector3(cell.x * 0.05, cell.x * 0.05, cell.z * 0.14), foot + Vector3(0, h * 0.24, cell.z * 0.36), {}, cap, BOARD)
+		"topf":
+			# Drei Tontöpfe ineinander
+			rings = [[r * 0.6, 0.0, r * 0.84, h * 0.44, tint, PAPER]]
+			for i in 3:
+				var low := h * (0.44 + 0.2 * i)
+				rings.append_array([[r * 0.98, low, r * 0.98, low + h * 0.155, tint, PAPER], [r * 0.98, low + h * 0.155, r * 0.84, low + h * 0.2, tint * 0.6, PAPER]])
+			rings.pop_back()
+			rings.append([r * 0.98, h * 0.995, r * 0.84, h, tint * 0.9, PAPER])
+			rings.append([r * 0.84, h, 0.0, h * 0.6, tint * 0.45, PAPER])
+		"hase":
+			# Schokohase in Goldfolie mit Schleife
+			rings = [[r * 0.74, 0.0, r * 0.82, h * 0.22, tint, FILM], [r * 0.82, h * 0.22, r * 0.48, h * 0.45, tint, FILM], [r * 0.58, h * 0.45, r * 0.58, h * 0.51, cap, FILM], [r * 0.46, h * 0.51, r * 0.56, h * 0.61, tint, FILM],
+					[r * 0.56, h * 0.61, r * 0.34, h * 0.73, tint, FILM], [r * 0.34, h * 0.73, 0.0, h * 0.75, tint, FILM]]
+			for side: float in [-1.0, 1.0]:
+				_body(Vector3(r * 0.3, h * 0.3, r * 0.2), foot + Vector3(side * r * 0.24, h * 0.85, 0), {}, tint, FILM, 0.0, "u", 0, func(at: Vector3, half: Vector3) -> Vector3: return Vector3(at.x * (1.0 if at.y < 0.0 else 0.55), at.y, at.z))
+				_body(Vector3(r * 0.09, r * 0.12, 0.003), foot + Vector3(side * r * 0.2, h * 0.62, r * 0.55), {}, Color(0.12, 0.06, 0.03), FILM)
+			_body(Vector3(r * 0.4, r * 0.24, r * 0.1), foot + Vector3(0, h * 0.48, r * 0.6), {}, cap, FILM)
 		"styropor":
 			_body(Vector3(cell.x * 0.95, h * 0.78, cell.z * 0.94), foot + Vector3(0, h * 0.39, 0), {"v": "label", "h": "label", "l": "side", "r": "side"}, tint, PAPER, 0.0, hide)
 			_body(Vector3(cell.x * 0.995, h * 0.24, cell.z * 0.995), foot + Vector3(0, h * 0.88, 0), {"o": "top"}, tint, PAPER, h * 0.06, "u" + hide)
@@ -647,7 +696,7 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 	if hide.contains("o") and _look.item != "rolle":
 		# Unter der nächsten Lage sieht man nur den Mantel.
 		rings = rings.filter(func(ring: Array) -> bool: return ring[2] > 0.0)
-	_lathe(foot, rings, 10 if _look.item in ["flasche", "rolle"] else 18 if _look.item == "fass" else 10 if _look.item == "kaktus" else 12)
+	_lathe(foot, rings, 10 if _look.item in ["flasche", "rolle"] else 18 if _look.item in ["fass", "laib"] else 10 if _look.item in ["kaktus", "hase", "strauss", "topf"] else 12, 0.12 if _look.item == "kuerbis" else 0.0)
 
 
 ## Oben zusammengedrückt und unten voll.

@@ -6,7 +6,7 @@ const MORE: Array[String] = ["sell", "slip", "level", "cool", "trait", "small", 
 const FORMS := {"karton": [], "regalkarton": ["item", "grid", "low", "board", "paper"], "tablett": ["item", "grid", "low", "board", "paper"], "folie": ["item", "grid", "paper"],
 	"sechser": ["item", "grid", "paper", "tint"], "weinkarton": ["item", "grid", "board", "tint", "cap"], "kasten": ["item", "grid", "low", "board", "paper"], "sack": ["paper"], "lose": ["item", "grid", "paper", "tint", "cap"]}
 const ITEMS: Array[String] = ["dose", "glas", "flasche", "rolle", "block", "beutel", "flakon", "eier", "becher", "kanister", "eimer", "fass", "kanne", "kaktus",
-	"zwerg", "styropor", "kiste", "giesskanne"]
+	"zwerg", "styropor", "kiste", "giesskanne", "laib", "torte", "kuerbis", "strauss", "haus", "topf", "hase"]
 ## So viele Waren dürfen in Maß, Bauform und Inhalt gleich sein. Mehr wären nur Umfärbungen.
 const ALIKE := 3
 ## So viel darf ein eigener Verkaufspreis von der Formel abweichen.

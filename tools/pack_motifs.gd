@@ -420,6 +420,15 @@ func _motif(motif: String, c: Vector2, r: float) -> void:
 			draw_circle(c + Vector2(0.46, -0.34) * r, r * 0.055, CREAM)
 			for x: float in [-0.1, 0.12]:
 				draw_line(c + Vector2(x, 0.54) * r, c + Vector2(x, 0.82) * r, DARK, r * 0.05)
+		"kuerbis":
+			for side: float in [-0.5, 0.5, -0.26, 0.26, 0.0]:
+				_oval(c + Vector2(side, 0.12) * r, Vector2(0.36, 0.62) * r, 0, tone.darkened(0.28 * absf(side)))
+			_oval(c + Vector2(0.05, -0.62) * r, Vector2(0.09, 0.22) * r, 0.3, Color(0.2, 0.36, 0.12))
+		"muschel":
+			for i in 7:
+				var angle := (i - 3) * 0.3
+				_oval(c + Vector2(sin(angle), -cos(angle)) * 0.3 * r + Vector2(0, 0.35) * r, Vector2(0.13, 0.62) * r, angle, tone.lightened(0.18 * (i % 2)))
+			_oval(c + Vector2(0, 0.68) * r, Vector2(0.24, 0.12) * r, 0, tone.darkened(0.2))
 		"hase":
 			for side: float in [-1.0, 1.0]:
 				_oval(c + Vector2(side * 0.22, -0.52) * r, Vector2(0.14, 0.42) * r, side * 0.14, tone)

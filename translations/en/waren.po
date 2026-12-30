@@ -272,3 +272,35 @@ msgstr "Garden gnomes"
 #: scripts/goods/aktion.gd
 msgid "Gießkannen"
 msgstr "Watering cans"
+
+#: scripts/goods/kuehlware.gd
+msgid "Bergkäse"
+msgstr "Alpine cheese"
+
+#: scripts/goods/kuehlware.gd
+msgid "Sahnetorte"
+msgstr "Cream cake"
+
+#: scripts/goods/kuehlware.gd
+msgid "Muscheln"
+msgstr "Mussels"
+
+#: scripts/goods/aktion.gd
+msgid "Kürbisse"
+msgstr "Pumpkins"
+
+#: scripts/goods/aktion.gd
+msgid "Tulpen"
+msgstr "Tulips"
+
+#: scripts/goods/aktion.gd
+msgid "Vogelhäuser"
+msgstr "Birdhouses"
+
+#: scripts/goods/aktion.gd
+msgid "Blumentöpfe"
+msgstr "Flower pots"
+
+#: scripts/goods/aktion.gd
+msgid "Schokohasen"
+msgstr "Choc bunnies"
