@@ -1102,11 +1102,12 @@ func _let_staff_work(delta: float) -> void:
 	# Was das Personal gerade fährt, liegt gleich im Regal.
 	for pallet in _all_pallets() + staff_cargo():
 		var there := pallet.contents()
-		var open := flow.phase < 2 or (pallet.collision_layer != 0 and flow.is_pickable(pallet))
+		var low := pallet.rack == null or pallet.rack_slot < pallet.rack.first_reserve()
+		var open := flow.phase < 2 or (pallet.collision_layer != 0 and (low if pallet.rack else flow.is_pickable(pallet)))
 		for good: StringName in there:
 			in_hall[good] = in_hall.get(good, 0) + there[good]
 			# Gepackt wird nur von Greifplätzen: Was oben steht, muss erst jemand nachstellen.
-			if open and not pallet.is_reserve():
+			if open and low:
 				left[good] = left.get(good, 0) + there[good]
 	if progress.count(&"einkaeufer"):
 		_restock(in_hall)
@@ -1372,13 +1373,16 @@ func _restock(there: Dictionary) -> void:
 	var booked := {}
 	for good: StringName in _reserved.values():
 		booked[good] = booked.get(good, 0) + 1
+	var coming := {}
+	for delivery: Dictionary in _coming:
+		coming[delivery.good] = coming.get(delivery.good, 0) + 1
 	for good in Goods.listed():
 		var wanted: int = asked_for.get(good, 0)
 		# Regalware gibt es zu viel verschiedene, um alles vorzuhalten: nur, was schon da ist oder jemand will.
 		if wanted == 0 and Goods.is_pack(good) and not there.has(good):
 			continue
 		asked += 1
-		if wanted > there.get(good, 0) + crates_coming(good):
+		if wanted > there.get(good, 0) + Goods.per_pallet(good) * coming.get(good, 0):
 			urgent.append(good)
 		wanted += Goods.per_pallet(good) / 2 - there.get(good, 0) - Goods.per_pallet(good) * booked.get(good, 0)
 		if wanted > 0:
