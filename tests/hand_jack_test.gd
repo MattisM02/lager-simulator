@@ -286,15 +286,23 @@ func test_handjack_old_save_guesses_who_packed() -> void:
 	var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
 	data.pallets = data.pallets.map(func(entry: Array) -> Array: return entry.slice(0, 3))
 	for hired: int in [0, 1]:
-		data.progress.owned[&"personal"] = hired
-		_game.free()
-		_game = load("res://scenes/main.tscn").instantiate()
-		_game._saved = data.duplicate(true)
-		add_child(_game)
-		await physics_frames(5)
-		check(_game.may_save, "%d Packer: Nach dem Laden wird nicht mehr gespeichert" % hired)
-		var again := get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.global_position.distance_to(spot) < 0.3)
-		check(again.size() == 1 and (again[0].begun >= 0.0) == (hired == 0) and not again[0].by_crew, "%d Packer: %s" % [hired, again.map(func(pallet: Pallet) -> Array: return [pallet.begun, pallet.by_crew])])
+		var save: Dictionary = data.duplicate(true)
+		save.progress.owned[&"personal"] = hired
+		# Laden, sichern und das Gesicherte noch einmal laden.
+		for turn in ["alt", "neu"]:
+			_game.free()
+			_game = load("res://scenes/main.tscn").instantiate()
+			_game._saved = save
+			add_child(_game)
+			await physics_frames(5)
+			check(_game.may_save, "%d Packer, %s: Nach dem Laden wird nicht mehr gespeichert" % [hired, turn])
+			var again := get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.global_position.distance_to(spot) < 0.3)
+			check(again.size() == 1 and (again[0].begun >= 0.0) == (hired == 0) and not again[0].by_crew,
+					"%d Packer, %s: %s" % [hired, turn, again.map(func(pallet: Pallet) -> Array: return [pallet.begun, pallet.by_crew])])
+			const PATH := "user://test_schutz.dat"
+			_game._write_save(_game.to_save(), PATH)
+			save = FileAccess.open(PATH, FileAccess.READ).get_var()
+			DirAccess.remove_absolute(PATH)
 	_game.free()
 
 
