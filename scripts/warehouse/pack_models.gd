@@ -147,6 +147,9 @@ static func material(id := &"") -> ShaderMaterial:
 		var result := ShaderMaterial.new()
 		result.shader = load("res://assets/shaders/pack.gdshader")
 		result.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+		var look := look_of(good)
+		if look.has("inside"):
+			result.set_shader_parameter("inside", look.inside)
 		if has_print(good):
 			result.set_shader_parameter("prints", painting[good] if painting.has(good) else _picture(good))
 		_materials[good] = result
@@ -640,13 +643,19 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 			rings.append([r * 0.98, h * 0.995, r * 0.84, h, tint * 0.9, PAPER])
 			rings.append([r * 0.84, h, 0.0, h * 0.6, tint * 0.45, PAPER])
 		"hase":
-			# Schokohase in Goldfolie mit Schleife
-			rings = [[r * 0.74, 0.0, r * 0.82, h * 0.22, tint, FILM], [r * 0.82, h * 0.22, r * 0.48, h * 0.45, tint, FILM], [r * 0.58, h * 0.45, r * 0.58, h * 0.51, cap, FILM], [r * 0.46, h * 0.51, r * 0.56, h * 0.61, tint, FILM],
-					[r * 0.56, h * 0.61, r * 0.34, h * 0.73, tint, FILM], [r * 0.34, h * 0.73, 0.0, h * 0.75, tint, FILM]]
+			# Steht aufrecht, ein Ohr geknickt, Möhre vor dem Bauch, gepunktete Folie. Bewusst kein sitzender
+			# Goldhase mit Halsband, der gehört einer echten Marke.
+			rings = [[r * 0.5, h * 0.05, r * 0.64, h * 0.22, tint, FILM], [r * 0.64, h * 0.22, r * 0.4, h * 0.44, tint, FILM], [r * 0.4, h * 0.44, r * 0.58, h * 0.56, tint, FILM],
+					[r * 0.58, h * 0.56, r * 0.42, h * 0.69, tint, FILM], [r * 0.42, h * 0.69, 0.0, h * 0.73, tint, FILM]]
 			for side: float in [-1.0, 1.0]:
-				_body(Vector3(r * 0.3, h * 0.3, r * 0.2), foot + Vector3(side * r * 0.24, h * 0.85, 0), {}, tint, FILM, 0.0, "u", 0, func(at: Vector3, half: Vector3) -> Vector3: return Vector3(at.x * (1.0 if at.y < 0.0 else 0.55), at.y, at.z))
-				_body(Vector3(r * 0.09, r * 0.12, 0.003), foot + Vector3(side * r * 0.2, h * 0.62, r * 0.55), {}, Color(0.12, 0.06, 0.03), FILM)
-			_body(Vector3(r * 0.4, r * 0.24, r * 0.1), foot + Vector3(0, h * 0.48, r * 0.6), {}, cap, FILM)
+				_body(Vector3(r * 0.42, h * 0.09, r * 0.8), foot + Vector3(side * r * 0.34, h * 0.045, r * 0.2), {}, cap, FILM, 0.0, "u")
+				_body(Vector3(r * 0.09, r * 0.12, 0.003), foot + Vector3(side * r * 0.2, h * 0.59, r * 0.57), {}, Color(0.12, 0.06, 0.03), FILM, 0.0, "lrouh")
+			_body(Vector3(r * 0.26, h * 0.3, r * 0.16), foot + Vector3(-r * 0.24, h * 0.85, 0), {}, tint, FILM, 0.0, "u")
+			_body(Vector3(r * 0.26, h * 0.14, r * 0.16), foot + Vector3(r * 0.24, h * 0.77, 0), {}, tint, FILM, 0.0, "u")
+			_body(Vector3(r * 0.5, h * 0.07, r * 0.18), foot + Vector3(r * 0.42, h * 0.84, 0), {}, tint, FILM)
+			_lathe(foot + Vector3(0, 0, r * 0.62), [[0.0, h * 0.12, r * 0.15, h * 0.34, Color(0.95, 0.45, 0.08), PAPER], [r * 0.15, h * 0.34, 0.0, h * 0.42, Color(0.25, 0.55, 0.15), PAPER]], 5)
+			for spot: Vector3 in [Vector3(-0.38, 0.3, 0.5), Vector3(0.38, 0.24, 0.55), Vector3(-0.36, 0.17, 0.52), Vector3(0.3, 0.38, 0.42), Vector3(0.0, 0.66, 0.5), Vector3(-0.24, 0.9, 0.085)]:
+				_body(Vector3(r * 0.13, r * 0.13, 0.003), foot + Vector3(spot.x * r, spot.y * h, spot.z * r), {}, cap, FILM, 0.0, "lrouh")
 		"styropor":
 			_body(Vector3(cell.x * 0.95, h * 0.78, cell.z * 0.94), foot + Vector3(0, h * 0.39, 0), {"v": "label", "h": "label", "l": "side", "r": "side"}, tint, PAPER, 0.0, hide)
 			_body(Vector3(cell.x * 0.995, h * 0.24, cell.z * 0.995), foot + Vector3(0, h * 0.88, 0), {"o": "top"}, tint, PAPER, h * 0.06, "u" + hide)
@@ -696,7 +705,7 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 	if hide.contains("o") and _look.item != "rolle":
 		# Unter der nächsten Lage sieht man nur den Mantel.
 		rings = rings.filter(func(ring: Array) -> bool: return ring[2] > 0.0)
-	_lathe(foot, rings, 10 if _look.item in ["flasche", "rolle"] else 18 if _look.item in ["fass", "laib"] else 10 if _look.item in ["kaktus", "hase", "strauss", "topf"] else 12, 0.12 if _look.item == "kuerbis" else 0.0)
+	_lathe(foot, rings, 10 if _look.item in ["flasche", "rolle"] else 18 if _look.item in ["fass", "laib"] else 8 if _look.item == "hase" else 10 if _look.item in ["kaktus", "strauss", "topf"] else 12, 0.12 if _look.item == "kuerbis" else 0.0)
 
 
 ## Oben zusammengedrückt und unten voll.

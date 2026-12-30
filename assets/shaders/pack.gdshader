@@ -8,6 +8,8 @@ uniform sampler2D prints : source_color, repeat_disable, filter_linear_mipmap_an
 uniform sampler2D stains : repeat_enable, filter_linear_mipmap_anisotropic;
 /** Wie stark Pappe beult und Folie knittert; 0 = glatt wie aus dem Katalog. */
 uniform float buckle = 0.03;
+// Was in einem Riss zum Vorschein kommt; Deckkraft 0: der dunkle Karton.
+uniform vec4 inside : source_color = vec4(0.0);
 
 varying vec3 spot;
 varying vec3 shape;
@@ -61,6 +63,8 @@ void fragment() {
 	float frayed = smoothstep(0.5, 0.6, gash) * (1.0 - hole) * step(0.01, UV2.x);
 	base = mix(base, mix(vec3(0.46, 0.35, 0.23) * (0.75 + 0.5 * fine), vec3(0.75), film), frayed * 0.85);
 	vec3 bulk = mix(vec3(0.028, 0.02, 0.014), vec3(0.5, 0.43, 0.32) * (0.5 + fine), UV2.y);
+	// Pappe und Holz bleiben auch im Riss Pappe und Holz.
+	bulk = mix(bulk, mix(inside.rgb, vec3(0.42, 0.27, 0.14), board) * (0.75 + 0.5 * fine), inside.a);
 	base = mix(base, bulk, hole);
 	board *= 1.0 - hole;
 	film *= 1.0 - hole;

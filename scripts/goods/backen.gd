@@ -11,6 +11,6 @@ const GOODS := {
 		"look": {"form": "folie", "item": "block", "grid": Vector3i(4, 1, 2), "paper": Color(0.1, 0.34, 0.62), "accent": Color(0.95, 0.95, 0.95), "motif": "kristall", "brand": "Schollensalz", "note": "8 × 1 kg"}},
 	&"rosinen": {"title": "Rosinen", "size": Vector3(0.4, 0.12, 0.15), "weight": 5.0, "bears": 40.0, "buy": 1.8, "level": 9,
 		"look": {"form": "regalkarton", "item": "beutel", "grid": Vector3i(5, 1, 2), "low": 0.38, "board": Color(0.42, 0.2, 0.32), "paper": Color(0.96, 0.86, 0.6), "accent": Color(0.44, 0.16, 0.36), "motif": "traube", "brand": "Schrumpelino", "note": "10 × 500 g", "layout": "streifen"}},
-	&"hefe": {"title": "Trockenhefe", "size": Vector3(0.2, 0.1, 0.15), "weight": 1.1, "bears": 25.0, "buy": 1.5, "level": 21, "small": true,
+	&"hefe": {"title": "Trockenhefe", "size": Vector3(0.2, 0.1, 0.15), "weight": 1.1, "bears": 25.0, "buy": 1.32, "level": 21, "small": true,
 		"look": {"form": "karton", "board": Color(0.95, 0.93, 0.86), "accent": Color(0.88, 0.4, 0.12), "motif": "blasen", "brand": "Aufgeher", "note": "80 × 7 g", "layout": "rahmen"}},
 }
