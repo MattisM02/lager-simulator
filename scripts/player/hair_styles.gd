@@ -5,7 +5,9 @@ class_name HairStyles
 const LIST: Array[StringName] = [&"", &"rasiert", &"locken", &"bob", &"zopf", &"dutt", &"irokese"]
 const NAMES: Array[String] = ["Kurz", "Rasiert", "Locken", "Kinnlang", "Zopf", "Dutt", "Irokese"]
 ## Bei diesen ist der Rest des Kopfes rasiert.
-const SHAVED: Array[StringName] = [&"rasiert", &"irokese"]
+const SHAVED: Array[StringName] = [&"rasiert", &"irokese", &"locken"]
+## Unter Locken ist das Haar kurz geschoren und dicht, sonst schaut die glatte Frisur des Kopfes darunter hervor.
+const STUBBLE := {&"locken": 2.3}
 ## Ohne gewählte Haarfarbe: Die gemalten Haare der Köpfe sind verschieden, Strähnen und Kopf müssen aber zusammenpassen.
 const NATURAL := Color(0.06, 0.034, 0.02, 0.9)
 const MIDDLE := Vector3(0, 1.715, -0.005)
@@ -31,8 +33,8 @@ static func build(style: StringName, geo: Geo, tint: Color, skin: Callable, low:
 
 
 ## Fünf Töne reichen, damit Strähnen sich voneinander abheben. Kaum Glanz, sonst sieht Haar nach Plastik aus.
-static func _strand(tint: Color, dice: RandomNumberGenerator, dark := 1.0) -> Material:
-	var shade := (0.6 + 0.2 * dice.randi_range(0, 4)) * dark
+static func _strand(tint: Color, dice: RandomNumberGenerator, dark := 1.0, spread := 0.2) -> Material:
+	var shade := (1.0 + spread * dice.randi_range(-2, 2)) * dark
 	var color := Color(minf(tint.r * shade, 1.0), minf(tint.g * shade, 1.0), minf(tint.b * shade, 1.0))
 	if not _mats.has(color):
 		var made := StandardMaterial3D.new()
@@ -49,8 +51,13 @@ static func _on(skin: Callable, way: Vector3) -> Vector3:
 
 ## Wächst hier Haar? Vorn endet es an der Stirn, seitlich über den Ohren, hinten im Nacken.
 static func _grows(way: Vector3) -> bool:
+	return _room(way) > 0.0
+
+
+## Wie weit über dem Haaransatz.
+static func _room(way: Vector3) -> float:
 	var least := remap(way.z, -0.35, 0.0, -0.6, 0.05) if way.z < 0.0 else remap(way.z, 0.0, 0.8, 0.05, 0.4)
-	return way.y > clampf(least, -0.6, 0.55)
+	return way.y - clampf(least, -0.6, 0.55)
 
 
 ## Erst ein dichter Grund aus dunklen Knäueln, darüber einzelne feine Locken.
@@ -73,38 +80,47 @@ static func _curls(geo: Geo, tint: Color, skin: Callable, low: bool, dice: Rando
 				continue
 			# Nach oben mehr Fülle, unter einem Helm wenig
 			lift = lift * 0.4 if low else lift + 0.012 * maxf(way.y, 0.0)
+			# Zum Ansatz hin läuft es flach aus.
+			var full := smoothstep(0.0, 0.32, _room(way))
+			lift *= lerpf(0.1, 1.0, full)
 			if layer == 0:
-				geo.sphere(mat, dice.randf_range(0.011, 0.016), root + way * lift, Vector3.ONE, 8)
+				geo.sphere(mat, dice.randf_range(0.011, 0.016) * lerpf(0.5, 1.0, full), root + way * lift, Vector3.ONE, 8)
 				continue
 			var across := way.cross(Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT).normalized()
 			var other := way.cross(across)
-			var middle := root + way * (lift + 0.008)
+			var middle := root + way * (lift + 0.008 * lerpf(0.35, 1.0, full))
 			var tilt := dice.randf_range(-0.7, 0.7)
 			var line: Array[Vector3] = []
 			for part in 11:
 				var bend := start + part * 0.95
-				line.append(middle + (across * cos(bend) + (other + way * tilt) * sin(bend)) * (0.0085 - part * 0.0003) + way * part * 0.0009)
+				line.append(middle + (across * cos(bend) + (other + way * tilt) * sin(bend)) * (0.0085 - part * 0.0003) * lerpf(0.6, 1.0, full) + way * part * 0.0009)
 			geo.hose(mat, 0.0011, line, 1, 3)
 
 
+## Vom Scheitel zu beiden Seiten hinunter, vorn bis an die Schläfen: viele feine Strähnen in fast einem Ton.
 static func _bob(geo: Geo, tint: Color, skin: Callable, low: bool, dice: RandomNumberGenerator) -> void:
-	const COUNT := 150
+	const COUNT := 105
 	for layer in 3:
-		for i in COUNT:
-			# Rundherum bis auf das Gesicht, gemessen von vorn
-			var turn := lerpf(deg_to_rad(52), deg_to_rad(308), i / (COUNT - 1.0)) + dice.randf_range(-0.02, 0.02)
-			var out := Vector3(sin(turn), 0, cos(turn))
-			var off := 0.003 + 0.004 * layer + dice.randf_range(0.0, 0.004)
-			var line: Array[Vector3] = []
-			if not low:
-				line.append(_on(skin, (Vector3.UP + out * 0.12).normalized()) + Vector3.UP * off * 0.6)
-				line.append(_on(skin, (Vector3.UP + out * 0.75).normalized()) + (Vector3.UP + out).normalized() * off)
-			var side := _on(skin, (out + Vector3.UP * 0.12).normalized()) + out * (off + 0.004)
-			line.append(side)
-			var end := Vector3(side.x, 1.592 + dice.randf_range(-0.009, 0.006), side.z)
-			line.append(side.lerp(end, 0.55) + out * 0.006)
-			line.append(end - out * 0.008)
-			geo.hose(_strand(tint, dice), 0.0034, line, 3, 4)
+		for half: float in [-1.0, 1.0]:
+			for i in COUNT:
+				var back := clampf((i + dice.randf_range(-0.6, 0.6)) / (COUNT - 1.0), 0.0, 1.0)
+				var turn := lerpf(deg_to_rad(54), PI, back)
+				var out := Vector3(sin(turn) * half, 0, cos(turn))
+				var off := 0.0025 + 0.0035 * layer + dice.randf_range(0.0, 0.002)
+				var aside := (out + Vector3.UP * 0.12).normalized()
+				var line: Array[Vector3] = []
+				if not low:
+					var lean := lerpf(deg_to_rad(47), deg_to_rad(-55), back)
+					var root := Vector3(-0.1 + half * 0.03, cos(lean), sin(lean)).normalized()
+					for part: float in [0.0, 0.3, 0.65]:
+						var way := root.slerp(aside, part)
+						line.append(_on(skin, way) + way * off * (0.35 if part == 0.0 else 1.0))
+				var side := _on(skin, aside) + out * (off + 0.003)
+				line.append(side)
+				var end := Vector3(side.x, 1.594 + 0.006 * layer + dice.randf_range(-0.004, 0.004), side.z)
+				line.append(side.lerp(end, 0.55) + out * 0.006)
+				line.append(end - out * 0.01)
+				geo.hose(_strand(tint, dice, 1.0, 0.07), 0.0031, line, 3, 4)
 
 
 static func _tail(geo: Geo, tint: Color, skin: Callable, dice: RandomNumberGenerator) -> void:

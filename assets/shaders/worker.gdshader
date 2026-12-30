@@ -72,6 +72,8 @@ uniform float hairline = 0.0;
 uniform float cropped = 0.0;
 // Kopf rasiert, mit Stoppeln. scalp_at: Stelle der Stirn im Bild, von dort kommt die Hautfarbe.
 uniform bool shaved = false;
+// Wie dicht die Stoppeln darauf stehen, 1 = glatt rasiert.
+uniform float under_hair = 1.0;
 uniform vec2 scalp_at = vec2(0.5);
 // Helm ab: Haare glänzen dann nicht wie Lack.
 uniform bool airy = false;
@@ -397,14 +399,17 @@ void fragment() {
 		if (shaved) {
 			// Der kleine Kopf sitzt weiter hinten.
 			float back = rest.y - (raise > 0.0 ? 0.064 : 0.0);
-			float ear_here = smoothstep(0.066, 0.072, abs(rest.x)) * smoothstep(0.034, 0.024, back) * smoothstep(-0.026, -0.016, back) * smoothstep(1.692, 1.684, rest.z);
+			float ear_here = smoothstep(0.066, 0.072, abs(rest.x)) * smoothstep(0.027, 0.019, back) * smoothstep(-0.026, -0.016, back) * smoothstep(1.692, 1.684, rest.z);
 			float bare_here = max(smoothstep(-0.02, 0.035, back) * smoothstep(1.59, 1.65, rest.z), smoothstep(1.715, 1.765, rest.z));
 			bare_here = max(bare_here, smoothstep(0.044, 0.06, abs(rest.x)) * smoothstep(1.655, 1.68, rest.z) * smoothstep(-0.075, -0.045, back));
 			bare_here = max(bare_here, smoothstep(0.08, 0.1, back) * smoothstep(1.57, 1.62, rest.z));
 			bare_here = max(bare_here, (1.0 - smoothstep(0.1, 0.25, high)) * max(smoothstep(1.712, 1.722, rest.z), smoothstep(0.05, 0.058, abs(rest.x)) * smoothstep(1.62, 1.64, rest.z))) * (1.0 - ear_here);
 			float speck_here = texture(stains, rest.xz * 46.0 + back * 31.0).r;
 			vec3 bald = textureLod(colors, scalp_at, 3.5).rgb * skin;
-			float shadow_here = smoothstep(1.665, 1.77, rest.z + 0.07 * smoothstep(-0.07, 0.09, back)) * mix(0.15, 0.4, speck_here);
+			// Im Nacken nur, was dunkler als die Haut ist: So verschwinden die Haare, der Hals bleibt.
+			float dim = 1.0 - dot(color, vec3(0.33)) / max(dot(bald, vec3(0.33)), 0.001);
+			bare_here = max(bare_here, smoothstep(0.05, 0.3, dim) * smoothstep(-0.005, 0.02, back) * smoothstep(1.5, 1.54, rest.z) * (1.0 - ear_here));
+			float shadow_here = smoothstep(1.665, 1.77, rest.z + 0.07 * smoothstep(-0.07, 0.09, back)) * mix(0.15, 0.4, speck_here) * under_hair;
 			color = mix(color, mix(bald, hair_tint.rgb * 0.8, shadow_here), bare_here);
 			NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), bare_here * 0.85);
 			ROUGHNESS = mix(ROUGHNESS, 0.5, bare_here);

@@ -720,12 +720,18 @@ static func _pull_in(arrays: Array, cut: float) -> void:
 
 ## Dasselbe Netz, jeder Punkt kennt zusätzlich seine Lage in der Ruhepose. without: Dreiecke, die ganz darin liegen, fallen weg.
 ## cut: Ein Zopf hinter dieser Tiefe wird in den Kopf gezogen (0 = bleibt). Er hat eigene Knochen, darum hier und nicht im Shader.
-static func _with_rest_pose(source: Mesh, without := AABB(), cut := 0.0) -> ArrayMesh:
+## tuck: Beim Kopf verschwindet der Brustlatz unter dem Shirt, sonst tritt Haut hindurch (Zuschlag auf die Höhe, INF = nicht).
+static func _with_rest_pose(source: Mesh, without := AABB(), cut := 0.0, tuck := INF) -> ArrayMesh:
 	var result := ArrayMesh.new()
 	for i in source.get_surface_count():
 		var arrays := source.surface_get_arrays(i)
 		if cut > 0.0:
 			_pull_in(arrays, cut)
+		if tuck < INF:
+			var bib: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for k in bib.size():
+				bib[k].y += 0.025 * smoothstep(1.482, 1.468, bib[k].z + tuck) * smoothstep(0.02, -0.015, bib[k].y)
+			arrays[Mesh.ARRAY_VERTEX] = bib
 		arrays[Mesh.ARRAY_CUSTOM0] = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).to_byte_array().to_float32_array()
 		if without.has_volume():
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -783,7 +789,7 @@ func _wear(person: String, part: String, look: String) -> void:
 	var cut: float = outfit.get("cut", 0.0) if part == "head" else 0.0
 	var key := person + part + ("untied" if loose else "") + ("cut" if cut > 0.0 else "")
 	if not _posed.has(key):
-		_posed[key] = _with_rest_pose(source, TIES if loose else AABB(), cut)
+		_posed[key] = _with_rest_pose(source, TIES if loose else AABB(), cut, (0.068 if person.begins_with("f") else 0.0) if part == "head" else INF)
 	piece.mesh = _posed[key]
 	if part == "head" and outfit.get("shape", {}):
 		piece.mesh = HeadShape.apply(piece.mesh, outfit.shape)
@@ -847,6 +853,7 @@ func _material(look: String, part: String) -> ShaderMaterial:
 		material.set_shader_parameter("skin", outfit.get("tone", Vector3.ONE))
 		if outfit.has("shaved"):
 			material.set_shader_parameter("shaved", true)
+			material.set_shader_parameter("under_hair", outfit.get("under_hair", 1.0))
 			material.set_shader_parameter("scalp_at", _forehead())
 		material.set_shader_parameter("iris", outfit.get("iris", Color(0, 0, 0, 0)))
 		material.set_shader_parameter("hair_tint", outfit.get("hair", Color(0, 0, 0, 0)))

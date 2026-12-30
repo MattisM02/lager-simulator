@@ -132,6 +132,7 @@ static func outfit(look: Dictionary) -> Dictionary:
 		result.hair = HairStyles.NATURAL
 	if result.hairdo in HairStyles.SHAVED:
 		result["shaved"] = true
+		result["under_hair"] = HairStyles.STUBBLE.get(result.hairdo, 1.0)
 	if result.hairdo != &"":
 		result["cut"] = TAILS.get(result.head, 0.0)
 	if result.moustache == 1:
