@@ -80,6 +80,11 @@ static func packing(game: Game) -> int:
 static func advice(game: Game, stock: Dictionary, shelves: Vector2i, arrivals: Vector2i) -> Dictionary:
 	var inbound_spot := (Hall.inbound_slot(0) + Hall.inbound_slot(INBOUND_SLOTS - 1)) / 2.0
 	var crowded := {"urgent": true, "action": &"show", "button": "Zeigen", "at": inbound_spot, "wide": 14.0, "sign": &"abstellen"}
+	# Kommt der BT-Fahrer nicht durch, geht nichts hinaus: Dann hilft weder Einstellen noch Bestellen.
+	var jam := game.flow.report()
+	if jam.get("why", &"") == &"versperrt":
+		return {"text": "Weg versperrt", "urgent": true, "action": &"show", "button": "Zeigen", "at": jam.at, "wide": JamMark.WIDE,
+				"sign": &"versperrt", "note": ""}
 	var hurried := game.rush_order()
 	if hurried:
 		var gate := Hall.outbound_lane(hurried.lane).get_center()

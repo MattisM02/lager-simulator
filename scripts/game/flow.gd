@@ -414,6 +414,8 @@ func take_back(pallet: Pallet) -> bool:
 
 ## In diesem Bild wurde die Halle gelesen: Anderes Teures wartet ein Bild.
 var just_scanned := false
+## BT-Fahrer, der gerade nicht durchkommt -> [wo er damit anfing, seit wann].
+var _jams := {}
 
 
 ## working: Die Schicht läuft, das Personal arbeitet.
@@ -423,6 +425,7 @@ func tick(delta: float, working := true) -> void:
 	just_scanned = _wait >= 0.25
 	if just_scanned:
 		scan()
+		_watch_jams()
 		_judge(_wait)
 		_wait = 0.0
 	if working:
@@ -724,6 +727,7 @@ func _home(good: StringName, reserve: Dictionary) -> Vector3:
 ## Die Kette für die Anzeige, je Station {id, amount, most, state, at, remedy, why}. Stationen, die es noch nicht
 ## gibt, fehlen. amount/most: was dort steht und wie viel Platz ist (most 0 = ohne Grenze); bei greifplatz und reserve
 ## gefüllte Fächer, bei packen wartende Aufträge. state: CALM, TIGHT, STUCK. at: Stelle in der Halle.
+## why &"versperrt": Ein BT-Fahrer kommt nicht durch, at ist dann seine Stelle.
 ## remedy, was hilft: &"ware" (nachbestellen), &"rolle:kommissionierer", &"rolle:stapler", &"rolle:bt",
 ## &"bereich:<id>" oder &"" (selbst hingehen).
 func stations() -> Array[Dictionary]:
@@ -792,9 +796,39 @@ func _spot(station: StringName) -> Vector3:
 	return (stores[0] as Store).global_position if stores else Vector3.ZERO
 
 
+## Wer feststeckt, dem hilft kein zweiter: Dann heißt es Platz schaffen statt einstellen.
+func find() -> Dictionary:
+	var found := _find()
+	var at := jam()
+	if found.get("remedy", &"") == &"rolle:bt" and at.is_finite():
+		found.merge({"why": &"versperrt", "at": at, "remedy": &""}, true)
+	return found
+
+
+## Wo ein BT-Fahrer zu lange nicht durchkommt, sonst Vector3.INF.
+func jam() -> Vector3:
+	for member: CrewMember in _jams:
+		if clock - float(_jams[member][1]) >= Balance.FLOW_JAM:
+			return member.hauling.jack.global_position
+	return Vector3.INF
+
+
+## Liest nur mit, was die BT-Fahrer melden. Wer weit fährt, steckt nicht fest.
+func _watch_jams() -> void:
+	var now := {}
+	for member in _game.crew.haulers() if _game and _game.crew else []:
+		var hauling: Hauling = member.hauling
+		if hauling == null or not is_instance_valid(hauling.jack) or hauling.task() == &"" or hauling.stuck not in [Duty.NO_WAY, Duty.NO_SPACE]:
+			continue
+		var here := hauling.jack.global_position
+		var since: Array = _jams.get(member, [here, clock])
+		now[member] = since if here.distance_to(since[0]) < Balance.FLOW_JAM_NEAR else [here, clock]
+	_jams = now
+
+
 ## Die eine Rechnung, sofort und ohne Trägheit: vom Kunden rückwärts durch die Kette bis zur ersten Stelle, an der
 ## es hängt. Leer, wenn nichts bremst.
-func find() -> Dictionary:
+func _find() -> Dictionary:
 	# 1. Fertiges steht herum: Es fehlt der Weg zur Warenabgabe.
 	var going: Array[Work] = []
 	for work in open(VERLADEN):

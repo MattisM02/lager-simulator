@@ -628,6 +628,9 @@ const PHASES := [
 const FLOW_WAIT := 20.0
 ## So lange muss ein neuer Engpass bestehen, bevor er gemeldet wird (s). Ein gelöster verschwindet doppelt so träge.
 const FLOW_SETTLE := 4.0
+## Findet ein BT-Fahrer so lange (s) keinen Weg oder Platz und kommt dabei nicht weiter als so viele Meter, ist der Weg versperrt.
+const FLOW_JAM := 30.0
+const FLOW_JAM_NEAR := 10.0
 ## Fahrer, die noch niemand mit Körper fährt: Zeit fürs Aufnehmen und Absetzen je Palette (s) ...
 const FLOW_HANDLING := {&"annahme": 8.0, &"einlagern": 14.0, &"nachstellen": 12.0, &"verladen": 8.0}
 ## ... und ihr Tempo auf dem Weg hin und zurück (m/s). Der BT nimmt drei Paletten je Fahrt, siehe ROLES.
