@@ -646,6 +646,7 @@ func refresh() -> void:
 
 func _show_first_tools() -> void:
 	var fresh := _game.progress.goal == 0 and not full
+	_all.visible = not fresh
 	for item: StringName in _tools:
 		(_tools[item] as Tile).visible = not fresh or item in FIRST_TOOLS
 	_price_hall()

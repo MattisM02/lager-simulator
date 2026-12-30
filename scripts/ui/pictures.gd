@@ -2,9 +2,11 @@ class_name Pictures
 extends Node
 ## Bilder der echten Modelle für Knöpfe und Listen, je einmal gerendert.
 
+## Seitenlänge der Aufnahmen in Punkten.
+const SIDE := 128
+
 ## Ware -> Bild ihrer Kiste oder ihres Umkartons: das, was man in die Hand nimmt.
 var goods := {}
-const SIDE := 128
 
 
 func _init() -> void:
@@ -46,8 +48,8 @@ func _keep(shot: ViewportTexture, picture: ImageTexture) -> void:
 	var studio: SubViewport = get_child(-1)
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
-	var image := shot.get_image()
 	# Ohne Bildschirm, etwa in Prüfungen, gibt es keine Aufnahme.
+	var image := shot.get_image() if DisplayServer.get_name() != "headless" else null
 	if image and not image.is_empty():
 		image.convert(Image.FORMAT_RGBA8)
 		image.fix_alpha_edges()

@@ -361,7 +361,7 @@ func _process(delta: float) -> void:
 	var arriving := player.rig.is_arriving()
 	_status.visible = not menu
 	_orders.visible = not menu and _game.day.is_working()
-	_day.tick(delta, _shop.is_open)
+	_day.tick(delta, _shop.is_open or _sheet.is_open)
 	_meeting.tick(delta)
 	if not menu:
 		_tell_of_sprint(delta)

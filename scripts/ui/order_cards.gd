@@ -47,7 +47,6 @@ class Line extends HBoxContainer:
 		add_theme_constant_override("separation", 8)
 		add_child(_picture)
 		amount = Ui.label(self, Ui.BODY, Ui.TEXT, Ui.BOLD)
-		amount.custom_minimum_size.x = 44
 		title = Ui.label(self, Ui.BODY)
 		title.size_flags_horizontal = SIZE_EXPAND_FILL
 		title.clip_text = true
@@ -60,6 +59,7 @@ class Line extends HBoxContainer:
 		(_picture.get_child(0) as ColorRect).color = Goods.mark(good)
 		title.text = Goods.title(good)
 		amount.text = Goods.share_text(good, have, wanted) if have >= 0 else "%d×" % Goods.units_in(good, wanted)
+		amount.custom_minimum_size.x = 46 if have >= 0 else 30
 		# Fertiges tritt zurück und trägt den Haken, zu viel ist rot: Dann ist die erste Zahl größer als die zweite.
 		var done := have == wanted
 		var over := have > wanted
@@ -234,7 +234,8 @@ class Card extends PanelContainer:
 		var all_alike := goods.size() > 1 and lacks.all(func(id: StringName) -> bool: return id == lacks[0])
 		_mini_lack.id = &"einkaeufer" if &"einkaeufer" in lacks else &"unterwegs"
 		_mini_lack.color = Ui.ACCENT if _mini_lack.id == &"einkaeufer" else Ui.TEXT
-		_mini_lack.visible = (slim or all_alike) and lacks.any(func(id: StringName) -> bool: return id != &"")
+		# In der Halle steht der Wagen schon mit Taste über den Karten.
+		_mini_lack.visible = (slim or all_alike and lacks[0] == &"unterwegs") and lacks.any(func(id: StringName) -> bool: return id != &"")
 		for i in _minis.size():
 			_minis[i].visible = slim and known and i < goods.size()
 			if _minis[i].visible:

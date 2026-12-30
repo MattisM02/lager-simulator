@@ -49,7 +49,7 @@ func _run() -> void:
 	_game.progress.changed.emit()
 	await _cards()
 	await _plan("a_planung_spaeter")
-	for item: StringName in [&"boden", &"regal", &"stapler"].filter(_hud._plan._tools.has):
+	for item: StringName in [&"boden", &"regal", &"stapler"].filter(func(id: StringName) -> bool: return _hud._plan._tools.has(id)):
 		_hud._plan.point_at(_hud._plan._tools[item])
 		await _wait(0.4)
 		await _shot("a_zeigt_" + item)

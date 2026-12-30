@@ -2157,7 +2157,7 @@ func test_plan_help_button_solves_the_problem() -> void:
 	order.lines = {&"nektarinen": 900}
 	await _frames(20)
 	check(row.advice.action == &"order" and row._help_text.text == "Bestellen", "Kein Bestellknopf: %s" % row.advice)
-	check(row._sign.is_visible_in_tree() and row._sign.id == &"einkaeufer" and "€" in row._note.text and not row._picture.is_visible_in_tree() and not row._advice.visible, "Rat steht nicht als Bild da: %s" % row._note.text)
+	check(row._kinds[0].is_visible_in_tree() and row.lacking.has(&"nektarinen") and "€" in row._note.text and not row._picture.is_visible_in_tree() and not row._advice.visible, "Rat steht nicht als Bild da: %s" % row._note.text)
 	_tap(KEY_F1)
 	await _frames(20)
 	check(row._advice.is_visible_in_tree() and not row._brief.visible, "F1 zeigt den Rat nicht als Satz")
@@ -4531,10 +4531,10 @@ func test_plan_shows_goods_by_colour_and_shortage() -> void:
 	check(colors.size() == rack.slots.size() and colors[0] == Goods.mark(&"aepfel") and colors[1] == colors[0]
 			and colors[2] == Goods.mark(&"zitronen") and colors[3] == Rack.FREE, "Balken: %s" % colors)
 	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
-	var tile: PlanBar.Tile = bar._goods[&"gurken"]
 	_game.orders.resize(1)
 	_game.orders[0].lines = {&"gurken": _game.stock()[&"gurken"] + 3}
 	bar.refresh()
+	var tile: PlanBar.Tile = bar._goods[&"gurken"]
 	check(tile._badge.text == "1" and tile._mark.id == &"einkaeufer" and tile._needs, "Kachel: %s" % tile._badge.text)
 	check(tile._badge.get_rect().position.x >= 0.0, "Hinweis ragt aus der Kachel")
 	_game.order_goods(&"gurken")
