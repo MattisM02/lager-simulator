@@ -14,6 +14,8 @@ uniform vec3 skin = vec3(1.0);
 uniform bool shell = false;
 // Kopf unter dem Helm: Die Haare liegen an, sonst stechen sie durch die Schale.
 uniform bool pressed = false;
+/** Wie weit, in Metern. Flache Mützen brauchen mehr. */
+uniform float press = 0.02;
 // Ausrüstung der Spielfigur, aufgemalt nach der Ruhepose in CUSTOM0 (x quer, y nach hinten, z hoch).
 uniform vec4 shoes : source_color = vec4(0.0);
 uniform vec3 sole : source_color = vec3(0.9);
@@ -141,7 +143,7 @@ void vertex() {
 		VERTEX -= NORMAL * 0.009 * trim * smoothstep(1.735, 1.775, rest.z);
 	}
 	if (pressed) {
-		VERTEX -= NORMAL * 0.02 * smoothstep(1.70, 1.74, rest.z);
+		VERTEX -= NORMAL * press * smoothstep(1.70, 1.74, rest.z);
 	}
 }
 

@@ -26,7 +26,7 @@ static func _headphones(geo: Geo, tint: Color) -> void:
 	var band: Array[Vector3] = []
 	for i in 13:
 		var turn := lerpf(-1.35, 1.35, i / 12.0)
-		band.append(Vector3(sin(turn) * 0.106, 1.722 + cos(turn) * 0.121, -0.012))
+		band.append(Vector3(sin(turn) * 0.106, 1.722 + cos(turn) * 0.103, -0.012))
 	geo.hose(shell, 0.0095, band, 3, 10)
 	for i in range(3, 9):
 		geo.rod(dark, 0.0085, band[i] * Vector3(0.95, 1, 1) - Vector3(0, 0.0075, 0), band[i + 1] * Vector3(0.95, 1, 1) - Vector3(0, 0.0075, 0), 10)
@@ -69,30 +69,48 @@ static func _box_head(geo: Geo) -> void:
 			geo.box(hole, Vector3(0.007, 0.032, 0.001), at + Vector3(lean * 0.0095, 0.024, 0), Vector3(0, 0, lean * 42.0))
 
 
-## Aus Klebeband gedreht: ein Band, fünf Zacken, unten die Lagen der Rolle.
+## Aus Klebeband gedreht: ein Reif mit fünf Zacken, unten und in der Mitte je eine umgeschlagene Kante, auf den Spitzen Kugeln.
 static func _tape_crown(geo: Geo) -> void:
-	var gold := Geo.material(Color(1.0, 0.66, 0.12), 0.22, 0.75)
-	var edge := Geo.material(Color(0.85, 0.48, 0.05), 0.3, 0.75)
-	var wide := Vector2(0.104, 0.122)
-	const STEPS := 40
-	var spot := func(i: int, high: float, out := 0.0) -> Vector3:
-		var turn := i * TAU / STEPS
-		return Vector3(sin(turn) * (wide.x + out), 1.752 + high, cos(turn) * (wide.y + out) - 0.004)
+	var gold := Geo.material(Color(1.0, 0.66, 0.12), 0.28, 0.6)
+	var edge := Geo.material(Color(0.9, 0.46, 0.04), 0.35, 0.5)
+	const STEPS := 100
+	const POINTS := 5
+	var spot := func(turn: float, high: float, out := 0.0) -> Vector3:
+		# Nach oben etwas weiter
+		var wide := Vector2(0.104, 0.122) + Vector2.ONE * (out + high * 0.12)
+		return Vector3(sin(turn) * wide.x, 1.738 + high, cos(turn) * wide.y - 0.004)
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for side in 2:
+		var out := 0.0 if side == 0 else -0.004
+		for i in STEPS + 1:
+			var turn := i * TAU / STEPS
+			var part := absf(fposmod(float(i) * POINTS / STEPS, 1.0) - 0.5) * 2.0
+			var way := Vector3(sin(turn), -0.12, cos(turn)).normalized() * (1.0 if side == 0 else -1.0)
+			points.append_array([spot.call(turn, 0.0, out), spot.call(turn, 0.036 + 0.06 * (1.0 - part), out)])
+			normals.append_array([way, way])
+			if i < STEPS:
+				var at := (side * (STEPS + 1) + i) * 2
+				indices.append_array([at, at + 1, at + 3, at, at + 3, at + 2] if side == 0 else [at, at + 3, at + 1, at, at + 2, at + 3])
+	# Oberkante
 	for i in STEPS:
-		var a: Vector3 = spot.call(i, 0.0)
-		var b: Vector3 = spot.call(i + 1, 0.0)
-		var way := b - a
-		var turn := Vector3(0, rad_to_deg(atan2(-way.z, way.x)), 0)
-		geo.box(gold, Vector3(way.length() * 1.06, 0.034, 0.004), (a + b) / 2, turn, 0.001)
-		geo.box(edge, Vector3(way.length() * 1.06, 0.004, 0.0055), (a + b) / 2 + Vector3.DOWN * 0.015, turn)
-		geo.box(edge, Vector3(way.length() * 1.06, 0.004, 0.0055), (a + b) / 2 + Vector3.UP * 0.013, turn)
-		# Zacken: acht Schritte breit, in der Mitte am höchsten
-		var part := absf(fposmod(i + 0.5, 8.0) - 4.0) / 4.0
-		var high := 0.058 * (1.0 - part)
-		if high > 0.004:
-			geo.box(gold, Vector3(way.length() * 1.04, high, 0.0035), (a + b) / 2 + Vector3.UP * (0.016 + high / 2), turn)
-	for i in 5:
-		geo.sphere(edge, 0.0085, spot.call(4 + i * 8, 0.078), Vector3.ONE, 14)
+		var at := i * 2 + 1
+		var inner := (STEPS + 1) * 2 + at
+		indices.append_array([at, inner, inner + 2, at, inner + 2, at + 2])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	geo.append(gold, arrays, Transform3D.IDENTITY, Basis.IDENTITY)
+	for high: float in [0.003, 0.03]:
+		var line: Array[Vector3] = []
+		for i in 41:
+			line.append(spot.call(i * TAU / 40, high, 0.001))
+		geo.hose(edge, 0.0032, line, 2, 6)
+	for i in POINTS:
+		geo.sphere(edge, 0.0085, spot.call((i + 0.5) * TAU / POINTS, 0.1, -0.002), Vector3.ONE, 14)
 
 
 ## Kleine Obstkiste an zwei Riemen auf dem Rücken, obenauf Äpfel.

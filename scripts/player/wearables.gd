@@ -21,7 +21,7 @@ const SLOTS := {
 	&"schuhe": "Schuhe",
 }
 ## gear: angehängtes Teil (Avatar._add_gear, WearParts), color: seine Farbe oder die von Weste, Handschuhen, Schuhen.
-## covers: So viel vom Haar deckt es zu, sonst sticht es durch.
+## covers: So viel vom Haar deckt es zu, sonst sticht es durch; press: wie weit in Metern.
 const LIST := {
 	&"strickmuetze": {"name": "Rote Strickmütze", "slot": &"kopf", "tier": 0, "gear": &"muetze", "color": Color(0.55, 0.05, 0.06), "covers": true},
 	&"kappe": {"name": "Blaue Kappe", "slot": &"kopf", "tier": 0, "gear": &"kappe", "color": Color(0.03, 0.12, 0.38), "covers": true},
@@ -31,7 +31,7 @@ const LIST := {
 	&"weste_petrol": {"name": "Petrolweste", "slot": &"weste", "tier": 1, "color": Color(0.02, 0.42, 0.46)},
 	&"schluesselbund": {"name": "Schlüsselbund", "slot": &"guertel", "tier": 1, "gear": &"schluessel"},
 	&"schuhe_gruen": {"name": "Grüne Schuhe", "slot": &"schuhe", "tier": 1, "color": Color(0.05, 0.42, 0.14)},
-	&"schiebermuetze": {"name": "Schiebermütze", "slot": &"kopf", "tier": 2, "gear": &"schiebermuetze", "color": Color(0.30, 0.22, 0.14), "covers": true},
+	&"schiebermuetze": {"name": "Schiebermütze", "slot": &"kopf", "tier": 2, "gear": &"schiebermuetze", "color": Color(0.30, 0.22, 0.14), "covers": true, "press": 0.045},
 	&"kopfhoerer": {"name": "Große Kopfhörer", "slot": &"kopf", "tier": 2, "gear": &"kopfhoerer", "color": Color(0.05, 0.62, 0.66)},
 	&"paketkopf": {"name": "Paketkopf", "slot": &"kopf", "tier": 3, "gear": &"paketkopf", "covers": true},
 	&"obstkiste": {"name": "Obstkiste zum Umhängen", "slot": &"ruecken", "tier": 3, "gear": &"obstkiste"},

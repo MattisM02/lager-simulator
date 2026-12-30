@@ -71,6 +71,12 @@ func test_golden_in_time_gives_one_coin() -> void:
 	check(_game.wardrobe.coins == 1, "%d Münzen" % _game.wardrobe.coins)
 	check(_game.golden.job() == null and _game.golden.next_day > _game.day.number, "Es bleibt golden")
 	check(job not in _game.jobs.list, "Der Auftrag bleibt offen")
+	# Mehr als ein Lkw fasst: Der Rest wartet auf den nächsten und fährt dann auch mit.
+	for i in 90:
+		await physics_frames(60)
+		if _game._waiting[job.lane].is_empty():
+			break
+	check(_game._waiting[job.lane].is_empty(), "%d Paletten kommen nie weg" % _game._waiting[job.lane].size())
 
 
 func test_golden_too_late_is_an_ordinary_order() -> void:

@@ -428,7 +428,11 @@ func equip(shoes: int, harness: int, level: int) -> void:
 	_body_look.set_shader_parameter("legs", Color(0, 0, 0, 0) if _works else outfit.get("trousers", Color(0, 0, 0, 0)))
 	_helmet_look.set_shader_parameter("stowed", not _works or _worn.has(&"kopf"))
 	if outfit.is_empty():
-		_head_look.set_shader_parameter("pressed", _worn.has(&"kopf") and Wearables.LIST[_worn[&"kopf"]].has("covers"))
+		var hat: Dictionary = Wearables.LIST[_worn[&"kopf"]] if _worn.has(&"kopf") else {}
+		_head_look.set_shader_parameter("pressed", hat.has("covers"))
+		_head_look.set_shader_parameter("press", hat.get("press", 0.02))
+		# Ohne Helm hat die Stirn einen Haaransatz statt der Kante, die sonst der Helm verdeckt.
+		_head_look.set_shader_parameter("hairline", HAIRLINE if hat or not _works else 0.0)
 		_body_look.set_shader_parameter("gloves", _worn_color(&"haende", GLOVES))
 	if _works:
 		_body_look.set_shader_parameter("vest", _worn_color(&"weste", Color(0, 0, 0, 0)))
