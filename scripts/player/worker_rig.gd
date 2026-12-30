@@ -97,6 +97,8 @@ var _arms_now := {}
 var _arm_step := 0.0
 ## Lage von Ober-, Unterarm und Hand im vorigen Bild, [links, rechts].
 var _arm_was: Array[Array] = [[], []]
+## Wo die Handgelenke [links, rechts] sein müssen, damit die Hand am Griff liegt. Daran misst der Test, ob sie es tut.
+var _wrists: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## Wie lange jede Hand schon fest hält, 0 bis 1.
 var _firm: Array[float] = [0.0, 0.0]
 ## [Handflächenrichtung, Fingerrichtung, Krümmung] je Hand im Raum des Skeletts; leer = wie es der Arm vorgibt.
@@ -521,6 +523,7 @@ func _grasp(skeleton: Skeleton3D, side: String, tube: Dictionary, weight: float)
 				skeleton.set_bone_pose_rotation(arm[part], hung[part])
 			_grasp(skeleton, side, again, weight)
 			return
+	_wrists[0 if side == "L" else 1] = wrist
 	_place_hand(skeleton, side, turned, weight)
 	for finger: String in ["1", "2", "3", "4"]:
 		_wrap(skeleton, side, finger, frame.origin, axis, palm, around, thick + FINGER_THICK * (0.85 if finger == "4" else 1.0), weight)

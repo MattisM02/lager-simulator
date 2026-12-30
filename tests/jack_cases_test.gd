@@ -236,7 +236,7 @@ func _each(name: String, way: Callable, from := Transform3D(Basis.IDENTITY, FREE
 		player.global_position = from * Vector3(0.1, 0, -1.7)
 		player.enter(_jack)
 		await physics_frames(70)
-		_found = {"free": 0, "count": 0, "slides": 0.0, "body": 0.0, "body_at": "", "legs": 0.0, "legs_at": "", "head": 0.0, "head_at": "", "bar": 0.0, "load": 0.0, "swings": 0, "trembles": 0.0, "lost": 0.0, "floats": 0.0}
+		_found = {"free": 0, "count": 0, "slides": 0.0, "off": 0.0, "body": 0.0, "body_at": "", "legs": 0.0, "legs_at": "", "head": 0.0, "head_at": "", "bar": 0.0, "load": 0.0, "swings": 0, "trembles": 0.0, "lost": 0.0, "floats": 0.0}
 		_was = {}
 		_watch = MotionWatch.new(_skeleton)
 		_watch.legs = _rig.legs
@@ -306,6 +306,10 @@ func _pallet(crates: int, at: Vector3, askew: float) -> Pallet:
 	return pallet
 
 
+func skeleton_hand(bone: int) -> Vector3:
+	return _skeleton.get_bone_global_pose(bone).origin
+
+
 func _look() -> void:
 	if _rig._arm_step == 0.0:
 		return
@@ -331,6 +335,8 @@ func _look() -> void:
 		var tube: Transform3D = _rig._tubes[i].frame
 		var far := _skeleton.get_bone_global_pose(bone).origin.distance_to(tube.origin)
 		_note("slides", _skeleton.get_global_transform_interpolated() * tube.origin, _jack.hands[i].get_global_transform_interpolated().origin)
+		# Nicht nur ruhig, sondern auch wirklich am Griff.
+		_worst("off", skeleton_hand(bone).distance_to(_rig._wrists[i]), "i%d b%d arm %.2f griff %s dreh %.2f steer %.2f tilt %.2f" % [i, _found.count, _skeleton.get_bone_global_pose(_skeleton.find_bone("Bip01 %s UpperArm" % ("L" if i == 0 else "R"))).origin.distance_to(_rig._wrists[i]), tube.origin, _jack.walker_turn, _jack.steer, _jack._tilt_now])
 		if i in _was:
 			var sh := _skeleton.get_bone_global_pose(_skeleton.find_bone("Bip01 %s UpperArm" % ("L" if i == 0 else "R"))).origin
 			_worst("slides", absf(far - _was[i]), "i%d arm %.2f gap %.2f left %s both %s lo %.2f gx %s kam %s %.2f" % [i, sh.distance_to(tube.origin), _jack._arm, _jack._left_pulls, _jack._both, _jack._loosened, tube.origin, _close_up, _game.player.rig.distance])
@@ -399,6 +405,7 @@ func _judge() -> void:
 	check(_found.count > _rate, "%s: nur %d Bilder gemessen" % [_case, _found.count])
 	check(_found.free == 0, "%s: %d Bilder ohne Hand am Griff" % [_case, _found.free])
 	check(_found.slides < 0.01, "%s: Hand rutscht um %.1f mm" % [_case, _found.slides * 1000])
+	check(_found.off < 0.01, "%s: Hand liegt %.0f mm neben dem Griff (%s)" % [_case, _found.off * 1000, _found.get("off_at", "")])
 	check(_watch.slip(0.5) < 10.0, "%s: Füße gleiten mit %.1f cm/s" % [_case, _watch.slip(0.5)])
 	check(_found.body < 0.02, "%s: %s steckt %.1f cm in der Umgebung" % [_case, _found.body_at, _found.body * 100])
 	check(_found.legs < 0.02, "%s: %s steckt %.1f cm in der Umgebung" % [_case, _found.legs_at, _found.legs * 100])

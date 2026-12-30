@@ -54,6 +54,9 @@ var _spin := 0.0
 var _grips := false
 ## Kommt man nicht weiter, zwängt man sich dichter am Gerät vorbei, 0 bis 1.
 var _tight := 0.0
+## Schulter der Person: neben der Körpermitte und über dem Boden (m). So weit reicht der Arm von ihr bis zum Griff.
+const SHOULDER := Vector2(0.19, 1.33)
+const SPANS := 0.62
 ## So weit ist der Griff für den Handwechsel angehoben, 0 bis 1.
 var _lifted := 0.0
 ## Ab 1 halten beide Hände fest, vorher greift eine noch hin.
@@ -429,7 +432,10 @@ func _faces_jack(slack := 0.0) -> bool:
 ## [links, rechts]. Jede Hand hat ihr Ende des Bügels und behält es, auch wenn der Körper sich umdreht. Zum Gerät hin halten beide.
 func _held() -> Array[Node3D]:
 	var result: Array[Node3D] = [model.grips[1], model.grips[0]]
-	if _to_fork:
+	if _to_fork and _swaps and _both:
+		# Wer sich mitten im Handwechsel umdreht, bringt ihn zu Ende.
+		pass
+	elif _to_fork:
 		# Die zweite Hand kommt erst dazu, wenn man sich dem Griff zugewandt hat und er hoch genug ist.
 		if not _both and _tilt_now > Pose.raised or not _faces_jack(0.3 if _both else 0.0):
 			result[1 if _left_pulls else 0] = null
@@ -494,7 +500,7 @@ func _face(delta: float) -> void:
 		_to_fork = near or speed < 0.0 or _to_fork and (_backed < Pose.backs or _tilt_now < Pose.lowered)
 	var left := angle_difference(walker_turn, steer + (PI if _to_fork else 0.0) + goal)
 	# Man dreht sich immer von der haltenden Hand weg. So bleibt sie am Griff, statt sich um den Körper zu wickeln.
-	var free := (1.0 if _left_pulls else -1.0) * (1.0 if _to_fork else -1.0)
+	var free := _side() * (1.0 if _to_fork else -1.0)
 	if absf(left) > PI * 0.6 and signf(left) != free and not (driver and driver.rig.is_in_eyes()):
 		left += free * TAU
 	# In der Ich-Ansicht folgt der Körper dem Blick und darf nicht nachhinken.
@@ -517,7 +523,9 @@ func _choose_hand(off: float, turns_round: bool) -> void:
 	elif not _to_fork and not _swaps:
 		_wrong = _wrong + get_physics_process_delta_time() if absf(off) > Walk.swaps and _left_pulls != (off > 0.0) else 0.0
 		_swaps = _wrong > Pose.puts_up
-	if _swaps and _firm >= 1.0 and _across() * _side() > 0.0:
+	elif _to_fork and _swaps and not _both:
+		_swaps = false
+	if _swaps and _firm >= 1.0 and (_to_fork or _across() * _side() > 0.0):
 		_swaps = false
 		_left_pulls = not _left_pulls
 
@@ -539,9 +547,11 @@ func _room_beside(beside: Vector3) -> float:
 	return 0.0
 
 
-## Mitte des Griffs, von oben gesehen.
+## Mitte des Griffs, senkrecht auf den Boden gelotet. Auf der Schräge kippt das Gerät, die Person steht gerade.
 func _grip_middle() -> Vector3:
-	return to_local((model.grips[0].global_position + model.grips[1].global_position) / 2.0) * Vector3(1, 0, 1)
+	var grip := to_local((model.grips[0].global_position + model.grips[1].global_position) / 2.0)
+	var up := global_basis.inverse() * Vector3.UP
+	return grip - up * grip.y / up.y
 
 
 ## Liegt der Griff vor dem Bauch statt hinter dem Rücken?
@@ -561,7 +571,20 @@ func _off_the_grip(from: Vector3) -> Vector3:
 	var off := (from - grip) * Vector3(1, 0, 1)
 	if off.length() < 0.02:
 		off = Basis(Vector3.UP, steer) * Vector3(0, 0, -0.02)
-	return off.normalized() * clampf(off.length(), (Pose.gap as Vector4).x, _arm) - off
+	var nearest := (Pose.gap as Vector4).x
+	var to := off.normalized() * clampf(off.length(), nearest, _arm)
+	# Es zählt die Schulter der Hand, die hält. Liegt der Griff auf der anderen Seite, rückt man nach, bis der Arm reicht.
+	var right := Basis(Vector3.UP, walker_turn) * Vector3.RIGHT * SHOULDER.x
+	# Je tiefer der Griff, desto weniger bleibt dem Arm zur Seite.
+	var drop := SHOULDER.y - (model.grips[0].global_position.y - Hall.ground_at(to_global(from)))
+	var spans := sqrt(maxf(SPANS * SPANS - drop * drop, 0.04))
+	for side: float in [-1.0, 1.0]:
+		if _both or (side < 0.0) == _left_pulls:
+			var arm := to + right * side
+			to -= arm.normalized() * maxf(arm.length() - spans, 0.0)
+	if to.length() < nearest:
+		to = (to if to.length() > 0.02 else off).normalized() * nearest
+	return to - off
 
 
 func _out_of(place: Vector3, mask: int) -> Vector3:
