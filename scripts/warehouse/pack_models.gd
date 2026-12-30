@@ -355,6 +355,8 @@ func _break(size: Vector3) -> void:
 		# Kein glatter Trichter: Pappe faltet sich in Stufen.
 		give *= 1.0 + 0.22 * sin(at.x * 90.0 + at.y * 60.0) * float(soft.fold)
 		part.points[i] = at + push * give
+		# Flache Ware wird nicht unter ihren Boden gedrückt.
+		part.points[i].y = maxf(part.points[i].y, minf(at.y, 0.0))
 		if give > 0.0:
 			part.normals[i] = (part.normals[i] + push.normalized() * give * 0.9).normalized()
 		if _stage >= Damage.TORN:
@@ -499,10 +501,11 @@ static func _steps(half: float, soft: float, cuts: int) -> PackedFloat32Array:
 
 ## Drehkörper aus Ringen: [Radius unten, Höhe unten, Radius oben, Höhe oben, Farbe, Stoff, Bereich].
 ## Der Aufdruck läuft zweimal herum. lobe: so tief liegt jede zweite Kante, wie bei einem Kürbis.
-func _lathe(at: Vector3, rings: Array, segments := 12, lobe := 0.0) -> void:
+func _lathe(at: Vector3, rings: Array, segments := 12, lobe := 0.0, twist := 0.0) -> void:
 	var part := _part()
-	if _fine() and lobe == 0.0:
-		segments *= 2
+	# Rillen: Jede zweite Ecke liegt tiefer. Fürs Foto wird daraus eine weiche Welle.
+	var dense := 1 if not _fine() else 2 if lobe == 0.0 else 6
+	segments *= dense
 	var half := segments / 2
 	for ring: Array in rings:
 		var region: String = ring[6] if ring.size() > 6 else ""
@@ -513,10 +516,15 @@ func _lathe(at: Vector3, rings: Array, segments := 12, lobe := 0.0) -> void:
 			var base := part.points.size()
 			for i in half + 1:
 				var angle := (float(i) / half - 0.5 + turn) * PI
-				var out := Vector3(sin(angle), 0, cos(angle)) * (1.0 - lobe * (i % 2))
-				var normal := out * slope.x + Vector3.UP * slope.y
+				var wave := PI * i / dense
+				var dip := 0.5 - 0.5 * cos(wave)
 				for end in 2:
-					_point(at + out * ring[end * 2] + Vector3.UP * ring[end * 2 + 1], normal, _uv(region, Vector2(float(i) / half, 1.0 - end)), color)
+					var turned: float = angle + twist * ring[end * 2 + 1]
+					var out := Vector3(sin(turned), 0, cos(turned))
+					var side := Vector3(cos(turned), 0, -sin(turned)) * lobe * segments / dense * 0.25 * sin(wave)
+					var normal := (out * (1.0 - lobe * dip) + side) * slope.x + Vector3.UP * slope.y
+					_point(at + out * (1.0 - lobe * dip) * ring[end * 2] + Vector3.UP * ring[end * 2 + 1], normal, _uv(region, Vector2(float(i) / half, 1.0 - end)),
+						color if lobe == 0.0 else Color(color * (1.0 - 0.35 * dip * float(dense > 1)), color.a))
 			for i in half:
 				var corner := base + i * 2
 				if ring[2] == 0.0:
@@ -531,7 +539,8 @@ func _fine() -> bool:
 	return _look.form in ["lose", "umlose"] and painting.has(_good)
 
 
-## Kugel oder Ei mit glatter Rundung. paint färbt je Stelle ein (Richtung -> Farbe), square zieht sie zu vier Zipfeln aus wie ein Kissen.
+## Kugel oder Ei mit glatter Rundung. paint färbt je Stelle ein (Richtung -> Farbe), square zieht sie zu vier Zipfeln aus
+## und drückt sie oben und unten flach wie ein Kissen im Stapel.
 func _ball(at: Vector3, half: Vector3, tint: Color, stuff: float, segments := 12, lines := 6, paint := Callable(), square := 0.0) -> void:
 	var part := _part()
 	if _fine():
@@ -544,7 +553,9 @@ func _ball(at: Vector3, half: Vector3, tint: Color, stuff: float, segments := 12
 			var turn := TAU * a / segments
 			var out := Vector3(sin(turn) * cos(rise), sin(rise), cos(turn) * cos(rise))
 			var wide := lerpf(1.0, 1.0 / maxf(absf(sin(turn)), absf(cos(turn))), square)
-			_point(at + out * Vector3(wide, 1, wide) * half, (out / half).normalized(), _uv(""), _ink("", paint.call(out) if paint.is_valid() else tint, stuff))
+			var full := 1.0 if square == 0.0 else pow(maxf(cos(rise), 0.001), -0.4)
+			var flat := out.y if square == 0.0 else clampf(out.y * 1.4, -1.0, 1.0)
+			_point(at + Vector3(out.x * wide * full, flat, out.z * wide * full) * half, (out / half).normalized(), _uv(""), _ink("", paint.call(out) if paint.is_valid() else tint, stuff))
 	var row := segments + 1
 	for b in lines:
 		for a in segments:
@@ -792,7 +803,7 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 		"kissen":
 			# Zwei pralle Kissen, vom Folienband zusammengehalten
 			for i in 2:
-				_ball(foot + Vector3(0, h * (0.25 + 0.5 * i), 0), Vector3(cell.x, h * 0.54, cell.z) / 2.0, tint, PAPER, 16, 6, Callable(), 0.85)
+				_ball(foot + Vector3(0, h * (0.25 + 0.5 * i), 0), Vector3(cell.x, h * 0.51, cell.z) / 2.0, tint, PAPER, 16, 6, Callable(), 0.85)
 			if _fine():
 				_body(Vector3(cell.x * 0.26, h * 0.99, cell.z * 0.96), middle, {}, accent, FILM, 0.0, "lr")
 		"platten":
@@ -806,8 +817,9 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 			# Aufgerollt, an den Enden sieht man die Wicklung
 			_log(middle, cell.x, r, [[1.0, tint], [0.84, cap], [0.72, tint], [0.56, cap], [0.44, tint], [0.28, cap], [0.16, tint * 0.4]], 16, PAPER)
 			if _fine():
-				for side: float in [-0.3, 0.3]:
-					_log(middle + Vector3(cell.x * side, 0, 0), cell.x * 0.07, r * 1.02, [[1.0, accent]], 16, FILM)
+				# Eine Banderole aus Papier mit schmalem Rand
+				_log(middle, cell.x * 0.26, r * 1.01, [[1.0, accent]], 16, PAPER)
+				_log(middle, cell.x * 0.22, r * 1.02, [[1.0, paper]], 16, PAPER)
 		"holz":
 			# Scheite im Bündel: Rinde außen, helles Holz an den Enden
 			for y in 3:
@@ -822,22 +834,17 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 			_lathe(foot, [[r * 0.6, 0.0, r * 0.1, h * 0.34, accent, BOARD]], 8)
 			_ball(foot + Vector3(0, h * 0.64, 0), Vector3(r * 0.9, h * 0.3, r * 0.9), tint, FILM, 10, 5, _land.bind(tint, cap))
 			# Der Bügel läuft an der Seite von unten nach oben
-			var steps := 12 if _fine() else 4
+			var steps := 6
 			for i in steps:
 				var one := PI * i / steps
 				var two := PI * (i + 1) / steps
 				var low := Vector2(sin(one) * r * 0.96, -cos(one) * h * 0.335)
 				var high := Vector2(sin(two) * r * 0.96, -cos(two) * h * 0.335)
-				_body(Vector3(r * 0.07, low.distance_to(high) * 1.06, r * 0.12), foot + Vector3((low.x + high.x) / 2.0, h * 0.64 + (low.y + high.y) / 2.0, 0), {}, accent, METAL, 0.0, "ou", 0, _tilt.bind((high - low).angle() - PI / 2.0))
+				_body(Vector3(r * 0.035, low.distance_to(high) * 1.04, r * 0.06), foot + Vector3((low.x + high.x) / 2.0, h * 0.64 + (low.y + high.y) / 2.0, 0), {}, Color(0.8, 0.68, 0.4), METAL, 0.0, "ou", 0, _tilt.bind((high - low).angle() - PI / 2.0))
 		"gugelhupf":
-			# Rillen am Rand, Loch in der Mitte, der Zuckerguss läuft in Nasen herunter
-			rings = [[r * 0.98, 0.0, r * 0.84, h * 0.66, tint, PAPER], [r * 0.84, h * 0.66, r * 0.72, h * 0.88, cap, FILM], [r * 0.72, h * 0.88, r * 0.54, h, cap, FILM],
-				[r * 0.54, h, r * 0.34, h * 0.9, cap, FILM], [r * 0.34, h * 0.9, r * 0.24, h * 0.4, tint * 0.7, PAPER], [r * 0.24, h * 0.4, 0.0, h * 0.4, tint * 0.4, PAPER]]
-			if _fine():
-				for i in 12:
-					var turn := TAU * i / 12.0
-					var drip: float = h * [0.12, 0.22, 0.15, 0.27, 0.18][i % 5]
-					_ball(foot + Vector3(sin(turn) * r * 0.79, h * 0.68, cos(turn) * r * 0.79), Vector3(r * 0.13, drip, r * 0.13), cap, FILM, 6, 3)
+			# Breit und niedrig mit gedrehten Rillen, Loch in der Mitte, etwas Zuckerguss obenauf
+			rings = [[r * 0.98, 0.0, r * 0.94, h * 0.5, tint, PAPER], [r * 0.94, h * 0.5, r * 0.72, h * 0.88, tint, PAPER], [r * 0.72, h * 0.88, r * 0.54, h, cap, FILM],
+				[r * 0.54, h, r * 0.36, h * 0.86, cap, FILM], [r * 0.36, h * 0.86, r * 0.26, h * 0.3, tint * 0.55, PAPER], [r * 0.26, h * 0.3, 0.0, h * 0.3, tint * 0.3, PAPER]]
 		"knochen":
 			_log(middle, cell.x * 0.72, cell.z * 0.2, [[1.0, tint]], 8, PAPER, h * 0.62 / (cell.z * 0.4))
 			for side: float in [-1.0, 1.0]:
@@ -910,7 +917,7 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 	if hide.contains("o") and _look.item != "rolle":
 		# Unter der nächsten Lage sieht man nur den Mantel.
 		rings = rings.filter(func(ring: Array) -> bool: return ring[2] > 0.0)
-	_lathe(foot, rings, 10 if _look.item in ["flasche", "rolle"] else 18 if _look.item in ["fass", "laib", "ballon"] else 16 if _look.item == "reifen" else 8 if _look.item in ["hase", "tanne", "teekanne", "waffel"] else 10 if _look.item in ["kaktus", "strauss", "topf"] else 12, 0.12 if _look.item == "kuerbis" else 0.08 if _look.item == "gugelhupf" else 0.0)
+	_lathe(foot, rings, 10 if _look.item in ["flasche", "rolle"] else 18 if _look.item in ["fass", "laib", "ballon"] else 16 if _look.item == "reifen" else 8 if _look.item in ["hase", "tanne", "teekanne", "waffel"] else 10 if _look.item in ["kaktus", "strauss", "topf"] else 12, 0.12 if _look.item == "kuerbis" else 0.16 if _look.item == "gugelhupf" else 0.0, 0.7 / h if _look.item == "gugelhupf" else 0.0)
 
 
 ## Oben zusammengedrückt und unten voll.

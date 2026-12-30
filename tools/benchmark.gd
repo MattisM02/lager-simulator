@@ -4,6 +4,7 @@ extends SceneTree
 ## Angaben: 1440p oder 1080p, hoch, mittel oder niedrig, klein (Lager vom ersten Tag),
 ## bilder (speichert je Szene ein Foto unter user://benchmark), sonst Teile von Szenennamen.
 ## regal: Regalware in ihren Verpackungen statt Obst in Bodenreihen, das sind doppelt so viele Paletten.
+## waren=<Kennung,Kennung,…>: wie regal, aber nur mit diesen Waren.
 ## Eigene Szenen: je eine Datei in tools/benchmark_scenes, siehe benchmark_scene.gd.
 ## skripte: statt der Szenen, was jedes Skript je Bild und je Physikschritt kostet.
 ## zaehlen: Zeichenaufrufe, Dreiecke, Körper und Grafikspeicher statt Zeiten; hängt nicht davon ab, was nebenher läuft.
@@ -45,6 +46,8 @@ var _game: Game
 var _player: Player
 var _small := false
 var _shelves := false
+## Nur diese Waren stehen in den Regalen, leer = das ganze Sortiment.
+var _goods: Array[StringName] = []
 var _photos := false
 var _scripts := false
 var _count := false
@@ -83,6 +86,10 @@ func _initialize() -> void:
 			_:
 				if word.begins_with("werte="):
 					_values = FileAccess.open(word.trim_prefix("werte="), FileAccess.WRITE)
+				elif word.begins_with("waren="):
+					_shelves = true
+					for good in word.trim_prefix("waren=").split(","):
+						_goods.append(StringName(good))
 				else:
 					_wanted.append(word)
 	_run()
@@ -368,7 +375,7 @@ func _full_warehouse() -> Dictionary:
 	owned[&"einlagerer"] = 0
 	var goods := Goods.CATALOG.keys()
 	if _shelves:
-		goods = Packs.listing()
+		goods = Packs.listing() if _goods.is_empty() else _goods
 	var racks := []
 	var spots: Array[Vector3] = []
 	if _shelves:
