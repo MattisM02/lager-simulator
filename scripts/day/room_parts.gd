@@ -395,11 +395,14 @@ static func radiator(length: float) -> Geo:
 
 static func tall_mirror() -> Geo:
 	var geo := Geo.new()
-	geo.box(Geo.material(Color(0.7, 0.75, 0.77), 0.04, 1.0), Vector3(0.5, 1.45, 0.006), Vector3(0, 1.1, 0.012))
-	for x: float in [-0.255, 0.255]:
-		geo.box(steel(), Vector3(0.02, 1.48, 0.022), Vector3(x, 1.1, 0.011), Vector3.ZERO, 0.003)
-	for y: float in [0.37, 1.83]:
-		geo.box(steel(), Vector3(0.53, 0.02, 0.022), Vector3(0, y, 0.011), Vector3.ZERO, 0.003)
+	# Alt und blind: Er spiegelt nichts, also soll er auch nicht so tun.
+	geo.box(Geo.material(Color(0.6, 0.65, 0.66), 0.42, 0.35), Vector3(0.42, 0.68, 0.006), Vector3(0, 1.58, 0.012))
+	for spot: Array in [[-0.12, 1.36, 0.3, 0.2], [0.1, 1.78, 0.24, 0.26], [0.12, 1.34, 0.22, 0.16], [-0.14, 1.65, 0.14, 0.4]]:
+		geo.sheet(Rooms.stain(Color(0.2, 0.17, 0.13), 0.28), Vector2(spot[2], spot[3]).min(Vector2(0.42 - absf(spot[0]) * 2.0, 0.4)), Vector3(spot[0], spot[1], 0.0156))
+	for x: float in [-0.215, 0.215]:
+		geo.box(steel(), Vector3(0.02, 0.72, 0.022), Vector3(x, 1.58, 0.011), Vector3.ZERO, 0.003)
+	for y: float in [1.23, 1.93]:
+		geo.box(steel(), Vector3(0.45, 0.02, 0.022), Vector3(0, y, 0.011), Vector3.ZERO, 0.003)
 	return geo
 
 

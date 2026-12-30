@@ -72,11 +72,26 @@ func _furnish() -> void:
 		for i in 2:
 			_put(WorkshopParts.pallet(WorkshopParts.old(), [2], [4 - i * 3]), Vector3(left + 0.19 + i * 0.16, 0.41, 4.55 + i * 0.12), 90.0, Vector3(78 - i * 3, 0, 0))
 		_solid(Vector3(0.5, 0.85, 1.36), Vector3(left + 0.27, 0.42, 4.6))
+		_walls(left, right)
 	_put(WorkshopParts.shavings(Vector2(2.6, 1.0), 90, 3), Vector3(0.1, 0, 1.25))
 	_put(WorkshopParts.shavings(Vector2(1.7, 1.2), 80, 8), Vector3(-2.6, 0, 0.95))
 	_put(WorkshopParts.broken_board(WorkshopParts.old(), 0.4), Vector3(right - 1.55, 0.012, 1.0), 38.0)
 	# Eine warme Leuchte über der Bank, das übrige Licht gehört zum Raum
 	_lamp(Vector3(0.0, 2.5, 0.75), 5.5, 2.4)
+
+
+## Die langen Wände: rechts Bohlen auf Konsolen über Kopf, Schürzen und Radio, links das Zeichen der Werkstatt.
+func _walls(left: float, right: float) -> void:
+	# Die gebauten Wände stehen etwas weiter innen als das Maß des Raums.
+	right -= 0.055
+	left += 0.05
+	_put(DecoParts.wall_timber(4.4), Vector3(right, 2.2, 4.4), -90.0)
+	_put(DecoParts.nail_rail(1.5), Vector3(right, 0, 7.35), -90.0)
+	for part: Array in [[-0.65, RoomParts.CLOTHS[0]], [-0.21, RoomParts.CLOTHS[2]]]:
+		_put(RoomParts.jacket(part[1], false), Vector3(right - 0.085, 1.695, 7.35 + part[0]), -90.0)
+	_put(DecoParts.small_shelf(0.6), Vector3(right, 1.3, 6.1), -90.0)
+	_put(DecoParts.radio(), Vector3(right - 0.1, 1.312, 6.1), -82.0)
+	_put(DecoParts.pallet_sign(), Vector3(left, 1.95, 6.9), 90.0)
 
 
 func _put(piece: Geo, at: Vector3, yaw := 0.0, lean := Vector3.ZERO) -> void:

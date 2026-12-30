@@ -88,13 +88,88 @@ static func ring_stain() -> StandardMaterial3D:
 	return _ring
 
 
+static var _paints := {}
+
+
+## Putz des Flurs in anderen Farben
+static func wall_paint(wall: Color, dado: Color) -> ShaderMaterial:
+	if not _paints.has([wall, dado]):
+		var look: ShaderMaterial = Entrance.plaster(true).duplicate()
+		look.set_shader_parameter("tint", wall)
+		look.set_shader_parameter("dado", dado)
+		_paints[[wall, dado]] = look
+	return _paints[[wall, dado]]
+
+
+static func floor_paint(tint: Color) -> ShaderMaterial:
+	if not _paints.has(tint):
+		_paints[tint] = Entrance._covering(tint, 0.0)
+	return _paints[tint]
+
+
 # --- Räume --------------------------------------------------------------------------------------
+
+
+## Streicht ein Stück Wand vom Boden bis zur Decke in eigenen Farben, der Putz darunter bleibt derselbe.
+## along_x: Wand läuft in x. at: Oberfläche der Wand, hole: Fenster darin als [von, bis, unten, oben].
+func _paint(along_x: bool, from: float, to: float, at: float, wall: Color, dado: Color, hole := []) -> void:
+	var look: ShaderMaterial = wall_paint(wall, dado)
+	var pieces := [[from, to, Entrance.FLOOR, Entrance.CEILING]]
+	if hole:
+		pieces = [[from, hole[0], Entrance.FLOOR, Entrance.CEILING], [hole[1], to, Entrance.FLOOR, Entrance.CEILING],
+				[hole[0], hole[1], Entrance.FLOOR, hole[2]], [hole[0], hole[1], hole[3], Entrance.CEILING]]
+	for part: Array in pieces:
+		var size := Vector3(part[1] - part[0], part[3] - part[2], 0.003)
+		var middle := Vector3((part[0] + part[1]) / 2, (part[2] + part[3]) / 2, at)
+		if not along_x:
+			size = Vector3(size.z, size.y, size.x)
+			middle = Vector3(at, middle.y, middle.x)
+		_by._geo.box(look, size, middle)
+
+
+## Farbiges Feld im Bodenbelag quer durch den Flur.
+func _floor_field(from: float, to: float, tint: Color) -> void:
+	var area := Entrance.CORRIDOR
+	_by._geo.sheet(floor_paint(tint), Vector2(area.size.x - 0.16, to - from), Vector3(area.get_center().x, Entrance.FLOOR + 0.0014, (from + to) / 2), Vector3(-90, 0, 0))
+
+
+## Jeder Abschnitt des Flurs hat seine Farbe, damit er nicht nur eine lange Röhre ist.
+func _corridor_zones(west: float, east: float) -> void:
+	const OCHRE := Color(0.87, 0.76, 0.56)
+	const RUST := Color(0.5, 0.31, 0.21)
+	const YELLOW := Color(0.88, 0.74, 0.4)
+	const NIGHT := Color(0.16, 0.24, 0.34)
+	const SALMON := Color(0.87, 0.74, 0.63)
+	const RED := Color(0.47, 0.24, 0.2)
+	west -= 0.005
+	east += 0.005
+	# Stirnwand im Norden, von überall zu sehen
+	var window := [Entrance.HALLWAY - 1.36, Entrance.HALLWAY + 1.36, Entrance.FLOOR + 0.86, Entrance.FLOOR + 2.46]
+	_paint(true, west, east, Entrance.NORTH + 0.1, YELLOW, NIGHT, window)
+	# Sitzecke zwischen den Umkleiden und dem WC
+	_paint(false, 28.7, 34.2, west, OCHRE, RUST)
+	_paint(false, 31.15, 34.2, east, OCHRE, RUST)
+	_floor_field(28.7, 34.2, Color(0.42, 0.32, 0.23))
+	# Vor Küche und Kantine
+	_paint(false, 45.3, 48.6, west, SALMON, RED)
+	_paint(false, 45.3, 49.5, east, SALMON, RED)
+	_floor_field(45.3, 52.2, Color(0.36, 0.24, 0.21))
+	var place := _by._put(OfficeParts.sofa.bind(Color(0.13, 0.3, 0.29)), west + 0.03, 31.2, 90.0)
+	_by._solid(place, Vector3(1.75, 0.8, 0.84))
+	_by._shade(place, 2.1, 1.2, 0.35)
+	_by._put(OfficeParts.side_table, west + 0.42, 32.5, 70.0)
+	_by._shade(RoomParts.at(west + 0.42, Entrance.FLOOR, 32.5), 0.7, 0.7, 0.001)
+	_by._put(DecoParts.rug.bind(Vector2(2.6, 1.5), Color(0.55, 0.4, 0.2)), west + 1.15, 31.3, 91.0)
+	place = _by._put(OfficeParts.plant.bind(0, 1.9), west + 0.42, 29.6, 30.0)
+	_by._shade(place, 0.7, 0.7, 0.001)
+	_by._home._solid(Vector3(0.34, 0.6, 0.34), place.origin + Vector3.UP * 0.3)
 
 
 func _corridor() -> void:
 	var area := Entrance.CORRIDOR
 	var west := area.position.x + 0.075
 	var east := area.end.x - 0.075
+	_corridor_zones(west, east)
 	# Letzte Station vor der Halle: Wertfächer, Westen, Helme, Spiegel
 	var place := _by._put(DecoParts.safes, east, 20.2, -90.0)
 	_by._solid(place, DecoParts.SAFES)

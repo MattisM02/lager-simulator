@@ -926,13 +926,18 @@ func _build_shield() -> void:
 
 
 ## Deckenleuchten: Panele mit wenigen Lichtern ohne Schatten.
+## Im Flur: warmes Licht über der Sitzecke, und eine Röhre, die unter der undichten Decke fast hinüber ist.
+const WARM_LAMP := Color(1.0, 0.74, 0.44)
+const DYING_LAMP := Color(1.0, 0.8, 0.6)
+
+
 func _build_lamps() -> void:
 	var geo := Geo.new()
 	var glow := Geo.material(Color(1.0, 0.97, 0.9), 0.5, 0.0, 3.2)
 	var case := Geo.material(Color(0.85, 0.86, 0.85), 0.5)
-	# Mitte, Reichweite, Stärke
+	# Mitte, Reichweite, Stärke, auf Wunsch eigene Lichtfarbe
 	for spot: Array in [
-		[Vector2(HALLWAY, 19.8), 8.0, 1.6], [Vector2(HALLWAY, 26.0), 8.0, 1.7], [Vector2(HALLWAY, 32.2), 8.0, 1.6], [Vector2(HALLWAY, 38.4), 8.0, 1.6],
+		[Vector2(HALLWAY, 19.8), 8.0, 1.6], [Vector2(HALLWAY, 26.0), 8.0, 1.7], [Vector2(HALLWAY, 32.2), 8.0, 1.6, WARM_LAMP], [Vector2(HALLWAY, 38.4), 7.0, 0.35, DYING_LAMP],
 		[Vector2(HALLWAY, 44.6), 8.0, 1.6], [Vector2(HALLWAY, 50.8), 8.0, 1.7], [Vector2(21.9, FRONT_DOOR), 6.0, 1.5], [Vector2(32.9, 22.0), 8.5, 1.7],
 		[Vector2(38.6, 22.0), 8.5, 1.7], [Vector2(32.9, 31.0), 7.5, 1.6], [Vector2(38.6, 31.0), 7.5, 1.6], [Vector2(35.7, 36.5), 8.0, 1.5], [Vector2(35.7, 40.4), 8.0, 1.2],
 		[Vector2(35.7, 44.7), 8.5, 1.8], [Vector2(32.9, 50.9), 8.0, 1.8], [Vector2(38.6, 50.9), 8.0, 1.8], [Vector2(21.7, 40.8), 5.5, 1.2], [Vector2(21.7, 48.2), 5.5, 1.2],
@@ -940,8 +945,10 @@ func _build_lamps() -> void:
 	]:
 		var at := Vector3(spot[0].x, CEILING, spot[0].y)
 		geo.box(case, Vector3(0.64, 0.04, 1.24), at, Vector3.ZERO, 0.01)
-		geo.box(glow, Vector3(0.58, 0.012, 1.18), at + Vector3.DOWN * 0.022)
+		var tone: Color = spot[3] if spot.size() > 3 else Color(1.0, 0.95, 0.86)
+		geo.box(glow if spot.size() < 4 else Geo.material(tone, 0.5, 0.0, 3.2 * minf(spot[2], 1.0)), Vector3(0.58, 0.012, 1.18), at + Vector3.DOWN * 0.022)
 		_lamp(at + Vector3.DOWN * 0.6, spot[1], spot[2])
+		_lamps.back().light_color = tone
 	_fade(geo.instance(_inside, "Lamps"), Layers.INDOOR)
 
 

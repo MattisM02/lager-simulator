@@ -427,15 +427,17 @@ static func cactus() -> Geo:
 ## Kofferradio, Antenne halb ausgezogen.
 static func radio() -> Geo:
 	var geo := Geo.new()
+	# Gleicher Stoff wie das Eisen der Werkbank, spart eine Fläche
+	var chrome := Geo.material(RoomParts.STEEL, 0.5, 0.75)
 	geo.box(Geo.material(Color(0.42, 0.1, 0.08), 0.5), Vector3(0.27, 0.15, 0.07), Vector3(0, 0.075, 0), Vector3.ZERO, 0.012)
 	geo.cylinder(RoomParts.dark(), 0.052, 0.004, Vector3(-0.07, 0.07, 0.0365), Vector3(90, 0, 0), -1.0, 24)
 	for i in 4:
-		geo.ring(RoomParts.steel(), 0.012 + i * 0.012, 0.001, Vector3(-0.07, 0.07, 0.0385), Vector3(90, 0, 0))
+		geo.ring(chrome, 0.012 + i * 0.012, 0.001, Vector3(-0.07, 0.07, 0.0385), Vector3(90, 0, 0))
 	geo.box(Geo.material(Color(0.85, 0.8, 0.62), 0.3), Vector3(0.11, 0.035, 0.003), Vector3(0.065, 0.105, 0.036))
-	geo.box(Geo.paint(Color(0.75, 0.08, 0.05)), Vector3(0.002, 0.035, 0.002), Vector3(0.082, 0.105, 0.0375))
+	geo.box(Geo.material(Color(0.75, 0.08, 0.05), 0.5), Vector3(0.002, 0.035, 0.002), Vector3(0.082, 0.105, 0.0375))
 	for i in 2:
-		geo.cylinder(RoomParts.steel(), 0.013, 0.012, Vector3(0.04 + i * 0.05, 0.05, 0.039), Vector3(90, 0, 0), -1.0, 14)
-	geo.rod(RoomParts.steel(), 0.002, Vector3(0.12, 0.15, -0.02), Vector3(0.21, 0.4, -0.02), 6)
+		geo.cylinder(chrome, 0.013, 0.012, Vector3(0.04 + i * 0.05, 0.05, 0.039), Vector3(90, 0, 0), -1.0, 14)
+	geo.rod(chrome, 0.002, Vector3(0.12, 0.15, -0.02), Vector3(0.21, 0.4, -0.02), 6)
 	geo.hose(RoomParts.dark(), 0.006, [Vector3(-0.11, 0.148, 0), Vector3(-0.1, 0.18, 0), Vector3(0.09, 0.18, 0), Vector3(0.1, 0.148, 0)], 4)
 	return geo
 
@@ -686,4 +688,53 @@ static func bike_rack(count: int) -> Geo:
 		geo.hose(pipe, 0.02, [Vector3(x, 0, -0.3), Vector3(x, 0.7, -0.3), Vector3(x, 0.78, -0.22), Vector3(x, 0.78, 0.22), Vector3(x, 0.7, 0.3), Vector3(x, 0, 0.3)], 4)
 		for z: float in [-0.3, 0.3]:
 			geo.cylinder(pipe, 0.045, 0.008, Vector3(x, 0.004, z), Vector3.ZERO, -1.0, 14)
+	return geo
+
+
+# --- Werkstatt ----------------------------------------------------------------------------------
+
+
+## Lange Bohlen und Leisten auf Wandkonsolen, Unterkante der Konsolen bei Höhe 0.
+static func wall_timber(length: float) -> Geo:
+	var geo := Geo.new()
+	var iron := RoomParts.dark()
+	for x: float in [-length * 0.36, 0.0, length * 0.36]:
+		geo.box(iron, Vector3(0.05, 0.75, 0.03), Vector3(x, 0.36, 0.015))
+		for y: float in [0.1, 0.5]:
+			geo.box(iron, Vector3(0.04, 0.035, 0.46), Vector3(x, y, 0.25), Vector3(-2, 0, 0))
+			geo.rod(iron, 0.01, Vector3(x, y - 0.13, 0.03), Vector3(x, y, 0.3), 6)
+	var woods := [WorkshopParts.fresh(), WorkshopParts.used(), WorkshopParts.old()]
+	for part: Array in [[0.0, 0.1, 0.15, 0, 0.02], [0.0, 0.26, 0.15, 0, -0.12], [0.0, 0.4, 0.09, 1, 0.1], [0.042, 0.14, 0.15, 0, 0.16], [0.042, 0.31, 0.12, 2, -0.2],
+			[0.4, 0.12, 0.2, 1, -0.05], [0.4, 0.33, 0.14, 0, 0.14], [0.442, 0.14, 0.17, 2, 0.08], [0.442, 0.34, 0.09, 0, -0.1], [0.484, 0.2, 0.12, 0, 0.2]]:
+		geo.box(woods[part[3]], Vector3(length - absf(part[4]) * 3.0, 0.036, part[2]), Vector3(part[4], 0.145 + part[0] + part[1] * 0.035, part[1] + 0.03), Vector3(-2, 0, 0), 0.003)
+	return geo
+
+
+## Hakenleiste der Werkstatt: ein Rest vom Regalbrett mit krummen Nägeln, Höhe wie RoomParts.hook_rail.
+static func nail_rail(length: float) -> Geo:
+	var geo := Geo.new()
+	geo.box(WorkshopParts.used(), Vector3(length, 0.1, 0.022), Vector3(0, 1.7, 0.011), Vector3(0, 0, 0.6), 0.003)
+	for i in int((length - 0.1) / 0.22) + 1:
+		geo.rod(RoomParts.dark(), 0.004, Vector3(-length / 2 + 0.1 + i * 0.22, 1.69, 0.02), Vector3(-length / 2 + 0.1 + i * 0.22, 1.715, 0.095), 6)
+	return geo
+
+
+## Schlichtes Wandbrett, Oberkante bei 0,012.
+static func small_shelf(length: float) -> Geo:
+	var geo := Geo.new()
+	geo.box(WorkshopParts.used(), Vector3(length, 0.022, 0.2), Vector3(0, 0.001, 0.1), Vector3.ZERO, 0.003)
+	for x: float in [-length * 0.36, length * 0.36]:
+		geo.box(RoomParts.dark(), Vector3(0.02, 0.14, 0.012), Vector3(x, -0.08, 0.006))
+		geo.rod(RoomParts.dark(), 0.006, Vector3(x, -0.13, 0.01), Vector3(x, -0.01, 0.16), 6)
+	return geo
+
+
+## Mit der Schablone gesprühtes Zeichen: eine Palette von vorn, gut zwei Meter breit.
+static func pallet_sign() -> Geo:
+	var geo := Geo.new()
+	var paint := Geo.material(Color(0.9, 0.62, 0.08), 0.85)
+	geo.box(paint, Vector3(2.1, 0.16, 0.003), Vector3(0, 0.3, 0.0015))
+	geo.box(paint, Vector3(2.1, 0.12, 0.003), Vector3(0, -0.3, 0.0015))
+	for x: float in [-0.87, 0.0, 0.87]:
+		geo.box(paint, Vector3(0.36, 0.36, 0.003), Vector3(x, -0.01, 0.0015))
 	return geo
