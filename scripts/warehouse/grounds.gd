@@ -78,16 +78,22 @@ func _ready() -> void:
 	add_child(Tufts.new())
 	Geo.join_shadows(self)
 	_shade.instance(self, "Shade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Himmel in Fenstern und Autoscheiben, links und rechts der Halle. Drinnen spiegelt er nicht.
-	for side: float in [-1.0, 1.0]:
-		var probe := ReflectionProbe.new()
-		probe.size = Vector3(80, 40, 110)
-		probe.position = Vector3((Hall.EAST if side > 0.0 else Hall.WEST) + side * 40.1, 15, 37)
-		probe.origin_offset = Vector3(side * -28.0, -10, -30)
-		probe.blend_distance = 0.05
-		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
-		probe.add_to_group("sky_probes")
-		add_child(probe)
+	# Himmel in Fenstern und Autoscheiben: links und rechts der Halle und an den Straßen davor und dahinter. Drinnen spiegelt er nicht.
+	_mirror(Vector3(Hall.EAST + 40.1, 15, 37), Vector3(80, 40, 110), Vector3(-28, -10, -30))
+	_mirror(Vector3(Hall.WEST - 40.1, 15, 37), Vector3(80, 40, 110), Vector3(28, -10, -30))
+	_mirror(Vector3(-10, 15, Hall.NORTH - 50.6), Vector3(300, 40, 100), Vector3(0, -8, -4))
+	_mirror(Vector3(-10, 15, Hall.MAX_SOUTH + 50.6), Vector3(300, 40, 100), Vector3(0, -8, -10))
+
+
+func _mirror(at: Vector3, size: Vector3, eye: Vector3) -> void:
+	var probe := ReflectionProbe.new()
+	probe.size = size
+	probe.position = at
+	probe.origin_offset = eye
+	probe.blend_distance = 0.05
+	probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	probe.add_to_group("sky_probes")
+	add_child(probe)
 
 
 ## Wiese bis zum Horizont und der Boden darunter, ausgespart um Parkplatz und Zufahrt: Die liegen tiefer.

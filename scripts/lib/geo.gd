@@ -54,6 +54,18 @@ static func material(color: Color, roughness := 0.6, metallic := 0.0, glow := 0.
 	return _materials[key]
 
 
+## Frischer Autolack: matter Farbton, darüber eine glatte Klarlackschicht, in der sich der Himmel spiegelt.
+static func gloss(color: Color) -> StandardMaterial3D:
+	var key := ["gloss", color]
+	if not _materials.has(key):
+		var result := material(color, 0.42).duplicate() as StandardMaterial3D
+		result.clearcoat_enabled = true
+		result.clearcoat = 1.0
+		result.clearcoat_roughness = 0.04
+		_materials[key] = result
+	return _materials[key]
+
+
 ## Schalter, die jedes undurchsichtige Material gleich hat. Schwarze Emission sieht aus wie keine.
 static func like_all(look: BaseMaterial3D) -> void:
 	look.emission_enabled = true

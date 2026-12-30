@@ -571,7 +571,7 @@ func _build_model(geo: Geo, x: float, color: Color) -> void:
 	side_tarp.set_shader_parameter("color", color)
 	side_tarp.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 	var strap := Geo.material(color.darkened(0.35), 0.7)
-	var cab := Geo.material(color.lerp(Color.WHITE, 0.06), 0.24, 0.12)
+	var cab := Geo.gloss(color.lerp(Color.WHITE, 0.06))
 	var inside := Geo.textured("panel", Color(0.75, 0.76, 0.76), 0.6, 1.0, 0.0, true)
 	var wood := Geo.textured("wood", Color(0.62, 0.5, 0.38), 0.7)
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.6)

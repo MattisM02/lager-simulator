@@ -351,6 +351,7 @@ void fragment() {
 	METALLIC = metal;
 	SPECULAR = shine;
 	EMISSION = glow;
-	CLEARCOAT = 0.8 * gloss * (1.0 - clamp(grime, 0.0, 1.0));
+	// Auch unter Staub glänzt der Lack noch ein wenig.
+	CLEARCOAT = gloss * (1.0 - 0.75 * clamp(grime, 0.0, 1.0));
 	CLEARCOAT_ROUGHNESS = 0.06;
 }
