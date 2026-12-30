@@ -37,6 +37,9 @@ Stand 30.12.2026, aus den Bildern jeder Ansicht. ✔ = behoben.
 19. ✔ Ausbauten in „Groß“: Der Baum war winzig und ohne Namen, jetzt füllt der Bereich die Seite.
 20. ✔ Ausbauten: „oder“ lag auf dem Ring davor, Linien liefen durch Namen.
 21. ✔ Auftragszeile: zwei Zahlen neben zwei kleinen Zeichen. Jetzt je Palette ein Zeichen und „56 Kisten“ als Wort.
+22. ✔ Meldungen lagen auf Kacheln offener Fenster. Jetzt stehen dort nur Antworten auf die eigene Eingabe und Dringendes.
+23. ✔ Personalseite: Warenkorb weit weg von den Köpfen, Lohn ohne Zeitraum.
+24. ✔ Türschilder auf Englisch: nachgerechnet, alle passen auf ihr Schild.
 
 ## Quellen
 [1] NN/g, 10 Usability Heuristics Applied to Video Games: https://www.nngroup.com/articles/usability-heuristics-applied-video-games/

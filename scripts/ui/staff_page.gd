@@ -73,7 +73,7 @@ class Row extends PanelContainer:
 		words.custom_minimum_size.x = 290
 		_name = Ui.label(words, 18, Ui.TEXT, Ui.BOLD)
 		_about = Ui.label(words, Ui.BODY, Ui.MUTED)
-		heads.custom_minimum_size = Vector2(8 * HEAD, HEAD_HIGH)
+		heads.custom_minimum_size = Vector2(8 * HEAD * HEAD_ZOOM, HEAD_HIGH)
 		heads.mouse_filter = MOUSE_FILTER_STOP
 		heads.draw.connect(_draw_heads)
 		heads.mouse_exited.connect(_hover.bind(-1))
