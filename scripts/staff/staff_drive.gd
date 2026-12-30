@@ -520,6 +520,9 @@ func _get_loose(yaw: float) -> void:
 	for far: float in ([0.0, CREEP, CREEP * 2.0, CREEP * 3.0, CREEP * 4.0] if vehicle is LongJack else [0.0, CREEP, CREEP * 2.0]):
 		for way: float in [-1.0, 1.0]:
 			var by := vehicle.basis.z * way * far
+			# Hier ging es schon mehrmals nicht: Die grobe Probe täuscht, er muss ein Stück weg.
+			if far == 0.0 and _tugs > 4:
+				continue
 			if far > 0.0 and range(1, 5).any(func(i: int) -> bool: return not _touches(vehicle.rotation.y, known, vehicle.position + by * i / 4.0).is_empty()):
 				continue
 			for other: bool in [false, true]:

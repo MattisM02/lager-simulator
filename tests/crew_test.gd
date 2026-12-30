@@ -553,6 +553,35 @@ func test_hauler_spot_is_free_again_after_the_day_and_after_loading() -> void:
 	check(_game.may_save and _game.flow._spots_promised().is_empty(), "Nach dem Laden noch vergeben")
 
 
+## Quer abgestellte Palette, und der Spieler bleibt neben der Stelle stehen, an der er dafür wenden muss.
+func test_hauler_turns_beside_a_player_who_stays() -> void:
+	await _start(0)
+	_game.progress.owned[&"fahrer_bt"] = 1
+	_game.progress.owned[&"personal"] = 1
+	_game.progress.changed.emit()
+	_game.flow.phase = maxi(_game.flow.phase, 3)
+	_game.player.global_position = Vector3(0, 0, 7)
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if Flow.station_at(pallet.global_position) == Flow.ANNAHME:
+			pallet.free()
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 5} as Dictionary[StringName, int]
+	order.quirks.clear()
+	if order.job:
+		_game.jobs.list.erase(order.job)
+		order.job = null
+	_game.orders.assign([order])
+	var load: Array[StringName] = [&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"]
+	var pallet := _game._add_pallet(load, Transform3D(Basis(Vector3.UP, PI / 2), Vector3(8.9, 0, 6)))
+	pallet.begun = 1.0
+	for i in 60 * 70:
+		await _look(1)
+		order.helper = -1
+		if not is_instance_valid(pallet) or pallet.collision_layer == 0:
+			break
+	check(not is_instance_valid(pallet) or pallet.collision_layer == 0, "Nimmt die quer stehende Palette nicht auf: %s" % [_game.crew.haulers().map(func(one: CrewMember) -> Array: return [one.jack.position if one.jack else null, one.duty.kind if one.duty else &"", one.hauling.stuck if one.hauling else &""])])
+
+
 ## Am Gangende vor der Ostwand: Er soll nach Westen schauen, kommt aber von Westen und kann dort nicht wenden.
 func test_picker_reaches_the_last_slot_of_the_aisle() -> void:
 	await _start(1)
