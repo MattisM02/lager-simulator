@@ -112,6 +112,7 @@ static func _leave_slot(pallet: Pallet) -> void:
 	if absf(off.x) < Balance.PUSH_LEAVES.x and absf(off.z) < Balance.PUSH_LEAVES.y:
 		return
 	pallet.rack.slots[pallet.rack_slot] = null
+	pallet.shoved_off = true
 	pallet.rack = null
 	pallet.rack_slot = -1
 

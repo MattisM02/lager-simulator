@@ -228,6 +228,7 @@ func test_handjack_pushed_stock_is_no_started_order() -> void:
 	_game.orders.assign([order])
 	var goods: Array[StringName] = [&"aepfel", &"aepfel", &"aepfel", &"aepfel"]
 	var pallet := _game._add_pallet(goods, Transform3D(Basis.IDENTITY, _jack.global_position + Vector3(4, 0, 0)))
+	pallet.shoved_off = true
 	_player.enter(_jack)
 	await physics_frames(5)
 	check(Guide.next_step(_game).text == "Leere Palette aufnehmen", "Schickt zu verschobener Ware: %s" % Guide.next_step(_game))

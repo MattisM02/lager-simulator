@@ -618,9 +618,9 @@ static func _started(player: Player, open: Array[Order]) -> Pallet:
 			return pallet.rack == null and pallet.collision_layer != 0 and pallet.staged == null and not _blocks_inbound(pallet) and _is_packed(pallet) and _is_begun(pallet, open))) as Pallet
 
 
-## Hat jemand daran gepackt? Sortenreine Ware, die nur vom Platz geschoben wurde, ist keine angefangene Palette.
+## Keine Lagerware? Sortenreine Ware, die nur vom Platz geschoben wurde, ist keine angefangene Palette.
 static func _is_packed(pallet: Pallet) -> bool:
-	return pallet.begun >= 0.0 or pallet.stack != null or pallet.contents().size() > 1
+	return not pallet.shoved_off or pallet.begun >= 0.0 or pallet.stack != null or pallet.contents().size() > 1
 
 
 ## Liegt nur darauf, was einer der Aufträge will?

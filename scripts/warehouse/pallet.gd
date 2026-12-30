@@ -367,6 +367,8 @@ func wrap() -> void:
 
 ## Spielzeit, zu der die erste Kiste von Hand daraufkam, −1 = nicht von Hand begonnen.
 var begun := -1.0
+## Lagerware, die jemand von ihrem Platz geschoben hat.
+var shoved_off := false
 ## Wann der Hinweis zuletzt „Verladen“ zu ihr zeigte (Spieluhr), sonst -1.
 var promised := -1.0
 ## So viele Meter fuhr sie auf einer Gabel, und ob dabei etwas im Weg war.
