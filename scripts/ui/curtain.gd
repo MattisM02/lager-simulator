@@ -100,6 +100,7 @@ func _warm_up(back: Control) -> void:
 			lift.warm_up = true
 			var seat := lift.to_global(lift.seat + Vector3.UP * 0.8)
 			views.append([seat, seat - lift.global_basis.z * 5.0 + Vector3.DOWN])
+	await _build_vehicles(eye)
 	for spot: Array in views:
 		eye.look_at_from_position(spot[0], spot[1])
 		for i in 2:
@@ -125,6 +126,24 @@ func _warm_up(back: Control) -> void:
 	fade.tween_property(back, "modulate:a", 0.0, 0.35)
 	fade.tween_callback(lifted.emit)
 	fade.tween_callback(queue_free)
+
+
+## Baut jedes Fahrzeug einmal, neu und abgenutzt. Die Netze teilen sich später alle seiner Art: Ohne das hielte der erste
+## gekaufte Stapler das Spiel eine Viertelsekunde an.
+func _build_vehicles(eye: Node3D) -> void:
+	for kind: GDScript in [HandJack, PalletJack, LongJack, TwinJack, Forklift, Scrubber, Bicycle]:
+		for worn in 2:
+			var sample: Vehicle = kind.new()
+			if sample.worn < 0:
+				sample.worn = worn
+			elif sample.worn != worn:
+				sample.free()
+				continue
+			sample.process_mode = Node.PROCESS_MODE_DISABLED
+			sample.position = Vector3(0, -2.0, -12)
+			eye.add_child(sample)
+			sample.remove_from_group("vehicles")
+			await get_tree().process_frame
 
 
 ## Das Lager wartet hinter dem Titelbild und wird so lange auch nicht gezeichnet.

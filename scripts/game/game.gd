@@ -168,6 +168,8 @@ var _saving := -1
 ## Gespielte Sekunden seit dem Laden, Pausen zählen nicht.
 var _clock := 0.0
 var _staff_time := 0.0
+## Ware in der Halle für den Einkäufer, der erst im nächsten Bild bestellt.
+var _counted: Variant = null
 ## Gelesener Spielstand, bis _ready ihn übernommen hat.
 var _saved := {}
 ## Erst wenn der Stand ganz geladen ist, darf ein neuer an seine Stelle.
@@ -514,6 +516,10 @@ func _run_shift(delta: float) -> void:
 		_let_staff_work(_staff_time)
 		_time_own_work()
 		_staff_time = 0.0
+	elif _counted != null and not flow.just_scanned:
+		# Der Einkäufer rechnet ein Bild später mit dem, was eben gezählt wurde.
+		_restock(_counted)
+		_counted = null
 	_run_rush(delta)
 	_run_demand(delta)
 	call_left = maxf(call_left - delta, 0.0)
@@ -1103,14 +1109,15 @@ func _let_staff_work(delta: float) -> void:
 	# Was das Personal gerade fährt, liegt gleich im Regal.
 	for pallet in _all_pallets() + staff_cargo():
 		var there := pallet.contents()
-		var open := flow.phase < 2 or (pallet.collision_layer != 0 and flow.is_pickable(pallet))
+		var low := pallet.rack == null or pallet.rack_slot < pallet.rack.first_reserve()
+		var open := flow.phase < 2 or (pallet.collision_layer != 0 and (low if pallet.rack else flow.is_pickable(pallet)))
 		for good: StringName in there:
 			in_hall[good] = in_hall.get(good, 0) + there[good]
 			# Gepackt wird nur von Greifplätzen: Was oben steht, muss erst jemand nachstellen.
-			if open and not pallet.is_reserve():
+			if open and low:
 				left[good] = left.get(good, 0) + there[good]
 	if progress.count(&"einkaeufer"):
-		_restock(in_hall)
+		_counted = in_hall
 	var free := range(heads)
 	# Den eiligen packt man selbst; das Personal lässt seine Ware stehen.
 	var hurried := rush_order()
@@ -1373,13 +1380,16 @@ func _restock(there: Dictionary) -> void:
 	var booked := {}
 	for good: StringName in _reserved.values():
 		booked[good] = booked.get(good, 0) + 1
+	var coming := {}
+	for delivery: Dictionary in _coming:
+		coming[delivery.good] = coming.get(delivery.good, 0) + 1
 	for good in Goods.listed():
 		var wanted: int = asked_for.get(good, 0)
 		# Regalware gibt es zu viel verschiedene, um alles vorzuhalten: nur, was schon da ist oder jemand will.
 		if wanted == 0 and Goods.is_pack(good) and not there.has(good):
 			continue
 		asked += 1
-		if wanted > there.get(good, 0) + crates_coming(good):
+		if wanted > there.get(good, 0) + Goods.per_pallet(good) * coming.get(good, 0):
 			urgent.append(good)
 		wanted += Goods.per_pallet(good) / 2 - there.get(good, 0) - Goods.per_pallet(good) * booked.get(good, 0)
 		if wanted > 0:
@@ -1854,8 +1864,11 @@ func _packs_there(there: Dictionary) -> Array[StringName]:
 ## Je Ware die Stelle auf dem Weg durch die Reihen, an der man sie zuerst von Hand greifen kann.
 func ways() -> Dictionary:
 	var result := {}
-	for pallet in _open_pallets():
-		if pallet.global_position.y < Guide.HAND_HEIGHT:
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		# Reserve zuerst aussortiert: Das sind bei voller Halle die meisten.
+		if pallet.rack and pallet.rack_slot >= pallet.rack.first_reserve() and flow.phase >= 2:
+			continue
+		if pallet.collision_layer != 0 and pallet.staged == null and pallet.global_position.y < Guide.HAND_HEIGHT and flow.is_pickable(pallet):
 			var way := Route.way(pallet)
 			for good: StringName in pallet.contents():
 				result[good] = minf(result.get(good, INF), way)

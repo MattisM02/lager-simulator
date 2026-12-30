@@ -11,6 +11,7 @@ var goods := {}
 var _asked: Array[StringName] = []
 ## So viele Aufnahmen je Bild, damit nichts stockt.
 const PER_FRAME := 2
+var _rest := 0
 
 
 func _init() -> void:
@@ -20,6 +21,9 @@ func _init() -> void:
 
 ## Erst, was gerade jemand sehen will, dann neu ins Sortiment Gekommenes.
 func _process(_delta: float) -> void:
+	_rest -= 1
+	if _rest > 0 and not _asked:
+		return
 	var taken := 0
 	while _asked and taken < PER_FRAME:
 		_take(_asked.pop_front())
@@ -32,6 +36,8 @@ func _process(_delta: float) -> void:
 			taken += 1
 			if taken == PER_FRAME:
 				return
+	# Alles da: So oft kommt keine neue Ware dazu.
+	_rest = 20
 
 
 ## Bild einer Ware, auch einer gesperrten. Es entsteht erst, wenn es jemand sehen will, und ist bis dahin durchsichtig.

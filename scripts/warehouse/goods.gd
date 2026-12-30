@@ -44,11 +44,11 @@ static var _levels := {}
 ## Schwierige Ware -> Eigenschaft, Kühlware -> Ausbaustufe der Kühle
 static var _traits := {}
 static var _cools := {}
-## Das letzte Ergebnis von listed() und wofür es galt: Danach fragen Anzeigen in jedem Bild.
-static var _listed: Array[StringName] = []
-static var _listed_for := []
 ## Ware -> [Namen, alles Übrige], zum Suchen vereinfacht
 static var _index := {}
+## Gemerkte Listen und der Stand, von dem sie sind.
+static var _lists := {}
+static var _lists_for := []
 
 
 ## Der ganze Katalog, auch was erst später dazukommt: Ware -> {name, color, mark, buy, sell, store}.
@@ -66,14 +66,27 @@ static func all() -> Dictionary:
 
 ## Was es auf dieser Lagerstufe zu kaufen gibt und Kunden bestellen: alles Obst und ein Teil der Regalware.
 static func listed() -> Array[StringName]:
-	var now := [only_fruit, shelved, level, cool, kept.hash()]
-	if now != _listed_for:
-		_listed.assign(FRUITS.keys().filter(func(good: StringName) -> bool: return FRUITS[good].get("level", 0) <= level or good in kept))
-		if not only_fruit:
-			_listed.append_array(Packs.listing().filter(func(good: StringName) -> bool: return shelved and level_of(good) <= level or good in kept))
-			_listed.append_array(cool_goods(cool))
-		_listed_for = now
-	return _listed.duplicate()
+	return _remembered(&"listed", _list)
+
+
+## Der Katalog wächst auf viele hundert Waren und wird mehrmals je Bild gefragt: Gerechnet wird nur, wenn sich etwas ändert.
+static func _remembered(what: StringName, find: Callable) -> Array[StringName]:
+	var now := [only_fruit, shelved, level, cool, kept.hash(), moved.hash()]
+	if now != _lists_for:
+		_lists_for = now
+		_lists = {}
+	if not _lists.has(what):
+		_lists[what] = find.call()
+	return (_lists[what] as Array[StringName]).duplicate()
+
+
+static func _list() -> Array[StringName]:
+	var result: Array[StringName] = []
+	result.assign(FRUITS.keys().filter(func(good: StringName) -> bool: return FRUITS[good].get("level", 0) <= level or good in kept))
+	if not only_fruit:
+		result.append_array(Packs.listing().filter(func(good: StringName) -> bool: return shelved and level_of(good) <= level or good in kept))
+		result.append_array(cool_goods(cool))
+	return result
 
 
 ## Ab welcher Lagerstufe es diese Ware gibt.
@@ -88,6 +101,10 @@ static func level_of(good: StringName) -> int:
 
 ## Was es noch nicht zu kaufen gibt, das Nächste zuerst.
 static func locked() -> Array[StringName]:
+	return _remembered(&"locked", _list_locked)
+
+
+static func _list_locked() -> Array[StringName]:
 	var result: Array[StringName] = []
 	if not only_fruit:
 		result.assign(Packs.listing().filter(func(good: StringName) -> bool: return (not shelved or level_of(good) > level) and good not in kept))
@@ -155,7 +172,8 @@ static func store(good: StringName) -> StringName:
 
 ## Alle gelisteten Waren dieser Lagerart.
 static func of(kind: StringName) -> Array[StringName]:
-	return listed().filter(func(good: StringName) -> bool: return store(good) == kind)
+	return _remembered(kind, func() -> Array[StringName]:
+			return _list().filter(func(good: StringName) -> bool: return store(good) == kind))
 
 
 static func title(good: StringName) -> String:

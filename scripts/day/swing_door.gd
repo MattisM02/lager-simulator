@@ -26,6 +26,7 @@ var _leaf := Node3D.new()
 var _shape: CollisionShape3D
 var _wanted := 0.0
 var _swing := 0.0
+var _rest := 0
 ## Der Türschließer, solange er das Blatt zuzieht.
 var _closer: SoundMix.Loop
 
@@ -108,6 +109,7 @@ func reachable(from: Vector3) -> bool:
 func open(from: Vector3) -> void:
 	if is_open() or locked:
 		return
+	_rest = 0
 	_wanted = WIDE * (1.0 if to_local(from).z > 0.0 else -1.0)
 	# Fällt sie gerade noch zu, geht sie zur selben Seite wieder auf.
 	if absf(_swing) > 0.3:
@@ -119,6 +121,9 @@ func open(from: Vector3) -> void:
 func _physics_process(delta: float) -> void:
 	if locked:
 		return
+	_rest -= 1
+	if _rest > 0:
+		return
 	var nearest := INF
 	for who: Node3D in get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("crew") + get_tree().get_nodes_in_group("avatars"):
 		var here := to_local(who.global_position)
@@ -127,6 +132,9 @@ func _physics_process(delta: float) -> void:
 		nearest = minf(nearest, Vector2(maxf(absf(here.x) - width / 2, 0.0), here.z).length())
 		if not is_open() and who.is_in_group("crew") and reachable(who.global_position):
 			open(who.global_position)
+	# Zu, und weit und breit niemand: Bis jemand da sein kann, genügt ein Blick alle paar Takte.
+	if nearest > 5.0 and _swing == 0.0 and _wanted == 0.0 and _shape.disabled == (openness() > 0.25):
+		_rest = 10
 	if is_open() and nearest > FAR:
 		_wanted = 0.0
 	elif not is_open() and _swing != 0.0 and nearest < NEAR:

@@ -453,9 +453,12 @@ func refresh() -> void:
 	if board and board.rush <= 0.0 and board.quirks.is_empty() and (board.seconds < 0.0 or own.get("order") != board):
 		orders = orders.filter(func(order: Order) -> bool: return order != board)
 	_wait -= 1
+	var first := _supply.is_empty()
 	if _wait <= 0:
 		_wait = LOOK_EVERY
 		_supply = Supply.of(_game)
+	# Nicht im selben Bild: Beides geht einmal durch die ganze Halle.
+	if _wait == LOOK_EVERY - 1 or first:
 		var flow := FlowChain.look(_game)
 		_stuck = {}
 		for station: Dictionary in flow.stations:

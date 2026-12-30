@@ -175,9 +175,7 @@ static func station_at(at: Vector3) -> StringName:
 
 ## Unten wird gegriffen, darüber steht Reserve. Bodenreihen haben nur Greifplätze.
 static func is_pick(store: Store, index: int) -> bool:
-	if store.has_method(&"is_pick"):
-		return store.call(&"is_pick", index)
-	return index < Store.PER_LEVEL
+	return store.is_pick(index)
 
 
 ## Die Phase, die zu diesen Investitionen gehört.
@@ -442,9 +440,10 @@ func scan() -> void:
 	var empty_low: Array[Pallet] = []
 	var counts := [0, 0, 0, 0]
 	for store: Store in _game.get_tree().get_nodes_in_group("stores"):
+		var first_reserve := store.first_reserve()
 		for index in store.slots.size():
 			var pallet := store.slots[index]
-			var low := is_pick(store, index)
+			var low := index < first_reserve
 			counts[0 if low else 2] += 1
 			if pallet == null:
 				(free_pick if low else free_reserve).append([store, index])
@@ -478,7 +477,8 @@ func scan() -> void:
 	for pallet: Pallet in _game.get_tree().get_nodes_in_group("pallets"):
 		if pallet.staged or pallet.is_queued_for_deletion():
 			continue
-		if pallet.collision_layer != 0 and is_pickable(pallet):
+		if pallet.collision_layer != 0 and (phase < 2 or
+				(pallet.rack_slot < pallet.rack.first_reserve() if pallet.rack else is_pickable(pallet))):
 			var there := pallet.contents()
 			for good: StringName in there:
 				pick[good] = pick.get(good, 0) + int(there[good])
@@ -649,11 +649,15 @@ static func _strike(free: Array, store: Store, index: int) -> void:
 func _best(free: Array, pallet: Pallet) -> Array:
 	var best := []
 	var least := INF
+	# Je Lagerplatz, nicht je Fach: Passt die Ware hinein, und was ist es wert, dass sie dort schon liegt?
+	var worth := {}
 	for place: Array in free:
 		var store: Store = place[0]
-		if not store.takes(pallet):
+		if not worth.has(store):
+			worth[store] = (15.0 if store.amount_of(pallet.crates[0]) > 0 else 0.0) if store.takes(pallet) else -1.0
+		if worth[store] < 0.0:
 			continue
-		var far := store.slot_transform(place[1]).origin.distance_to(pallet.global_position) - (15.0 if store.amount_of(pallet.crates[0]) > 0 else 0.0)
+		var far: float = store.slot_spot(place[1]).distance_to(pallet.global_position) - worth[store]
 		if far < least:
 			least = far
 			best = place
