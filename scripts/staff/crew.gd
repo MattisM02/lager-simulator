@@ -54,9 +54,9 @@ var _cards := {}
 var _offsets := {}
 ## Flur und Räume neben der Halle, abgetastet wie sie: So führt nach jedem Umbau von selbst ein Weg hindurch.
 var _rooms := WalkGrid.new(Vector3(0.52, 1.2, 0.52))
-## Was im Weg ist, für alle zusammen, und wer als Nächstes einen Weg bekommt.
 ## So viele Bilder lang gilt, wie geschickt jemand ist.
 const KNOWS := 15
+## Was im Weg ist, für alle zusammen, und wer als Nächstes einen Weg bekommt.
 var _around := Surroundings.new()
 var _jam_rest := 0.0
 var _turn := 0
@@ -291,7 +291,7 @@ func _run(delta: float) -> void:
 		if (Engine.get_process_frames() + i) % KNOWS == 0 or member.skill == 0.0:
 			member.skill = _game.progress.skill_pace(i) * _game.staff.picker_pace(i) * _game.progress.variety.effect(&"staff") * Balance.WORK_TIME / seconds
 			member.level = _game.progress.skill_level(i)
-			member.boost_time = _game.progress.boost_time()
+		member.boost_time = _game.progress.boost_time()
 		if order != member.order and _grid.is_usable():
 			_close(member)
 			member.order = order
