@@ -21,6 +21,7 @@ var _to_fork := true
 var near := false
 ## Wie weit sie schon herangekommen ist, 0 bis 1.
 var nearness := 0.0
+var _tight := 0.0
 
 
 func _build() -> void:
@@ -60,7 +61,7 @@ func is_led() -> bool:
 
 
 func _lean_goal() -> float:
-	return lerpf(HandJackModel.HELD if _to_fork else HandJackModel.PULLED, Balance.CREW_DRAWBAR_NEAR, nearness)
+	return lerpf(HandJackModel.HELD if _to_fork else HandJackModel.PULLED, Balance.CREW_DRAWBAR_NEAR if staffed else Walk.near_tilt, nearness)
 
 
 ## Wo man beim Schieben oder Ziehen steht.
@@ -94,6 +95,11 @@ func show_orders(_orders: Array[Order], _pay := Callable()) -> void:
 
 func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	# Das Tempo gilt am Antriebsrad, wo man geht: Eingeschlagen dreht sie fast auf der Stelle, und niemand muss rennen.
+	if driver:
+		# Klemmt es oder wendet man, wo Paletten stehen, dreht man sich zur Ameise und rangiert sie dicht vor sich, bis man
+		# vorbei ist: Voraus stünde man selbst an und fegte die Reihe weg.
+		_tight = Walk.near_time if absf(throttle) > 0.1 and (not contact.stuck.is_empty() or absf(steer) > Walk.near_steer and _is_crowded()) else maxf(_tight - delta, 0.0)
+		near = _tight > 0.0
 	super.drive(throttle * cos(steer), turn, brake or not is_led() and pilot == null, delta)
 
 
@@ -125,6 +131,16 @@ func _room_at(place: Vector3) -> bool:
 	return not _overlaps(_walker.shape, global_transform * Transform3D(Basis.IDENTITY, _middle(place)))
 
 
+## Steht dort, wo man mit ausgestrecktem Arm ginge, etwas im Weg?
+func _is_crowded() -> bool:
+	var was := nearness
+	nearness = 0.0
+	var place := _middle(_goal())
+	nearness = was
+	_probe.size = Walk.body + Vector3(1, 0, 1) * Walk.near_room
+	return _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, place))
+
+
 func _middle(place: Vector3) -> Vector3:
 	return place * Vector3(1, 0, 1) + Vector3.UP * (Walk.body.y / 2.0 + 0.06)
 
@@ -148,7 +164,9 @@ func _animate(delta: float) -> void:
 	var close := led and seat.distance_to(_goal()) < Walk.close
 	_walker.position = _middle(seat)
 	_walker.disabled = not close
-	hands.assign(_held() if close else [])
+	# Wer sich umdreht, lässt so lange los: Sonst verdreht es den Arm.
+	var faces := absf(angle_difference(walker_turn, steer + (PI if _to_fork else 0.0))) < Walk.grab
+	hands.assign(_held() if close and faces else [])
 	_tilt_now = move_toward(_tilt_now, _lean_goal() if close else HandJackModel.UPRIGHT, delta * Walk.tilt)
 	model.point(steer, _tilt_now, wish)
 
@@ -169,6 +187,8 @@ func _face(delta: float) -> void:
 			_to_fork = away < 0.0
 	elif absf(speed) > 0.2:
 		_to_fork = speed < 0.0
+	if _tight > 0.0:
+		_to_fork = true
 	walker_turn = rotate_toward(walker_turn, steer + (PI if _to_fork else 0.0), delta * Walk.turn)
 
 

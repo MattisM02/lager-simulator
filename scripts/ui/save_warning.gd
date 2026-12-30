@@ -3,7 +3,7 @@ extends PanelContainer
 ## Oben in der Bildmitte, solange nichts gesichert wird: Niemand soll still Fortschritt verlieren. Verschwindet erst, wenn
 ## wieder gesichert wird, und bleibt auch über der Pause stehen.
 
-const WIDTH := 640.0
+const WIDTH := 600.0
 
 var _game: Game
 var _text: Label
