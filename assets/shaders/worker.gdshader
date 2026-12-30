@@ -294,6 +294,8 @@ void fragment() {
 	float gold_here = vest_gold && !hollow ? orange : 0.0;
 	color = mix(color, hollow ? vec3(0.014, 0.085, 0.34) * min(high, 0.8) : vest.rgb * color.r * 1.15, orange * (hollow ? 1.0 : vest.a));
 	vec3 dyed = mix(cloth.rgb, legs.rgb, legs.a * step(rest.z, 0.98) * step(abs(rest.x), 0.24));
+	// Auch schwarzer Stoff wirft etwas Licht zurück, sonst verschwinden seine Falten.
+	dyed += 0.014 * (1.0 - smoothstep(0.0, 0.08, dot(dyed, vec3(0.33))));
 	color = mix(color, dyed * color.b * 2.6, blue * cloth.a);
 	if (plain && rest.z > 0.86 && rest.z < 1.42 && abs(rest.x) < 0.22) {
 		color = mix(color, vest.rgb * 0.62, (1.0 - blue) * (1.0 - orange) * smoothstep(0.1, 0.25, high));
@@ -408,7 +410,8 @@ void fragment() {
 			color *= 1.0 + (tailored ? 0.4 * smoothstep(-0.45, -1.0, height) * -1.0 : 0.16 * height) * seen * cloth_only;
 		}
 		if (tailored) {
-			near = cloth_seen(UV, 1.5) * cloth_only;
+			// Die Rippen des Köpers sind feiner als die Maschen und verschwinden früher.
+			near = cloth_seen(UV, orange > 0.5 ? 1.5 : 0.8) * cloth_only;
 			weave = tape > 0.5 ? vec3(0.0, 0.0, 0.5) : orange > 0.5 ? cloth_knit(UV) : cloth_twill(UV);
 			if (orange + tape > 0.4) {
 				vec2 hang = cloth_lean(stains, UV) * drape;
@@ -416,12 +419,15 @@ void fragment() {
 				color *= clamp(1.0 + 0.35 * (hang.x + hang.y), 0.8, 1.12);
 			}
 			NORMAL_MAP.xy += weave.xy * threads * near;
-			color *= mix(1.0, 0.72 + 0.5 * weave.z, near * (1.0 - tape));
+			color *= mix(1.0, orange > 0.5 ? 0.72 + 0.5 * weave.z : 0.86 + 0.26 * weave.z, near * (1.0 - tape));
+			// Ungleich gefärbtes Garn, längs des Fadens gezogen: Nahe Flächen sind nie ganz einfarbig.
+			float yarn = texture(stains, UV * vec2(34.0, 9.0)).r - 0.5;
+			color *= 1.0 + 0.22 * yarn * blue * cloth_seen(UV, 6.0);
 			// Baumwolle schluckt Licht, das Gewirk schimmert am Rand, das Band glänzt matt.
 			ROUGHNESS = mix(mix(0.95, 0.66, orange), 0.42, tape);
 			SPECULAR = mix(mix(0.22, 0.38, orange), 0.6, tape);
 			float edge_on = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-			color *= 1.0 + 0.35 * edge_on * cloth_only;
+			color = color * (1.0 + 0.35 * edge_on * cloth_only) + 0.012 * edge_on * blue;
 			if (tape > 0.0) {
 				// Glasperlen werfen das Licht zum Betrachter zurück: am hellsten von vorn, fein gerastert.
 				vec2 cell = UV * CLOTH_MM / 1.1;
@@ -478,7 +484,8 @@ void fragment() {
 			color = mix(color, vec3(0.17, 0.165, 0.15), shine * worn * smoothstep(0.32, 0.62, rub) * 0.8);
 			color *= 1.0 - 0.45 * orange * worn * smoothstep(0.5, 0.72, texture(stains, rest.xz * 2.3 + 0.37).r);
 		}
-		color = mix(color, vec3(0.075, 0.065, 0.052), grime * 0.62 * (1.0 - hand * 0.5));
+		// Staub hellt dunklen Stoff nur wenig auf, sonst sieht er gesprenkelt aus.
+		color = mix(color, min(vec3(0.075, 0.065, 0.052), color * 1.5 + 0.012), grime * 0.62 * (1.0 - hand * 0.5));
 	}
 	float ball = 0.0;
 	if (face) {
