@@ -9,7 +9,8 @@ class_name Balance
 const START_MONEY := 1200
 ## Startgeld obendrauf je Stern nach einem Umzug.
 const STAR_MONEY := 1000
-const RACK_PRICE := 450
+## Fünfzehn Plätze: 50 € je Platz, wie früher bei neun.
+const RACK_PRICE := 750
 ## Ein Stück Bodenreihe mit drei Plätzen für Obstpaletten.
 const FLOOR_PRICE := 150
 ## Freier Gang zwischen zwei Bodenreihen: Hier muss die Ameise mit Palette durch und an den Enden wenden.
@@ -558,6 +559,8 @@ const COOL_STAGE := {"kinds": Vector2i(2, 3), "shapes": 1, "same": 6}
 const PROMO_PAY := 1.6
 ## Die Pappresse macht aus dem Karton jeder leeren Palette so viel Anteil am üblichen Verdienst eines Auftrags zu Geld.
 const PRESS_PAY := 0.06
+## „Ladung sichern“: so viel mehr Querkraft hält ein Stapel je Stufe aus, auf jedem Gerät.
+const HOLD_STEP := 0.12
 ## Mit dem Rolltor hält der BT nicht mehr an: So viel schneller sind seine Fahrten.
 const GATE_PACE := 1.3
 
@@ -611,9 +614,9 @@ const WAGES_MOST := 0.2
 const PHASES := [
 	{"name": "Tutorial", "needs": {}},
 	{"name": "Gang 1", "needs": {&"gang": 1}},
-	{"name": "Erste Mitarbeiter", "needs": {&"kommi_hand": 1, &"personal": 1, &"kommi_doppel": 1, &"fahrer_stapler": 1, &"fahrer_bt": 1, &"einlagerer": 1}},
+	{"name": "Erste Mitarbeiter", "needs": {&"kommi_hand": 1, &"personal": 1, &"kommi_doppel": 1, &"fahrer_stapler": 1, &"fahrer_bt": 1}},
 	{"name": "Lagerwachstum", "needs": {&"gang": 2, &"obst": 1, &"aktuell": 1, &"kuehle": 1}},
-	{"name": "Automatisierung", "needs": {&"rolltor": 1}},
+	{"name": "Automatisierung", "needs": {&"leitstand": 1}},
 ]
 ## So lange muss an einer Station etwas warten, bevor sie als Engpass gilt (s).
 const FLOW_WAIT := 20.0
@@ -644,8 +647,6 @@ const UPGRADES := {
 			"words": "bestellen ware automatisch buyer order goods automatic"},
 	&"ansporn": {"name": "Teamgeist", "area": &"team", "base": 700, "growth": 2.5, "max": 2, "level": 9, "needs": {&"personal": 1},
 			"words": "anspornen motivation schneller cheer boost spirit"},
-	&"einlagerer": {"name": "Einlagerer", "area": &"team", "base": 12000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"einkaeufer": 1},
-			"words": "wareneingang regal isabella stapler putaway shelf inbound"},
 	# Geschäft
 	&"vertraege": {"name": "Bessere Verträge", "area": &"geschaeft", "base": 220, "growth": 1.45, "max": 30, "level": 1,
 			"words": "erlös geld preis contracts money pay"},
@@ -662,7 +663,7 @@ const UPGRADES := {
 			"words": "anbau geld nebenbei wing building income"},
 	&"solar": {"name": "Solardach", "area": &"halle", "base": 20000, "growth": 1.9, "max": 10, "level": 16, "needs": {&"tor": 1},
 			"words": "strom dach geld nebenbei solar roof power income"},
-	&"bahn": {"name": "Förderbahn", "area": &"halle", "base": 60000, "growth": 1.25, "max": 20, "level": 20, "needs": {&"tor": 1, &"einlagerer": 1},
+	&"bahn": {"name": "Förderbahn", "area": &"halle", "base": 60000, "growth": 1.25, "max": 20, "level": 20, "needs": {&"tor": 1, &"einkaeufer": 1},
 			"words": "band kisten decke geld nebenbei conveyor belt crates income"},
 	# Mobilität
 	&"schuhe": {"name": "Leichte Schuhe", "area": &"mobil", "base": 180, "growth": 1.55, "max": 8, "level": 1,
@@ -684,6 +685,10 @@ const UPGRADES := {
 			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},
 	&"ameise_hub": {"name": "Schneller Hub", "area": &"ameise", "base": 500, "growth": 2.0, "max": 3, "level": 6, "needs": {&"ameise_tempo": 1},
 			"words": "heben senken gabel hydraulik lift fork hydraulics"},
+	&"leitstand": {"name": "Leitstand", "area": &"team", "base": 14000, "growth": 1.0, "max": 1, "level": 13, "needs": {&"einkaeufer": 1},
+			"words": "automatisierung automatik nachschub anfordern stapler control room automation refill"},
+	&"sichern": {"name": "Ladung sichern", "area": &"team", "base": 2500, "growth": 2.5, "max": 3, "level": 9, "needs": {&"schulung": 1},
+			"words": "gurt spannen folie halt kippen rutschen secure load strap wrap"},
 	# Bequemlichkeit, kein Zeitgewinn: Gemessen dauert ein Auftrag mit Stufe 1 und 3 so lang wie ohne, man steigt nur seltener auf.
 	# Darum je Stufe etwa zweieinhalb Minuten Einkommen, so viel wie Schuhe oder Antrieb.
 	&"ruf": {"name": "Ameise auf Ruf", "area": &"ameise", "base": 1200, "growth": 1.0, "max": 3, "level": 7, "needs": {&"ameise_tempo": 1},
@@ -716,6 +721,7 @@ const UPGRADES := {
 const OLD_UPGRADES := {
 	&"antrieb": [[&"ameise_tempo", &"stapler_tempo", &"bt_tempo", &"rad_tempo"], 2.0],
 	&"hydraulik": [[&"ameise_hub", &"stapler_hub", &"bt_hub"], 2.0],
+	&"einlagerer": [[&"fahrer_stapler"], 1.0],
 }
 ## Was jede Stufe eines Ausbaus bringt. Die ersten drei wirken mit jeder Stufe als Faktor auf das
 ## Ergebnis der vorigen, die übrigen zählen einfach zusammen.

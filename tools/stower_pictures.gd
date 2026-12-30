@@ -32,7 +32,7 @@ func _run() -> void:
 	for i in 4:
 		_game._spawn_inbound(Goods.listed().filter(func(good: StringName) -> bool: return Goods.store(good) == &"regal")[0] if i % 2 else &"aepfel", 6 + i)
 	_game.add_store(&"boden", Vector3(-8, 0, 2), 0.0)
-	_game.progress.owned[&"einlagerer"] = 1
+	_game.progress.owned[&"fahrer_stapler"] = 1
 	var seen := {}
 	while seen.size() < 5:
 		await process_frame

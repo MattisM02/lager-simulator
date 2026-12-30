@@ -68,7 +68,10 @@ func test_posts_list_every_role() -> void:
 
 func test_the_old_stower_becomes_a_forklift_driver() -> void:
 	await _start()
-	_game.progress.owned[&"einlagerer"] = 1
+	var old := _game.progress.to_save()
+	old.owned[&"einlagerer"] = 1
+	_game.progress.from_save(old)
+	check(_game.progress.count(&"einlagerer") == 0, "Den alten Ausbau gibt es noch")
 	await physics_frames(5)
 	check(_staff.count_of(&"fahrer_stapler") == 1 and _game.stower.truck != null, "Der Einlagerer ist weg")
 	var he := _person(&"fahrer_stapler")
@@ -78,15 +81,19 @@ func test_the_old_stower_becomes_a_forklift_driver() -> void:
 	check(_person(&"fahrer_stapler").fixed and _person(&"fahrer_stapler").task == &"einlagern", "Feste Aufgabe steht nicht da")
 	check(not _staff.set_task(he.index, &"packen"), "Ein Staplerfahrer packt")
 	check(_staff.next_task(he.index) == &"" and _staff.set_task(he.index, &"") and _game.stower.tasks.size() == 2, "Zurück zu allem geht nicht")
-	# Der Spielstand behält Leute, Aufgaben und Geräte und macht aus dem alten Ausbau nicht noch einen Fahrer.
+	# Wer den Fahrer schon hat, bekommt für den alten Ausbau keinen zweiten.
+	old.owned[&"fahrer_stapler"] = 1
+	_game.progress.from_save(old)
+	check(_staff.count_of(&"fahrer_stapler") == 1, "Aus einem Einlagerer werden zwei Fahrer")
+	# Der Spielstand behält Leute, Aufgaben und Geräte.
 	_staff.set_task(he.index, &"nachstellen")
 	var saved := _staff.to_save()
 	_staff.from_save(saved)
 	await physics_frames(3)
 	check(_staff.count_of(&"fahrer_stapler") == 1 and _person(&"fahrer_stapler").task == &"nachstellen" and _game.stower.tasks == [&"nachstellen"], "Spielstand verliert die Einteilung")
 	# Ein alter Spielstand kennt die Einteilung nicht.
-	_game.progress.owned.erase(&"fahrer_stapler")
 	_staff.from_save({})
+	await physics_frames(3)
 	check(_staff.count_of(&"fahrer_stapler") == 1 and _staff.gear.get(&"stapler", 0) == 1, "Alter Spielstand verliert den Einlagerer")
 
 

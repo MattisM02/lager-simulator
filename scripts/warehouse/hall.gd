@@ -641,9 +641,17 @@ func _blind(size: Vector3, at: Vector3) -> void:
 	_content.add_child(blind)
 
 
-## Steht die Kamera draußen unter Dachhöhe, verdecken die Wände das Innere bis auf den Blick durch die Tore.
+## Hoch über dem geschlossenen Dach, im Luftbild: Darunter sieht man nichts.
+func is_shut_below(at: Vector3) -> bool:
+	return at.y > HEIGHT + 3.0 and _shown_fading[0].transparency == 0.0
+
+
+## Steht die Kamera draußen unter Dachhöhe, verdecken die Wände das Innere bis auf den Blick durch die Tore, im Luftbild
+## das Dach.
 func hides_inside(camera: Camera3D) -> bool:
 	var at := camera.global_position
+	if is_shut_below(at):
+		return true
 	return at.y < HEIGHT - 0.5 and _shown_fading[0].transparency == 0.0 and not room_rect().grow(1.0).has_point(Vector2(at.x, at.z))
 
 
@@ -1158,6 +1166,7 @@ func _build_columns_and_roof() -> void:
 		z += 9.0
 	low.instance(_content, "ColumnsLow").layers = Layers.INDOOR
 	_fade(_indoor(high.instance(_content, "Roof")))
+	_blind(Vector3(EAST - WEST, 0.02, length), Vector3(MIDDLE, HEIGHT + 0.1, middle))
 	_build_shafts()
 	_within(Transform3D(Basis.IDENTITY, Vector3(MIDDLE, 0, 0)), _build_roof_top)
 

@@ -42,6 +42,7 @@ var _crosshair: Panel
 ## So schnell kommt und geht der Zielpunkt, je Sekunde.
 const AIM_FADE := 8.0
 var _slow := 0.0
+var _turn := 0
 var _started := false
 ## Verdienst aus der Abwesenheit: zählt erst nach "Weiter" sichtbar aufs Konto.
 var _ask := false
@@ -372,10 +373,14 @@ func _process(delta: float) -> void:
 		var planner: Planner = _game.get_node("Planner")
 		_plan.full = _help_full
 		_plan.show_tool(planner.tool, planner.can_undo())
+	if _plan.visible:
+		_plan.refresh_next()
 	_slow -= delta
 	if _slow <= 0.0:
-		_slow = SLOW
-		_refresh()
+		# Reihum: Alles in einem Bild hielte es spürbar auf.
+		_slow = SLOW / 3.0
+		_turn = (_turn + 1) % 3
+		_refresh(_turn)
 
 
 ## So breit wie ihr Inhalt, nicht wie ihr breitester Stand: Neben wenigen Kacheln sieht man die Halle.
@@ -395,10 +400,19 @@ func _start() -> void:
 	_status.set_money(_game.money)
 
 
-func _refresh() -> void:
-	_waypoint.show_step(Guide.next_step(_game) if _game.guide_on else {}, _help_full)
-	var progress := _game.progress
-	_status.refresh(_offers())
+## part: nur ein Drittel davon, -1 = alles.
+func _refresh(part := -1) -> void:
+	if part <= 0:
+		_waypoint.show_step(Guide.next_step(_game) if _game.guide_on else {}, _help_full)
+	if part == 1 or part < 0:
+		_status.refresh(_offers())
+	if part == 2 or part < 0:
+		_refresh_panels()
+	if part < 0 and _plan.visible:
+		_plan.refresh()
+
+
+func _refresh_panels() -> void:
 	if _plan.visible:
 		_game.player.rig.covered = _plan.get_global_rect().size.y / get_viewport().get_visible_rect().size.y
 	_orders.below = _plan.get_global_rect().size.y + _plan.strip.get_global_rect().size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else 180.0 + _fork_view.size.y + Ui.GAP if _fork_view.visible else OrderCards.BELOW
@@ -412,7 +426,6 @@ func _refresh() -> void:
 	if _shop.visible:
 		_shop.refresh()
 	if _plan.visible:
-		_plan.refresh()
 		_sheet.refresh()
 
 

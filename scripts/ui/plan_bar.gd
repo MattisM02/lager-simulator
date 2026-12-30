@@ -630,23 +630,46 @@ func _show_ask() -> void:
 
 
 func refresh() -> void:
-	var stock := _game.stock()
-	supply = Supply.of(_game)
-	_report.basket = Supply.basket(_game, supply)
-	_report.lacking = lacking()
-	_report.refresh(stock, full)
-	_show_first_tools()
-	_choose_goods(false)
-	for good: StringName in _goods:
+	for i in STEPS:
+		_step = i
+		refresh_next()
+
+
+## Die Leiste in Happen, einer je Bild: Alles auf einmal kostet bei vollem Sortiment über 10 ms.
+const STEPS := 9
+var _step := 0
+
+
+func refresh_next() -> void:
+	match _step:
+		0:
+			supply = Supply.of(_game)
+			_report.basket = Supply.basket(_game, supply)
+			_report.lacking = lacking()
+			_choose_goods(false)
+		1:
+			_report.refresh(_game.stock(), full)
+			_show_first_tools()
+		8:
+			_all.show_sub(str(Goods.listed().size()))
+			_show_ask()
+			for tile: Tile in _tools.values() + [_hall]:
+				tile.show_dear(_game.money < tile.price)
+			if _pointed:
+				_show_info()
+		_:
+			_refresh_goods(_step - 2, STEPS - 3)
+	_step = (_step + 1) % STEPS
+
+
+## Jede parts-te Kachel, ab part.
+func _refresh_goods(part: int, parts: int) -> void:
+	var shown := _goods.keys()
+	for i in range(part, shown.size(), parts):
+		var good: StringName = shown[i]
 		var tile: Tile = _goods[good]
 		show_good(tile, good, tile == _pointed, "Zurück: B" if Pad.active else "Rechtsklick")
 		tile.show_rank(tile == _pointed, _game.progress.good_level(good), _game.progress.good_part(good))
-	_all.show_sub(str(Goods.listed().size()))
-	_show_ask()
-	for tile: Tile in _tools.values() + [_hall]:
-		tile.show_dear(_game.money < tile.price)
-	if _pointed:
-		_show_info()
 
 
 func _show_first_tools() -> void:

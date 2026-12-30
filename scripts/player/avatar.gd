@@ -49,6 +49,15 @@ var outfit := {}
 ## weit nach unten und hinten aus, sonst sieht man kurz in den eigenen Kragen.
 var eye_lag := Vector3.ZERO
 
+## Bewegt Figuren sparsam, denn jede kostet je Bild rund 0,3 ms: Außerhalb des Bilds ruhen sie, weiter weg als
+## CALM Meter bekommen sie jedes zweite, dritte und sechste Bild eine neue Haltung. Ohne Fenster sieht niemand hin,
+## aber die Tests prüfen Hände und Füße.
+static var thrifty := DisplayServer.get_name() != "headless"
+const CALM := [12.0, 25.0, 60.0]
+var _every := 1
+var _owed := 0.0
+var _turn := randi() % 6
+
 var _player: AnimationPlayer
 var _rig: WorkerRig
 var _agree := 0.0
@@ -784,3 +793,41 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_model.position.z = behind * cos(look)
 	_model.position.y = eye_lag.y if first_person else 0.0
 	_model.position.z += eye_lag.z if first_person else 0.0
+	if thrifty and not outfit.is_empty():
+		_take_turn(step)
+
+
+## Wie oft diese Figur eine neue Haltung braucht: 1 = jedes Bild, 0 = gar nicht.
+func _wanted_every() -> int:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return 1
+	var at := camera.global_transform.affine_inverse() * (global_position + Vector3.UP)
+	var away := at.length()
+	if away < 4.0:
+		return 1
+	# Der Rand lässt Platz für den Körper und für Waren in den Händen.
+	var high := -at.z * tan(deg_to_rad(camera.fov / 2.0)) + 2.0
+	if camera.projection == Camera3D.PROJECTION_PERSPECTIVE and (at.z > 2.0 or absf(at.y) > high \
+			or absf(at.x) > high * get_viewport().get_visible_rect().size.aspect() + 2.0):
+		return 0
+	return 1 if away < CALM[0] else 2 if away < CALM[1] else 3 if away < CALM[2] else 6
+
+
+func _take_turn(step: float) -> void:
+	var every := _wanted_every()
+	var skeleton: Skeleton3D = _rig.get_parent()
+	if (every == 1) != (_every == 1):
+		_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE if every == 1 else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE if every == 1 else Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	# Kommt sie gerade ins Bild, stimmt die Haltung sofort.
+	var enters := _every == 0 and every > 0
+	_every = every
+	if every == 1:
+		return
+	_owed = minf(_owed + step, 0.5)
+	_turn += 1
+	if enters or every > 0 and _turn % every == 0:
+		_player.advance(_owed)
+		skeleton.advance(_owed)
+		_owed = 0.0
