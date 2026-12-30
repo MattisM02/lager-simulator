@@ -553,7 +553,6 @@ const BUD_FORWARD := 0.0035
 static func _ear_bud(geo: Geo, ear: Vector3, skin: Callable) -> void:
 	# Ein Hauch Eigenlicht, sonst ist Weiß im Schatten des Helms grau.
 	var white := Geo.material(Color(0.93, 0.93, 0.94), 0.1, 0.0, 0.12)
-	var dark := Geo.material(Color(0.03, 0.03, 0.035), 0.5)
 	var thick := 0.0041 * BUD_SIZE
 	ear += Vector3(BUD_DEEP, 0, BUD_FORWARD)
 	# Gebaut ist er mit 16 Grad Neigung.
@@ -573,15 +572,130 @@ static func _ear_bud(geo: Geo, ear: Vector3, skin: Callable) -> void:
 	for i in 9:
 		lean = minf(lean, (room[i] - top.x) / (0.2 + i * 0.1))
 	var end := top + slope + Vector3(maxf(lean, -0.008), 0, 0)
-	slope = end - top
-	geo.sphere(white, 0.0084 * BUD_SIZE, ear + Vector3(-0.0045, 0.0005, 0) * BUD_SIZE, Vector3(0.85, 1.04, 1), 28)
-	# Ein Zug vom Kopf bis zum Ende, damit am Knick keine Stufe bleibt.
-	geo.hose(white, thick, [ear + Vector3(-0.004, 0.0005, 0) * BUD_SIZE, top + slope * 0.08, top + slope * 0.4, end] as Array[Vector3], 16, 20)
-	geo.sphere(white, thick, end, Vector3.ONE, 20)
-	# Gitter: drei kleine Schlitze oben am Kopf
-	for i in 3:
-		var at := ear + turn * Vector3(-0.0112, 0.0042 - i * 0.0018, -0.0022) * BUD_SIZE
-		geo.rod(dark, 0.0005 * BUD_SIZE, at + turn * Vector3(0, 0, -0.0019) * BUD_SIZE, at + turn * Vector3(0, 0, 0.0014) * BUD_SIZE, 6)
+	_bud_body(geo, white, ear + Vector3(-0.0045, 0.0005, 0) * BUD_SIZE, top, end, thick)
+
+
+## Abstand zur Außenhaut des Hörers, innen negativ. Kopf, Hals und Stiel gehen weich ineinander über.
+static func _bud_skin(p: Vector3, head: Vector3, top: Vector3, end: Vector3, thick: float) -> float:
+	var wide := 0.0082 * BUD_SIZE
+	var neck := top - head
+	var along := clampf((p - head).dot(neck) / neck.length_squared(), 0.0, 1.0)
+	var ball := p.distance_to(head + neck * along) - lerpf(wide, thick * 1.25, along)
+	var way := end - top
+	var t := clampf((p - top).dot(way) / way.length_squared(), 0.0, 1.0)
+	var off := p - top - way * t
+	# Breit nur von der Seite gesehen, zur Wange hin bleibt er flach.
+	var across := lerpf(thick * 0.86, wide * 0.84, pow(1.0 - t, 2.0))
+	off.x *= across / (thick * lerpf(1.2, 0.86, t))
+	var stem := off.length() - across
+	const SOFT := 0.005
+	var near := maxf(SOFT - absf(ball - stem), 0.0) / SOFT
+	return minf(ball, stem) - near * near * SOFT * 0.25
+
+
+## Der Hörer als ein durchgehendes Netz: Ein Gitter tastet die Form ab, jeder Punkt rückt danach genau auf die Außenhaut.
+static func _bud_body(geo: Geo, white: Material, head: Vector3, top: Vector3, end: Vector3, thick: float) -> void:
+	const CELL := 0.0014
+	var skin := _bud_skin.bind(head, top, end, thick)
+	var room := AABB(head, Vector3.ZERO).expand(top).expand(end).grow(0.0082 * BUD_SIZE + 2.5 * CELL)
+	var nx := ceili(room.size.x / CELL)
+	var ny := ceili(room.size.y / CELL)
+	var nz := ceili(room.size.z / CELL)
+	var steps: Array[int] = [1, nx, nx * ny]
+	var deep := PackedFloat32Array()
+	for z in nz:
+		for y in ny:
+			for x in nx:
+				deep.append(_bud_skin(room.position + Vector3(x, y, z) * CELL, head, top, end, thick))
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var known := {}
+	for z in nz - 1:
+		for y in ny - 1:
+			for x in nx - 1:
+				var here := x + y * nx + z * nx * ny
+				var inside := 0
+				for corner in 8:
+					inside += int(deep[here + (corner & 1) + (corner >> 1 & 1) * nx + (corner >> 2) * nx * ny] < 0.0)
+				if inside == 0 or inside == 8:
+					continue
+				var at := room.position + (Vector3(x, y, z) + Vector3.ONE * 0.5) * CELL
+				for again in 3:
+					at -= _bud_normal(skin, at) * float(skin.call(at))
+				known[here] = points.size()
+				points.append(at)
+				normals.append(_bud_normal(skin, at))
+	# Um jede Gitterkante, die durch die Außenhaut stößt, liegt ein Viereck.
+	for here: int in known:
+		for axis in 3:
+			var one := steps[(axis + 1) % 3]
+			var two := steps[(axis + 2) % 3]
+			var starts := deep[here] < 0.0
+			if starts == (deep[here + steps[axis]] < 0.0):
+				continue
+			var a: int = known[here]
+			var b: int = known[here - one]
+			var c: int = known[here - one - two]
+			var d: int = known[here - two]
+			indices.append_array([a, c, b, a, d, c] if starts else [a, b, c, a, c, d])
+	_bud_add(geo, white, points, normals, indices)
+	# Die Öffnung sitzt bündig im Gehäuse: ein gefaster Rand, darin der dunkle Grund.
+	var up := (top - end).normalized()
+	var look := Vector3(-1.0, 0.3, 0.05).normalized()
+	var wide := look.cross(up).normalized()
+	var long := wide.cross(look)
+	const ROUND := 24
+	points = PackedVector3Array()
+	normals = PackedVector3Array()
+	indices = PackedInt32Array()
+	for ring: float in [1.0, 0.62]:
+		for i in ROUND:
+			var angle := TAU * i / ROUND
+			var flat := (wide * cos(angle) + long * (sin(angle) + signf(sin(angle)) * 1.5)) * 0.0011 * BUD_SIZE * ring
+			var at := head + flat + look * 0.004
+			at += look * (_bud_reach(skin, at, look) + 0.0001)
+			points.append(at)
+			var out := _bud_normal(skin, at)
+			normals.append(out if ring == 1.0 else (out - flat.normalized() * 0.9).normalized())
+			var next := (i + 1) % ROUND
+			if ring == 1.0:
+				indices.append_array([i, next + ROUND, i + ROUND, i, next, next + ROUND])
+	_bud_add(geo, white, points, normals, indices)
+	var hole := points.slice(ROUND)
+	# In Streifen quer zur Öffnung, damit der Grund der Wölbung folgt.
+	var strips := PackedInt32Array()
+	for i in ROUND / 2:
+		var right := posmod(i - ROUND / 4, ROUND)
+		var left := posmod(ROUND / 2 - i + ROUND / 4, ROUND)
+		strips.append_array([right, (right + 1) % ROUND, posmod(left - 1, ROUND), right, posmod(left - 1, ROUND), left])
+	var flat_normals := PackedVector3Array()
+	flat_normals.resize(ROUND)
+	flat_normals.fill(look)
+	_bud_add(geo, Geo.material(Color(0.02, 0.02, 0.024), 0.75), hole, flat_normals, strips)
+
+
+## Wie weit es von einem Punkt im Hörer bis zur Außenhaut ist.
+static func _bud_reach(skin: Callable, from: Vector3, way: Vector3) -> float:
+	var far := 0.0
+	for step in 9:
+		far -= skin.call(from + way * far)
+	return far
+
+
+static func _bud_normal(skin: Callable, at: Vector3) -> Vector3:
+	const NEAR := 0.0002
+	var here: float = skin.call(at)
+	return Vector3(skin.call(at + Vector3(NEAR, 0, 0)) - here, skin.call(at + Vector3(0, NEAR, 0)) - here, skin.call(at + Vector3(0, 0, NEAR)) - here).normalized()
+
+
+static func _bud_add(geo: Geo, mat: Material, points: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array) -> void:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	geo.append(mat, arrays, Transform3D.IDENTITY, Basis.IDENTITY)
 
 
 ## Rote Schaumstoffnase, vorn auf der Nasenspitze.
