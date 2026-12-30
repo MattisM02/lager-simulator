@@ -108,6 +108,14 @@ const TABLES_X: Array[float] = [32.9, 36.0, 39.1]
 const TABLES_Z: Array[float] = [49.1, 52.1]
 const CANTEEN_TABLES: Array[Vector3] = [Vector3(TABLES_X[0], FLOOR, TABLES_Z[0]), Vector3(TABLES_X[1], FLOOR, TABLES_Z[0]), Vector3(TABLES_X[0], FLOOR, TABLES_Z[1]),
 		Vector3(TABLES_X[1], FLOOR, TABLES_Z[1])]
+## Stuhl: Mitte neben der Tischmitte, Höhe der Sitzfläche. Daneben steht man, bevor man sich setzt.
+const CHAIR := Vector3(0.3, 0.4625, 0.62)
+const BESIDE_CHAIR := Vector2(0.95, 0.68)
+
+## Im Flur vor der Kantine. Bis hierher geht man geradeaus durch die Tür, erst dann biegt man ab: Wer schon in der Tür
+## abbiegt, bleibt im Gedränge innen an der Wand hängen.
+const OUTSIDE_CANTEEN := Vector3(HALLWAY_EAST - 0.9, FLOOR, CANTEEN_DOOR)
+
 ## Weg des Personals von dort ins Lager.
 const CREW_WAY: Array[Vector3] = [Vector3(34.45, FLOOR, 50.6), Vector3(30.4, FLOOR, 50.6), Vector3(HALLWAY + 0.4, FLOOR, 50.2), Vector3(HALLWAY, FLOOR, HALL_DOOR + 0.8),
 		Vector3(WEST + 0.8, FLOOR, HALL_DOOR), HALL_SPOT]
@@ -189,6 +197,19 @@ static func covers(at: Vector3) -> bool:
 		return true
 	var spot := Vector2(at.x, at.z)
 	return at.y < ROOF and at.y > FLOOR - 0.5 and AREAS.any(func(area: Rect2) -> bool: return area.grow(0.1).has_point(spot))
+
+
+## Stuhl 0 bis 3 an einem Tisch: Ort am Boden und Drehung, −Z zeigt zum Tisch. Jeder steht ein wenig anders.
+static func chair(table: Vector3, corner: int) -> Transform3D:
+	var side := Vector2(1.0 if corner % 2 else -1.0, 1.0 if corner < 2 else -1.0)
+	var chance := absf(sin(table.x * 12.9 + table.z * 78.2 + corner * 37.7))
+	var turn := (0.0 if side.y > 0.0 else PI) + deg_to_rad(lerpf(-9.0, 9.0, chance))
+	return Transform3D(Basis(Vector3.UP, turn), table + Vector3(side.x * CHAIR.x, 0, side.y * (CHAIR.z + 0.05 * chance)))
+
+
+## Freier Platz neben diesem Stuhl.
+static func beside_chair(table: Vector3, corner: int) -> Vector3:
+	return table + Vector3(BESIDE_CHAIR.x if corner % 2 else -BESIDE_CHAIR.x, 0, BESIDE_CHAIR.y if corner < 2 else -BESIDE_CHAIR.y)
 
 
 ## Vom Personal genommener Weg aus dem Eingang bis ins Lager.

@@ -190,7 +190,7 @@ func _kitchen() -> void:
 	place = _stand(KitchenParts.worktop.bind(1.4), 36.98, north, 0.0, Vector3(1.4, 0.9, 0.7))
 	for i in 3:
 		KitchenParts.pan(_by._geo, place * Vector3(-0.42 + i * 0.42, 1.0, 0.36), Vector2(0.36, 0.5), [Color(0.22, 0.38, 0.1), Color(0.8, 0.35, 0.08), Color(0, 0, 0, 0)][i], i * 3.0 - 3.0)
-	RoomParts.pour(_by._geo, _by._part(RoomParts.sack_of_empties), place * RoomParts.at(0.3, 0.253, 0.34))
+	RoomParts.pour(_by._geo, _by._part(RoomParts.sack_of_empties), place * (RoomParts.at(0.3, 0.253, 0.34) * Transform3D(Basis.from_scale(Vector3(0.9, 0.78, 0.9)), Vector3.ZERO)))
 	_stand(KitchenParts.wash_table.bind(1.95), 38.7, north, 0.0, Vector3(1.95, 0.92, 0.72))
 	_stand(KitchenParts.dishwasher, 40.05, north, 0.0, Vector3(0.68, 1.85, 0.8))
 	place = _stand(KitchenParts.worktop.bind(1.35), 41.12, north, 0.0, Vector3(1.35, 0.9, 0.7))

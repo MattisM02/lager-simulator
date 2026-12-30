@@ -183,9 +183,9 @@ func _table(at: Vector2) -> void:
 	for x: float in [-0.52, 0.52]:
 		for z: float in [-0.33, 0.33]:
 			_geo.rod(_steel, 0.018, Vector3(at.x + x, FLOOR, at.y + z), Vector3(at.x + x, FLOOR + 0.72, at.y + z), 8)
-	for x: float in [-0.3, 0.3]:
-		for side: float in [-1.0, 1.0]:
-			_chair(at + Vector2(x + _dice.randf_range(-0.05, 0.05), side * _dice.randf_range(0.52, 0.72)), (0.0 if side > 0.0 else 180.0) + _dice.randf_range(-14, 14))
+	for corner in 4:
+		var chair := Entrance.chair(Vector3(at.x, FLOOR, at.y), corner)
+		_chair(Vector2(chair.origin.x, chair.origin.z), rad_to_deg(chair.basis.get_euler().y))
 	_solid(Vector3(1.2, 0.76, 1.5), Vector3(at.x, FLOOR + 0.38, at.y))
 	# Was so stehen bleibt
 	for i in 2:

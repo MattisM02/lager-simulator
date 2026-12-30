@@ -136,6 +136,42 @@ func _step(walker: CharacterBody3D, way: Vector3) -> void:
 	walker.move_and_collide(Vector3.DOWN * 0.6)
 
 
+## Mittags sitzt das Personal auf den Stühlen, danach stehen alle auf und finden wieder hinaus.
+func test_staff_sits_down_for_lunch() -> void:
+	var game := _open()
+	await physics_frames(5)
+	game.progress.owned[&"personal"] = 7
+	game.orders.clear()
+	game._order_timer = INF
+	game.day.running = true
+	game.day.phase = Day.Phase.WORK
+	game.day.minutes = Balance.DAY_LUNCH.x + 1
+	for i in 600:
+		await physics_frames(1)
+		if game.crew._lunch:
+			break
+	check(game.crew._lunch, "Es wird nicht Mittag")
+	var staff := game.crew.members()
+	check(staff.size() >= 6, "Nur %d Leute" % staff.size())
+	for i in staff.size():
+		staff[i].arrive_now()
+	await physics_frames(60 * 3)
+	var seated := staff.filter(func(member: CrewMember) -> bool: return member._seated == 1.0)
+	check(seated.size() == staff.size(), "%d von %d sitzen, der Erste steht bei %s, will nach %s" % [seated.size(), staff.size(), staff[0].position, staff[0]._goal])
+	for i in staff.size():
+		for k in i:
+			check(staff[i].position.distance_to(staff[k].position) > 0.5, "%s und %s sitzen ineinander" % [staff[i].nickname, staff[k].nickname])
+	game.day.minutes = Balance.DAY_LUNCH.y + 1
+	for i in 40:
+		await physics_frames(60)
+		if staff.all(func(member: CrewMember) -> bool: return not Entrance.covers(member.position)):
+			break
+	for member in staff:
+		check(not member.is_seated(), "%s bleibt sitzen" % member.nickname)
+		check(not Entrance.covers(member.position), "%s kommt nicht zurück ins Lager, steht bei %s" % [member.nickname, member.position])
+	game.queue_free()
+
+
 func test_room_details_are_hidden_behind_closed_doors() -> void:
 	var game := _open()
 	# Beim Laden steht das Dach kurz offen.

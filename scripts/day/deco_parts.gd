@@ -836,6 +836,71 @@ static func lost_glove() -> Geo:
 	return geo
 
 
+## Zopf aus Zwiebeln oder Knoblauch, hängt vom Nagel bei y = 0 herab.
+static func braid(count: int, bulb: Color, size: float) -> Geo:
+	var geo := Geo.new()
+	var skin := Geo.material(bulb, 0.45)
+	var straw := Geo.material(Color(0.62, 0.5, 0.28), 0.95)
+	var long := 0.12 + count * size * 0.62
+	geo.cylinder(RoomParts.dark(), 0.004, 0.03, Vector3(0, 0, 0.015), Vector3(90, 0, 0), -1.0, 8)
+	geo.rod(straw, 0.009, Vector3(0, 0, 0.022), Vector3(0, -long, 0.03), 7)
+	for i in count:
+		var turn := i * 2.2
+		var at := Vector3(sin(turn) * size * 0.75, -0.12 - i * size * 0.62, 0.012 + size + absf(cos(turn)) * size * 0.5)
+		RoomParts.loft(geo, skin, [[-size * 0.85, 0.003, 0.003], [-size * 0.6, size * 0.75, size * 0.75], [0.0, size, size], [size * 0.55, size * 0.7, size * 0.7], [size * 1.1, 0.005, 0.005]], Transform3D(Basis(Vector3.BACK, sin(turn) * 0.7), at), 12)
+	return geo
+
+
+## Zerknülltes Blatt.
+static func paper_ball() -> Geo:
+	var geo := Geo.new()
+	var paper := Geo.material(Color(0.9, 0.89, 0.85), 0.95)
+	for i in 3:
+		geo.box(paper, Vector3(0.046, 0.05, 0.042), Vector3(0, 0.03, 0), Vector3(i * 38, i * 61, i * 27), 0.008)
+	return geo
+
+
+## Badeente, Schnabel nach +Z.
+static func duck() -> Geo:
+	var geo := Geo.new()
+	var yellow := Geo.material(Color(0.95, 0.72, 0.05), 0.35)
+	RoomParts.loft(geo, yellow, [[0.0, 0.022, 0.03], [0.012, 0.033, 0.045], [0.03, 0.034, 0.046], [0.042, 0.022, 0.032], [0.046, 0.002, 0.002]], Transform3D.IDENTITY, 14)
+	RoomParts.loft(geo, yellow, [[0.036, 0.008, 0.008, 0.018], [0.046, 0.021, 0.021, 0.02], [0.062, 0.023, 0.023, 0.021], [0.076, 0.013, 0.013, 0.02], [0.08, 0.001, 0.001, 0.02]], Transform3D.IDENTITY, 14)
+	geo.box(Geo.material(Color(0.85, 0.3, 0.04), 0.4), Vector3(0.018, 0.006, 0.016), Vector3(0, 0.056, 0.048), Vector3.ZERO, 0.002)
+	for side: float in [-1.0, 1.0]:
+		geo.box(RoomParts.dark(), Vector3(0.005, 0.005, 0.004), Vector3(side * 0.011, 0.066, 0.04))
+	return geo
+
+
+## Abgerolltes Klopapier, liegt in +Z auf dem Boden, am Ende die Rolle.
+static func paper_trail() -> Geo:
+	var geo := Geo.new()
+	var paper := Geo.material(Color(0.93, 0.93, 0.91), 0.95)
+	for i in 6:
+		geo.box(paper, Vector3(0.1, 0.0016, 0.17), Vector3(sin(i * 0.9) * 0.012, 0.0012 + (i % 2) * 0.0012, 0.08 + i * 0.16), Vector3(0, sin(i * 1.7) * 5.0, 0))
+	geo.cylinder(paper, 0.036, 0.1, Vector3(0.005, 0.04, 0.965), Vector3(0, 0, 90), -1.0, 16)
+	geo.cylinder(Geo.material(Color(0.5, 0.38, 0.25), 0.95), 0.019, 0.101, Vector3(0.005, 0.04, 0.965), Vector3(0, 0, 90), -1.0, 12)
+	return geo
+
+
+## Lichterkette an der Wand von -length/2 bis length/2, in Bögen von Nagel zu Nagel.
+static func light_chain(length: float, bows: int) -> Geo:
+	var geo := Geo.new()
+	var glow := Geo.material(Color(1.0, 0.72, 0.34), 0.4, 0.0, 3.0)
+	var wide := length / bows
+	for bow in bows:
+		var before := Vector3.INF
+		for i in 7:
+			var t := i / 6.0
+			var at := Vector3(-length / 2 + (bow + t) * wide, -0.16 * 4.0 * t * (1.0 - t), 0.012)
+			if before.is_finite():
+				geo.rod(RoomParts.dark(), 0.005, before, at, 5)
+			before = at
+			if i % 6:
+				geo.box(glow, Vector3(0.03, 0.045, 0.03), at + Vector3(0, -0.028, 0.008), Vector3.ZERO, 0.012)
+	return geo
+
+
 ## Kaffeebecher, der irgendwo stehen blieb.
 static func lone_mug(color: Color) -> Geo:
 	var geo := Geo.new()

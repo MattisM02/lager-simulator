@@ -310,6 +310,10 @@ func _kitchen() -> void:
 	# Der Geburtstagskuchen auf dem Tisch an der Durchreiche, daneben die ersten Teller
 	_by._put(DecoParts.cake.bind(5), 35.55, south - 0.38, 20.0, KitchenParts.WORKTOP + 0.001)
 	_by._put(DecoParts.birthday_card, 35.66, south - 0.13, 172.0, KitchenParts.WORKTOP + 0.001)
+	# Zwiebeln und Knoblauch hängen zwischen Ofen und Spüle griffbereit.
+	var north := room.position.y
+	_by._put(DecoParts.braid.bind(13, Color(0.5, 0.29, 0.14), 0.042), 36.65, north, 0.0, 1.86)
+	_by._put(DecoParts.braid.bind(11, Color(0.86, 0.82, 0.74), 0.03), 36.9, north, 0.0, 1.86)
 
 
 func _office() -> void:
@@ -348,6 +352,9 @@ func _office() -> void:
 	for part: Array in [[Vector3(18.7, 0, 43.4), Vector2(1.1, 3.4), 12.0], [Vector3(20.6, 0, 46.2), Vector2(4.4, 1.0), 14.0], [Vector3(18.55, 0, 41.2), Vector2(1.2, 1.3), 0.0]]:
 		_by._geo.sheet(Rooms.stain(Color(0.06, 0.06, 0.06), 0.34), part[1], part[0] + Vector3.UP * (Office.FLOOR + 0.0034), Vector3(-90, part[2], 0))
 	_door_wear(west, Office.DOOR, 90.0, 1.0, 0.18)
+	# Wer nicht puttet, wirft: Der Papierkorb am Schreibtisch wird oft verfehlt.
+	for part: Array in [[0.32, 0.1], [0.45, -0.22], [0.27, 0.38], [0.7, 0.16], [0.52, 0.42], [0.98, -0.05]]:
+		_by._put(DecoParts.paper_ball, Office.DESK.x - 0.95 + part[0], Office.DESK.z - 1.55 + part[1], part[0] * 700.0, 0.003)
 	_by._put(DecoParts.smoke_alarm, Office.MIDDLE.x, Office.MIDDLE.z - 2.6, 0.0, Office.CEILING - Office.FLOOR)
 
 
@@ -381,6 +388,10 @@ func _men() -> void:
 	_by._put(RoomParts.folded_towels.bind(1), west + 2.75, north + 0.95, 33.0)
 	_by._put(DecoParts.scales, west + 1.1, north + 0.62, 6.0)
 	_by._put(DecoParts.sock.bind(Color(0.12, 0.13, 0.16)), middle + 3.1, north + 6.75, 40.0)
+	# Nasse Schuhe trocknen auf Zeitung neben dem Heizkörper.
+	var damp := Vector2(room.end.x - 0.3, north + 6.72)
+	_by._put(DecoParts.newspaper, damp.x, damp.y, 84.0, 0.004)
+	_by._put(RoomParts.shoes.bind(1), damp.x, damp.y, 78.0, 0.012)
 	# Vom Flur kommt der Dreck mit bis zu den Bänken.
 	_tracks(Vector2(west + 0.5, Entrance.MEN_DOOR), Vector2(west + 5.6, Entrance.MEN_DOOR + 0.05), 15, 0.4)
 	_tracks(Vector2(west + 0.9, Entrance.MEN_DOOR - 0.3), Vector2(west + 2.4, north + 5.2), 7, 0.3)
@@ -403,6 +414,7 @@ func _women() -> void:
 	_mat(west + 10.2, north + 3.4, 0.0, Vector2(2.8, 1.5))
 	_by._put(DecoParts.scales, east - 0.5, south - 0.55, 174.0)
 	_plant(west + 0.32, south - 1.15, 1, 0.9)
+	_by._put(DecoParts.light_chain.bind(5.0, 5), west + 4.6, north, 0.0, 2.72)
 	_hang("kind_banane", 0.26, west, north + 2.4, 90.0, 1.55, -1.5)
 	_tracks(Vector2(west + 0.5, Entrance.WOMEN_DOOR), Vector2(west + 4.7, Entrance.WOMEN_DOOR + 0.05), 12, 0.32)
 	_puddle(east - 3.2, south - 0.85, Vector2(1.0, 0.7))
@@ -430,6 +442,9 @@ func _toilet() -> void:
 		_by._put(DecoParts.brush, x + 0.83, north + 0.12, i * 50.0)
 		if i % 3 != 1:
 			_by._put(DecoParts.spare_rolls, x + 0.12, north + 0.12)
+	# Eine Rolle ist entkommen, und oben auf der Trennwand wohnt eine Ente.
+	_by._put(DecoParts.paper_trail, east - 3 * 0.94 + 0.5, north + 1.3, 6.0, 0.004)
+	_by._put(DecoParts.duck, east - 6 * 0.94, north + 1.46, 20.0, 2.034)
 	_tracks(Vector2(west + 0.5, Entrance.TOILET_DOOR), Vector2(west + 4.4, Entrance.TOILET_DOOR + 0.3), 11, 0.32)
 	_puddle(east - 7.9, room.end.y - 0.95, Vector2(1.3, 0.7))
 	_door_wear(west, Entrance.TOILET_DOOR, 90.0, 1.0, 0.3)
