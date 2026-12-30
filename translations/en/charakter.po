@@ -348,3 +348,6 @@ msgstr "Solo earpiece"
 
 msgid "Form"
 msgstr "Shape"
+
+msgid "Noch mal öffnen"
+msgstr "Open another"

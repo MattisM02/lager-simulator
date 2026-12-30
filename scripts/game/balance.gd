@@ -1038,6 +1038,15 @@ const GOLDEN_SPARE := 1.25
 const GOLDEN_COINS := 1
 ## Chance je Stufe: Karton, Holz, Kupfer, Silber, Gold. Was man schon hat, kommt nicht mehr.
 const WEAR_CHANCES: Array[float] = [0.48, 0.27, 0.15, 0.075, 0.025]
+## Fundkiste: So lange kommt die Kiste und geht auf, so lange läuft das Band.
+const DRAW_CRATE_TIME := 1.9
+const DRAW_TIME := 7.0
+## Karten bis zur gezogenen. Mehr heißt schneller.
+const DRAW_CARDS := 44
+## Bremskurve: 1 läuft gleichmäßig, je größer, desto länger kriecht das Band am Ende.
+const DRAW_BRAKE := 3.0
+## Beim ruhigen Bild steht das Band gleich, so lange bis zum Ergebnis.
+const DRAW_SHORT := 0.6
 
 # --- Regen ---
 

@@ -885,6 +885,40 @@ def ui_level():
     yield mix(2.2, (0.0, 0.6, gong(392.0)), (0.24, 0.6, gong(493.9)), (0.48, 0.7, gong(587.3, 1.6)), (0.48, 0.3, gong(196.0, 1.6)))
 
 
+def ui_tick():
+    """Fundkiste: eine Karte läuft unter dem Strich durch, ein trockener Tipp wie eine Ratsche."""
+    yield mix(0.04, (0.0, 0.7, modes(0.035, [[1650, 0.7, 150], [2900, 0.35, 220], [640, 0.5, 130]], 0)))
+
+
+def ui_won_1():
+    """Fundkiste, Karton: ein kurzer Ton."""
+    yield mix(0.6, (0.0, 0.6, gong(392.0, 0.5)))
+
+
+def ui_won_2():
+    """Holz: zwei Töne."""
+    yield mix(0.8, (0.0, 0.6, gong(392.0, 0.6)), (0.12, 0.6, gong(493.9, 0.6)))
+
+
+def ui_won_3():
+    """Kupfer: drei Töne."""
+    yield mix(1.2, *[(i * 0.11, 0.6, gong(hertz, 0.9)) for i, hertz in enumerate([392.0, 493.9, 587.3])])
+
+
+def ui_won_4():
+    """Silber: vier Töne über einem tiefen."""
+    yield mix(1.9, (0.0, 0.35, gong(196.0, 1.7)), *[(i * 0.11, 0.6, gong(hertz, 1.3)) for i, hertz in enumerate([392.0, 493.9, 587.3, 784.0])])
+
+
+def ui_won_5():
+    """Gold: erst der tiefe Gong, dann läuft es zwei Oktaven hinauf und klingt voll aus."""
+    run = [392.0, 493.9, 587.3, 784.0, 987.8, 1174.7, 1568.0]
+    yield mix(4.2, (0.0, 0.8, gong(98.0, 3.8)), (0.0, 0.5, gong(196.0, 3.4)),
+              *[(0.12 + i * 0.09, 0.5, gong(hertz, 1.6)) for i, hertz in enumerate(run)],
+              *[(0.9, 0.45, gong(hertz, 3.0)) for hertz in (392.0, 587.3, 784.0, 987.8)],
+              *[(1.2 + i * 0.13, 0.13, gong(hertz, 0.8)) for i, hertz in enumerate([1568.0, 1975.5, 2349.3, 1975.5, 2349.3, 3136.0])])
+
+
 # ---- Schleifen, Runde 2 ----
 
 def rattle():
@@ -2087,7 +2121,7 @@ SHOTS += [tap_turn, flush, soap, hand_dryer_stop, paper_towel, hanger, step_tile
 SHOTS += [tiller_grab, tiller_up, tj_stop, jump, land, land_wood, land_metal, land_heavy, land_load]
 SHOTS += [light_switch, cubicle_bolt, water_cooler, vending, hand_grip, thumb_spring, thumb_click, fork_button, bt_pedal,
           staff_grab, staff_put, step_load]
-UI = [ui_ready, ui_payout, ui_payout_less, ui_pick, ui_learn, ui_branch, ui_open, ui_close, ui_buy, ui_denied, ui_coin, ui_grip, ui_precise, ui_goal, ui_rush, ui_level]
+UI = [ui_ready, ui_payout, ui_payout_less, ui_pick, ui_learn, ui_branch, ui_open, ui_close, ui_buy, ui_denied, ui_coin, ui_grip, ui_precise, ui_goal, ui_rush, ui_level, ui_tick, ui_won_1, ui_won_2, ui_won_3, ui_won_4, ui_won_5]
 LOOPS = [hj_motor, hj_roll, hj_pump, tj_pump, tj_sink, crank, load_sway, tap, hand_dryer, wc_fan, pallet_scrape, pallet_drag, door_closer, passage, slide, slide_wet, bt_motor, bt_roll, bt_pump, bt_empty, bt_heavy, meeting, bustle, car_inside, rain_car, wipers, blinker, jack_drive, scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, tank_drain, rattle, roll_wet, wind, crickets, canteen, office,
          motor, roll, roll_out, fork, sink, squeal, freewheel, whirr, diesel, beep, road, belt, train, jet, rain, rain_roof, hall, horn]
 

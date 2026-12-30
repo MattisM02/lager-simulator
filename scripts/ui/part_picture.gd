@@ -4,7 +4,10 @@ extends TextureRect
 
 const HIDDEN := Color(0.36, 0.39, 0.45)
 
-static var _outline: ShaderMaterial
+## Umriss der seltensten Stufe
+const GOLDEN := Color(0.86, 0.66, 0.2)
+
+static var _outlines := {}
 
 
 static func of(id: StringName) -> Texture2D:
@@ -12,7 +15,7 @@ static func of(id: StringName) -> Texture2D:
 	return load(path) if ResourceLoader.exists(path) else null
 
 
-func _init(id: StringName, side: float, found := true) -> void:
+func _init(id: StringName, side: float, found := true, golden := false) -> void:
 	texture = of(id)
 	custom_minimum_size = Vector2(side, side)
 	expand_mode = EXPAND_IGNORE_SIZE
@@ -20,13 +23,14 @@ func _init(id: StringName, side: float, found := true) -> void:
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = MOUSE_FILTER_IGNORE
 	if not found:
-		material = outline()
+		material = outline(GOLDEN if golden else HIDDEN)
 
 
 ## Nur die Form, in einem Ton, der sich vom dunklen Fenster abhebt.
-static func outline() -> ShaderMaterial:
-	if _outline == null:
-		_outline = ShaderMaterial.new()
-		_outline.shader = load("res://assets/shaders/outline.gdshader")
-		_outline.set_shader_parameter("tint", HIDDEN)
-	return _outline
+static func outline(tint := HIDDEN) -> ShaderMaterial:
+	if not _outlines.has(tint):
+		var made := ShaderMaterial.new()
+		made.shader = load("res://assets/shaders/outline.gdshader")
+		made.set_shader_parameter("tint", tint)
+		_outlines[tint] = made
+	return _outlines[tint]

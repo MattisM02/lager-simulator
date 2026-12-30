@@ -230,10 +230,11 @@ func test_draw_and_locker_views_work_by_key() -> void:
 	check(hud._draw.is_open and _game.player.in_menu, "Die Fundkiste geht nicht auf")
 	hud._draw._waited = 1.0
 	hud._draw.take_key(press)
-	check(hud._draw.step == DrawView.Step.ROLLING and _game.wardrobe.coins == 0 and _game.wardrobe.owned.size() == 1, "Es wird nicht gezogen")
+	check(hud._draw.step == DrawView.Step.OPENING and _game.wardrobe.coins == 0 and _game.wardrobe.owned.size() == 1, "Es wird nicht gezogen")
 	hud._draw._waited = 1.0
 	hud._draw.take_key(press)
 	check(hud._draw.step == DrawView.Step.WON, "Überspringen geht nicht")
+	check(hud._draw._belt.under_line() == _game.wardrobe.owned[0], "Unter dem Strich liegt etwas anderes als gezogen")
 	hud._draw.close()
 	check(not _game.player.in_menu, "Man kommt nicht mehr weg")
 	_game.day.locker_used.emit()
@@ -243,6 +244,66 @@ func test_draw_and_locker_views_work_by_key() -> void:
 	check(_game.wardrobe.is_worn(_game.wardrobe.owned[0]), "Anziehen geht nicht")
 	hud._wardrobe.close()
 	check(not _game.player.in_menu and _game.wardrobe.fresh.is_empty(), "Spind bleibt offen")
+
+
+## Was unter dem Strich liegen bleibt, ist immer das gespeicherte Teil: ganz durchgelaufen, übersprungen und mittendrin geschlossen.
+func test_draw_belt_always_stops_at_the_saved_part() -> void:
+	await _start()
+	var view: DrawView = (_game.get_node("Hud") as Hud)._draw
+	var machine: LuckyMachine
+	for thing in get_tree().get_nodes_in_group(Usable.GROUP):
+		if thing is LuckyMachine:
+			machine = thing
+	_game.wardrobe.earn(12)
+	var last := func() -> StringName: return _game.wardrobe.owned[-1]
+	machine.use(_game.player)
+	# Ganz durchlaufen lassen
+	view._pull()
+	var stored := {"wardrobe": _game.wardrobe.to_save()}
+	check(StringName(stored.wardrobe.owned[-1]) == view.id, "Das Gezogene steht nicht sofort im Spielstand")
+	machine._move.custom_step(60.0)
+	check(view.step == DrawView.Step.ROLLING, "Nach der Kiste läuft kein Band")
+	view._belt._run.custom_step(Balance.DRAW_TIME * 0.5)
+	check(view.step == DrawView.Step.ROLLING and view._belt._shine == 0.0, "Das Band steht zu früh")
+	view._belt._run.custom_step(60.0)
+	check(view.step == DrawView.Step.WON and view._belt.under_line() == last.call(), "Durchgelaufen: falsches Teil unter dem Strich")
+	# Überspringen in jedem Abschnitt, und Schluss mittendrin
+	for part: float in [0.0, 0.1, 0.6, 0.98]:
+		view._pull()
+		if part > 0.0:
+			machine._move.custom_step(60.0)
+			view._belt._run.custom_step(Balance.DRAW_TIME * part)
+		view.skip()
+		check(view.step == DrawView.Step.WON and view.id == last.call() and view._belt.under_line() == last.call(), "Übersprungen bei %s: falsches Teil" % part)
+	view._pull()
+	machine._move.custom_step(60.0)
+	var before := _game.wardrobe.owned.size()
+	view.close()
+	check(not view.is_open and _game.wardrobe.owned.size() == before and view.id == last.call(), "Mittendrin geschlossen: Teil weg oder doppelt")
+	check(machine._crate.position.is_equal_approx(LuckyMachine.PLACE), "Die Kiste bleibt in der Luft")
+
+
+## Die Karten im Band folgen denselben Chancen, auch direkt neben dem Strich: keine absichtlich knapp verfehlten Goldteile.
+func test_draw_belt_cards_follow_the_shown_chances() -> void:
+	seed(4)
+	var wardrobe := Wardrobe.new()
+	var chances := wardrobe.chances()
+	var could := wardrobe.missing_ids()
+	var all: Array[int] = [0, 0, 0, 0, 0]
+	var beside: Array[int] = [0, 0, 0, 0, 0]
+	var runs := 700
+	for i in runs:
+		var ids := DrawBelt.mix(could[0], chances, could, 20)
+		for at in ids.size():
+			if at != 20:
+				all[Wearables.LIST[ids[at]].tier] += 1
+			if absi(at - 20) == 1:
+				beside[Wearables.LIST[ids[at]].tier] += 1
+	for tier in 5:
+		var share := all[tier] / float(runs * (20 + DrawBelt.BEHIND))
+		check(absf(share - chances[tier]) < 0.015, "Stufe %d im Band %.3f statt %.3f" % [tier, share, chances[tier]])
+		check(absf(beside[tier] / float(runs * 2) - chances[tier]) < 0.045, "Stufe %d neben dem Strich %.3f" % [tier, beside[tier] / float(runs * 2)])
+	check(DrawBelt.way(0.0) == 0.0 and is_equal_approx(DrawBelt.way(1.0), 1.0), "Die Bremskurve endet nicht am Ziel")
 
 
 func test_looks_keep_only_what_differs() -> void:
