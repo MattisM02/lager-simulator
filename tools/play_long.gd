@@ -349,7 +349,7 @@ func _turn() -> void:
 	var own_work := Guide.own_work(_game)
 	if own_work.get("order"):
 		_doing = own_work.order
-	if _clock - _begun > GIVE_UP * (2 if _doing and _doing.is_stacked() else 1) and _player.vehicle == null and step.get("sign", &"") not in DAY_SIGNS:
+	if _clock - _begun > GIVE_UP * (2 if _doing and _doing.is_stacked() else 1) * (_doing.job.size if _doing and _doing.job else 1) and _player.vehicle == null and step.get("sign", &"") not in DAY_SIGNS:
 		_hung += 1
 		print("AUFGEGEBEN %.3f h, Schritt %s" % [_clock / 216000.0, step.get("text", "-")])
 		var doing := Guide.own_work(_game)
