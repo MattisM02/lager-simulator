@@ -12,7 +12,7 @@ const AIR_STEP := 4.0
 const FIRST_STEPS := 0.74
 const FIRST_TIME := 0.55
 ## So lange (s) gehen Bewegungen ineinander über: los und in den Lauf, und zurück in den Stand.
-const EASE := 0.22
+const EASE := 0.32
 ## So viel (rad je rad/s) sind Kopf und Schultern beim Drehen voraus.
 const LEADS := Vector2(0.2, 0.09)
 const EASE_OUT := 0.35
@@ -196,6 +196,19 @@ func _build() -> void:
 		_rig.face.mood.merge(outfit.get("mood", {}), true)
 	for item: StringName in outfit.get("gear", []):
 		_add_gear(item)
+	# Feste Figuren mit einer Frisur aus Strähnen, sonst macht das _restyle und equip.
+	if not _own and outfit.has("hairdo"):
+		for low: bool in [false, true]:
+			if HairStyles.has_part(outfit.hairdo, low) and (low or outfit.get("hat", &"") == &"ohne"):
+				var half := &"haar_unten" if low else &"haar_oben"
+				_add_gear(half, {"hat": half, "hairdo": outfit.hairdo, "hair": outfit.hair})
+		if outfit.hairdo in HairStyles.ON_SCALP:
+			_head_look.set_shader_parameter("colors", load(FOLDER + outfit.head + "_head_scalp.jpg"))
+			_head_look.set_shader_parameter("on_scalp", true)
+			# Das gemalte Haar der festen Figuren entfällt, sonst hängt es als Fransen auf der Stirn.
+			_head_look.set_shader_parameter("hairline", 0.0)
+			_head_look.set_shader_parameter("cropped", 0.0)
+			_head_look.set_shader_parameter("hair_line", HairStyles.hairline_row(outfit.head, outfit.hairdo))
 	_style = WalkStyle.new(outfit, _own)
 	_player.play("worker/idle")
 	# Nicht alle atmen im selben Takt.
@@ -212,12 +225,11 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 	var bone := "Bip01 Head"
 	var woman: bool = (outfit.get("body", "m107") as String).begins_with("f")
 	var place := Transform3D.IDENTITY
-	# Die Frauen sind kleiner, ihr Kopf sitzt tiefer und weiter hinten. Gebaut wird immer für den großen Kopf.
-	var lower := Vector3(0, -0.073, -0.064) if woman else Vector3.ZERO
+	var lower := _lower(outfit)
 	var shape: Array[TriangleMesh] = []
 	var on_skin := func(from: Vector3, way: Vector3) -> Vector3:
 		if shape.is_empty():
-			shape.append(_head_shape())
+			shape.append(_head_shape(outfit))
 		return _on_skin(shape[0], from + lower, way) - lower
 	match item:
 		&"gehoerschutz":
@@ -300,6 +312,10 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 			geo.box(Geo.material(Color(0.93, 0.93, 0.9), 0.4), Vector3(0.054, 0.082, 0.003), Vector3(0.095, 1.27, 0.142), Vector3(-8, 14, 0), 0.001)
 			geo.box(Geo.material(Color(0.05, 0.2, 0.5), 0.5), Vector3(0.054, 0.02, 0.004), Vector3(0.095, 1.3, 0.1385), Vector3(-8, 14, 0))
 			geo.box(dark, Vector3(0.02, 0.024, 0.004), Vector3(0.083, 1.268, 0.146), Vector3(-8, 14, 0))
+		&"namensschild":
+			bone = "Bip01 Spine2"
+			place = Transform3D(Basis.from_euler(Vector3(-0.1, 0.28, 0)), Vector3(0.092, 1.365, 0.158))
+			geo.box(Geo.material(Color(0.78, 0.79, 0.8), 0.35, 0.6), Vector3(0.07, 0.022, 0.003), Vector3.ZERO, Vector3.ZERO, 0.001)
 		&"schnauzbart":
 			# Dicht und weich: dunkler Grund, darüber feine Strähnen, die sich nach außen legen und unten ausfransen
 			var tint: Color = look.get("hair", Color(0.4, 0.4, 0.4))
@@ -358,7 +374,7 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 		&"oberlippenbart":
 			# Kurz gestutzt: feine Härchen dicht an der Haut
 			var tint: Color = look.get("hair", Color(0.1, 0.05, 0.03))
-			var skin := _head_shape()
+			var skin := _head_shape(outfit)
 			var dice := RandomNumberGenerator.new()
 			dice.seed = 9
 			for side: float in [-1.0, 1.0]:
@@ -373,7 +389,7 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 					var hair := Geo.material(Color(Color(tint.r, tint.g, tint.b) * (0.6 + 0.3 * dice.randi_range(0, 3)), 1.0), 0.9)
 					geo.rod(hair, lerpf(0.00042, 0.00022, maxf(out, absf(high))), root, tip, 3)
 		&"ohrstecker":
-			geo.sphere(Geo.material(Color(0.9, 0.91, 0.93), 0.25, 0.5), 0.0032, _on_skin(_head_shape(), Vector3(0.3, 1.648, 0.004), Vector3.LEFT) - Vector3(0.0015, 0, 0), Vector3.ONE, 12)
+			geo.sphere(Geo.material(Color(0.9, 0.91, 0.93), 0.25, 0.5), 0.0032, _on_skin(_head_shape(outfit), Vector3(0.3, 1.648, 0.004), Vector3.LEFT) - Vector3(0.0015, 0, 0), Vector3.ONE, 12)
 		&"zigarette":
 			# Zwischen Zeige- und Mittelfinger, quer zur Hand: Filter zur Handfläche, Glut zum Handrücken. Die Glut ist die letzte Fläche.
 			bone = "Bip01 R Finger11"
@@ -389,7 +405,7 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 			up = (up - along * up.dot(along)).normalized()
 			place = Transform3D(Basis(along, up, along.cross(up)), (index + middle) / 2 + along * 0.012)
 		&"haar_oben", &"haar_unten":
-			HairStyles.build(look.hairdo, geo, look.hair, on_skin, item == &"haar_unten", outfit.get("head", "m107"))
+			pass # wächst unten in _grow_hair()
 		_ when WearParts.BONES.has(item):
 			bone = WearParts.BONES[item]
 			WearParts.build(item, geo, look.get("hat_color", Color.WHITE), on_skin, _ear(lower) if item == &"einzelhoerer" else Vector3.ZERO,
@@ -401,12 +417,18 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 	holder.name = item
 	holder.bone_name = bone
 	skeleton.add_child(holder)
-	var piece := geo.instance(holder, "Gear")
+	var piece := MeshInstance3D.new() if item in HAIR else geo.instance(holder, "Gear")
+	if item in HAIR:
+		piece.name = "Gear"
+		holder.add_child(piece)
+		_grow_hair(piece, look, item == &"haar_unten")
 	var shift := lower if woman and bone == "Bip01 Head" else Vector3(0, -0.06, 0) if woman and WearParts.BONES.has(item) else Vector3.ZERO
 	# Der kleine Kopf ist schmaler: Bügel stünden sonst ab.
 	if woman and _own and item in [&"brille", &"sonnenbrille", &"sternbrille"]:
 		place.basis = Basis.from_scale(Vector3(0.92, 1, 1))
 	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * place.translated(shift)
+	if item == &"namensschild":
+		Geo.sign_text(piece, "BJÖRN", Vector3(0, 0, 0.0022), 0.012)
 	# Was statt des Helms auf dem Kopf sitzt, bleibt auch von weitem.
 	if item != look.get("hat", &""):
 		piece.visibility_range_end = GEAR_RANGE
@@ -440,14 +462,106 @@ func _ear(lower: Vector3) -> Vector3:
 	return at + HeadShape.ear_push(_part_mesh(head, "head"), Vector3(at.x, -(at.z + lower.z), at.y + lower.y), shape)
 
 
+## Eine Frisur kostet bis zu 0,2 s je Hälfte. Gleiche Frisuren teilen sich ein Netz, neue entstehen nebenher.
+const HAIR: Array[StringName] = [&"haar_oben", &"haar_unten"]
+const MOST_HAIR := 40
+static var _hair := {}
+static var _comb := Mutex.new()
+## Frisuren sofort fertig statt ein paar Bilder später: für den Spiegel am Spind und Tests.
+var hair_at_once := not thrifty
+
+
+## An der Figur im Spiegel bleibt beim Wechsel alles, wie es ist, bis die neue Frisur fertig ist, siehe wear().
+var keeps_hair := false
+var _awaited := {}
+var _combing := false
+
+
+func _grow_hair(piece: MeshInstance3D, look: Dictionary, low: bool) -> void:
+	var key := _hair_key(outfit, look, low)
+	if _hair.has(key):
+		piece.mesh = _hair[key]
+		return
+	var whom := piece.get_instance_id()
+	_make_hair(outfit, look, low, hair_at_once, func() -> void:
+		if is_instance_id_valid(whom):
+			(instance_from_id(whom) as MeshInstance3D).mesh = _hair[key])
+
+
+static func _hair_key(person: Dictionary, look: Dictionary, low: bool) -> Array:
+	return [look.hairdo, look.hair, low, person.get("head", "m107"), _lower(person), person.get("cut", 0.0),
+			(person.get("shape", {}) as Dictionary).duplicate()]
+
+
+## done kommt im Haupt-Thread, wenn das Netz in _hair liegt.
+static func _make_hair(person: Dictionary, look: Dictionary, low: bool, at_once: bool, done: Callable) -> void:
+	var key := _hair_key(person, look, low)
+	var geo := Geo.new()
+	var build := _hair_job(geo, look.hairdo, look.hair, low, person.get("head", "m107"), _head_shape(person), _lower(person))
+	if at_once:
+		build.call()
+		_put_hair(geo, key)
+		done.call()
+		return
+	var task := [0]
+	task[0] = WorkerThreadPool.add_task(func() -> void:
+		build.call()
+		(func() -> void:
+			WorkerThreadPool.wait_for_task_completion(task[0])
+			_put_hair(geo, key)
+			done.call()).call_deferred())
+
+
+static func _hair_missing(fresh: Dictionary) -> bool:
+	return fresh.has("hairdo") and [false, true].any(func(low: bool) -> bool:
+		return HairStyles.has_part(fresh.hairdo, low) and not _hair.has(_hair_key(fresh, fresh, low)))
+
+
+## Kämmt die fehlenden Hälften von fresh nebenher und zieht dann an, was inzwischen gewählt ist.
+func _comb_ahead(fresh: Dictionary) -> void:
+	var halves := [false, true].filter(func(low: bool) -> bool:
+		return HairStyles.has_part(fresh.hairdo, low) and not _hair.has(_hair_key(fresh, fresh, low)))
+	var left := [halves.size()]
+	var whom := get_instance_id()
+	for low: bool in halves:
+		_make_hair(fresh, fresh, low, false, func() -> void:
+			left[0] -= 1
+			if left[0] > 0 or not is_instance_id_valid(whom):
+				return
+			var figure: Avatar = instance_from_id(whom)
+			figure._combing = false
+			if figure._awaited:
+				figure.wear(figure._awaited))
+
+
+## Die Frauen sind kleiner, ihr Kopf sitzt tiefer und weiter hinten. Gebaut wird immer für den großen Kopf.
+static func _lower(person: Dictionary) -> Vector3:
+	return Vector3(0, -0.073, -0.064) if (person.get("body", "m107") as String).begins_with("f") else Vector3.ZERO
+
+
+static func _put_hair(geo: Geo, key: Array) -> void:
+	if _hair.size() >= MOST_HAIR:
+		_hair.clear()
+	_hair[key] = geo.mesh()
+
+
+## Ohne Bezug auf die Figur, denn sie kann verschwinden, bevor die Frisur fertig ist.
+static func _hair_job(geo: Geo, style: StringName, tint: Color, low: bool, head: String, shape: TriangleMesh, lower: Vector3) -> Callable:
+	return func() -> void:
+		_comb.lock()
+		HairStyles.build(style, geo, tint, func(from: Vector3, way: Vector3) -> Vector3:
+			return _on_skin(shape, from + lower, way) - lower, low, head)
+		_comb.unlock()
+
+
 ## Der Kopf in der Ruhepose, um etwas genau auf die Haut zu setzen.
-func _head_shape() -> TriangleMesh:
-	var mesh := _part_mesh(outfit.get("head", "m107"), "head")
-	var cut: float = outfit.get("cut", 0.0)
-	if cut > 0.0 or outfit.get("shape", {}):
+static func _head_shape(person: Dictionary) -> TriangleMesh:
+	var mesh := _part_mesh(person.get("head", "m107"), "head")
+	var cut: float = person.get("cut", 0.0)
+	if cut > 0.0 or person.get("shape", {}):
 		mesh = _with_rest_pose(mesh, AABB(), cut)
-	if outfit.get("shape", {}):
-		mesh = HeadShape.apply(mesh, outfit.shape)
+	if person.get("shape", {}):
+		mesh = HeadShape.apply(mesh, person.shape)
 	return mesh.generate_triangle_mesh()
 
 
@@ -489,11 +603,19 @@ var _hair_gear: Array[BoneAttachment3D] = []
 
 
 func wear(look: Dictionary) -> void:
+	var fresh := Looks.outfit(look.get("look", {}))
+	_awaited = {}
+	if keeps_hair and fresh != outfit and _hair_missing(fresh):
+		# Wer schnell weiterblättert, bekommt nur das Letzte: Es läuft immer nur eine Frisur.
+		_awaited = look.duplicate(true)
+		if not _combing:
+			_combing = true
+			_comb_ahead(fresh)
+		return
 	_worn = look.get("worn", {})
 	for holder in _worn_gear:
 		holder.free()
 	_worn_gear.clear()
-	var fresh := Looks.outfit(look.get("look", {}))
 	if fresh != outfit:
 		_restyle(fresh)
 	for slot: StringName in _worn:
@@ -584,7 +706,7 @@ func equip(shoes: int, harness: int, level: int) -> void:
 		if on_scalp or head in BARE:
 			_head_look.set_shader_parameter("colors", load(FOLDER + head + ("_head_scalp.jpg" if on_scalp else "_head_bare.jpg" if off else "_head_color.jpg")))
 			_head_look.set_shader_parameter("on_scalp", on_scalp)
-			_head_look.set_shader_parameter("hair_line", HairStyles.hairline_row(head))
+			_head_look.set_shader_parameter("hair_line", HairStyles.hairline_row(head, outfit.get("hairdo", &"")))
 		_body_look.set_shader_parameter("gloves", _worn_color(&"haende", GLOVES))
 		_body_look.set_shader_parameter("glove_kind", 0 if not _worn.has(&"haende") else 2 if Wearables.LIST[_worn[&"haende"]].has("metal") else 1)
 	_body_look.set_shader_parameter("shoes_gold", _worn.has(&"schuhe") and Wearables.LIST[_worn[&"schuhe"]].has("metal"))
@@ -870,8 +992,8 @@ static func _raise(person: String) -> float:
 func _wear(person: String, part: String, look: String) -> void:
 	var piece := MeshInstance3D.new()
 	var source := _part_mesh(person, part)
-	# Über einem Bauch stünden die Bändel der Weste in der Luft.
-	var loose: bool = part == "body" and person == "m107" and outfit.get("girth", 0.0) > 0.05
+	# Über einem Bauch stünden die Bändel der Weste in der Luft, am Hemd gibt es keine.
+	var loose: bool = part == "body" and person == "m107" and (outfit.get("girth", 0.0) > 0.05 or outfit.has("shirt"))
 	var cut: float = outfit.get("cut", 0.0) if part == "head" else 0.0
 	var key := person + part + ("untied" if loose else "") + ("cut" if cut > 0.0 else "") + ("fit" if part == "body" and _fits(person) else "")
 	if not _posed.has(key):
@@ -928,6 +1050,8 @@ func _material(look: String, part: String) -> ShaderMaterial:
 		for feature: String in ["bulk", "worn"]:
 			material.set_shader_parameter(feature, outfit.get(feature, 0.0))
 		material.set_shader_parameter("jersey", outfit.get("jersey", 0))
+		material.set_shader_parameter("shirt_color", outfit.get("shirt", Color(0, 0, 0, 0)))
+		material.set_shader_parameter("muscle", outfit.get("muscle", 0.0))
 		material.set_shader_parameter("plaid", outfit.get("plaid", Color(0, 0, 0, 0)))
 	elif part == "head":
 		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))

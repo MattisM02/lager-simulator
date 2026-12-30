@@ -343,6 +343,27 @@ func test_figure_changes_face_and_body_and_back() -> void:
 	check(avatar.outfit.is_empty() and avatar._worn_gear.size() == 1, "Zurück geht nicht")
 
 
+## Am Spind bleibt die alte Frisur, bis die neue nebenher fertig ist. Wer weiterblättert, sieht nur die letzte.
+func test_figure_keeps_its_hair_until_the_new_one_is_ready() -> void:
+	await _start()
+	var avatar: Avatar = _game.player._avatar
+	var with := func(style: StringName) -> Dictionary: return {"look": Looks.change({}, &"hairdo", HairStyles.LIST.find(style))}
+	avatar.wear(with.call(&"zopf"))
+	avatar.keeps_hair = true
+	Avatar._hair.clear()
+	avatar.wear(with.call(&"bob"))
+	check(avatar.outfit.hairdo == &"zopf" and avatar._hair_gear.size() > 0, "Die alte Frisur ist sofort weg")
+	avatar.wear(with.call(&"locken"))
+	for i in 600:
+		if avatar.outfit.hairdo != &"zopf":
+			break
+		OS.delay_msec(5)
+		await physics_frames(1)
+	check(avatar.outfit.hairdo == &"locken", "Nach dem Blättern: %s" % avatar.outfit.hairdo)
+	for holder in avatar._hair_gear:
+		check((holder.get_node("Gear") as MeshInstance3D).mesh != null, "Die neue Frisur hat kein Netz")
+
+
 func test_locker_edits_face_by_key() -> void:
 	await _start()
 	var view: WardrobeView = (_game.get_node("Hud") as Hud)._wardrobe
