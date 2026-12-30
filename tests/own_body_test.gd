@@ -4,10 +4,12 @@ extends TestCase
 const FREE := Vector3(0, 0.02, 8)
 ## So hoch (Grad unter der Waagerechten) dürfen Rumpf, Hals und Schultern im Bild höchstens reichen.
 const HIGHEST := -25.0
+## Die Oberarme greifen nach vorn: In der Kurve auf dem Rad kommen sie bis -21.
+const ARMS_HIGHEST := -15.0
 ## Kein Punkt liegt weiter als eine Armlänge von dem Knochen, dem er vor allem gehört.
 const ARM := 0.7
-const TORSO := ["Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2", "Bip01 Neck", "Bip01 Head", "Bip01 L Clavicle", "Bip01 R Clavicle",
-		"Bip01 L UpperArm", "Bip01 R UpperArm"]
+const TORSO := ["Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2", "Bip01 Neck", "Bip01 Head", "Bip01 L Clavicle", "Bip01 R Clavicle"]
+const ARMS := ["Bip01 L UpperArm", "Bip01 R UpperArm"]
 ## Lenken und Fahren, dann Blick: Richtung und Neigung.
 const DRIVES := [[KEY_W, KEY_A], [KEY_W, KEY_D], [KEY_S, KEY_A], [KEY_W]]
 const LOOKS: Array[Vector2] = [Vector2(0, 0), Vector2(0.4, -0.35), Vector2(-0.4, -0.35), Vector2(0.3, 0.2), Vector2(-0.3, 0.2), Vector2(1.3, 0),
@@ -91,6 +93,7 @@ func _ride(vehicle: Vehicle, outfit := {}) -> void:
 			await _player._avatar._rig.modification_processed
 			var seen := _seen(_player._avatar._hollow)
 			check(seen.high < HIGHEST, "%s, Tasten %s, Blick %s: %s reicht bis %.0f Grad" % [name_here, keys, view, seen.who, seen.high])
+			check(seen.arms < ARMS_HIGHEST, "%s, Tasten %s, Blick %s: Oberarm reicht bis %.0f Grad" % [name_here, keys, view, seen.arms])
 			check(seen.far < ARM, "%s, Tasten %s, Blick %s: Punkt %.2f m von %s" % [name_here, keys, view, seen.far, seen.far_who])
 		for key: Key in keys:
 			_send(key, false)
@@ -147,15 +150,16 @@ func _collect(outfit: Dictionary) -> void:
 				# Was ganz am Kopf hängt, ist innen nur ein Punkt.
 				if heads[three[0]] + heads[three[1]] + heads[three[2]] > 2.97:
 					continue
-				if names[owners[three[0]]] in TORSO or names[owners[three[1]]] in TORSO or names[owners[three[2]]] in TORSO:
+				var parts := [names[owners[three[0]]], names[owners[three[1]]], names[owners[three[2]]]]
+				if parts.any(func(part: String) -> bool: return part in TORSO or part in ARMS):
 					torso.append_array(three)
 			_pieces.append({"piece": piece, "skeleton": skeleton, "points": points, "rest": rest, "bones": bones, "weights": weights, "many": many,
 					"names": names, "numbers": numbers, "owners": owners, "torso": torso})
 
 
-## high: wie hoch (Grad gegen die Waagerechte) der Rumpf im Bild reicht, far: der größte Abstand eines Punkts zu seinem Knochen.
+## high und arms: wie hoch (Grad gegen die Waagerechte) Rumpf und Oberarme im Bild reichen, far: der größte Abstand eines Punkts zu seinem Knochen.
 func _seen(hollow: bool) -> Dictionary:
-	var result := {"high": -90.0, "who": "nichts", "far": 0.0, "far_who": ""}
+	var result := {"high": -90.0, "who": "nichts", "arms": -90.0, "far": 0.0, "far_who": ""}
 	var camera := get_viewport().get_camera_3d()
 	var view := camera.global_transform
 	var tall := tan(deg_to_rad(camera.fov) / 2.0)
@@ -201,11 +205,15 @@ func _seen(hollow: bool) -> Dictionary:
 					shown.append(here)
 				if (here.z < -camera.near) != (next.z < -camera.near):
 					shown.append(here.lerp(next, (-camera.near - here.z) / (next.z - here.z)))
+			# Was auch nur mit einer Ecke am Rumpf hängt, zählt zum Rumpf.
+			var arm := range(3).all(func(k: int) -> bool: return data.names[data.owners[torso[t + k]]] not in TORSO)
 			for here in shown:
 				if absf(here.y) > -here.z * tall or absf(here.x) > -here.z * tall * 16.0 / 9.0:
 					continue
 				var high := rad_to_deg(asin(clampf((view.basis * here).normalized().y, -1.0, 1.0)))
-				if high > result.high:
+				if arm:
+					result.arms = maxf(result.arms, high)
+				elif high > result.high:
 					result.high = high
 					result.who = data.names[data.owners[torso[t]]]
 	return result
