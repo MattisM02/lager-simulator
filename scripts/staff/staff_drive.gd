@@ -202,7 +202,8 @@ func step(delta: float) -> void:
 	if led and not led._room_at(led._goal(lerpf(led.steer, bend, 1.0 - exp(-8.0 * delta) + 0.15))):
 		# Wer zieht, schwenkt nicht ins Regal: Dann bleibt er vor dem Gerät.
 		bend = 0.0
-	vehicle.steer = lerpf(vehicle.steer, bend, 1.0 - exp(-8.0 * delta))
+	var steered := lerpf(vehicle.steer, bend, 1.0 - exp(-8.0 * delta))
+	vehicle.steer = move_toward(vehicle.steer, steered, Balance.CREW_STEERS * delta) if led else steered
 	vehicle.wish = move_toward(vehicle.wish, clampf(vehicle.speed / maxf(_top(), 0.1), -1.0, 1.0), delta * 3.0)
 	vehicle.global_position.y = Hall.ground_at(vehicle.global_position)
 	vehicle._animate(delta)
@@ -243,18 +244,18 @@ func _is_close_in(yaw: float) -> bool:
 		return true
 	var off := absf(angle_difference(vehicle.rotation.y, yaw))
 	led.near = off > (0.2 if led.near else 0.5) or _is_tight(led)
-	return not led.near or led.seat.distance_to(led._goal()) < 0.1
+	return not led.near or led.nearness == 1.0 and led.seat.distance_to(led._goal()) < 0.15
 
 
 ## Ist vor der Deichsel in voller Länge kein Platz?
 func _is_tight(led: HandJack) -> bool:
-	var was := led.near
-	led.near = false
+	var was := led.nearness
+	led.nearness = 0.0
 	# Auch keine Wand dazwischen.
 	var up := Vector3.UP * 0.75
 	var ray := PhysicsRayQueryParameters3D.create(led.position + up, led.to_global(led._goal()) + up, Layers.WORLD)
 	var free := led._room_at(led._goal()) and led.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
-	led.near = was
+	led.nearness = was
 	return not free
 
 
