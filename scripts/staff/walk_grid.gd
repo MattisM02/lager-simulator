@@ -327,11 +327,13 @@ func _free_cell(at: Vector3) -> Vector2i:
 
 func _sees(from: Vector2i, to: Vector2i) -> bool:
 	var steps := maxi(absi(to.x - from.x), absi(to.y - from.y)) * 2
-	# Wer dicht neben etwas losfährt, darf dort heraus, aber nicht weiter vorn wieder hinein.
+	# Wer dicht neben etwas losgeht, darf dort heraus, aber nicht quer hindurch und nicht weiter vorn wieder hinein.
 	var leaves := _blocked.has(from)
+	var out := margin / CELL + 0.5
 	for i in range(1, steps):
 		var at := Vector2(from).lerp(Vector2(to), i / float(steps))
 		var cell := Vector2i(at.round())
+		leaves = leaves and at.distance_to(from) < out
 		if _grid.is_point_solid(cell) or (_wet.has(cell) and not _wet.has(from)) or (_piled.has(cell) and not _piled.has(from)) \
 				or (_blocked.has(cell) and not leaves) or (_edges.has(cell) and not _edges.has(from)):
 			return false

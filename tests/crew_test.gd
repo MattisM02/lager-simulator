@@ -1423,6 +1423,36 @@ func test_nobody_picks_a_gap_too_narrow_to_enter() -> void:
 	check(not member.grip.goods.is_empty(), "Kommt nicht an die Ware: %s bei %s" % [duty.reason, member.position])
 
 
+## Er steht dicht hinter seiner Hand-Ameise und will an die Deichsel: Der Weg führt um sie herum, nicht mitten hindurch.
+func test_the_way_to_the_drawbar_leads_around_the_jack() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var jack := both[0].jack
+	both[0].drop_duty()
+	both[0].picking._pause = INF
+	await _look(60)
+	jack.position = Vector3(17, 0, 2.95)
+	jack.rotation.y = PI / 2
+	await _look(5)
+	if jack.load_pallet == null:
+		jack.grab(_pallet(jack.global_transform * Vector3(0, 0, jack.load_z), 6))
+	await _look(5)
+	_game.crew._around.refresh(_game, _game.crew.members())
+	var at := Vector3(18.65, 0, 2.79)
+	var hull := both[0].around.blocks.filter(func(block: Surroundings.Block) -> bool: return block.thing == jack)
+	check(hull.size() > 0, "Die Hand-Ameise steht nicht im Weg")
+	var goal := Vector2(15.18, 2.95)
+	var inside := 0
+	for point: Vector3 in _game.crew.way(at, Vector3(goal.x, 0, goal.y)):
+		for i in 20:
+			var spot := Surroundings.flat(at.lerp(point, i / 20.0))
+			# Ganz am Anfang und an der Deichsel darf er dicht heran.
+			inside += int(spot.distance_to(goal) > 0.8 and hull.any(func(block: Surroundings.Block) -> bool: return block.gap(spot) < 0.0))
+		at = point
+	check(inside == 0, "Der Weg führt an %d Stellen durch die Hand-Ameise" % inside)
+
+
 ## Auf die andere Regalseite geht es außen herum. Er hält dort so, wie er ankommt, statt vor dem Regal zu wenden.
 func test_picker_stops_the_way_he_arrives() -> void:
 	var both := await _two_pickers()
