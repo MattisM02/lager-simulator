@@ -1320,7 +1320,7 @@ func _build_shafts() -> void:
 			_quad(spots, corners.map(func(at: Vector3) -> Vector3: return bottom + at * 1.6), Vector2(1, 0))
 			count += 1
 		z += 9.0
-	for part: Array in [["Shafts", tool, "shaft"], ["ShaftSpots", spots, "shaft_spot"]]:
+	for part: Array in [[&"Shafts", tool, "shaft"], [&"ShaftSpots", spots, "shaft_spot"]]:
 		var light := ShaderMaterial.new()
 		light.shader = load("res://assets/shaders/%s.gdshader" % part[2])
 		# Nach den Markierungen, aber vor den Lachen: Sonst läge der Lichtfleck wie Milch auf dunklem Wein.

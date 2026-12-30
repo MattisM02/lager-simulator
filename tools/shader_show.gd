@@ -4,6 +4,7 @@ extends "res://tools/benchmark.gd"
 ## alt: Ordner mit den früheren Dateien aus assets/shaders, etwa aus git show. Ohne ihn gibt es nur den jetzigen Stand.
 ## werte_alt.cfg darin (Abschnitt environment) stellt für das alte Bild auch Werte der Umgebung zurück.
 ## teile: statt der Bilder, wie viel jeder Teil des Bildes kostet (Zeit ohne ihn, jeweils einzeln abgeschaltet).
+## einzeln: misst zusätzlich den neuen Stand mit je einer alten Gruppe, das zeigt, was der Schritt kostet.
 ## Bilder heißen <Blick>_alt.jpg und <Blick>_neu.jpg.
 
 ## Ort und Ziel. Mittags, ohne Wolken: Da stehen die Lichtstrahlen am hellsten.
@@ -18,6 +19,9 @@ const VIEWS := {
 	"hof": [Vector3(-62, 1.8, 16), Vector3(-40, 2.0, 10)],
 }
 const NOON := 720.0
+const DENSE := 2.0
+## Für einzeln: welche Shader zusammen zurückgestellt werden.
+const GROUPS := {"umgebung": [], "strahlen": ["shaft", "shaft_spot"], "boden": ["floor"], "wand": ["wall"], "folie": ["film"]}
 
 var _folder := ""
 var _old := {}
@@ -26,6 +30,7 @@ var _old_values := ConfigFile.new()
 var _views: Array = VIEWS.keys()
 var _time := true
 var _parts := false
+var _single := false
 var _eye := Camera3D.new()
 
 
@@ -40,6 +45,7 @@ func _scenes() -> void:
 			"ordner": _folder = value
 			"blick": _views = Array(value.split(","))
 			"teile": _parts = true
+			"einzeln": _single = true
 			"ohne_zeit": _time = false
 			"alt":
 				_old_values.load(value.path_join("werte_alt.cfg"))
@@ -54,26 +60,36 @@ func _scenes() -> void:
 	_eye.fov = 70.0
 	_eye.make_current()
 	await _wait(1.0)
+	# Angehalten, sonst fährt mal ein Stapler durchs Bild und mal nicht. Dann misst man den Stapler.
+	paused = true
 	if _parts:
 		await _split()
 		return
 	for title: String in _views:
 		_eye.look_at_from_position(VIEWS[title][0], VIEWS[title][1])
 		var costs := {"alt": [], "neu": []}
+		if _single:
+			for group: String in GROUPS:
+				costs[group] = []
 		for turn in 4 if _time and _old else 1:
-			for state: String in ["alt", "neu"] if _old else ["neu"]:
+			for state: String in costs.keys() if _old else ["neu"]:
 				_use(state)
 				# Erst nach dem Übersetzen zählen.
 				await _wait(1.0 if turn == 0 else 0.15)
-				if turn == 0:
+				if turn == 0 and state in ["alt", "neu"]:
 					await RenderingServer.frame_post_draw
 					root.get_texture().get_image().save_jpg(_folder.path_join("%s_%s.jpg" % [title, state]), 0.92)
+				# Viermal so viele Bildpunkte: Sonst langweilt sich die Karte, taktet herunter, und die Zeiten springen.
+				if _time:
+					root.scaling_3d_scale = DENSE
+					await _frames_pass(8)
 				for frame in 20 if _time else 0:
 					await process_frame
 					costs[state].append(RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()))
+				root.scaling_3d_scale = 1.0
 		for state: String in costs:
 			if costs[state]:
-				print("GPU %-8s %s %6.2f ms" % [title, state, _quick(costs[state])])
+				print("GPU %-8s %s %6.2f ms, schnellstes %6.2f (vierfache Bildpunkte)" % [title, state, _quick(costs[state]), costs[state][0]])
 	_use("neu")
 
 
@@ -91,17 +107,20 @@ func _read_old(from: String, file: String) -> void:
 	_new[path] = (load(path) as Shader).code
 
 
+## state: alt, neu oder neu mit einer einzigen alten Gruppe (deren Name).
 func _use(state: String) -> void:
-	var codes := _old if state == "alt" else _new
-	for path: String in codes:
-		(load(path) as Shader).code = codes[path]
+	for path: String in _new:
+		var old: bool = state == "alt" or path.get_file().get_basename() in GROUPS.get(state, [])
+		var code: String = (_old if old else _new)[path]
+		if (load(path) as Shader).code != code:
+			(load(path) as Shader).code = code
 	if not _old_values.has_section("environment"):
 		return
 	var environment := (_game.get_node("WorldEnvironment") as WorldEnvironment).environment
 	for key in _old_values.get_section_keys("environment"):
 		if not environment.has_meta("neu_" + key):
 			environment.set_meta("neu_" + key, environment.get(key))
-		environment.set(key, _old_values.get_value("environment", key) if state == "alt" else environment.get_meta("neu_" + key))
+		environment.set(key, _old_values.get_value("environment", key) if state in ["alt", "umgebung"] else environment.get_meta("neu_" + key))
 
 
 ## Was kostet was? Grundbild und jeder Teil abwechselnd, damit fremde Last beide gleich trifft.
@@ -146,11 +165,11 @@ func _split() -> void:
 		"Lichtstrahlen": func(off: bool) -> void:
 			for node: Node3D in _game.find_children("Shaft*", "MeshInstance3D", true, false):
 				node.visible = not off,
-		"halbe Punkte": func(off: bool) -> void: root.scaling_3d_scale = 0.7 if off else 1.0,
+		"halbe Punkte": func(off: bool) -> void: root.scaling_3d_scale = 0.7 * DENSE if off else DENSE,
 	}
 	for title: String in _views:
 		_eye.look_at_from_position(VIEWS[title][0], VIEWS[title][1])
-		root.scaling_3d_scale = 1.0
+		root.scaling_3d_scale = DENSE
 		await _wait(1.0)
 		print("GPU %s, alles: %.2f ms, %d Zeichenaufrufe" % [title, _quick(await _gpu(60)), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		# Reihum statt nacheinander, und das schnellste Zehntel zählt: Andere Programme bremsen die Karte schubweise.
