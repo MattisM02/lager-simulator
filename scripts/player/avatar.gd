@@ -30,13 +30,15 @@ const NEWS := {
 }
 
 ## Handschuhe und Arbeitsschmutz der Spielfigur
-const GLOVES := Color(0.2, 0.3, 0.34)
+const GLOVES := Color(0.5, 0.52, 0.54)
 const SOIL := 0.55
 ## Haaransatz ohne Kopfbedeckung, Höhe in der Ruhepose (siehe worker.gdshader)
 const HAIRLINE := 1.722
 const BARE: Array[String] = ["m107", "m101", "m102", "f170"]
 ## Handgelenk in der Ruhepose, je Körper: m, f (siehe worker.gdshader)
 const WRIST := {"m": -0.362, "f": -0.468}
+## Oberkante der Hände im Körperbild
+const HAND_TOP := {"m": 0.831, "f": 0.7965}
 ## Was jemand am Kopf oder am Gürtel trägt, sieht man nur von nahem.
 const GEAR_RANGE := 22.0
 
@@ -422,11 +424,13 @@ func _head_shape() -> TriangleMesh:
 
 ## Wo ein Strahl von from aus die Haut trifft, in den Achsen von _add_gear.
 static func _on_skin(shape: TriangleMesh, from: Vector3, way: Vector3) -> Vector3:
-	# Das Netz liegt: y zeigt nach hinten, z nach oben. Mit einer Richtung der Länge 1 übersieht Godot sehr kleine Dreiecke.
-	var hit := shape.intersect_ray(Vector3(from.x, -from.z, from.y), Vector3(way.x, -way.z, way.y) * 1000.0)
+	# Das Netz liegt: y zeigt nach hinten, z nach oben. Die Richtung ist absichtlich lang: Mit einer kurzen übersieht Godot
+	# die kleinen Dreiecke des feinen Kopfs, der Strahl trifft dann erst den Hinterkopf.
+	var far := Vector3(way.x, -way.z, way.y) * 1000.0
+	var hit := shape.intersect_ray(Vector3(from.x, -from.z, from.y), far)
 	if hit.is_empty():
 		# Genau zwischen zwei Dreiecken durch: eine Spur daneben noch einmal.
-		hit = shape.intersect_ray(Vector3(from.x + 0.0007, -from.z + 0.0005, from.y + 0.0009), Vector3(way.x, -way.z, way.y) * 1000.0)
+		hit = shape.intersect_ray(Vector3(from.x + 0.0007, -from.z + 0.0005, from.y + 0.0009), far)
 	if hit.is_empty():
 		return from + way * 0.16
 	var at: Vector3 = hit.position
@@ -856,6 +860,7 @@ func _material(look: String, part: String) -> ShaderMaterial:
 	if body:
 		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 		material.set_shader_parameter("wrist", WRIST[look[0]])
+		material.set_shader_parameter("hand_top", HAND_TOP[look[0]])
 		material.set_shader_parameter("gloves", GLOVES if outfit.is_empty() or _own else outfit.get("gloves", Color(0, 0, 0, 0)))
 		material.set_shader_parameter("soil", outfit.get("soil", SOIL))
 		material.set_shader_parameter("girth", outfit.get("girth", 0.0))
