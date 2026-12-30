@@ -782,60 +782,100 @@ func test_shelf_orders_fit_their_cards() -> void:
 		check("&" not in part.text, "Rohname auf der Karte: %s" % part.text)
 
 
-func test_plan_bar_rolls_through_the_whole_assortment() -> void:
+func _open_sheet() -> GoodsSheet:
+	_player.rig.toggle_plan()
+	await physics_frames(60)
+	var hud: Hud = _game.get_node("Hud")
+	hud._sheet.build_time = 1000000
+	hud._open_sheet()
+	await physics_frames(10)
+	return hud._sheet
+
+
+## Die Leiste zeigt nur das Dringendste, die Bestellansicht alles. Kacheln entstehen dort erst, wenn man sie sieht.
+func test_every_good_can_be_ordered() -> void:
 	await _start()
 	Goods.level = 20
 	_game.progress.changed.emit()
-	_player.rig.toggle_plan()
-	await physics_frames(60)
-	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
-	check(bar._goods.size() == Goods.listed().size(), "Nur %d von %d Waren sind bestellbar" % [bar._goods.size(), Goods.listed().size()])
-	var window := bar._roll.get_global_rect()
-	bar._glide.jump(0)
-	await physics_frames(20)
-	check(bar._arrows[1].more() and bar._arrows[1].modulate.a == 1.0 and bar._arrows[0].modulate.a == 0.0, "Zeigt nicht, dass rechts mehr liegt")
-	check(window.size.x >= PlanBar.LEAST * PlanBar.TILE.x, "Platz für nur %.0f Punkte Waren" % window.size.x)
+	var sheet := await _open_sheet()
+	var bar := sheet._bar
 	check(bar.get_viewport_rect().encloses(bar.get_global_rect()), "Leiste ragt aus dem Bild: %s" % bar.get_global_rect())
-	for good: StringName in bar._goods:
-		bar.show_good(good)
+	check(bar._goods.size() < PlanBar.MOST * PlanBar.Shelf.ROWS, "In der Leiste stehen %d Waren" % bar._goods.size())
+	check(sheet._heads.size() > 3, "Viele Waren stehen ohne Abteilungen da")
+	if sheet._spots.has(GoodsSheet.FOLD):
+		sheet._unfold()
+	check(sheet._spots.size() == Goods.listed().size() + Goods.locked().size(), "Nur %d Waren in der Ansicht" % sheet._spots.size())
+	var window := sheet._scroll.get_global_rect()
+	check(sheet.get_viewport_rect().encloses(sheet._window.get_global_rect()), "Fenster ragt hinaus: %s" % sheet._window.get_global_rect())
+	for good in Goods.listed():
+		sheet._glide.jump(sheet._spots[good].y)
 		await physics_frames(2)
-		var tile := bar._goods[good] as Control
-		check(window.grow(1.0).encloses(tile.get_global_rect()), "%s lässt sich nicht herbeirollen" % good)
+		check(window.grow(1.0).encloses(sheet._tiles[good].get_global_rect()), "%s lässt sich nicht herbeirollen" % good)
+	sheet.cancel()
+	check(not sheet.is_open and not _player.in_menu, "Esc schließt sie nicht")
+
+
+## Wer sucht, findet deutsch, englisch und mit Tippfehler; Enter bestellt den ersten Treffer.
+func test_goods_can_be_searched() -> void:
+	await _start()
+	Goods.level = 20
+	_game.progress.changed.emit()
+	var sheet := await _open_sheet()
+	for asked: String in ["gurk", "cucum", "gurkem"]:
+		check(Goods.search(asked, Goods.listed())[0] == &"gurken", "„%s“ findet %s" % [asked, Goods.search(asked, Goods.listed())])
+	check(Goods.search("xqxqxq", Goods.listed()).is_empty(), "Findet Unsinn")
+	for letter in "gurk":
+		var event := InputEventKey.new()
+		event.pressed = true
+		event.unicode = letter.unicode_at(0)
+		event.keycode = OS.find_keycode_from_string(letter.to_upper())
+		sheet.get_viewport().push_input(event)
+	await physics_frames(5)
+	check(sheet.field.text == "gurk" and sheet._chosen == &"gurken", "Im Feld steht „%s“, gewählt ist %s" % [sheet.field.text, sheet._chosen])
+	_game.money = 5000
+	var before := _game.crates_coming(&"gurken")
+	var press := InputEventKey.new()
+	press.pressed = true
+	press.keycode = KEY_ENTER
+	sheet.get_viewport().push_input(press)
+	check(_game.crates_coming(&"gurken") > before, "Enter bestellt nicht")
+	sheet.cancel()
+	check(sheet.is_open and sheet.field.text == "", "Esc leert nicht zuerst die Suche")
 
 
 ## Zeigen allein blättert nie. Ein Klick, eine Raste und Halten gehen gleich weit, egal wie schnell das Bild läuft.
-func test_plan_bar_pages_at_a_calm_pace() -> void:
+func test_goods_sheet_rolls_at_a_calm_pace() -> void:
 	await _start()
 	Goods.level = 20
 	_game.progress.changed.emit()
-	_player.rig.toggle_plan()
-	await physics_frames(90)
-	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
-	var glide := bar._glide
+	var sheet := await _open_sheet()
+	# Wenige Waren füllen das Bild nicht; hier geht es nur ums Rollen.
+	sheet._board.custom_minimum_size.y = 3000.0
+	var glide := sheet._glide
 	var step := glide.step
 	var zoom := _player.rig.zoom_target
 	glide.jump(0)
 	await physics_frames(2)
 	# Früher sprang die Leiste bei jeder Mausbewegung am Rand eine Kachel weiter.
-	var edge := bar._roll.get_global_rect()
+	var edge := sheet._scroll.get_global_rect()
 	for i in 30:
 		var event := InputEventMouseMotion.new()
-		event.position = Vector2(edge.end.x - 6 - i % 2, edge.get_center().y)
+		event.position = Vector2(edge.get_center().x, edge.end.y - 6 - i % 2)
 		event.global_position = event.position
-		bar.get_viewport().push_input(event, true)
+		sheet.get_viewport().push_input(event, true)
 		await get_tree().process_frame
 	check(glide.at() == 0.0, "Zeigen blättert um %d" % glide.at())
-	_wheel(bar._roll, 1.0)
+	_wheel(sheet._scroll, 1.0)
 	await get_tree().create_timer(0.6).timeout
 	check(is_equal_approx(glide.at(), step), "Eine Raste geht %.0f statt %.0f" % [glide.at(), step])
 	for i in 10:
-		_wheel(bar._roll, 0.1)
+		_wheel(sheet._scroll, 0.1)
 	await get_tree().create_timer(0.6).timeout
 	check(is_equal_approx(glide.at(), 2 * step), "Zehn Zehntelrasten gehen bis %.1f Spalten" % (glide.at() / step))
 	for i in 60:
-		_wheel(bar._roll, 1.0)
+		_wheel(sheet._scroll, 1.0)
 	await get_tree().create_timer(0.8).timeout
-	check(is_equal_approx(glide.at(), roundf(glide.far())) and not bar._arrows[1].more(), "Das Rad kommt nicht ans Ende: %.0f von %.0f" % [glide.at(), glide.far()])
+	check(is_equal_approx(glide.at(), roundf(glide.far())), "Das Rad kommt nicht ans Ende: %.0f von %.0f" % [glide.at(), glide.far()])
 	check(_player.rig.zoom_target == zoom, "Das Rad zoomt hinter der Leiste")
 	# Dieselbe Zeit mit wenigen und mit vielen Bildern.
 	var ways := []
@@ -851,11 +891,6 @@ func test_plan_bar_pages_at_a_calm_pace() -> void:
 		ways.append(glide.at() / step)
 		glide.set_process(true)
 	check(absf(ways[0] - ways[1]) <= 1.0 and ways.all(func(way: float) -> bool: return way == roundf(way) and way >= 5.0 and way <= 8.0), "1,2 s gehalten: %s Spalten" % [ways])
-	glide.jump(0)
-	bar._arrows[1].button_down.emit()
-	bar._arrows[1].button_up.emit()
-	await get_tree().create_timer(0.6).timeout
-	check(glide.at() == bar._arrows[1].page() * step, "Ein Klick geht %.1f Spalten" % (glide.at() / step))
 
 
 ## Was einem Auftrag fehlt, liegt vorn.
@@ -869,7 +904,20 @@ func test_plan_bar_puts_needed_goods_first() -> void:
 	_player.rig.toggle_plan()
 	await physics_frames(90)
 	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
-	check(bar._supply.get_children().find(bar._goods[last]) < 2 and bar._glide.at() == 0.0, "%s liegt auf Platz %d" % [last, bar._supply.get_children().find(bar._goods[last])])
+	check(bar._supply.get_children().find(bar._goods[last]) < 2, "%s liegt auf Platz %d" % [last, bar._supply.get_children().find(bar._goods[last])])
+	# Fehlt plötzlich etwas anderes, kommt es dazu, ohne dass die übrigen wandern.
+	var rank := bar.ranks()
+	var hidden: StringName = Goods.listed().filter(func(good: StringName) -> bool: return not bar._goods.has(good) and good != _game.demand).front()
+	var before := bar._goods.duplicate()
+	var places := before.keys().map(func(good: StringName) -> int: return bar._goods[good].get_index())
+	_game.orders[0].lines[hidden] = 5000
+	bar.refresh()
+	check(bar._goods.has(hidden) and bar._goods.size() == before.size(), "%s fehlt in der Leiste, Rang %d" % [hidden, rank[hidden]])
+	var moved := 0
+	for i in places.size():
+		if bar._goods.has(before.keys()[i]):
+			moved += int(bar._goods[before.keys()[i]].get_index() != places[i])
+	check(moved == 0, "%d Kacheln sind gewandert" % moved)
 
 
 ## Wagen und Zahl der Paletten; ein Klick holt alles davon, der Knopf alles für alle, und bei wenig Geld so viel wie geht.
@@ -920,21 +968,42 @@ func test_plan_bar_never_cuts_a_name() -> void:
 
 
 ## Gesperrte Ware steht am Ende, nennt ihre Stufe und lässt sich nicht bestellen; mit der Stufe wird sie normal.
-func test_plan_bar_shows_locked_goods_last() -> void:
+## Von den gesperrten Waren stehen nur die der nächsten Stufen da, eine Kachel klappt den Rest auf. Die Suche findet alle.
+func test_goods_sheet_folds_far_locked_goods() -> void:
 	await _start(false)
-	_player.rig.toggle_plan()
-	await physics_frames(90)
-	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
+	var sheet := await _open_sheet()
+	var last: StringName = Goods.locked()[-1]
+	check(sheet._spots.size() <= Goods.listed().size() + GoodsSheet.SOON_LINES * sheet._columns and sheet._spots.has(GoodsSheet.FOLD)
+			and not sheet._spots.has(last), "Eine Wand aus Gesperrtem: %d" % sheet._spots.size())
+	var large := sheet._zoom()
+	check(large > 1.2 and sheet._board.custom_minimum_size.y <= sheet._scroll.custom_minimum_size.y, "Wenige Waren füllen die Ansicht nicht: %.2f" % large)
+	sheet.field.ask(Goods.title(last))
+	check(sheet._spots.has(last) and is_equal_approx(sheet._zoom(), large), "Die Suche findet %s nicht" % last)
+	sheet.field.ask("")
+	sheet._glide.jump(sheet._spots[GoodsSheet.FOLD].y)
+	await physics_frames(3)
+	(sheet._tiles[GoodsSheet.FOLD] as PlanBar.Tile).pressed.emit()
+	check(sheet._spots.size() == Goods.listed().size() + Goods.locked().size(), "Aufgeklappt fehlen Waren: %d" % sheet._spots.size())
+	check(sheet._zoom() >= 0.99 and sheet._zoom() < minf(large, 1.2), "Viele Waren stehen zu groß da: %.2f" % sheet._zoom())
+
+
+func test_goods_sheet_shows_locked_goods_last() -> void:
+	await _start(false)
+	var sheet := await _open_sheet()
 	var good: StringName = Goods.locked()[0]
 	check(Goods.level_of(good) == Goods.level + 1 and not good in Goods.listed(), "%s ab Stufe %d" % [good, Goods.level_of(good)])
 	check(Goods.listed().all(func(one: StringName) -> bool: return Goods.level_of(one) <= Goods.level), "Gelistetes gilt als gesperrt")
-	var tile: PlanBar.Tile = bar._locked[good]
-	check(tile.disabled and tile._sub.text == tr("Stufe %d") % Goods.level_of(good) and tile._lock.visible, "Kachel: %s" % tile._sub.text)
-	check(tile.get_index() >= bar._goods.size() and not tile in bar.in_order(), "Gesperrtes steht zwischen dem Übrigen")
+	sheet._glide.jump(sheet._spots[good].y)
+	await physics_frames(3)
+	var tile: PlanBar.Tile = sheet._tiles[good]
+	check(tile.disabled and tile._sub.text == tr("ab Stufe %d") % Goods.level_of(good) and tile._lock.visible, "Kachel: %s" % tile._sub.text)
+	check(Goods.listed().all(func(one: StringName) -> bool: return sheet._spots[one].y < sheet._spots[good].y), "Gesperrtes steht zwischen dem Übrigen")
 	Goods.level += 1
 	_game.progress.changed.emit()
 	await physics_frames(30)
-	check(bar._goods.has(good) and not bar._locked.has(good), "%s bleibt gesperrt" % good)
+	sheet._glide.jump(sheet._spots[good].y)
+	await physics_frames(3)
+	check(not sheet._tiles[good].disabled, "%s bleibt gesperrt" % good)
 
 
 func _wheel(over: Control, factor: float) -> void:
@@ -948,7 +1017,7 @@ func _wheel(over: Control, factor: float) -> void:
 		over.get_viewport().push_input(event, true)
 
 
-## Mit dem Steuerkreuz kommt man an jede Ware, auch an die weit rechts, und wieder zurück.
+## Mit dem Steuerkreuz kommt man durch die Leiste und zurück, und in der Bestellansicht an jede Ware.
 func test_the_pad_reaches_every_good_in_the_plan() -> void:
 	await _start()
 	Goods.level = 20
@@ -958,7 +1027,7 @@ func test_the_pad_reaches_every_good_in_the_plan() -> void:
 	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
 	var pad: Pad = _game.find_children("*", "Pad", true, false)[0]
 	var row := bar.in_order().filter(func(tile: Control) -> bool: return tile.is_visible_in_tree())
-	var window := bar._roll.get_global_rect()
+	var window := bar.get_global_rect()
 	pad._to_tiles(0)
 	for i in range(1, row.size()):
 		pad._to_tiles(1)
@@ -971,6 +1040,21 @@ func test_the_pad_reaches_every_good_in_the_plan() -> void:
 		pad._to_tiles(-1)
 		await physics_frames(2)
 	check(pad._tile == row[0] and pad._tile.get_global_rect().has_point(pad._pointer), "Kommt nicht zurück")
+	var hud: Hud = _game.get_node("Hud")
+	hud._sheet.build_time = 1000000
+	hud._open_sheet()
+	await physics_frames(5)
+	var sheet := hud._sheet
+	var seen := {sheet._chosen: true}
+	for i in Goods.listed().size():
+		sheet.step(Vector2i.RIGHT)
+		seen[sheet._chosen] = true
+	check(seen.has_all(Goods.listed()), "Nach rechts kommt man nur an %d Waren" % seen.size())
+	for i in Goods.listed().size():
+		sheet.step(Vector2i.UP)
+	check(sheet._spots[sheet._chosen].y == sheet._spots[sheet._first()].y, "Hoch führt nicht nach oben")
+	await physics_frames(3)
+	check(sheet._scroll.get_global_rect().grow(1.0).encloses(sheet._tiles[sheet._chosen].get_global_rect()), "Gewähltes liegt außerhalb")
 
 
 ## Die Hände liegen an dem, was man trägt, ob schmal oder breit, auch wenn es zum Setzen tiefer hängt.
@@ -1357,7 +1441,7 @@ func test_nothing_ever_floats() -> void:
 	var fell := 0
 	for mode: StringName in Balance.STACK_RULES:
 		Stack.mode = mode
-		for round in 80:
+		for round in 100:
 			var stack := Stack.new()
 			for i in 40:
 				var good: StringName = goods[rng.randi_range(0, goods.size() - 1)]

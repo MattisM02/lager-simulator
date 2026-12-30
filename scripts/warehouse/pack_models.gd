@@ -1,14 +1,15 @@
 class_name PackModels
 extends RefCounted
-## Baut die Handelsverpackungen aus Packs: wenige Bauformen, ein Material, ein Bild mit allen Aufdrucken.
-## Neue Packung: Zeile in Packs.CATALOG, Zeile in LOOKS, dann tools/pack_prints.gd laufen lassen.
+## Baut die Handelsverpackungen aus Packs: wenige Bauformen, ein Shader, je Ware ein Bild mit ihren Aufdrucken und Ansichten.
+## Eintrag „look“ einer Ware, danach tools/pack_prints.gd laufen lassen:
 ##   form   karton, regalkarton (vorn ausgeschnitten), tablett, folie, sechser (bedruckte Folie um Runde),
 ##          weinkarton, kasten, sack
-##   item   was darin steckt: dose, glas, flasche, rolle, block, beutel, flakon, eier, becher
+##   item   was darin steckt: dose, glas, flasche, rolle, block, beutel, flakon, eier, becher (auch Eimer), kanister
 ##   grid   Stück nebeneinander, übereinander, hintereinander
 ##   board  Farbe von Pappe oder Kasten; paper, accent Farben des Aufdrucks; tint Inhalt; cap Deckel
 ##   low    Höhe des Ausschnitts bzw. des Randes als Anteil der Höhe
-##   motif  Bild auf dem Aufdruck, siehe tools/pack_prints.gd
+##   motif  Bild auf dem Aufdruck, siehe tools/pack_motifs.gd
+##   brand, note  erfundene Marke und Inhalt; layout Aufteilung des Kartondrucks, siehe tools/pack_sheet.gd
 
 const KRAFT := Color(0.74, 0.56, 0.37)
 const WHITE := Color(0.93, 0.93, 0.91)
@@ -19,104 +20,33 @@ const FILM := 0.6
 const GLASS := 0.4
 const METAL := 0.2
 
-## Marken sind frei erfunden.
-const LOOKS := {
-	&"spaghetti": {"form": "folie", "item": "block", "grid": Vector3i(5, 4, 1), "paper": Color(0.1, 0.2, 0.48), "accent": Color(0.96, 0.78, 0.3), "motif": "spaghetti", "brand": "Nudelwicht", "note": "20 × 500 g"},
-	&"penne": {"form": "regalkarton", "item": "beutel", "grid": Vector3i(4, 1, 3), "low": 0.42, "board": KRAFT, "paper": Color(0.74, 0.12, 0.1), "accent": Color(0.98, 0.82, 0.4), "motif": "penne", "brand": "Nudelwicht", "note": "12 × 500 g"},
-	&"spiralnudeln": {"form": "karton", "board": Color(0.12, 0.42, 0.24), "accent": Color(0.98, 0.82, 0.4), "motif": "spirale", "brand": "Nudelwicht", "note": "12 × 500 g"},
-	&"reis": {"form": "folie", "item": "block", "grid": Vector3i(2, 1, 5), "paper": Color(0.93, 0.9, 0.8), "accent": Color(0.1, 0.45, 0.3), "motif": "reis", "brand": "Körnlinde", "note": "10 × 1 kg"},
-	&"mehl": {"form": "folie", "item": "block", "grid": Vector3i(4, 1, 3), "paper": Color(0.94, 0.92, 0.86), "accent": Color(0.8, 0.28, 0.12), "motif": "aehre", "brand": "Staubmüllerin", "note": "12 × 1 kg"},
-	&"zucker": {"form": "folie", "item": "block", "grid": Vector3i(5, 1, 2), "paper": Color(0.93, 0.95, 0.97), "accent": Color(0.12, 0.4, 0.78), "motif": "wuerfel", "brand": "Rübenzahm", "note": "10 × 1 kg"},
-	&"salz": {"form": "folie", "item": "block", "grid": Vector3i(4, 1, 2), "paper": Color(0.1, 0.34, 0.62), "accent": Color(0.95, 0.95, 0.95), "motif": "kristall", "brand": "Schollensalz", "note": "8 × 1 kg"},
-	&"haferflocken": {"form": "regalkarton", "item": "block", "grid": Vector3i(5, 1, 2), "low": 0.35, "board": KRAFT, "paper": Color(0.2, 0.42, 0.66), "accent": Color(0.95, 0.85, 0.62), "motif": "aehre", "brand": "Körnlinde", "note": "10 × 500 g"},
-	&"muesli": {"form": "regalkarton", "item": "block", "grid": Vector3i(4, 1, 2), "low": 0.4, "board": Color(0.88, 0.5, 0.14), "paper": Color(0.95, 0.9, 0.78), "accent": Color(0.78, 0.2, 0.24), "motif": "schale", "brand": "Löffelglück", "note": "8 × 700 g"},
-	&"cornflakes": {"form": "karton", "board": Color(0.95, 0.76, 0.16), "accent": Color(0.8, 0.16, 0.1), "motif": "schale", "brand": "Löffelglück", "note": "14 × 375 g"},
-	&"marmelade": {"form": "tablett", "item": "glas", "grid": Vector3i(4, 2, 2), "low": 0.2, "board": KRAFT, "paper": Color(0.96, 0.93, 0.86), "accent": Color(0.76, 0.08, 0.14), "tint": Color(0.5, 0.03, 0.05), "cap": Color(0.82, 0.12, 0.14), "motif": "beere", "brand": "Mus & Muße", "note": "16 × 450 g"},
-	&"nusscreme": {"form": "tablett", "item": "glas", "grid": Vector3i(4, 1, 3), "low": 0.3, "board": WHITE, "paper": Color(0.95, 0.88, 0.74), "accent": Color(0.36, 0.17, 0.07), "tint": Color(0.17, 0.07, 0.03), "cap": Color(0.95, 0.94, 0.9), "motif": "nuss", "brand": "Haselfritz", "note": "12 × 400 g"},
-	&"tomaten": {"form": "tablett", "item": "dose", "grid": Vector3i(4, 1, 3), "low": 0.3, "board": KRAFT, "paper": Color(0.78, 0.1, 0.07), "accent": Color(0.98, 0.93, 0.82), "motif": "tomate", "brand": "Dosenfroh", "note": "12 × 400 g"},
-	&"mais": {"form": "tablett", "item": "dose", "grid": Vector3i(4, 2, 3), "low": 0.2, "board": KRAFT, "paper": Color(0.1, 0.42, 0.2), "accent": Color(0.99, 0.82, 0.18), "motif": "mais", "brand": "Dosenfroh", "note": "24 × 300 g"},
-	&"erbsen": {"form": "tablett", "item": "dose", "grid": Vector3i(3, 1, 2), "low": 0.3, "board": WHITE, "paper": Color(0.6, 0.76, 0.3), "accent": Color(0.93, 0.42, 0.1), "motif": "erbsen", "brand": "Dosenfroh", "note": "6 × 800 g"},
-	&"ravioli": {"form": "tablett", "item": "dose", "grid": Vector3i(3, 2, 2), "low": 0.18, "board": KRAFT, "paper": Color(0.93, 0.62, 0.12), "accent": Color(0.7, 0.08, 0.06), "motif": "ravioli", "brand": "Kellenkuno", "note": "12 × 800 g"},
-	&"thunfisch": {"form": "tablett", "item": "dose", "grid": Vector3i(4, 3, 3), "low": 0.28, "board": Color(0.12, 0.3, 0.52), "paper": Color(0.1, 0.48, 0.7), "accent": Color(0.97, 0.95, 0.9), "motif": "fisch", "brand": "Kapitän Gräte", "note": "36 × 195 g"},
-	&"gurkenglas": {"form": "tablett", "item": "glas", "grid": Vector3i(3, 1, 2), "low": 0.22, "board": KRAFT, "paper": Color(0.95, 0.94, 0.84), "accent": Color(0.2, 0.42, 0.12), "tint": Color(0.24, 0.32, 0.07), "cap": Color(0.14, 0.4, 0.16), "motif": "gurke", "brand": "Gurkentrude", "note": "6 × 670 g"},
-	&"nudelsosse": {"form": "tablett", "item": "glas", "grid": Vector3i(4, 1, 3), "low": 0.26, "board": KRAFT, "paper": Color(0.13, 0.13, 0.13), "accent": Color(0.9, 0.28, 0.12), "tint": Color(0.6, 0.08, 0.02), "cap": Color(0.12, 0.12, 0.12), "motif": "tomate", "brand": "Kellenkuno", "note": "12 × 400 g"},
-	&"ketchup": {"form": "regalkarton", "item": "flakon", "grid": Vector3i(4, 1, 3), "low": 0.4, "board": Color(0.76, 0.1, 0.08), "paper": Color(0.97, 0.94, 0.86), "accent": Color(0.78, 0.09, 0.07), "tint": Color(0.7, 0.05, 0.03), "cap": Color(0.95, 0.95, 0.93), "motif": "tomate", "brand": "Klecksi", "note": "12 × 500 ml"},
-	&"oel": {"form": "tablett", "item": "flasche", "grid": Vector3i(5, 1, 3), "low": 0.24, "board": KRAFT, "paper": Color(0.98, 0.86, 0.22), "accent": Color(0.16, 0.38, 0.14), "tint": Color(0.86, 0.62, 0.08), "cap": Color(0.95, 0.8, 0.1), "motif": "sonnenblume", "brand": "Ölfink", "note": "15 × 1 l"},
-	&"essig": {"form": "tablett", "item": "flasche", "grid": Vector3i(3, 1, 2), "low": 0.24, "board": WHITE, "paper": Color(0.94, 0.9, 0.78), "accent": Color(0.5, 0.14, 0.2), "tint": Color(0.62, 0.4, 0.16), "cap": Color(0.5, 0.1, 0.14), "motif": "traube", "brand": "Saure Sofie", "note": "6 × 750 ml"},
-	&"wasser": {"form": "sechser", "item": "flasche", "grid": Vector3i(3, 1, 2), "paper": Color(0.2, 0.56, 0.84), "accent": Color(0.96, 0.98, 1.0), "tint": Color(0.62, 0.8, 0.9), "cap": Color(0.1, 0.3, 0.7), "motif": "tropfen", "brand": "Gluckerich", "note": "6 × 1,5 l"},
-	&"orangenlimo": {"form": "sechser", "item": "flasche", "grid": Vector3i(3, 1, 2), "paper": Color(0.96, 0.5, 0.06), "accent": Color(1.0, 0.95, 0.8), "tint": Color(0.95, 0.45, 0.05), "cap": Color(0.1, 0.5, 0.2), "motif": "orange", "brand": "Prickelpeter", "note": "6 × 1,5 l"},
-	&"cola": {"form": "sechser", "item": "flasche", "grid": Vector3i(3, 1, 2), "paper": Color(0.16, 0.12, 0.3), "accent": Color(0.98, 0.76, 0.2), "tint": Color(0.05, 0.02, 0.015), "cap": Color(0.95, 0.72, 0.15), "motif": "blasen", "brand": "Prickelpeter", "note": "6 × 1,5 l"},
-	&"energydrink": {"form": "tablett", "item": "dose", "grid": Vector3i(6, 1, 4), "low": 0.26, "board": Color(0.1, 0.1, 0.11), "paper": Color(0.09, 0.1, 0.1), "accent": Color(0.55, 0.95, 0.2), "motif": "blitz", "brand": "Wachmacherix", "note": "24 × 250 ml"},
-	&"wasserkasten": {"form": "kasten", "item": "flasche", "grid": Vector3i(4, 1, 3), "low": 0.5, "board": Color(0.08, 0.36, 0.64), "paper": Color(0.94, 0.96, 0.97), "accent": Color(0.95, 0.97, 1.0), "tint": Color(0.5, 0.72, 0.72), "cap": Color(0.85, 0.87, 0.9), "motif": "tropfen", "brand": "Gluckerich", "note": "12 × 0,7 l"},
-	&"orangensaft": {"form": "folie", "item": "block", "grid": Vector3i(4, 1, 2), "paper": Color(0.98, 0.66, 0.1), "accent": Color(0.16, 0.45, 0.16), "motif": "orange", "brand": "Saftmops", "note": "8 × 1 l"},
-	&"apfelsaft": {"form": "folie", "item": "block", "grid": Vector3i(4, 1, 2), "paper": Color(0.62, 0.78, 0.24), "accent": Color(0.75, 0.1, 0.1), "motif": "apfel", "brand": "Saftmops", "note": "8 × 1 l"},
-	&"milch": {"form": "tablett", "item": "block", "grid": Vector3i(4, 1, 3), "low": 0.28, "board": WHITE, "paper": Color(0.95, 0.96, 0.98), "accent": Color(0.14, 0.4, 0.75), "motif": "kuh", "brand": "Kuhnigunde", "note": "12 × 1 l"},
-	&"eier": {"form": "tablett", "item": "eier", "grid": Vector3i(2, 3, 3), "low": 0.2, "board": KRAFT, "paper": Color(0.94, 0.88, 0.5), "accent": Color(0.6, 0.28, 0.1), "tint": Color(0.46, 0.47, 0.45), "motif": "ei", "brand": "Gackerliese", "note": "18 × 10 Stück"},
-	&"joghurt": {"form": "tablett", "item": "becher", "grid": Vector3i(4, 2, 4), "low": 0.2, "board": WHITE, "paper": Color(0.97, 0.95, 0.96), "accent": Color(0.86, 0.16, 0.36), "cap": Color(0.93, 0.42, 0.56), "motif": "beere", "brand": "Cremelda", "note": "32 × 150 g"},
-	&"butter": {"form": "regalkarton", "item": "block", "grid": Vector3i(4, 2, 5), "low": 0.5, "board": Color(0.98, 0.8, 0.2), "paper": Color(0.99, 0.9, 0.5), "accent": Color(0.08, 0.32, 0.6), "motif": "butter", "brand": "Streichfried", "note": "40 × 250 g"},
-	&"kaese": {"form": "karton", "board": Color(0.96, 0.62, 0.12), "accent": Color(0.7, 0.14, 0.08), "motif": "kaese", "brand": "Löcherich", "note": "24 × 400 g"},
-	&"frischmilch": {"form": "kasten", "item": "flasche", "grid": Vector3i(4, 1, 3), "low": 0.42, "board": Color(0.3, 0.62, 0.86), "paper": Color(0.3, 0.66, 0.3), "accent": Color(0.98, 0.98, 0.96), "tint": Color(0.95, 0.95, 0.92), "cap": Color(0.16, 0.55, 0.2), "motif": "kuh", "brand": "Kuhnigunde", "note": "12 × 1 l"},
-	&"tiefkuehlpizza": {"form": "karton", "board": Color(0.1, 0.34, 0.22), "accent": Color(0.95, 0.9, 0.78), "motif": "pizza", "brand": "Ofenfritz", "note": "10 × 380 g"},
-	&"eis": {"form": "tablett", "item": "becher", "grid": Vector3i(3, 2, 2), "low": 0.16, "board": Color(0.62, 0.86, 0.94), "paper": Color(0.7, 0.9, 0.96), "accent": Color(0.93, 0.36, 0.56), "cap": Color(0.98, 0.95, 0.86), "motif": "eis", "brand": "Schleckmatz", "note": "12 × 900 ml"},
-	&"bierkasten": {"form": "kasten", "item": "flasche", "grid": Vector3i(5, 1, 4), "low": 0.6, "board": Color(0.52, 0.09, 0.08), "paper": Color(0.94, 0.9, 0.78), "accent": Color(0.97, 0.85, 0.5), "tint": Color(0.16, 0.06, 0.015), "cap": Color(0.85, 0.7, 0.3), "motif": "hopfen", "brand": "Hopfenkauz", "note": "20 × 0,5 l"},
-	&"bierdosen": {"form": "tablett", "item": "dose", "grid": Vector3i(6, 1, 4), "low": 0.24, "board": KRAFT, "paper": Color(0.92, 0.9, 0.84), "accent": Color(0.12, 0.34, 0.2), "motif": "hopfen", "brand": "Hopfenkauz", "note": "24 × 0,5 l"},
-	&"rotwein": {"form": "weinkarton", "item": "flasche", "grid": Vector3i(3, 1, 2), "board": WHITE, "accent": Color(0.48, 0.05, 0.13), "tint": Color(0.03, 0.05, 0.02), "cap": Color(0.45, 0.04, 0.1), "motif": "traube", "brand": "Rebentraut", "note": "6 × 0,75 l"},
-	&"weisswein": {"form": "weinkarton", "item": "flasche", "grid": Vector3i(3, 1, 2), "board": WHITE, "accent": Color(0.42, 0.54, 0.12), "tint": Color(0.36, 0.44, 0.14), "cap": Color(0.75, 0.62, 0.25), "motif": "traube", "brand": "Rebentraut", "note": "6 × 0,75 l"},
-	&"rosewein": {"form": "weinkarton", "item": "flasche", "grid": Vector3i(3, 1, 2), "board": WHITE, "accent": Color(0.88, 0.42, 0.46), "tint": Color(0.85, 0.42, 0.36), "cap": Color(0.9, 0.6, 0.6), "motif": "traube", "brand": "Rebentraut", "note": "6 × 0,75 l"},
-	&"sekt": {"form": "karton", "board": Color(0.07, 0.13, 0.1), "accent": Color(0.86, 0.7, 0.34), "motif": "blasen", "brand": "Perlinde", "note": "6 × 0,75 l"},
-	&"kaffee": {"form": "folie", "item": "block", "grid": Vector3i(4, 1, 3), "paper": Color(0.32, 0.05, 0.07), "accent": Color(0.92, 0.75, 0.42), "motif": "bohne", "brand": "Tante Röstig", "note": "12 × 500 g"},
-	&"kaffeebohnen": {"form": "regalkarton", "item": "beutel", "grid": Vector3i(3, 1, 3), "low": 0.38, "board": Color(0.2, 0.12, 0.08), "paper": Color(0.1, 0.1, 0.1), "accent": Color(0.85, 0.55, 0.2), "motif": "bohne", "brand": "Tante Röstig", "note": "9 × 1 kg"},
-	&"tee": {"form": "regalkarton", "item": "block", "grid": Vector3i(4, 2, 1), "low": 0.35, "board": KRAFT, "paper": Color(0.36, 0.56, 0.3), "accent": Color(0.97, 0.94, 0.8), "motif": "tasse", "brand": "Kannenkauz", "note": "8 × 25 Beutel"},
-	&"kekse": {"form": "regalkarton", "item": "block", "grid": Vector3i(5, 1, 2), "low": 0.4, "board": Color(0.95, 0.8, 0.34), "paper": Color(0.95, 0.78, 0.24), "accent": Color(0.6, 0.12, 0.1), "motif": "keks", "brand": "Bröselbodo", "note": "18 × 200 g"},
-	&"schokolade": {"form": "regalkarton", "item": "block", "grid": Vector3i(2, 1, 9), "low": 0.45, "board": Color(0.36, 0.16, 0.44), "paper": Color(0.44, 0.2, 0.1), "accent": Color(0.97, 0.88, 0.7), "motif": "schokolade", "brand": "Schmelzliese", "note": "40 × 100 g"},
-	&"fruchtgummi": {"form": "regalkarton", "item": "beutel", "grid": Vector3i(3, 1, 4), "low": 0.42, "board": Color(0.93, 0.36, 0.5), "paper": Color(0.98, 0.9, 0.4), "accent": Color(0.86, 0.14, 0.3), "motif": "stern", "brand": "Zappelzoo", "note": "24 × 200 g"},
-	&"chips": {"form": "karton", "board": KRAFT, "accent": Color(0.8, 0.12, 0.08), "motif": "chips", "brand": "Knusperkarl", "note": "14 × 175 g"},
-	&"salzstangen": {"form": "regalkarton", "item": "beutel", "grid": Vector3i(5, 1, 2), "low": 0.36, "board": WHITE, "paper": Color(0.12, 0.36, 0.6), "accent": Color(0.94, 0.74, 0.4), "motif": "stangen", "brand": "Knusperkarl", "note": "10 × 250 g"},
-	&"toastbrot": {"form": "kasten", "item": "beutel", "grid": Vector3i(5, 1, 2), "low": 0.62, "board": Color(0.12, 0.38, 0.3), "paper": Color(0.97, 0.78, 0.36), "accent": Color(0.62, 0.24, 0.08), "motif": "brot", "brand": "Krustian", "note": "10 × 750 g"},
-	&"knaeckebrot": {"form": "karton", "board": Color(0.78, 0.64, 0.44), "accent": Color(0.14, 0.3, 0.5), "motif": "aehre", "brand": "Krustian", "note": "12 × 250 g"},
-	&"toilettenpapier": {"form": "sechser", "item": "rolle", "grid": Vector3i(6, 1, 4), "band": Vector2(0.14, 0.86), "layers": 4, "paper": Color(0.62, 0.8, 0.93), "accent": Color(0.16, 0.36, 0.7), "tint": Color(0.95, 0.95, 0.94), "motif": "schaf", "brand": "Flauschgustav", "note": "8 × 10 Rollen"},
-	&"kuechenrolle": {"form": "sechser", "item": "rolle", "grid": Vector3i(4, 1, 3), "band": Vector2(0.18, 0.78), "layers": 2, "paper": Color(0.98, 0.85, 0.42), "accent": Color(0.82, 0.24, 0.16), "tint": Color(0.95, 0.95, 0.94), "motif": "blume", "brand": "Wischhelga", "note": "24 Rollen"},
-	&"taschentuecher": {"form": "karton", "board": Color(0.86, 0.92, 0.96), "accent": Color(0.2, 0.5, 0.66), "motif": "blume", "brand": "Schnupfine", "note": "28 × 15 Päckchen"},
-	&"waschpulver": {"form": "karton", "board": Color(0.1, 0.36, 0.72), "accent": Color(0.98, 0.84, 0.2), "motif": "blasen", "brand": "Schaumbold", "note": "2 × 6,5 kg"},
-	&"fluessigwaschmittel": {"form": "regalkarton", "item": "flakon", "grid": Vector3i(3, 1, 2), "low": 0.32, "board": KRAFT, "paper": Color(0.95, 0.97, 0.99), "accent": Color(0.55, 0.2, 0.62), "tint": Color(0.4, 0.14, 0.56), "cap": Color(0.96, 0.8, 0.2), "motif": "blasen", "brand": "Schaumbold", "note": "6 × 2 l"},
-	&"spuelmittel": {"form": "regalkarton", "item": "flakon", "grid": Vector3i(5, 1, 3), "low": 0.36, "board": WHITE, "paper": Color(0.96, 0.97, 0.9), "accent": Color(0.1, 0.5, 0.3), "tint": Color(0.3, 0.75, 0.25), "cap": Color(0.95, 0.95, 0.95), "motif": "tropfen", "brand": "Tellerhannes", "note": "15 × 500 ml"},
-	&"muellbeutel": {"form": "karton", "board": Color(0.26, 0.28, 0.3), "accent": Color(0.95, 0.52, 0.1), "motif": "tonne", "brand": "Tonnentoni", "note": "30 × 20 Stück"},
-	&"windeln": {"form": "folie", "item": "beutel", "grid": Vector3i(3, 1, 1), "paper": Color(0.4, 0.76, 0.72), "accent": Color(0.99, 0.95, 0.85), "motif": "ente", "brand": "Windelwicht", "note": "3 × 56 Stück"},
-	&"shampoo": {"form": "tablett", "item": "flakon", "grid": Vector3i(5, 1, 3), "low": 0.24, "board": WHITE, "paper": Color(0.98, 0.95, 0.96), "accent": Color(0.75, 0.2, 0.45), "tint": Color(0.86, 0.45, 0.62), "cap": Color(0.96, 0.9, 0.92), "motif": "blume", "brand": "Lockenlotte", "note": "15 × 300 ml"},
-	&"zahnpasta": {"form": "karton", "board": Color(0.94, 0.96, 0.97), "accent": Color(0.08, 0.6, 0.62), "motif": "kristall", "brand": "Beißblank", "note": "24 × 75 ml"},
-	&"hundefutter": {"form": "sack", "paper": Color(0.78, 0.4, 0.12), "accent": Color(0.98, 0.92, 0.78), "motif": "pfote", "brand": "Wedelwolf", "note": "10 kg"},
-	&"katzenfutter": {"form": "tablett", "item": "dose", "grid": Vector3i(4, 2, 3), "low": 0.2, "board": KRAFT, "paper": Color(0.5, 0.22, 0.56), "accent": Color(0.98, 0.84, 0.5), "motif": "pfote", "brand": "Schnurrbertha", "note": "24 × 400 g"},
-	&"katzenstreu": {"form": "sack", "paper": Color(0.88, 0.9, 0.92), "accent": Color(0.14, 0.52, 0.4), "motif": "pfote", "brand": "Schnurrbertha", "note": "10 l"},
-	&"akkuschrauber": {"form": "karton", "board": Color(0.13, 0.14, 0.15), "accent": Color(0.98, 0.72, 0.08), "motif": "schrauber", "brand": "Werkelwolf", "note": "4 Stück"},
-	&"pfannen": {"form": "karton", "board": KRAFT, "accent": Color(0.13, 0.13, 0.14), "motif": "pfanne", "brand": "Brutzelbert", "note": "6 Stück"},
-	&"gummistiefel": {"form": "karton", "board": Color(0.72, 0.8, 0.3), "accent": Color(0.1, 0.3, 0.24), "motif": "stiefel", "brand": "Matschmeister", "note": "8 Paar"},
-}
-## Aussehen für Packungen, die noch keine eigene Zeile haben.
+## Aussehen für Packungen ohne Eintrag.
 const PLAIN := {"form": "karton", "board": KRAFT, "accent": Color(0.2, 0.2, 0.2), "motif": "", "brand": "", "note": ""}
 
-## Bild mit allen Aufdrucken: je Packung ein Feld aus CELL Punkten, das letzte Feld ist weiß.
-const PRINTS := "res://assets/textures/packs.png"
-## Ansichten für die Ferne aus tools/pack_faces.gd: je Packung vorn, hinten, Seite, oben.
-const FACES := "res://assets/textures/pack_faces.png"
-const FACE_COLUMNS := 16
-const FACE_CELL := 128
-const CELL := 512
-const COLUMNS := 8
-## Bereiche eines Feldes: Vorderseite, Schmalseite, Etikett und Oberseite des einzelnen Produkts.
+## Das Bild einer Ware: ihr voller Umkarton von vorn, von der Seite und von oben. Geladen wird es erst, wenn ihr erstes Netz entsteht.
+## Es liegt fertig für die Grafikkarte da (S3TC mit Verkleinerungen), nur noch gepackt: kein Import, halb so groß im Export.
+const PRINT := "res://assets/goods/%s.res"
+const SHEET := Vector2(512, 512)
+## Beim Malen ist das Bild doppelt so breit. Rechts steht, was nur dafür gebraucht wird: Vorderseite und Schmalseite der
+## einzelnen Packung, Etikett und Oberseite des einzelnen Produkts. Daraus entstehen die Fotos der Umkartons.
+const DRAFT := Vector2(1024, 512)
 const REGIONS := {
-	"front": Rect2(0, 0, 512, 288),
-	"side": Rect2(0, 288, 200, 224),
-	"label": Rect2(200, 288, 216, 224),
-	"top": Rect2(416, 288, 96, 224),
+	"vorn": Rect2(0, 0, 512, 256),
+	"seite": Rect2(0, 256, 256, 256),
+	"oben": Rect2(256, 256, 256, 256),
+	"front": Rect2(512, 0, 512, 288),
+	"side": Rect2(512, 288, 200, 224),
+	"label": Rect2(712, 288, 216, 224),
+	"top": Rect2(928, 288, 96, 224),
 }
+## Ohne Aufdruck: Der Shader nimmt dort nur die Punktfarbe.
+const BLANK := Vector2(-1, -1)
 ## Rand, den die Grobstufen der Textur nicht zeigen sollen.
 const INSET := 3.0
 ## Rundung an den Kanten von Pappe
 const SOFT := 0.004
 const TAPE := Color(0.7, 0.58, 0.38)
 
-static var _far := {}
-static var _far_material: StandardMaterial3D
 ## Schadensstufen nach einem Sturz oder Wurf.
 enum Damage { WHOLE, DENTED, TORN, BURST }
 ## Wie ein Stoff nachgibt: dent = Tiefe der Beule, fold = Knicke, sag = wie weit er geplatzt zusammensackt,
@@ -133,13 +63,17 @@ const GIVE := {
 }
 
 static var _meshes := {}
-static var _material: ShaderMaterial
+## Ware -> Material
+static var _materials := {}
+## Bilder, die gerade erst entstehen, für tools/pack_prints.gd: Ware -> Texture2D.
+static var painting := {}
 
 ## Breite und Höhe je Bereich in Metern, damit der Aufdruck unverzerrt gemalt werden kann.
 var panels := {}
 var _geo := Geo.new()
 var _look: Dictionary
-var _cell := 0
+var _good := &""
+var _printed := false
 var _crushed := false
 var _stage := Damage.WHOLE
 
@@ -191,64 +125,63 @@ static func break_up(id: StringName, size: Vector3, stage: Damage) -> Callable:
 		return models._geo.mesh_with_lods()
 
 
-static func material() -> ShaderMaterial:
-	if _material == null:
-		_material = ShaderMaterial.new()
-		_material.shader = load("res://assets/shaders/pack.gdshader")
-		_material.set_shader_parameter("prints", load(PRINTS))
-		_material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
-	return _material
+static func look_of(good: StringName) -> Dictionary:
+	return Packs.CATALOG[good].look if Packs.CATALOG.has(good) else PLAIN
 
 
-## Die Packung als Kasten aus fünf Bildern, für die Ferne.
-static func far_mesh(id: StringName, size: Vector3) -> ArrayMesh:
-	if _far.has(id):
-		return _far[id]
-	if _far_material == null:
-		_far_material = StandardMaterial3D.new()
-		_far_material.albedo_texture = load(FACES)
-		_far_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		_far_material.roughness = 0.8
-	var points := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var index := PackedInt32Array()
-	var first := LOOKS.keys().find(id) * 4
-	# Bild, Blickrichtung aus dem Bild heraus, rechts im Bild
-	for face: Array in [[0, Vector3.BACK, Vector3.RIGHT], [1, Vector3.FORWARD, Vector3.LEFT], [2, Vector3.RIGHT, Vector3.FORWARD],
-			[2, Vector3.LEFT, Vector3.BACK], [3, Vector3.UP, Vector3.RIGHT]]:
-		var out: Vector3 = face[1]
-		var right: Vector3 = face[2]
-		var up := out.cross(right)
-		var cell: int = first + face[0]
-		var base := points.size()
-		for corner: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			points.append((out + right * corner.x + up * corner.y) * size / 2 + Vector3.UP * size.y / 2)
-			normals.append(out)
-			uvs.append((Vector2(cell % FACE_COLUMNS, cell / FACE_COLUMNS) + Vector2(0.5, 0.5) + Vector2(corner.x, -corner.y) * 0.48) / FACE_COLUMNS)
-		index.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_INDEX] = index
-	var result := ArrayMesh.new()
-	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	result.surface_set_material(0, _far_material)
-	_far[id] = result
-	return result
+static func good_of(id: StringName) -> StringName:
+	return StringName(String(id).get_slice(CASE, 0))
 
 
-static func rows() -> int:
-	return ceili((LOOKS.size() + 1.0) / COLUMNS)
+static func has_print(good: StringName) -> bool:
+	return painting.has(good) or ResourceLoader.exists(PRINT % good)
 
 
-## Ändert sich das, muss tools/pack_prints.gd neu laufen.
-static func print_key() -> String:
-	return var_to_str(LOOKS.keys().map(func(id: StringName) -> Array:
-		var look: Dictionary = LOOKS[id]
-		return [id, Packs.CATALOG[id].title, Packs.CATALOG[id].size, look])).md5_text()
+## Alle Netze einer Ware teilen sich dieses Material; id darf auch ihr Umkarton sein.
+static func material(id := &"") -> ShaderMaterial:
+	var good := good_of(id)
+	if not _materials.has(good):
+		var result := ShaderMaterial.new()
+		result.shader = load("res://assets/shaders/pack.gdshader")
+		result.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+		if has_print(good):
+			result.set_shader_parameter("prints", painting[good] if painting.has(good) else _picture(good))
+		_materials[good] = result
+	return _materials[good]
+
+
+## Was ask() schon im Hintergrund holt.
+static var _asked := {}
+
+
+## Holt das Bild einer Ware im Hintergrund von der Platte.
+static func ask(good: StringName) -> void:
+	if not _asked.has(good) and not _materials.has(good) and has_print(good):
+		_asked[good] = true
+		ResourceLoader.load_threaded_request(PRINT % good)
+
+
+## Ist alles da, was material() braucht, ohne zu warten?
+static func is_here(good: StringName) -> bool:
+	return not _asked.has(good) or ResourceLoader.load_threaded_get_status(PRINT % good) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+
+
+static func _picture(good: StringName) -> Texture2D:
+	var path := PRINT % good
+	var image: Image = ResourceLoader.load_threaded_get(path) if _asked.erase(good) else load(path)
+	return ImageTexture.create_from_image(image)
+
+
+## Waren, deren Bild gerade im Speicher liegt.
+static func loaded() -> Array:
+	return _materials.keys()
+
+
+## Ändert sich das, muss tools/pack_prints.gd das Bild dieser Ware neu malen. EDITION: die Malweise selbst.
+const EDITION := 3
+static func print_key(good: StringName) -> String:
+	var pack: Dictionary = Packs.CATALOG[good]
+	return var_to_str([EDITION, pack.title, pack.size, pack.look, pack.get("spill"), Packs.case_of(good), Stack.cells(good)]).md5_text().left(12)
 
 
 func build(id: StringName, size: Vector3, crushed := false) -> ArrayMesh:
@@ -277,108 +210,24 @@ func build(id: StringName, size: Vector3, crushed := false) -> ArrayMesh:
 ## Die Kennung eines Umkartons: Die Ware mit CASE dahinter ist die geschlossene Umverpackung, mit CASE_FAR ihr Kasten für die Ferne.
 const CASE := "#"
 const CASE_FAR := "#~"
-## So viel vom Bild jeder Seite nimmt der Aufdruck höchstens ein, Breite und Höhe.
-const CASE_PRINT := Vector2(0.88, 0.62)
-const CASE_HOLE := Vector2(0.1, 0.028)
-static var _aspects := {}
 
 
 func _pick(id: StringName) -> void:
-	var good := StringName(String(id).get_slice(CASE, 0))
-	_look = LOOKS.get(good, PLAIN)
-	_cell = LOOKS.keys().find(good)
+	_good = good_of(id)
+	_look = look_of(_good)
+	_printed = has_print(_good)
 	if String(id).contains(CASE):
 		_look = _look.duplicate()
-		var hull: String = Packs.case_of(good).hull
-		_look.form = "um" + hull
-		_look.merge({"plain": id.ends_with(CASE_FAR), "panels": _panels_of(good)})
+		_look.merge({"form": "um" + String(Packs.case_of(_good).hull), "plain": id.ends_with(CASE_FAR)}, true)
 
 
-## Wie breit und hoch die Aufdrucke auf der einzelnen Packung sind: Auf dem Umkarton stehen sie im selben Verhältnis.
-static func _panels_of(good: StringName) -> Dictionary:
-	if not _aspects.has(good):
-		var models := PackModels.new()
-		models.build(good, Packs.CATALOG[good].size)
-		_aspects[good] = models.panels
-	return _aspects[good]
-
-
-## Geschlossene Umverpackung mit der Marke auf allen vier Seiten: Karton mit Klebeband und Grifflöchern, Tray unter Folie,
-## Folienpack oder Kunststoffkasten mit Deckelrand.
+## Geschlossene Umverpackung: ein Kasten mit drei Bildern. Was darauf zu sehen ist, malt tools/pack_prints.gd: bei Kartons den
+## Druck, bei Trays, Folienpacks, Kästen und Säcken die Ware selbst. Ohne Bild bleibt er einfarbig.
 func _case(size: Vector3, stuff: float, soft: float) -> void:
-	const OUT := 0.0008
-	var plain: bool = _look.plain
-	var hull: String = _look.form
 	var color: Color = _look.get("board", _look.get("paper", KRAFT))
-	if hull in ["umfolie", "umsack"]:
+	if _look.form in ["umfolie", "umsack"]:
 		color = _look.get("paper", color)
-	elif hull == "umtray":
-		color = (_look.get("paper", color) as Color).lerp(_look.get("accent", color), 0.35)
-	var box := size - Vector3(OUT * 2, 0.008 if hull == "umsack" else OUT, OUT * 2)
-	_body(box, Vector3(0, box.y / 2, 0), {}, color, stuff, 0.0 if plain else soft, "", 5 if _crushed else 0)
-	var foot := 0.0
-	var head := size.y
-	match hull:
-		"umtray":
-			# Die Ware steht in einem niedrigen Tray.
-			foot = minf(size.y * 0.2, 0.07)
-			_belt(size, 0.0, foot, _look.get("board", KRAFT), BOARD)
-		"umkasten":
-			var rim := minf(size.y * 0.12, 0.05)
-			head -= rim
-			foot = rim * 0.6
-			_belt(size, head, size.y, color * 0.8, PAPER)
-			_belt(size, 0.0, foot, color * 0.8, PAPER)
-		"umsack":
-			# Zugenähter Rand oben.
-			_body(Vector3(size.x * 0.9, 0.012, 0.03), Vector3(0, size.y - 0.006, 0), {}, _look.accent, PAPER)
-		"umkarton":
-			var tape := minf(0.03, size.z * 0.1)
-			var x := size.x / 2 - soft
-			_quad([Vector3(-x, size.y, tape), Vector3(-x, size.y, -tape), Vector3(x, size.y, -tape), Vector3(x, size.y, tape)], "", TAPE, FILM)
-	var region := _print_region(Vector2(size.x, head - foot))
-	for turn in 4:
-		var way := Basis(Vector3.UP, turn * PI / 2)
-		var wide := size.x if turn % 2 == 0 else size.z
-		var out := (size.z if turn % 2 == 0 else size.x) / 2
-		var hole := turn % 2 == 1 and hull in ["umkarton", "umkasten"] and head - foot > 0.16
-		var room := head - foot - (CASE_HOLE.y * 2.5 if hole else 0.0)
-		var middle := foot + room / 2
-		if region != "":
-			var panel: Vector2 = _look.panels[region]
-			var part := panel * minf(wide * CASE_PRINT.x / panel.x, room * (CASE_PRINT.y if region == "label" else 0.8) / panel.y)
-			_sign(way, Vector3(0, middle, out), part, region, color, stuff if region == "front" else PAPER)
-		if hole:
-			_sign(way, Vector3(0, head - CASE_HOLE.y * 1.6, out), CASE_HOLE, "", Color(0.05, 0.04, 0.03), PAPER)
-
-
-## Der Aufdruck, der auf dieser Seite am größten wirkt; der schmale Streifen eines Trays bleibt klein.
-func _print_region(face: Vector2) -> String:
-	var best := ""
-	var most := 0.0
-	for region: String in ["front", "label"]:
-		if _look.panels.has(region):
-			var panel: Vector2 = _look.panels[region]
-			var part := panel * minf(face.x / panel.x, face.y / panel.y)
-			if part.x * part.y > most * 1.1:
-				most = part.x * part.y
-				best = region
-	return best
-
-
-## Flaches Bild auf einer Seite: at ist seine Mitte, vorn heraus z.
-func _sign(way: Basis, at: Vector3, part: Vector2, region: String, tint: Color, stuff: float) -> void:
-	var corners: Array[Vector3] = []
-	for corner: Vector2 in [Vector2(-0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5), Vector2(0.5, -0.5)]:
-		corners.append(way * (at + Vector3(corner.x * part.x, corner.y * part.y, 0)))
-	_quad(corners, region, tint, stuff)
-
-
-## Streifen rings um den Kasten.
-func _belt(size: Vector3, from: float, to: float, tint: Color, stuff: float) -> void:
-	for turn in 4:
-		_sign(Basis(Vector3.UP, turn * PI / 2), Vector3(0, (from + to) / 2, (size.z if turn % 2 == 0 else size.x) / 2),
-				Vector2(size.x if turn % 2 == 0 else size.z, to - from), "", tint, stuff)
+	_body(size, Vector3(0, size.y / 2, 0), {"v": "vorn", "h": "vorn", "l": "seite", "r": "seite", "o": "oben"}, color, stuff, 0.0 if _look.plain else soft, "", 5 if _crushed else 0)
 
 
 ## Schaden an der vorderen oberen Ecke, je nach Stoff: Pappe knickt und reißt faserig auf, Folie dehnt sich weiter
@@ -387,7 +236,7 @@ func _break(size: Vector3) -> void:
 	var part := _part()
 	var soft: Dictionary = GIVE.get(_look.form.trim_prefix("um"), GIVE.karton)
 	var least := minf(size.x, minf(size.y, size.z))
-	var side := 1.0 if posmod(_cell, 2) == 0 else -1.0
+	var side := 1.0 if _good.hash() % 2 == 0 else -1.0
 	var corner := Vector3(side * size.x / 2, size.y, size.z / 2)
 	var radius: float = least * [0.0, 0.75, 0.95, 1.1][_stage]
 	var push: Vector3 = Vector3(-side * 0.55, -0.75, -0.6) * least * float(soft.dent) * [0.0, 0.3, 0.42, 0.5][_stage]
@@ -457,21 +306,27 @@ static func _crush(at: Vector3, size: Vector3) -> Vector3:
 
 
 func _part() -> Geo.Part:
-	if not _geo._surfaces.has(material()):
-		_geo._surfaces[material()] = Geo.Part.new()
-	return _geo._surfaces[material()]
+	var look := material(_good)
+	if not _geo._surfaces.has(look):
+		_geo._surfaces[look] = Geo.Part.new()
+	return _geo._surfaces[look]
 
 
-## Ort im Bild: at läuft im Bereich von links oben (0, 0) nach rechts unten (1, 1). Leerer Bereich: weiß.
+## Ort im Bild: at läuft im Bereich von links oben (0, 0) nach rechts unten (1, 1).
 func _uv(region: String, at := Vector2(0.5, 0.5)) -> Vector2:
-	var cell := _cell if region != "" and _cell >= 0 else LOOKS.size()
-	var area: Rect2 = (REGIONS[region] as Rect2).grow(-INSET) if region != "" and _cell >= 0 else Rect2(200, 200, 100, 100)
-	var pixel := Vector2(cell % COLUMNS, cell / COLUMNS) * CELL + area.position + at * area.size
-	return pixel / Vector2(COLUMNS * CELL, rows() * CELL)
+	if not _shows(region):
+		return BLANK
+	var area := (REGIONS[region] as Rect2).grow(-INSET)
+	return (area.position + at * area.size) / (DRAFT if painting.has(_good) else SHEET)
+
+
+## Eine einzelne Packung ist im Spiel nie zu sehen, ihr Aufdruck steht deshalb nur beim Malen bereit.
+func _shows(region: String) -> bool:
+	return region != "" and _printed and (painting.has(_good) or REGIONS[region].end.x <= SHEET.x)
 
 
 func _ink(region: String, tint: Color, stuff: float) -> Color:
-	var color := Color.WHITE if region != "" and _cell >= 0 else tint.srgb_to_linear()
+	var color := Color.WHITE if _shows(region) else tint.srgb_to_linear()
 	color.a = stuff
 	return color
 
@@ -631,6 +486,12 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 		"flakon":
 			_body(Vector3(cell.x * 0.92, h * 0.8, cell.z * 0.8), foot + Vector3(0, h * 0.4, 0), {"v": "label", "h": "label"}, tint, FILM, minf(cell.x, cell.z) * 0.22, below)
 			rings = [[r * 0.42, h * 0.78, r * 0.36, h, cap, PAPER], [r * 0.36, h, 0.0, h, cap, PAPER]]
+			from = 0.0
+		"kanister":
+			var body := Vector3(cell.x * 0.95, h * 0.86, cell.z * 0.95)
+			_body(body, foot + Vector3(0, body.y / 2, 0), {"v": "label", "h": "label", "l": "label", "r": "label"}, tint, PAPER, minf(cell.x, cell.z) * 0.06, below)
+			_body(Vector3(cell.x * 0.12, h * 0.1, cell.z * 0.5), foot + Vector3(-cell.x * 0.18, h * 0.92, 0), {}, cap, PAPER, 0.003, "u")
+			_lathe(foot + Vector3(cell.x * 0.26, h * 0.85, 0), [[r * 0.24, 0.0, r * 0.24, h * 0.13, cap, PAPER], [r * 0.24, h * 0.13, 0.0, h * 0.13, cap, PAPER]], 10)
 			from = 0.0
 		"eier":
 			var top := not hide.contains("o")

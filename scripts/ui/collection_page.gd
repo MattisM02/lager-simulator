@@ -5,10 +5,15 @@ extends VBoxContainer
 const COLUMNS := 6
 ## So viele Doppeltage passen darunter: die, denen am wenigsten fehlt.
 const TWINS := 3
+## So hoch wird eine Kachel höchstens, wenn noch wenig zu sehen ist, und ab dieser Höhe hat sie größere Schrift.
+const HIGHEST := 100.0
+const LARGE_FROM := 62.0
 
 
 class Tile extends PanelContainer:
 	const STAR := 13.0
+	## In hohen Kacheln wachsen Name und Sterne mit.
+	var _large := false
 	var _name: Label
 	var _below: Label
 	var _stars: Array[Glyph] = []
@@ -18,6 +23,7 @@ class Tile extends PanelContainer:
 		size_flags_horizontal = SIZE_EXPAND_FILL
 		add_theme_stylebox_override("panel", Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 7, Ui.EDGE))
 		var lines := Ui.column(self, 1)
+		lines.alignment = BoxContainer.ALIGNMENT_CENTER
 		_name = Ui.label(lines, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		_name.clip_text = true
 		_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -38,6 +44,16 @@ class Tile extends PanelContainer:
 		_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		Ui.tint(_name, Color(Ui.MUTED, 0.3))
 		_row.hide()
+
+	func grow(high: float) -> void:
+		custom_minimum_size.y = high
+		var large := high >= LARGE_FROM
+		if large == _large:
+			return
+		_large = large
+		_name.add_theme_font_size_override("font_size", Ui.BODY if large else Ui.SMALL)
+		for star in _stars:
+			star.custom_minimum_size = Vector2.ONE * (STAR * 1.35 if large else STAR)
 
 	func show_state(title: String, medals: int, below := "") -> void:
 		_name.custom_minimum_size.y = 0
@@ -99,9 +115,20 @@ func _grid() -> GridContainer:
 	return grid
 
 
+## Alle Kacheln gleich hoch, so hoch der Platz reicht.
+func _grow() -> void:
+	var tiles := _rare.values() + _days.values() + _twins
+	var shown := func(some: Array, columns: int) -> int: return ceili(some.filter(func(tile: Control) -> bool: return tile.visible).size() / float(columns))
+	var rows: int = shown.call(_rare.values(), COLUMNS) + shown.call(_days.values(), COLUMNS) + shown.call(_twins, TWINS)
+	var heads := 3 if _twin_head.visible else 2
+	var high := (custom_minimum_size.y - heads * (_day_sum.get_line_height() + 16.0)) / maxi(rows, 1) - 6.0
+	for tile: Tile in tiles:
+		tile.grow(clampf(high, 0.0, HIGHEST))
+
+
 func refresh(progress: Progress) -> void:
 	var variety := progress.variety
-	var now := hash([Words.is_english(), variety.stamps, variety.records, variety.seen.size()])
+	var now := hash([custom_minimum_size.y, Words.is_english(), variety.stamps, variety.records, variety.seen.size()])
 	if now == _shown:
 		return
 	_shown = now
@@ -112,6 +139,8 @@ func refresh(progress: Progress) -> void:
 		(_rare[id] as Tile).show_state(tr(Rarities.name_of(id)), have)
 	_rare_sum.text = "%d / %d" % [sum, _rare.size() * Rarities.MEDALS.size()]
 	sum = 0
+	# Unbekannte Tage füllen nur die angefangene Reihe; wie viele es noch gibt, sagt die Zahl.
+	var guesses := COLUMNS - _days.keys().filter(func(id: StringName) -> bool: return variety.seen.has(id)).size() % COLUMNS
 	for id: StringName in _days:
 		var best: int = variety.records.get(id, 0)
 		var have := DayRecords.medals(id, best)
@@ -123,10 +152,13 @@ func refresh(progress: Progress) -> void:
 			(_days[id] as Tile).show_state(title.get_slice(": ", title.get_slice_count(": ") - 1), have, str(best) if best > 0 else "")
 		else:
 			(_days[id] as Tile).show_unknown()
+			guesses -= 1
+		(_days[id] as Tile).visible = variety.seen.has(id) or guesses >= 0
 	for id: StringName in _days:
 		(_days[id] as Tile).tooltip_text = Briefing.whole(id, 1) if variety.seen.has(id) else ""
 	_day_sum.text = "%d / %d" % [sum, _days.size() * Rarities.MEDALS.size()]
 	_show_twins(variety)
+	_grow()
 
 
 func _show_twins(variety: Variety) -> void:
