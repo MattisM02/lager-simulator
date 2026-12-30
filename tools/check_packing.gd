@@ -24,6 +24,7 @@ var _staged := 0
 var _earned := 0
 var _packed := 0
 var _nets := 0
+var _hauls := 0
 var _lost := {}
 ## Je Person: Auftrag, gepackte Einheiten, seit wann.
 var _progress := {}
@@ -79,7 +80,7 @@ func _run() -> void:
 	for good: StringName in _lost:
 		if _lost[good] != 0:
 			_faults.append("Bestand %s %+d" % [good, _lost[good]])
-	print("== Saat %s, %s s, %s Packer: %d Einheiten gepackt, %d Paletten verladen, %+d €, Netz griff %d-mal" % [values.saat, values.sekunden, values.packer, _packed, _staged, _earned, _nets])
+	print("== Saat %s, %s s, %s Packer: %d Einheiten gepackt, %d Paletten verladen, %+d €, Netz griff %d-mal, beim BT %d-mal" % [values.saat, values.sekunden, values.packer, _packed, _staged, _earned, _nets, _hauls])
 	print("BESTANDEN" if _faults.is_empty() else "NICHT BESTANDEN: " + "; ".join(_faults))
 	quit(0 if _faults.is_empty() else 1)
 
@@ -171,6 +172,12 @@ func _check_stock(before: Dictionary, now: Dictionary, had: Dictionary, has: Dic
 
 
 func _tell_nets() -> void:
+	# Ältere Stände haben noch kein Netz für den BT-Fahrer.
+	var hauls: Variant = (load("res://scripts/staff/hauling.gd") as Script).get("replanned")
+	if hauls is Array:
+		while _hauls < hauls.size():
+			_say("NETZ BT %s" % hauls[_hauls])
+			_hauls += 1
 	while _nets < Picking.replanned.size():
 		_say("NETZ %s" % Picking.replanned[_nets])
 		_nets += 1
@@ -251,12 +258,23 @@ func _check_free() -> void:
 		_wasted = 0
 		return
 	_say("FREI %d von %d Packern" % [free, _game.staff.pickers()])
+	# Gerechnet wie Game._let_staff_work, sonst gilt Ware als greifbar, die das Personal nicht nehmen darf.
 	var left := {}
-	for pallet: Pallet in _game.find_children("*", "Pallet", true, false):
-		if pallet.collision_layer != 0 and _game.flow.is_pickable(pallet) and not pallet.is_reserve():
+	for pallet: Pallet in _game._all_pallets() + _game.staff_cargo():
+		var open := _game.flow.phase < 2 or (pallet.collision_layer != 0 and _game.flow.is_pickable(pallet))
+		if open and not pallet.is_reserve():
 			var there := pallet.contents()
 			for good: StringName in there:
 				left[good] = left.get(good, 0) + there[good]
+	var rush := _game.rush_order()
+	if rush:
+		for good: StringName in rush.lines:
+			left[good] = left.get(good, 0) - rush.lines[good]
+	var own := Guide.left_work(_game)
+	var begun: Order = own.get("order")
+	if begun and begun != rush:
+		for good: StringName in begun.lines:
+			left[good] = left.get(good, 0) - maxi(begun.lines[good] - int(own.have.get(good, 0)), 0)
 	# Was andere gerade packen, ist vergeben.
 	for order in _game.orders:
 		if order.helper >= 0:
@@ -272,6 +290,8 @@ func _check_free() -> void:
 			why = "schon gepackt"
 		elif order == _game.rush_order():
 			why = "eilig, gehört dem Spieler"
+		elif order == begun:
+			why = "gilt als vom Spieler angefangen (Palette bei %s, %s)" % [own.pallet.global_position.snappedf(0.1), own.pallet.get_parent().name]
 		elif order.job and order.job.own or not order.quirks.is_empty():
 			why = "gehört dem Spieler"
 		else:
@@ -279,7 +299,7 @@ func _check_free() -> void:
 				if left.get(good, 0) < order.lines[good]:
 					why += "fehlt %s (%d von %d) " % [good, maxi(left.get(good, 0), 0), order.lines[good]]
 		could = could or why == ""
-		print("        #%d: %s" % [order.number, why if why else "PACKBAR"])
+		print("        #%d: %s" % [order.number, why if why else "PACKBAR %s" % order.lines])
 	_wasted = _wasted + 1 if could and _game.flow.can_pack() else 0
 	if _wasted == 3:
 		_faults.append("Packer frei trotz packbarem Auftrag ab %d s" % (_second - 2 * EVERY))
