@@ -101,11 +101,13 @@ func _watch(delta: float) -> void:
 		_idle = 0.0
 		return
 	if pallet.crates.size() != _count:
+		# Zu Fuß bringt er alles von derselben Ware, danach versucht er es wieder mit dem Gerät.
+		if goods[_count] != goods[pallet.crates.size()]:
+			_plans = 0
+			_shuns.clear()
 		_count = pallet.crates.size()
 		_nearest = INF
 		_idle = 0.0
-		_plans = 0
-		_shuns.clear()
 	_idle += delta
 	_checks -= delta
 	if _checks > 0.0:
@@ -119,15 +121,16 @@ func _watch(delta: float) -> void:
 	if source and jack.position.distance_to(source.global_position) < _nearest - 1.0:
 		_nearest = jack.position.distance_to(source.global_position)
 		_idle = 0.0
-	if _idle > Balance.CREW_REPLANS:
+	# Zu Fuß durch die halbe Halle und zurück dauert länger, das bricht er nicht ab.
+	if _idle > Balance.CREW_REPLANS * (4.0 if _plans > 1 else 1.0):
 		_replan()
 
 
 func _replan() -> void:
 	_idle = 0.0
 	_plans += 1
-	replanned.append("%s Auftrag #%d, %s bei %d von %d, %s, %s, Gerät %s" % [who.nickname, order.number, goods[_count], _count, goods.size(),
-			"zu Fuß" if _plans > 1 else "anderer Halteplatz", stuck, jack.position.snappedf(0.1)])
+	replanned.append("%s #%d %s %d/%d %s %s %s" % [who.nickname, order.number, goods[_count], _count, goods.size(),
+			"walk" if _plans > 1 else "stop", stuck, jack.position.snappedf(0.1)])
 	if claim:
 		_shuns.append(claim[0])
 	claim.clear()

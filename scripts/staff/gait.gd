@@ -212,7 +212,9 @@ func _make_room(here: Vector2, others: Array[Surroundings.Walker]) -> Vector2:
 	var push := Vector2.ZERO
 	for walker in others:
 		var gap := here - walker.at
-		if walker.moves.length() > 0.2 and gap.length() < walker.radius + Balance.CREW_BODY + 0.35 and gap.dot(walker.moves) > 0.0:
+		# Was geflogen kommt, sieht man früher kommen: Sonst ist es da, bevor er das nächste Mal hinsieht.
+		var early := maxf(walker.moves.length() - 2.0, 0.0) * 0.3
+		if walker.moves.length() > 0.2 and gap.length() < walker.radius + Balance.CREW_BODY + 0.35 + early and gap.dot(walker.moves) > 0.0:
 			push += gap.normalized() * 0.8
 	return push.limit_length(0.8)
 
