@@ -453,6 +453,106 @@ func test_hauler_takes_three_at_once() -> void:
 	check(_watch.seconds.wagen_fest < 0.3, "BT %.1f s in etwas Festem: %s" % [_watch.seconds.wagen_fest, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == "wagen_fest").slice(0, 4)])
 
 
+## Ein BT-Fahrer mit einer Palette auf der Gabel, unterwegs zu seinem zugesagten Platz.
+func _carrying() -> CrewMember:
+	await _start(0)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_bt"] = 1
+	_game.progress.changed.emit()
+	_game.flow.phase = maxi(_game.flow.phase, 3)
+	_pallet(Hall.inbound_slot(1), 12).fresh = true
+	await _look(120)
+	var driver := _game.crew.haulers()[0]
+	for i in 60 * 60:
+		await _look(1)
+		if driver.jack and driver.jack.load_pallet and driver.duty and driver.duty.kind == Hauling.BRINGS:
+			break
+	check(not _game.flow._spots_promised().is_empty(), "Kein Platz zugesagt")
+	return driver
+
+
+## Der Platz der Palette, die er als nächste abstellt.
+func _promised(driver: CrewMember) -> Vector3:
+	return driver.hauling._works.filter(func(work: Flow.Work) -> bool: return work.pallet == driver.jack.load_pallet)[0].to
+
+
+## Was er schon auf der Gabel hat, behält seinen Platz: Eine neue Palette bekommt einen anderen. Stellt der Spieler etwas
+## darauf, weicht er aus.
+func test_hauler_keeps_his_spot_while_carrying() -> void:
+	var driver := await _carrying()
+	var first := driver.jack.load_pallet
+	var mine := _promised(driver)
+	var second := _pallet(Hall.inbound_slot(2), 12)
+	second.fresh = true
+	await _look(120)
+	var next := _game.flow.waiting([Flow.HOLEN]).filter(func(work: Flow.Work) -> bool: return work.pallet == second)
+	check(next.size() == 1 and next[0].to.distance_to(mine) > 1.2, "Derselbe Platz ist zweimal vergeben: %s" % mine)
+	_pallet(mine, 12)
+	for i in 60 * 60:
+		await _look(1)
+		if first not in (driver.jack as LongJack).loads():
+			break
+	check(Flow.station_at(first.global_position) == Flow.BEREIT and first.global_position.distance_to(mine) > 1.2, "Weicht nicht aus, Palette bei %s, zugesagt %s" % [first.global_position, mine])
+
+
+func test_hauler_spot_is_free_again_when_he_is_gone() -> void:
+	var driver := await _carrying()
+	_game.progress.owned[&"fahrer_bt"] = 0
+	_game.progress.changed.emit()
+	await _look(60 * 5)
+	check(_game.flow._spots_promised().is_empty(), "Nach der Entlassung noch vergeben: %s" % [_game.flow._spots_promised()])
+
+
+## Verschwunden, oder der Spieler hat sie ihm vor der Nase weggenommen.
+func test_hauler_spot_is_free_again_when_the_pallet_is_gone() -> void:
+	for taken: bool in [false, true]:
+		await _start(0)
+		_send_player_away()
+		_game.progress.owned[&"fahrer_bt"] = 1
+		_game.progress.changed.emit()
+		_game.flow.phase = maxi(_game.flow.phase, 3)
+		var pallet := _pallet(Hall.inbound_slot(1), 12)
+		pallet.fresh = true
+		var driver: CrewMember = null
+		for i in 60 * 10:
+			await _look(1)
+			driver = _game.crew.haulers()[0] if _game.crew.haulers() else null
+			if driver and driver.hauling and driver.hauling._works:
+				break
+		var gone: Array[Pallet] = []
+		for work in driver.hauling._works:
+			gone.append(work.pallet)
+		check(not gone.is_empty() and _game.flow._spots_promised().size() == gone.size(), "Kein Platz zugesagt")
+		for one in gone:
+			if taken:
+				one.set_carried(true)
+				one.position = Vector3(16, 3, 20)
+			else:
+				one.free()
+		for i in 60 * 45:
+			await _look(1)
+			if not driver.hauling._works.any(func(work: Flow.Work) -> bool: return not is_instance_valid(work.pallet) or work.pallet in gone):
+				break
+		check(not driver.hauling._works.any(func(work: Flow.Work) -> bool: return not is_instance_valid(work.pallet) or work.pallet in gone), "Platz noch vergeben, genommen: %s" % taken)
+		_game.free()
+
+
+func test_hauler_spot_is_free_again_after_the_day_and_after_loading() -> void:
+	var driver := await _carrying()
+	var save := _game.to_save()
+	_game.day.running = true
+	_game.day._stamp_out()
+	await _look(60 * 30)
+	# Was er noch auf der Gabel hat, behält seinen Platz bis zum nächsten Morgen, sonst nichts.
+	check(_game.flow._spots_promised().size() <= (driver.jack as LongJack).loads().size(), "Nach Feierabend noch vergeben: %s" % [_game.flow._spots_promised()])
+	_game.free()
+	_game = load("res://scenes/main.tscn").instantiate()
+	_game._saved = save
+	add_child(_game)
+	await physics_frames(60)
+	check(_game.may_save and _game.flow._spots_promised().is_empty(), "Nach dem Laden noch vergeben")
+
+
 ## Am Gangende vor der Ostwand: Er soll nach Westen schauen, kommt aber von Westen und kann dort nicht wenden.
 func test_picker_reaches_the_last_slot_of_the_aisle() -> void:
 	await _start(1)

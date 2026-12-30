@@ -16,6 +16,7 @@ var stuck := &""
 
 ## Was er vorhat und was davon schon auf der Gabel liegt, von innen nach außen.
 var _works: Array[Flow.Work] = []
+var _looks := 0.0
 var _pause := 0.0
 
 ## Jedes Mal, wenn das Auffangnetz griff, für Tests und Prüfwerkzeuge.
@@ -194,6 +195,11 @@ func _bring() -> void:
 			return
 		_returns = false
 	var place := _goal(work)
+	if work.task == Flow.HOLEN and not game.crew.is_bay_free(place, who):
+		var other := game.flow.other_spot(work)
+		if other.is_finite():
+			work.to = other
+			place = _goal(work)
 	if game.crew.is_bay_free(place, who):
 		_give(Duty.new(BRINGS, work).mount(jack).set_down(place))
 	else:
@@ -210,14 +216,38 @@ func _current() -> Flow.Work:
 	return null
 
 
+func _is_gone(work: Flow.Work) -> bool:
+	return not is_instance_valid(work.pallet) or work.pallet.collision_layer == 0 and work.pallet not in (jack as LongJack).loads()
+
+
+func _is_blocked(work: Flow.Work) -> bool:
+	# Seine eigenen setzt er beim Abstellen kurz daneben ab, die zählen nicht.
+	return game.get_tree().get_nodes_in_group("pallets").any(func(pallet: Pallet) -> bool:
+		return pallet.collision_layer != 0 and pallet.global_position.distance_to(work.to) < 0.9 \
+				and not _works.any(func(mine: Flow.Work) -> bool: return mine.pallet == pallet)) \
+			and game.flow.other_spot(work).is_finite()
+
+
 ## Das Auffangnetz: Kommt er lange nicht näher, setzt er zurück und fährt anders. Hilft das nicht, bringt er die Palette
 ## wieder dorthin, wo sie stand, und holt erst einmal eine andere.
 func _watch(delta: float) -> void:
+	if who.duty and _works.any(_is_gone):
+		# Weg oder schon auf einer anderen Gabel: Er fährt ihr nicht nach und gibt auch ihren Platz frei.
+		for gone: Flow.Work in _works.filter(_is_gone):
+			game.flow.drop(gone)
+			_works.erase(gone)
+		who.drop_duty()
 	var work := _current()
 	if work == null:
 		_idle = 0.0
 		_about = null
 		return
+	_looks -= delta
+	if _looks <= 0.0:
+		_looks = 1.0
+		if work.task == Flow.HOLEN and who.duty and who.duty.kind == BRINGS and _is_blocked(work):
+			# Unterwegs hat jemand etwas auf seinen Platz gestellt: gleich einen anderen suchen, nicht erst davor.
+			who.drop_duty()
 	if stuck == Duty.NO_SPACE and who.duty == null:
 		# Am Ziel ist alles voll: Da hilft kein anderer Weg.
 		_idle = 0.0
@@ -233,8 +263,9 @@ func _watch(delta: float) -> void:
 	if loaded:
 		goal = (_homes[work.pallet] as Transform3D).origin if _returns and _homes.has(work.pallet) else work.to
 	var far := Vector2(jack.position.x - goal.x, jack.position.z - goal.z).length()
-	if far < _nearest - 1.0:
-		_nearest = far
+	# Auf dem Weg zu seinem Gerät kommt auch das nicht näher, das ist kein Klemmen.
+	if far < _nearest - 1.0 or not who.errand.rides() and who.gait.speed > 0.3:
+		_nearest = minf(far, _nearest)
 		_idle = 0.0
 	_idle += delta
 	if _idle > Balance.HAULER_REPLANS:
