@@ -195,3 +195,15 @@ func test_saves_keep_every_crate() -> void:
 func test_crew_still_carries_one() -> void:
 	await _start()
 	check(Goods.unit(&"aepfel") == 1 and Goods.units(_many(&"aepfel", 4)).size() == 4, "Goods.unit gilt auch für das Personal")
+
+
+## Von der eigenen Palette kommen mit einem Druck die vier obersten zurück, der Rahmen zeigt sie.
+func test_takes_four_back_from_the_own_pallet() -> void:
+	await _start()
+	var own := _supply(&"aepfel", 8)
+	_player.crate_hint = func(_pallet: Pallet, _puts: bool, _seen := &"") -> Dictionary: return {"text": "8/16", "tone": 0, "back": true, "own": true}
+	_player.rig.pitch = -0.6
+	await physics_frames(3)
+	check(_player._crate_seen(own) >= 0 and _player.prompt().begins_with("E  4× Äpfel zurücknehmen"), _player.prompt())
+	_player.interact()
+	check(_player.carried == _many(&"aepfel", 4) and own.crates.size() == 4, "Zurück: %s" % [_player.carried])

@@ -856,11 +856,9 @@ func _refresh() -> void:
 	for i: int in _far_loads:
 		_far_loads[i].visible = i < shown
 	_far_crates.visible = not crates.is_empty()
-	_shadow.visible = not crates.is_empty()
 	_far_wood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if crates.size() >= 4 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if not crates.is_empty():
 		_far_crates.mesh = far_stack_mesh(_variant, crates.size())
-		_shadow.mesh = shadow_mesh(crates.size())
 	_fit()
 
 
@@ -938,8 +936,10 @@ func _show_near() -> void:
 ## Aus der Nähe nur die ersten count Kisten, die obersten vier davon mit Ware.
 func _show_first(count: int) -> void:
 	_near_crates.visible = count > 0
+	_shadow.visible = count > 0
 	if count > 0:
 		_near_crates.mesh = stack_mesh(_variant, count, false)
+		_shadow.mesh = shadow_mesh(count)
 	var open := maxi(count - 4, 0)
 	for i in range(open, count):
 		if _near_loads.size() <= i - open:

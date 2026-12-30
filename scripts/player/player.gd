@@ -1005,7 +1005,9 @@ func _take_crate(pallet: Pallet) -> void:
 	var i := _crate_seen(pallet)
 	Pad.rumble(0.35, 0.09)
 	Noises.play(get_parent(), &"crate", pallet.global_position + Vector3.UP * 0.6)
-	_take_fruit(pallet, pallet.crates[i], crate_hint.call(pallet, false, pallet.crates[i]).get("left", 0), i)
+	var left: int = crate_hint.call(pallet, false, pallet.crates[i]).get("left", 0)
+	# Mehrere kommen von oben, eine einzelne genau dort heraus, wohin man schaut.
+	_take_fruit(pallet, pallet.crates[i], left, i if take_count(pallet, pallet.crates[i], left) == 1 else -1)
 
 
 func _take_fruit(pallet: Pallet, good: StringName, left: int, seen := -1) -> void:
@@ -1283,7 +1285,12 @@ func _show_mark() -> void:
 	var puts := _should_put(pallet)
 	var seen := -1 if puts else _crate_seen(pallet)
 	if seen >= 0:
-		var wrong: bool = crate_hint.call(pallet, false, pallet.crates[seen]).tone > 0
+		var there: Dictionary = crate_hint.call(pallet, false, pallet.crates[seen])
+		var wrong: bool = there.tone > 0
+		var taken := take_count(pallet, pallet.crates[seen], there.get("left", 0))
+		if taken > 1 and pallet.crates.slice(-taken).count(pallet.crates[seen]) == taken:
+			mark.show_at(pallet.grip_frame(taken, false), -1 if wrong else 0)
+			return
 		mark.show_at((pallet.global_transform * pallet._place_of(seen)).translated_local(Vector3.UP * Goods.CRATE_SIZE.y / 2), -1 if wrong else 0)
 		return
 	var hint: Dictionary = crate_hint.call(pallet, puts)
