@@ -172,7 +172,7 @@ func _choose(here: Vector2, wish: Vector2, around: Surroundings, grid: WalkGrid)
 		var gap := block.gap(here)
 		if gap < 1.0 or block.drives and gap < Balance.CREW_SEES:
 			near.append(block)
-			if block.drives and _comes(block, here):
+			if (block.drives or block.spin != 0.0) and _comes(block, here):
 				_threat = true
 	for walker in around.walkers:
 		if walker.thing != who and walker.at.distance_to(here) < 2.6 + walker.moves.length() * 0.6:
@@ -189,7 +189,7 @@ func _choose(here: Vector2, wish: Vector2, around: Surroundings, grid: WalkGrid)
 	var along := wish.normalized()
 	if not moving:
 		for block in near:
-			if block.drives:
+			if block.drives or block.spin != 0.0:
 				along = (here - block.middle).normalized()
 	var paces: Array[float] = [wish.length(), wish.length() * 0.45]
 	if _threat:
