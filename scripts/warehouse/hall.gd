@@ -254,6 +254,8 @@ func _show_open() -> void:
 
 func _show_cool_room() -> void:
 	var wanted := &"kuehle" in open_zones
+	if _floor_look:
+		_floor_look.set_shader_parameter("cool", _field(Areas.COOL) if wanted else Vector4.ZERO)
 	if wanted == (cool_room != null):
 		return
 	if wanted:
@@ -1488,7 +1490,8 @@ func _build_outside() -> void:
 	# Der Himmel spiegelt sich nur draußen; sonst scheint die Sonne durch die Wände auf den Boden.
 	var yard := ReflectionProbe.new()
 	yard.size = Vector3(150, 30, 100)
-	yard.position = Vector3(0, 10, FRONT - 50.5)
+	yard.blend_distance = 0.05
+	yard.position = Vector3(0, 10, FRONT - 50.1)
 	yard.origin_offset = Vector3(0, -6, 30)
 	yard.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 	yard.add_to_group("sky_probes")

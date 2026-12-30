@@ -4,6 +4,7 @@ extends "res://tools/benchmark.gd"
 ## alt: Ordner mit den früheren Dateien aus assets/shaders, etwa aus git show. Ohne ihn gibt es nur den jetzigen Stand.
 ## werte_alt.cfg darin (Abschnitt environment) stellt für das alte Bild auch Werte der Umgebung zurück.
 ## teile: statt der Bilder, wie viel jeder Teil des Bildes kostet (Zeit ohne ihn, jeweils einzeln abgeschaltet).
+## uhr=18: andere Tageszeit statt Mittag.
 ## einzeln: misst zusätzlich den neuen Stand mit je einer alten Gruppe, das zeigt, was der Schritt kostet.
 ## Bilder heißen <Blick>_alt.jpg und <Blick>_neu.jpg.
 
@@ -40,6 +41,7 @@ var _old_values := ConfigFile.new()
 var _views: Array = VIEWS.keys()
 var _time := true
 var _parts := false
+var _clock := NOON
 var _single := false
 var _eye := Camera3D.new()
 
@@ -54,6 +56,7 @@ func _scenes() -> void:
 		match word.get_slice("=", 0):
 			"ordner": _folder = value
 			"blick": _views = Array(value.split(","))
+			"uhr": _clock = float(value) * 60.0
 			"teile": _parts = true
 			"einzeln": _single = true
 			"ohne_zeit": _time = false
@@ -63,15 +66,18 @@ func _scenes() -> void:
 					if file.ends_with(".gdshader"):
 						_read_old(value, file)
 	DirAccess.make_dir_recursive_absolute(_folder)
-	_game.weather.daylight.minutes = NOON
+	_game.weather.daylight.minutes = _clock
 	(_game.get_node("Hud") as Hud).hide()
 	_player.hide()
 	root.add_child(_eye)
 	_eye.fov = 70.0
 	_eye.make_current()
-	await _wait(1.0)
+	# Bis die Sonden den neuen Himmel eingefangen haben, sonst sind draußen alle Scheiben schwarz.
+	await _wait(6.0)
 	# Angehalten, sonst fährt mal ein Stapler durchs Bild und mal nicht. Dann misst man den Stapler.
 	paused = true
+	for probe: ReflectionProbe in _game.find_children("*", "ReflectionProbe", true, false):
+		print("Sonde %s um %s, Größe %s, %s" % [probe.name, probe.global_transform * Vector3.ZERO, probe.size, probe.is_visible_in_tree()])
 	# Die Einstellungen des Spiels könnten den Bildtakt wieder eingeschaltet haben.
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0

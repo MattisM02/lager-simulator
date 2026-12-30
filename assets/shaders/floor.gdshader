@@ -40,6 +40,10 @@ uniform float skid_share : hint_range(0.0, 1.0) = 0.85;
 uniform float skid_strength : hint_range(0.0, 1.0) = 0.75;
 
 /** Gewischte Bahnen aus FloorCare: r sauber, g noch feucht. Das Feld beginnt bei (-24, -18). */
+/** Kühlbereich: Mitte und halbe Größe, alles 0 = keiner da. */
+uniform vec4 cool = vec4(0.0);
+/** Wie feucht der Boden dort beschlägt. */
+uniform float cool_damp = 0.75;
 uniform sampler2D care : filter_linear, repeat_disable, hint_default_black;
 
 /** Grafikstufe: 2 hoch, 1 mittel, 0 niedrig, siehe Game.set_quality(). */
@@ -222,6 +226,13 @@ void fragment() {
 		float run = abs(fract((world.x + 0.1 * sin(world.z * 0.35) + 0.12 * spots) / 0.85) - 0.5);
 		float rim = smoothstep(0.455, 0.495, run) * smoothstep(0.36, 0.5, ragged);
 		ROUGHNESS = clamp(ROUGHNESS + (swirl * gloss_swirl + rim * gloss_rims) * (1.0 - 0.6 * polish), 0.05, 0.9);
+	}
+	if (cool.z > 0.0) {
+		// In der Kühle beschlägt der Beton hauchdünn: Er glänzt gleichmäßiger, und sein Ton wird kalt.
+		vec2 inside = cool.zw - abs(world.xz - cool.xy);
+		float chill = smoothstep(0.0, 1.2, min(inside.x, inside.y));
+		ROUGHNESS = mix(ROUGHNESS, ROUGHNESS * 0.55 + 0.03, chill * cool_damp);
+		ALBEDO *= mix(vec3(1.0), vec3(0.86, 0.94, 1.0), chill);
 	}
 	// Feuchter Film: dunkler und spiegelnd, er trocknet fleckig weg.
 	float film = smoothstep(0.0, 0.35, damp - 0.8 * spots * (1.0 - damp));
