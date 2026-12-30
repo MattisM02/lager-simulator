@@ -1,9 +1,11 @@
 extends "res://tools/play_first_order.gd"
 ## Prüft, ob das Personal wirklich Ware auf die Paletten bringt: neues Spiel, Gang 1, Packer, Stapler- und BT-Fahrer.
-##   godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/check_packing.gd -- [saat=3] [sekunden=930] [packer=2] [spieler=0] [voll=0]
+##   godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/check_packing.gd -- [saat=3] [sekunden=930] [packer=2] [spieler=0] [voll=0] [bt=1]
 ## Endet mit „BESTANDEN“ und Code 0 oder „NICHT BESTANDEN“, den Gründen und Code 1. Fasst keinen Spielstand an.
 ## STOCKT: nichts auf die Palette gebracht. NETZ: Das Auffangnetz des Packers griff. FREI: Ein Packer hat keinen Auftrag, mit Grund.
 ## LIEGT: Gepacktes geht nicht hinaus, mit dem, was der BT-Fahrer tut.
+## Der BT-Fahrer darf nie klemmen (NETZ BT) und nie müßig sein, solange etwas zu fahren ist (MUESSIG). Ein einzelner ist bei vier
+## Packern ein gewollter Engpass. Ab bt=2 muss er mithalten: Nichts Gepacktes liegt länger als zwei Minuten, fast alles geht hinaus.
 ## BESTAND: Ware verschwand oder entstand. HAENGT: steht mitten in der Arbeit still. DRAUSSEN: außerhalb der Halle.
 ## spieler=1: Jemand geht und fährt dazwischen, packt eigene Aufträge, verlädt sie und bestellt nach (Bot aus play_first_order.gd). Sonst steht
 ## die Figur still am Startplatz. Dann bestellt niemand nach und der Eilauftrag bleibt dem Spieler: Fehlt Ware, darf ein Packer frei sein.
@@ -16,7 +18,7 @@ func _run() -> void:
 	var errors := PackingWatch.ScriptErrors.new()
 	OS.add_logger(errors)
 	await process_frame
-	var values := {"saat": "3", "sekunden": "930", "packer": "2", "spieler": "0", "voll": "0"}
+	var values := {"saat": "3", "sekunden": "930", "packer": "2", "spieler": "0", "voll": "0", "bt": "1"}
 	for arg in OS.get_cmdline_user_args():
 		if not arg.get_slice("=", 0) in values or not arg.get_slice("=", 1).is_valid_int():
 			print("Unbekannt: %s" % arg)
@@ -32,7 +34,7 @@ func _run() -> void:
 	for i in 30:
 		await physics_frame
 	var watch := PackingWatch.new(_game, errors)
-	watch.open(int(values.saat), int(values.packer), values.voll != "0")
+	watch.open(int(values.saat), int(values.packer), values.voll != "0", int(values.bt))
 	var plays: bool = values.spieler != "0"
 	_game.crew._grid.scan(Hall.room_rect())
 	var since := 0
@@ -55,5 +57,5 @@ func _run() -> void:
 				_play()
 			await physics_frame
 	_release()
-	var title := "Saat %s, %s s, %s Packer%s" % [values.saat, values.sekunden, values.packer, (", Spieler packt mit" if plays else "") + (", Wareneingang voll" if values.voll != "0" else "")]
+	var title := "Saat %s, %s s, %s Packer%s" % [values.saat, values.sekunden, values.packer, (", Spieler packt mit" if plays else "") + (", Wareneingang voll" if values.voll != "0" else "") + (", %s BT-Fahrer" % values.bt if values.bt != "1" else "")]
 	quit(0 if watch.close(title, plays) else 1)
