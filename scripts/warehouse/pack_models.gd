@@ -24,7 +24,8 @@ const METAL := 0.2
 const PLAIN := {"form": "karton", "board": KRAFT, "accent": Color(0.2, 0.2, 0.2), "motif": "", "brand": "", "note": ""}
 
 ## Das Bild einer Ware: ihr voller Umkarton von vorn, von der Seite und von oben. Geladen wird es erst, wenn ihr erstes Netz entsteht.
-const PRINT := "res://assets/goods/%s.webp"
+## Es liegt fertig für die Grafikkarte da (S3TC mit Verkleinerungen), nur noch gepackt: kein Import, halb so groß im Export.
+const PRINT := "res://assets/goods/%s.res"
 const SHEET := Vector2(512, 512)
 ## Beim Malen ist das Bild doppelt so breit. Rechts steht, was nur dafür gebraucht wird: Vorderseite und Schmalseite der
 ## einzelnen Packung, Etikett und Oberseite des einzelnen Produkts. Daraus entstehen die Fotos der Umkartons.
@@ -144,9 +145,31 @@ static func material(id := &"") -> ShaderMaterial:
 		result.shader = load("res://assets/shaders/pack.gdshader")
 		result.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 		if has_print(good):
-			result.set_shader_parameter("prints", painting[good] if painting.has(good) else load(PRINT % good))
+			result.set_shader_parameter("prints", painting[good] if painting.has(good) else _picture(good))
 		_materials[good] = result
 	return _materials[good]
+
+
+## Was ask() schon im Hintergrund holt.
+static var _asked := {}
+
+
+## Holt das Bild einer Ware im Hintergrund von der Platte.
+static func ask(good: StringName) -> void:
+	if not _asked.has(good) and not _materials.has(good) and has_print(good):
+		_asked[good] = true
+		ResourceLoader.load_threaded_request(PRINT % good)
+
+
+## Ist alles da, was material() braucht, ohne zu warten?
+static func is_here(good: StringName) -> bool:
+	return not _asked.has(good) or ResourceLoader.load_threaded_get_status(PRINT % good) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+
+
+static func _picture(good: StringName) -> Texture2D:
+	var path := PRINT % good
+	var image: Image = ResourceLoader.load_threaded_get(path) if _asked.erase(good) else load(path)
+	return ImageTexture.create_from_image(image)
 
 
 ## Waren, deren Bild gerade im Speicher liegt.
@@ -155,7 +178,7 @@ static func loaded() -> Array:
 
 
 ## Ändert sich das, muss tools/pack_prints.gd das Bild dieser Ware neu malen. EDITION: die Malweise selbst.
-const EDITION := 2
+const EDITION := 3
 static func print_key(good: StringName) -> String:
 	var pack: Dictionary = Packs.CATALOG[good]
 	return var_to_str([EDITION, pack.title, pack.size, pack.look, pack.get("spill"), Packs.case_of(good), Stack.cells(good)]).md5_text().left(12)

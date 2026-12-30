@@ -180,7 +180,7 @@ static func slip_mesh(good: StringName) -> ArrayMesh:
 		for side: float in [-1.0, 1.0]:
 			var turn := Vector3(0, 0 if side > 0 else 180, 0)
 			geo.sheet(Geo.paper(true), Vector2(0.17, 0.17), Vector3(0, 0, side * 0.612), turn)
-			geo.sheet(Geo.material(Goods.mark(good) if Goods.is_pack(good) else Goods.CATALOG[good].color, 0.75), Vector2(0.17, 0.07), Vector3(0, 0.12, side * 0.612), turn)
+			geo.sheet(Geo.material(Goods.mark(good) if Goods.is_pack(good) else Goods.FRUITS[good].color, 0.75), Vector2(0.17, 0.07), Vector3(0, 0.12, side * 0.612), turn)
 		_slip_meshes[good] = geo.mesh_with_lods()
 	return _slip_meshes[good]
 
@@ -246,9 +246,11 @@ static func _stack(variant: int, far: bool) -> Geo:
 ## Baut beim Laden, was sonst mitten im Spiel entstünde.
 static func warm_up() -> void:
 	Goods.warm_up()
-	for good in Goods.listed():
-		if Goods.is_pack(good):
-			Packs.case_mesh(good, Goods.unit(good))
+	# Der allererste Umkarton braucht am längsten. Die übrigen kommen nach und nach, sonst lüde jede neue Ware das Spiel länger.
+	var packs: Array[StringName] = Goods.listed().filter(Goods.is_pack)
+	if packs:
+		Packs.case_mesh(packs[0], Goods.unit(packs[0]))
+	Packs.fetch(packs)
 	for variant in VARIANTS:
 		for far: bool in [false, true]:
 			stack_mesh(variant, MAX_CRATES, far)
@@ -806,7 +808,7 @@ func _refresh() -> void:
 	if stack or is_sorted():
 		if stack:
 			for piece in stack.pieces:
-				Packs.prepare(piece.good)
+				Packs.prepare(piece.good, piece.count)
 		_show_packs()
 		_fit()
 		return

@@ -13,6 +13,6 @@ const GOODS := {
 		"look": {"form": "karton", "board": Color(0.84, 0.92, 0.86), "accent": Color(0.14, 0.5, 0.42), "motif": "seife", "brand": "Schaumschläger", "note": "36 × 100 g", "layout": "rahmen"}},
 	&"wattestaebchen": {"title": "Wattestäbchen", "size": Vector3(0.27, 0.12, 0.2), "weight": 1.0, "bears": 15.0, "buy": 1.2, "level": 22,
 		"look": {"form": "folie", "item": "becher", "grid": Vector3i(4, 1, 3), "paper": Color(0.8, 0.92, 0.98), "accent": Color(0.16, 0.44, 0.72), "tint": Color(0.86, 0.94, 0.98), "cap": Color(0.2, 0.56, 0.82), "motif": "staebchen", "brand": "Beißblank", "note": "12 × 200 Stück"}},
-	&"sonnencreme": {"title": "Sonnencreme", "size": Vector3(0.3, 0.18, 0.15), "weight": 3.8, "bears": 35.0, "buy": 3.0, "level": 25,
+	&"sonnencreme": {"title": "Sonnencreme", "size": Vector3(0.3, 0.18, 0.15), "weight": 3.8, "bears": 35.0, "buy": 2.1, "level": 25,
 		"look": {"form": "tablett", "item": "flakon", "grid": Vector3i(5, 1, 2), "low": 0.24, "board": Color(0.14, 0.5, 0.76), "paper": Color(1.0, 0.93, 0.62), "accent": Color(0.94, 0.42, 0.08), "tint": Color(0.98, 0.76, 0.2), "cap": Color(0.14, 0.46, 0.74), "motif": "sonne", "brand": "Bräunhilde", "note": "10 × 200 ml"}},
 }

@@ -2,25 +2,12 @@ extends SceneTree
 ## Malt je Ware ein Bild nach assets/goods/: die drei Ansichten ihres Umkartons (PackModels.REGIONS).
 ## Nur, was neu ist oder sich geändert hat; Namen dahinter malen diese Waren auf jeden Fall, „alle“ jede:
 ##   godot --path . --audio-driver Dummy -s res://tools/pack_prints.gd [-- name name | alle]
-## Braucht ein Fenster. Danach einmal --headless --import, damit Godot die neuen Bilder übernimmt.
+## Braucht ein Fenster.
 
 const Sheet := preload("res://tools/pack_sheet.gd")
 const KEYS := "res://assets/goods/keys.json"
 ## Fotos entstehen so viel größer und werden dann verkleinert.
 const SHARP := 2.0
-## So importiert Godot sie: klein auf der Platte, im Speicher gepackt, mit Verkleinerungen für die Ferne.
-const IMPORT := """[remap]
-
-importer="texture"
-type="CompressedTexture2D"
-
-[params]
-
-compress/mode=2
-compress/high_quality=false
-mipmaps/generate=true
-detect_3d/compress_to=0
-"""
 
 
 func _initialize() -> void:
@@ -51,9 +38,10 @@ func _run() -> void:
 			sheet = await _paint(good, await _photos(good))
 		PackModels.painting.erase(good)
 		sheet = sheet.get_region(Rect2i(Vector2i.ZERO, PackModels.SHEET))
-		sheet.save_webp(ProjectSettings.globalize_path(file), true, 0.86)
-		if not FileAccess.file_exists(file + ".import"):
-			FileAccess.open(file + ".import", FileAccess.WRITE).store_string(IMPORT)
+		sheet.convert(Image.FORMAT_RGB8)
+		sheet.generate_mipmaps()
+		sheet.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB)
+		ResourceSaver.save(sheet, file, ResourceSaver.FLAG_COMPRESS)
 		keys[good] = PackModels.print_key(good)
 		done += 1
 		if done % 10 == 0:
@@ -61,8 +49,7 @@ func _run() -> void:
 	for old: String in keys.keys():
 		if not Packs.CATALOG.has(StringName(old)):
 			keys.erase(old)
-			for end: String in ["", ".import"]:
-				DirAccess.remove_absolute(ProjectSettings.globalize_path(PackModels.PRINT % old + end))
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(PackModels.PRINT % old))
 	_note(keys)
 	print("%d Bilder in %d s gemalt" % [done, (Time.get_ticks_msec() - began) / 1000])
 	quit()

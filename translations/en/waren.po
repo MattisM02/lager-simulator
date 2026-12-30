@@ -180,3 +180,43 @@ msgstr "Camping chairs"
 #: scripts/goods/aktion.gd
 msgid "Kerzen"
 msgstr "Candles"
+
+#: scripts/goods/obst.gd
+msgid "Obst und Gemüse"
+msgstr "Fruit and vegetables"
+
+#: scripts/goods/obst.gd
+msgid "Tomaten"
+msgstr "Tomatoes"
+
+#: scripts/goods/obst.gd
+msgid "Paprika"
+msgstr "Bell peppers"
+
+#: scripts/goods/obst.gd
+msgid "Bananen"
+msgstr "Bananas"
+
+#: scripts/goods/obst.gd
+msgid "Kartoffeln"
+msgstr "Potatoes"
+
+#: scripts/goods/obst.gd
+msgid "Auberginen"
+msgstr "Aubergines"
+
+#: scripts/goods/obst.gd
+msgid "Möhren"
+msgstr "Carrots"
+
+#: scripts/goods/obst.gd
+msgid "Melonen"
+msgstr "Melons"
+
+#: scripts/goods/obst.gd
+msgid "Birnen"
+msgstr "Pears"
+
+#: scripts/goods/obst.gd
+msgid "Rotkohl"
+msgstr "Red cabbage"

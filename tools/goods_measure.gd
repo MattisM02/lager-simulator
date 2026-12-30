@@ -58,19 +58,12 @@ func _run() -> void:
 	for good: StringName in ids:
 		var path := PackModels.PRINT % good
 		if ResourceLoader.exists(path):
-			var texture: Texture2D = load(path)
-			bytes += texture.get_image().get_data_size()
-			file += FileAccess.get_file_as_bytes(_imported(path)).size()
+			var image: Image = load(path)
+			bytes += image.get_data_size()
+			file += FileAccess.get_file_as_bytes(path).size()
 	print("Umkarton samt Bild: %.1f ms im Mittel, %.1f ms höchstens, %d Dreiecke im Mittel" % [all / 1000.0 / ids.size(), slowest / 1000.0, tris / ids.size()])
 	print("Bild je Ware: %d KB im Speicher, %d KB im Export; alle zusammen %.1f MB und %.1f MB" % [bytes / ids.size() / 1024, file / ids.size() / 1024, bytes / 1048576.0, file / 1048576.0])
 	quit()
-
-
-## Wo die importierte Fassung liegt.
-static func _imported(path: String) -> String:
-	var info := ConfigFile.new()
-	info.load(path + ".import")
-	return info.get_value("remap", "path.s3tc", info.get_value("remap", "path", path))
 
 
 func _timed(what: String, work: Callable) -> int:

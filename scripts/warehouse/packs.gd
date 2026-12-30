@@ -41,6 +41,8 @@ static var _task := -1
 ## [Ware, Größe, Stufe, fertiges Netz] zur laufenden Arbeit
 static var _made := []
 static var _pause := 0.0
+## Waren, deren Umkarton noch vorab entsteht.
+static var _ahead: Array[StringName] = []
 
 
 static func _gather() -> Dictionary:
@@ -207,16 +209,36 @@ static func damaged(id: StringName, stage: PackModels.Damage) -> ArrayMesh:
 
 ## Was auf einer Palette steht, kann umfallen. Eingedrückt und aufgerissen entsteht hier nebenbei,
 ## nicht alles auf einmal im Augenblick des Einsturzes.
-static func prepare(id: StringName) -> void:
-	if _prepared.has(id) or not CATALOG.has(id):
+## count: Packungen im Umkarton, 0 = voll.
+static func prepare(id: StringName, count := 0) -> void:
+	if not CATALOG.has(id):
 		return
-	_prepared[id] = true
+	var many := count if count else Stack.grip(id)
+	if _prepared.has([id, many]):
+		return
+	_prepared[[id, many]] = true
 	for stage: PackModels.Damage in [PackModels.Damage.DENTED, PackModels.Damage.BURST]:
-		_waiting.append([id, stage])
+		_waiting.append([id, stage, many])
+
+
+## Umkartons, die bald gebraucht werden: Bilder kommen im Hintergrund, das Netz entsteht eines je Bild.
+static func fetch(goods: Array[StringName]) -> void:
+	_ahead.append_array(goods.filter(func(good: StringName) -> bool: return CATALOG.has(good) and good not in _ahead))
+
+
+static func _fetch_next() -> void:
+	if _ahead.is_empty():
+		return
+	for good: StringName in _ahead.slice(0, 4):
+		PackModels.ask(good)
+	if PackModels.is_here(_ahead[0]):
+		var good: StringName = _ahead.pop_front()
+		case_mesh(good, Stack.grip(good))
 
 
 ## Baut höchstens ein Modell auf einmal, im Hintergrund. Ohne Fenster gleich, dort stockt nichts.
 static func prepare_next(delta: float) -> void:
+	_fetch_next()
 	_pause -= delta
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		finish()
@@ -224,12 +246,12 @@ static func prepare_next(delta: float) -> void:
 		return
 	_pause = 0.15
 	var next: Array = _waiting.pop_front()
-	var size := Stack.block(next[0], Stack.grip(next[0]))
+	var size := Stack.block(next[0], next[2])
 	var name := StringName(next[0] + PackModels.CASE)
 	if PackModels.knows(name, size, next[1]):
 		return
 	if DisplayServer.get_name() == "headless":
-		case_damaged(next[0], Stack.grip(next[0]), next[1])
+		case_damaged(next[0], next[2], next[1])
 		return
 	var work := PackModels.break_up(name, size, next[1])
 	var made := [name, size, next[1], null]

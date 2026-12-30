@@ -29,7 +29,7 @@ const STAYS: Array[String] = ["Kistenbach", "Hofladen", "Eis", "Flohmarkt", "Blu
 const PAINTED: Array[String] = ["res://scripts/warehouse", "res://scripts/day"]
 ## Bei den Waren zählen nur ihr Name und die Abteilung: Marke und Inhalt sind aufgedruckt.
 const WARES := "res://scripts/goods/"
-const WARE_NAME := "(\"title\": |^const TITLE := )$"
+const WARE_NAME := "(\"title\": |\"name\": |^const TITLE := )$"
 
 
 func _initialize() -> void:
