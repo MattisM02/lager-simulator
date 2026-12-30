@@ -7,6 +7,7 @@ extends SceneTree
 ## messen: GPU-Zeit je Bild mit vollem Vorrat an Seifenblasen, abwechselnd gezeigt und versteckt, auf hoher Grafik.
 ## haltung: gebückt, tragend, geduckt und gebückt tragend.
 ## nah: drei große Bilder für die Einzelheiten, das dritte von unten. koepfe: alle neun Köpfe von schräg vorn und schräg hinten. mit: mit Frisuren, Brillen, Ohrhörer und anderem im Gesicht.
+## frisur: mehrere Kopfteile (<Teil> als Liste mit Kommas) über Bob und Tolle, je schräg von vorn und von der Seite.
 
 const SHOT := 400
 const PLACE := Vector3(20, 1.5, 24.5)
@@ -21,6 +22,11 @@ const WITH: Array[Dictionary] = [
 ]
 
 var _camera := Camera3D.new()
+## Frisuren, deren Strähnen über die Schläfe bis vor das Ohr fallen: Dort sitzen Dosen, Fläschchen und Bügel.
+const HAIR: Array[Dictionary] = [
+	{&"bare": 1, &"hairdo": &"bob"}, {&"body": 2, &"head": 1, &"bare": 1, &"hairdo": &"bob"}, {&"bare": 1, &"hairdo": &"tolle"},
+]
+
 var _avatar := Avatar.new()
 var _part := &""
 var _carrying := false
@@ -47,6 +53,8 @@ func _run() -> void:
 	root.add_child(_camera)
 	_camera.near = 0.03
 	_camera.make_current()
+	# Sonst wachsen neue Frisuren erst ein paar Bilder später.
+	_avatar.hair_at_once = true
 	root.add_child(_avatar)
 	var down := game.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(PLACE, PLACE + Vector3.DOWN * 9.0))
 	_avatar.global_position = down.get("position", PLACE)
@@ -96,6 +104,18 @@ func _run() -> void:
 			# Erst wenn die Haltung steht, weiß die Kamera, wo der Kopf ist.
 			await _settle(24)
 			sheet.blit_rect(await _shot(poses[column][3], 1.7, true), Rect2i(0, 0, SHOT, SHOT), Vector2i(column, 0) * SHOT)
+	elif "frisur" in args:
+		# Je Zeile eine Frisur, je Teil zwei Spalten: schräg von vorn und genau von der Seite.
+		var parts := args[1].split(",")
+		sheet = Image.create(parts.size() * 2 * SHOT, HAIR.size() * SHOT, false, Image.FORMAT_RGB8)
+		for row in HAIR.size():
+			var look: Dictionary = HAIR[row].duplicate()
+			look[&"hairdo"] = HairStyles.LIST.find(look[&"hairdo"])
+			for column in parts.size():
+				_part = StringName(parts[column])
+				_wear({"look": look})
+				for view in 2:
+					sheet.blit_rect(await _shot([0.6, PI / 2.0][view], 0.62), Rect2i(0, 0, SHOT, SHOT), Vector2i(column * 2 + view, row) * SHOT)
 	elif "mit" in args:
 		sheet = Image.create(6 * SHOT, 4 * SHOT, false, Image.FORMAT_RGB8)
 		for column in WITH.size():
