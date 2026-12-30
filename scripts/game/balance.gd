@@ -536,7 +536,7 @@ const WRIST_ROLL := Vector2(1.3, 0.5)
 const ARM_TURNS := 6.0
 const ARM_TWISTS := 3.6
 ## So schnell greift eine Hand zu und lässt los (Anteil je Sekunde).
-const HAND_REACHES := 4.0
+const HAND_REACHES := 3.0
 ## So schnell drehen sich Oberarm, Unterarm und Hand dabei höchstens (Bogenmaß je s).
 const ARM_SWEEPS := 12.0
 ## Hält die Hand schon fest, gilt so viel mal mehr, damit sie nicht vom Griff rutscht.
