@@ -477,6 +477,10 @@ func _let_pick(index: int, delta: float) -> void:
 		if not _lanes.is_usable():
 			return
 		member.picking = Picking.new(_game, member, _jack_of(member), member.order)
+		if member.duty and member.duty.kind == &"parken":
+			# Der nächste Auftrag ist da: nicht erst heim, sondern gleich zur Leerpalette.
+			member.duty.stays = true
+			member.drop_duty()
 	member.picking.step(delta)
 	member.pallet = member.picking.pallet
 

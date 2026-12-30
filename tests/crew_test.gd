@@ -1837,6 +1837,34 @@ func test_picker_waits_for_a_stop_near_the_goods() -> void:
 		check(not Crew._is_where_haulers_turn(place), "Er wartet, wo die BT wenden: %s" % place)
 
 
+## Der nächste Auftrag kommt, während er sein Gerät heimfährt: Er fährt nicht erst noch nach Hause.
+func test_picker_on_his_way_home_takes_the_next_order_at_once() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := _game.crew.members()[0]
+	_game.orders.clear()
+	for i in 60 * 10:
+		await _look(1)
+		if member.order == null and member.duty == null:
+			break
+	var jack := _game.crew._jack_of(member)
+	jack.position = Vector3(8, 0, 9)
+	member.position = Vector3(9, 0, 9)
+	member.give(Duty.new(&"parken").mount(jack).drive(member.home))
+	for i in 60 * 15:
+		await _look(1)
+		if member.errand.rides() and jack.position.distance_to(Vector3(8, 0, 9)) > 2.0:
+			break
+	check(member.errand.rides(), "Er sitzt nicht auf")
+	member.order = Order.new()
+	member.order.lines = {&"zitronen": 2} as Dictionary[StringName, int]
+	_game.orders.append(member.order)
+	for i in 60 * 3:
+		await _look(1)
+	check(member.duty == null or member.duty.kind != &"parken", "Er fährt trotz Auftrag erst heim")
+	check(member.errand.rides(), "Er ist dafür abgestiegen")
+
+
 func test_picker_who_cannot_reach_his_jack_packs_on_foot() -> void:
 	await _start(1)
 	_send_player_away()
