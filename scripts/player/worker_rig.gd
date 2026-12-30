@@ -85,6 +85,11 @@ var smaller := 0.0
 
 ## Wie fest jede Hand zufasst, [links, rechts].
 var _weights: Array[float] = [0.0, 0.0]
+## Wie Ellbogen, Unterarm und Handgelenk im vorigen und in diesem Bild standen: Von dort drehen sie sich höchstens mit
+## Balance.ARM_TURNS weiter. Fehlt ein Eintrag, war die Hand frei.
+var _arms_before := {}
+var _arms_now := {}
+var _arm_step := 0.0
 ## [Handflächenrichtung, Fingerrichtung, Krümmung] je Hand im Raum des Skeletts; leer = wie es der Arm vorgibt.
 var _rests: Array[Array] = [[], []]
 var _look := 0.0
@@ -168,10 +173,13 @@ func _process_modification_with_delta(delta: float) -> void:
 		calm = Vector3(0.022 * sin(_calm_time * 0.43) + 0.012 * sin(_calm_time * 1.07), 0.05 * sin(_calm_time * 0.29) * sin(_calm_time * 0.17 + 1.0), 0.026 * sin(_calm_time * 0.23 + 2.0))
 	_turn(skeleton, HEAD, Basis(Vector3.UP, _look * 0.6 + calm.y) * Basis.from_euler(Vector3(_nod + calm.x, 0, calm.z)))
 
+	_arms_before = _arms_now
+	_arms_now = {}
+	_arm_step = delta
 	for i in 2:
 		var side := "L" if i == 0 else "R"
 		var busy := hands.size() == 2 and hands[i] != null
-		_weights[i] = move_toward(_weights[i], 1.0 if busy else 0.0, delta * 9.0)
+		_weights[i] = move_toward(_weights[i], 1.0 if busy else 0.0, delta * Balance.HAND_REACHES)
 		var weight := _weights[i]
 		if busy:
 			var there := to_skeleton * hands[i].get_global_transform_interpolated()
@@ -387,8 +395,9 @@ func _grab(skeleton: Skeleton3D, side: String, point: Vector3, weight: float, re
 	var pose := skeleton.get_bone_global_pose(hand)
 	_stretch(skeleton, side, wrist, weight)
 	pose = skeleton.get_bone_global_pose(hand)
-	_reach(skeleton, "Bip01 %s UpperArm" % side, "Bip01 %s Forearm" % side, hand, pose.origin.lerp(wrist, weight),
-			_elbow_way(skeleton, side, wrist, fingers))
+	var target := _on_the_way(skeleton, side, pose.origin, wrist, weight)
+	_reach(skeleton, "Bip01 %s UpperArm" % side, "Bip01 %s Forearm" % side, hand, target,
+			_elbow_way(skeleton, side, target, fingers, weight))
 
 	_aim_hand(skeleton, side, fingers, palm, weight)
 	var curl := Basis(fingers.cross(palm).normalized(), bend * weight)
@@ -446,22 +455,27 @@ func _grasp(skeleton: Skeleton3D, side: String, tube: Dictionary, weight: float)
 	var knuckle := frame.origin - palm * (thick + PALM_THICK) + around * KNUCKLE_AHEAD
 	var wrist := knuckle - turned * (rest.basis.inverse() * (knuckles - rest.origin))
 	_stretch(skeleton, side, wrist, weight)
+	var arm := ["UpperArm", "Forearm", "Hand"].map(func(part: String) -> int: return skeleton.find_bone("Bip01 %s %s" % [side, part]))
+	var hung := arm.map(func(bone: int) -> Quaternion: return skeleton.get_bone_pose_rotation(bone))
 	var pose := skeleton.get_bone_global_pose(hand)
-	_reach(skeleton, "Bip01 %s UpperArm" % side, "Bip01 %s Forearm" % side, hand, pose.origin.lerp(wrist, weight),
-			_elbow_way(skeleton, side, wrist, fingers))
+	var target := _on_the_way(skeleton, side, pose.origin, wrist, weight)
+	_reach(skeleton, "Bip01 %s UpperArm" % side, "Bip01 %s Forearm" % side, hand, target,
+			_elbow_way(skeleton, side, target, fingers, weight))
 	pose = skeleton.get_bone_global_pose(hand)
 	if not tube.has("eased"):
 		# Knickt das Handgelenk zu weit, rollt die Hand am Rohr nach und liegt schräger darauf. Dann noch einmal von vorn.
 		var fore := (pose.origin - skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Forearm" % side)).origin).normalized()
 		var bent := around.signed_angle_to(fore.slide(axis), axis)
 		var aside := asin(clampf(fore.dot(axis), -1.0, 1.0)) - float(tube.slant)
-		var roll := signf(bent) * clampf(absf(bent) - Balance.WRIST_FREE.x, 0.0, Balance.WRIST_ROLL.x)
-		var skew := signf(aside) * clampf(absf(aside) - Balance.WRIST_FREE.y, 0.0, Balance.WRIST_ROLL.y)
+		var roll := _ease_angle(side + "roll", signf(bent) * clampf(absf(bent) - Balance.WRIST_FREE.x, 0.0, Balance.WRIST_ROLL.x))
+		var skew := _ease_angle(side + "skew", signf(aside) * clampf(absf(aside) - Balance.WRIST_FREE.y, 0.0, Balance.WRIST_ROLL.y))
 		if roll != 0.0 or skew != 0.0:
 			var again := tube.duplicate()
 			again.eased = true
 			again.frame = Transform3D(Basis(axis, roll) * frame.basis, frame.origin)
 			again.slant = tube.slant + skew
+			for part in 3:
+				skeleton.set_bone_pose_rotation(arm[part], hung[part])
 			_grasp(skeleton, side, again, weight)
 			return
 	_place_hand(skeleton, side, turned, weight)
@@ -545,7 +559,7 @@ func _aim_hand(skeleton: Skeleton3D, side: String, fingers: Vector3, palm: Vecto
 
 
 ## Der Ellbogen geht dorthin, wo der Unterarm am ehesten in Verlängerung der Hand liegt, sonst nach unten außen.
-func _elbow_way(skeleton: Skeleton3D, side: String, wrist: Vector3, fingers: Vector3) -> Vector3:
+func _elbow_way(skeleton: Skeleton3D, side: String, wrist: Vector3, fingers: Vector3, weight: float) -> Vector3:
 	var shoulder := skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s UpperArm" % side)).origin
 	var fore := skeleton.get_bone_global_rest(skeleton.find_bone("Bip01 %s Forearm" % side)).origin.distance_to(
 			skeleton.get_bone_global_rest(skeleton.find_bone("Bip01 %s Hand" % side)).origin)
@@ -565,7 +579,47 @@ func _elbow_way(skeleton: Skeleton3D, side: String, wrist: Vector3, fingers: Vec
 		if room >= Balance.ELBOW_ROOM:
 			break
 		pole = pole.normalized() + outward * (Balance.ELBOW_ROOM - room) * 1.5
-	return pole
+	# Greift die Hand erst zu, wandert der Ellbogen aus der Haltung heraus, in der er gerade hing.
+	var hung := (skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Forearm" % side)).origin - shoulder).slide(forward).normalized()
+	pole = pole.slide(forward).normalized()
+	if hung and weight < 1.0:
+		pole = hung.rotated(forward, hung.signed_angle_to(pole, forward) * weight)
+	return _ease_way(side + "elbow", pole, forward)
+
+
+## Wo die Hand auf dem Weg von from nach to ist: im Bogen um die Schulter, nicht mitten durch den Körper.
+func _on_the_way(skeleton: Skeleton3D, side: String, from: Vector3, to: Vector3, share: float) -> Vector3:
+	var shoulder := skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s UpperArm" % side)).origin
+	var first := from - shoulder
+	var last := to - shoulder
+	# Liegen sich beide gegenüber, geht es außen herum.
+	var out := (Vector3.RIGHT if side == "L" else Vector3.LEFT) * first.length() * sin(PI * share) * maxf(0.0, -first.normalized().dot(last.normalized()))
+	var way := first.normalized().slerp(last.normalized(), share) if absf(first.normalized().dot(last.normalized())) < 0.999 else first.lerp(last, share).normalized()
+	return shoulder + (way * lerpf(first.length(), last.length(), share) + out).limit_length(maxf(first.length(), last.length()))
+
+
+## Führt einen Winkel vom vorigen Bild her nach, statt ihn springen zu lassen. around: Er läuft im Kreis und nimmt den kurzen Weg.
+func _ease_angle(what: String, to: float, around := false) -> float:
+	if what in _arms_before:
+		var was: float = _arms_before[what]
+		if around:
+			var near := was + wrapf(to - was, -PI, PI)
+			# Weiter als einmal herum verdreht sich kein Arm.
+			to = near if absf(near) < Balance.ARM_TWISTS else to
+		to = move_toward(was, to, Balance.ARM_TURNS * _arm_step)
+	_arms_now[what] = to
+	return to
+
+
+## Dasselbe für eine Richtung quer zu axis.
+func _ease_way(what: String, to: Vector3, axis: Vector3) -> Vector3:
+	if what in _arms_before and to:
+		var was := (_arms_before[what] as Vector3).slide(axis).normalized()
+		if was:
+			var left := was.signed_angle_to(to, axis)
+			to = was.rotated(axis, clampf(left, -Balance.ARM_TURNS * _arm_step, Balance.ARM_TURNS * _arm_step))
+	_arms_now[what] = to
+	return to
 
 
 ## Wie weit ein Punkt (Raum des Skeletts) vom Oberkörper weg ist: unter 1 liegt er darin.
@@ -609,8 +663,15 @@ func _place_hand(skeleton: Skeleton3D, side: String, goal: Basis, weight: float)
 	var aside := swing.dot(palm) * toward
 	var i := 0 if side == "L" else 1
 	strain[i] = Vector3(bend, aside, spin)
-	bend = clampf(bend, -Balance.WRIST_BEND, Balance.WRIST_BEND)
-	aside = clampf(aside, -Balance.WRIST_THUMB, Balance.WRIST_LITTLE)
+	bend = _ease_angle(side + "bend", clampf(bend, -Balance.WRIST_BEND, Balance.WRIST_BEND))
+	aside = _ease_angle(side + "aside", clampf(aside, -Balance.WRIST_THUMB, Balance.WRIST_LITTLE))
+	# Der Knick gilt quer zum Unterarm, wie er gleich liegt.
+	var spun := _ease_angle(side + "spin", spin, true)
+	var late := Basis(way, spun - spin)
+	straight = late * straight
+	spread = late * spread
+	palm = late * palm
+	spin = spun
 	swing = spread * bend + palm * aside * toward
 	var turned := Basis(swing.normalized(), swing.length()) * straight if swing.length() > 0.0001 else straight
 	arm.basis = Basis(arm.origin.direction_to(fore.origin), spin * Balance.ARM_SHARE) * arm.basis
