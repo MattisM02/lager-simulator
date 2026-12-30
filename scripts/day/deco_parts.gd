@@ -876,12 +876,12 @@ static func fir_tree() -> Geo:
 			var wide := remap(high, 0.3, 0.96, 0.3, 0.18) + 0.004
 			path.append(Vector3(sin(around) * wide, high, cos(around) * wide))
 		geo.hose(fold, 0.003, path, 2)
-	# Stern mit fünf Zacken, etwas schief
+	# Stern mit fünf Zacken, etwas schief; er schaut zur Tür, also quer zur Tanne.
 	var gold := Geo.material(Color(0.62, 0.45, 0.14), 0.35, 0.6)
-	var top := Transform3D(Basis(Vector3.BACK, 0.2), Vector3(0.015, 1.76, 0))
+	var top := Transform3D(Basis(Vector3.UP, deg_to_rad(75)) * Basis(Vector3.BACK, 0.2), Vector3(0.0, 1.78, 0))
 	for i in 5:
 		var spike := top * Transform3D(Basis(Vector3.BACK, TAU * i / 5.0), Vector3.ZERO)
-		RoomParts.loft(geo, gold, [[0.0, 0.036, 0.014], [0.04, 0.026, 0.01], [0.1, 0.001, 0.001]], spike, 4)
+		RoomParts.loft(geo, gold, [[0.0, 0.04, 0.024], [0.045, 0.026, 0.016], [0.12, 0.001, 0.001]], spike, 4)
 	geo.rod(gold, 0.008, Vector3(0, 1.6, 0), Vector3(0.012, 1.74, 0), 6)
 	return geo
 
@@ -983,15 +983,107 @@ static func dog_bowl() -> Geo:
 	return geo
 
 
-## Leine mit Karabiner an einem Haken. Ursprung: Haken an der Wand
+## Hundeleine an einem Hakenbrett: rotes Gurtband in Schlaufen, unten hängt der Karabiner. Ursprung: Haken an der Wand
 static func dog_lead() -> Geo:
 	var geo := Geo.new()
-	var strap := RoomParts.cloth(Color(0.12, 0.24, 0.3))
-	geo.rod(RoomParts.steel(), 0.006, Vector3.ZERO, Vector3(0, 0, 0.05), 8)
-	geo.rod(RoomParts.steel(), 0.006, Vector3(0, 0, 0.05), Vector3(0, 0.022, 0.056), 8)
-	geo.hose(strap, 0.006, [Vector3(0, 0.008, 0.03), Vector3(0.05, -0.16, 0.022), Vector3(0.045, -0.48, 0.018), Vector3(0, -0.58, 0.018), Vector3(-0.045, -0.46, 0.018), Vector3(-0.035, -0.15, 0.022), Vector3(0, 0.008, 0.036)], 6)
-	geo.hose(strap, 0.006, [Vector3(0, 0.008, 0.042), Vector3(0.022, -0.2, 0.032), Vector3(0.012, -0.42, 0.03), Vector3(-0.022, -0.2, 0.032), Vector3(0, 0.008, 0.046)], 6)
-	geo.rod(RoomParts.steel(), 0.005, Vector3(0, -0.575, 0.018), Vector3(0, -0.64, 0.018), 8)
+	var strap := RoomParts.cloth(Color(0.5, 0.08, 0.06))
+	var steel := RoomParts.steel()
+	geo.box(OfficeParts.pale_wood(), Vector3(0.24, 0.09, 0.018), Vector3(0, 0.0, 0.009), Vector3.ZERO, 0.004)
+	for x: float in [-0.07, 0.07]:
+		geo.rod(steel, 0.007, Vector3(x, 0, 0.018), Vector3(x, -0.012, 0.06), 8)
+		geo.rod(steel, 0.007, Vector3(x, -0.012, 0.06), Vector3(x, 0.025, 0.072), 8)
+	for i in 3:
+		var low := -0.34 - i * 0.05
+		var wide := 0.045 + i * 0.012
+		geo.hose(strap, 0.009, [Vector3(-0.07, 0.004, 0.034 + i * 0.008), Vector3(-0.07 - wide, low * 0.5, 0.026 + i * 0.006), Vector3(-0.07, low, 0.026 + i * 0.006),
+				Vector3(-0.07 + wide, low * 0.5, 0.026 + i * 0.006), Vector3(-0.07, 0.004, 0.036 + i * 0.008)], 8)
+	# Freies Ende mit Karabiner
+	geo.hose(strap, 0.009, [Vector3(-0.07, 0.006, 0.05), Vector3(-0.035, -0.12, 0.045), Vector3(-0.005, -0.4, 0.03), Vector3(-0.005, -0.56, 0.024)], 6)
+	geo.rod(steel, 0.011, Vector3(-0.005, -0.555, 0.024), Vector3(-0.005, -0.585, 0.024), 10)
+	for side: float in [-1.0, 1.0]:
+		geo.rod(steel, 0.005, Vector3(-0.005, -0.585, 0.024), Vector3(-0.005 + side * 0.018, -0.605, 0.024), 8)
+		geo.rod(steel, 0.005, Vector3(-0.005 + side * 0.018, -0.605, 0.024), Vector3(-0.005 + side * 0.016, -0.645, 0.024), 8)
+		geo.rod(steel, 0.005, Vector3(-0.005 + side * 0.016, -0.645, 0.024), Vector3(-0.005, -0.66, 0.024), 8)
+	return geo
+
+
+## Pfannkuchen, der an der Decke klebt. Ursprung: Decke, hängt nach unten
+static func stuck_pancake() -> Geo:
+	var geo := Geo.new()
+	var dough := Geo.material(Color(0.74, 0.5, 0.2), 0.7)
+	RoomParts.loft(geo, dough, [[-0.012, 0.06, 0.05], [-0.01, 0.115, 0.108], [-0.001, 0.122, 0.112]], Transform3D.IDENTITY, 20)
+	RoomParts.loft(geo, Geo.material(Color(0.46, 0.25, 0.08), 0.75), [[-0.0135, 0.002, 0.002], [-0.013, 0.075, 0.066], [-0.0105, 0.09, 0.08]], Transform3D.IDENTITY, 18)
+	# Ein Lappen hat sich schon gelöst.
+	geo.box(dough, Vector3(0.09, 0.006, 0.1), Vector3(0.1, -0.026, 0.02), Vector3(0, 12, -38), 0.003)
+	return geo
+
+
+## Zwei Schürzen an einem kurzen Hakenbrett, eine mit Tomatenfleck. Ursprung: Brett an der Wand
+static func aprons() -> Geo:
+	var geo := Geo.new()
+	geo.box(OfficeParts.pale_wood(), Vector3(0.52, 0.08, 0.02), Vector3(0, 0, 0.01), Vector3.ZERO, 0.004)
+	for i in 2:
+		var x := -0.13 + i * 0.26
+		var cloth := RoomParts.cloth([Color(0.72, 0.7, 0.64), Color(0.16, 0.24, 0.3)][i])
+		geo.rod(RoomParts.steel(), 0.006, Vector3(x, -0.01, 0.02), Vector3(x, 0.01, 0.07), 8)
+		geo.hose(cloth, 0.005, [Vector3(x - 0.05, -0.17, 0.035), Vector3(x - 0.03, -0.06, 0.045), Vector3(x, 0.004, 0.05), Vector3(x + 0.03, -0.06, 0.045), Vector3(x + 0.05, -0.17, 0.035)], 6)
+		# Latz und Schoß hängen in Falten.
+		for fold in 5:
+			var side := (fold - 2) * 0.042
+			var low := 0.74 - 0.03 * absf(sin(fold * 2.1 + i))
+			geo.box(cloth, Vector3(0.05, low - 0.3, 0.014), Vector3(x + side, -0.17 - 0.24 - (low - 0.3) / 2, 0.036 + 0.008 * (fold % 2)), Vector3(0, 14 if fold % 2 else -14, 0), 0.004)
+		geo.box(cloth, Vector3(0.13, 0.26, 0.012), Vector3(x, -0.29, 0.034), Vector3.ZERO, 0.004)
+		geo.box(cloth, Vector3(0.2, 0.05, 0.016), Vector3(x, -0.425, 0.038), Vector3.ZERO, 0.004)
+	geo.box(Geo.material(Color(0.5, 0.1, 0.05), 0.9), Vector3(0.05, 0.035, 0.002), Vector3(-0.12, -0.3, 0.041), Vector3(0, 0, 20), 0.0)
+	return geo
+
+
+## Wandbrett mit Gewürzdosen, eine ist umgefallen.
+static func spices(length: float) -> Geo:
+	var geo := small_shelf(length)
+	var tones: Array[Color] = [Color(0.5, 0.14, 0.05), Color(0.62, 0.42, 0.08), Color(0.2, 0.26, 0.1), Color(0.24, 0.13, 0.07), Color(0.66, 0.62, 0.52)]
+	var lid := Geo.material(Color(0.08, 0.08, 0.09), 0.5)
+	var count := int(length / 0.075)
+	for i in count:
+		var at := Vector3(-length / 2 + 0.05 + i * 0.075, 0.012, 0.1 + 0.02 * sin(i * 2.7))
+		if i == count - 3:
+			geo.cylinder(Geo.material(tones[i % 5], 0.35), 0.024, 0.08, at + Vector3(0.02, 0.024, 0), Vector3(0, 0, 90), -1.0, 14)
+			geo.cylinder(lid, 0.025, 0.018, at + Vector3(0.069, 0.025, 0), Vector3(0, 0, 90), -1.0, 14)
+			continue
+		if i == count - 2:
+			continue
+		geo.cylinder(Geo.material(tones[i % 5], 0.35), 0.024, 0.08, at + Vector3(0, 0.04, 0), Vector3.ZERO, -1.0, 14)
+		geo.cylinder(lid, 0.025, 0.018, at + Vector3(0, 0.089, 0), Vector3.ZERO, -1.0, 14)
+	return geo
+
+
+## Papierflieger, Nase nach +Z
+static func paper_plane() -> Geo:
+	var geo := Geo.new()
+	var sheet := Geo.material(Color(0.86, 0.86, 0.83), 0.95)
+	for side: float in [-1.0, 1.0]:
+		for part in 4:
+			# Der Flügel läuft zur Nase hin spitz zu.
+			var wide := 0.085 - part * 0.02
+			geo.box(sheet, Vector3(wide, 0.0018, 0.062), Vector3(side * wide * 0.5, 0.03 + wide * 0.09, -0.09 + part * 0.06), Vector3(0, side * -14, side * 10))
+		geo.box(sheet, Vector3(0.0018, 0.032, 0.22), Vector3(side * 0.003, 0.016, -0.01), Vector3(5, 0, side * 6))
+	return geo
+
+
+## Kugelglas mit zwei Goldfischen, Kies und einer Wasserpflanze
+static func fish_bowl() -> Geo:
+	var geo := Geo.new()
+	var glass := KitchenParts.clear(Color(0.8, 0.9, 0.92, 0.14))
+	RoomParts.loft(geo, glass, [[0.0, 0.055, 0.055], [0.03, 0.09, 0.09], [0.08, 0.11, 0.11], [0.13, 0.098, 0.098], [0.165, 0.07, 0.07], [0.175, 0.076, 0.076]], Transform3D.IDENTITY, 24)
+	RoomParts.loft(geo, KitchenParts.clear(Color(0.35, 0.6, 0.66, 0.3)), [[0.022, 0.078, 0.078], [0.08, 0.105, 0.105], [0.125, 0.097, 0.097], [0.126, 0.002, 0.002]], Transform3D.IDENTITY, 24)
+	RoomParts.loft(geo, Geo.material(Color(0.5, 0.44, 0.34), 0.95), [[0.004, 0.056, 0.056], [0.026, 0.08, 0.08], [0.034, 0.002, 0.002]], Transform3D.IDENTITY, 16)
+	for i in 5:
+		geo.rod(Geo.material(Color(0.12, 0.3, 0.1), 0.8), 0.003, Vector3(0.04, 0.03, -0.02), Vector3(0.03 + 0.02 * sin(i * 2.0), 0.1 + i * 0.004, -0.02 + 0.02 * cos(i * 2.0)), 5)
+	var gold := Geo.material(Color(0.85, 0.32, 0.05), 0.35)
+	for fish: Array in [[Vector3(-0.03, 0.075, 0.03), 30.0], [Vector3(0.01, 0.1, -0.035), 200.0]]:
+		var place := Transform3D(Basis(Vector3.UP, deg_to_rad(fish[1])), fish[0])
+		RoomParts.loft(geo, gold, [[-0.022, 0.003, 0.002], [-0.008, 0.01, 0.006], [0.008, 0.011, 0.007], [0.022, 0.002, 0.002]], place * Transform3D(Basis(Vector3.BACK, PI / 2), Vector3.ZERO), 10)
+		geo.box(gold, Vector3(0.018, 0.02, 0.0015), place * Vector3(0.029, 0, 0), Vector3(0, fish[1], 0))
 	return geo
 
 

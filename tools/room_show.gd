@@ -72,6 +72,12 @@ const VIEWS := {
 	"lagerraum_tanne": [Vector3(19.2, 1.65, 50.6), Vector3(16.6, 0.8, 48.9), 70.0],
 	"vorrat_glaeser": [Vector3(33.6, 1.6, 40.0), Vector3(34.6, 1.1, 42.7), 75.0],
 	"vorraum_hund": [Vector3(21.9, 1.6, 52.9), Vector3(21.0, 0.3, 54.7), 65.0],
+	"vorrat_maus": [Vector3(34.0, 0.7, 41.9), Vector3(33.75, 0.05, 42.65), 50.0],
+	"kueche_decke": [Vector3(36.6, 1.6, 45.6), Vector3(34.2, 2.3, 43.4), 75.0],
+	"kueche_schuerzen": [Vector3(35.4, 1.6, 44.4), Vector3(36.4, 1.2, 46.4), 60.0],
+	"kueche_gewuerz": [Vector3(40.6, 1.6, 44.4), Vector3(41.2, 1.45, 42.8), 60.0],
+	"buero_flieger": [Vector3(21.0, 5.6, 46.3), Vector3(19.8, 5.7, 42.4), 75.0],
+	"buero_fische": [Vector3(17.6, 5.5, 38.4), Vector3(16.4, 5.0, 37.7), 45.0],
 	"podest_tuer": [Vector3(17.0, 1.65, 53.6), Vector3(19.3, 1.1, 53.5), 85.0],
 	"raeder": [Vector3(14.0, -1.4, 58.2), Vector3(17.8, -2.5, 56.2), 75.0],
 	"streugut": [Vector3(12.6, -1.4, 56.2), Vector3(9.4, -2.6, 53.0), 75.0],
@@ -113,6 +119,9 @@ func _run() -> void:
 	root.add_child(game)
 	(game.get_node("Hud") as CanvasLayer).hide()
 	(game.get_node("Player") as Player).hide()
+	# "en" als Ansicht: alles Folgende auf Englisch
+	if "en" in args:
+		TranslationServer.set_locale("en")
 	await create_timer(3.0).timeout
 	(game.get_node("Player") as Player).rig.process_mode = Node.PROCESS_MODE_DISABLED
 	var camera := Camera3D.new()

@@ -315,6 +315,10 @@ func _kitchen() -> void:
 	_by._put(DecoParts.birthday_card, 35.66, south - 0.13, 172.0, KitchenParts.WORKTOP + 0.001)
 	# Zwiebeln und Knoblauch hängen zwischen Ofen und Spüle griffbereit.
 	var north := room.position.y
+	# Beim Wenden zu viel Schwung: Der Pfannkuchen klebt vor dem Herd an der Decke.
+	_by._put(DecoParts.stuck_pancake, 34.35, north + 1.0, 30.0, Entrance.CEILING - Entrance.FLOOR)
+	_by._put(DecoParts.aprons, 36.3, south, 180.0, 1.75)
+	_by._put(DecoParts.spices.bind(1.0), 41.2, north, 0.0, 1.62)
 	_by._put(DecoParts.braid.bind(13, Color(0.5, 0.29, 0.14), 0.042), 36.65, north, 0.0, 1.86)
 	_by._put(DecoParts.braid.bind(11, Color(0.86, 0.82, 0.74), 0.03), 36.9, north, 0.0, 1.86)
 
@@ -382,6 +386,10 @@ func _office() -> void:
 		_by._put(DecoParts.toy_truck.bind(part[1]), part[0], Office.NORTH + 0.11, part[2], sill)
 	# Vom Schreibtisch aus hat der Chef die Halle im Blick.
 	_by._put(DecoParts.binoculars, Office.WEST + 0.105, Office.DESK.z + 1.62, 24.0, sill)
+	_by._put(DecoParts.fish_bowl, Office.WEST + 0.13, Office.DESK.z - 2.3, 0.0, sill)
+	# Papierflieger: einer steckt in der Deckenplatte, einer liegt am Boden.
+	_by._put(DecoParts.paper_plane, 19.7, 42.4, 145.0, Office.CEILING - Office.FLOOR - 0.13, Vector3(-62, 0, 0))
+	_by._put(DecoParts.paper_plane, 20.6, 44.3, 40.0, 0.0, Vector3(4, 0, 0))
 	_by._put(DecoParts.cactus, Office.WEST + 0.1, Office.DESK.z - 1.75, 0.0, sill)
 	# Puttmatte in der freien Mitte, der Schläger lehnt an der Wand
 	_by._put(DecoParts.putting_mat, 19.95, 40.9, 183.0)
