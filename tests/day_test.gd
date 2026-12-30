@@ -855,6 +855,47 @@ func _key(key: Key, pressed: bool) -> void:
 	Input.flush_buffered_events()
 
 
+## Von einem Zimmer ins andere: Der Pfeil führt durch die Flurmitte, nicht gegen die Möbel an der Wand.
+func test_the_guide_leads_from_room_to_room() -> void:
+	await _start()
+	_day.changed = true
+	var doors := [Entrance.MEN_DOOR, Entrance.WOMEN_DOOR, Entrance.TOILET_DOOR, Entrance.LARDER_DOOR, Entrance.KITCHEN_DOOR, Entrance.CANTEEN_DOOR]
+	for way: Array in [[0, 4], [1, 3], [2, 0], [2, 5], [3, 4], [4, 0], [5, 1]]:
+		var to := Vector3(30.7, 0, doors[way[1]])
+		await _stand(Vector3(30.7, 0.02, doors[way[0]]))
+		await _walk_to(to, 0.7)
+		check(_player.global_position.distance_to(to) < 1.0, "Von Tür %d zu Tür %d hängen geblieben bei %s" % [way[0], way[1], _player.global_position])
+
+
+## In die Kühle und hinaus zeigt der Pfeil durchs Rolltor, auch wenn das Ziel hinter der Wand liegt.
+func test_the_guide_leads_through_the_shutter() -> void:
+	var half := Areas.COOL_DOOR_WIDTH / 2
+	for case: Array in [[Vector3(0, 0, -10), Vector3(-10, 0, -30)], [Vector3(-10, 0, -30), Vector3(0, 0, -10)]]:
+		var at: Vector3 = case[0]
+		for i in 800:
+			var before := at
+			at = at.move_toward(CoolRoom.through_door({"at": case[1]}, at).at, 0.1)
+			if (before.z < CoolRoom.DOOR.z) != (at.z < CoolRoom.DOOR.z):
+				check(absf(at.x - CoolRoom.DOOR.x) < half - 0.5, "Von %s durch die Wand bei %s" % [case[0], at])
+		check(at.distance_to(case[1]) < 0.2, "Von %s nicht angekommen: %s" % [case[0], at])
+	var near := {"at": Vector3(5, 0, 5)}
+	check(CoolRoom.through_door(near, Vector3.ZERO) == near and CoolRoom.through_door({}, Vector3.ZERO) == {}, "Umweg ohne Wand dazwischen")
+
+
+## Wer abends stur dem Wegweiser folgt, bleibt an keiner Ecke hängen.
+func test_the_way_home_leads_from_the_hall_to_the_car() -> void:
+	await _start()
+	_day.arrive()
+	_begin()
+	_day.changed = true
+	await _stand(Entrance.HALL_SPOT)
+	_day.minutes = Balance.DAY_END
+	_day.phase = Day.Phase.EVENING
+	for i in 2:
+		await _follow(func() -> bool: return "Nach Hause" in _day.offer())
+	check("Nach Hause" in _day.offer(), "Keine Heimfahrt am Auto, steht bei %s" % _player.global_position)
+
+
 func test_the_radio_changes_the_focus_once_and_counts_from_there() -> void:
 	await _start()
 	_day.arrive()

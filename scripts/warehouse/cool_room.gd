@@ -30,6 +30,20 @@ static func walls() -> Array[Rect2]:
 			Rect2(area.end.x - WALL, area.position.y, WALL, area.size.y)]
 
 
+## Liegt das Ziel auf der anderen Seite der Dämmwand, zeigt der Pfeil erst durch das Rolltor. Nur für die Anzeige.
+static func through_door(step: Dictionary, from: Vector3) -> Dictionary:
+	if step.is_empty() or not step.at.is_finite():
+		return step
+	var inside := Areas.COOL.has_point(Vector2(from.x, from.z))
+	if inside == Areas.COOL.has_point(Vector2(step.at.x, step.at.z)):
+		return step
+	var led := step.duplicate()
+	# Erst gerade davor, dann hindurch: Sonst führt der Weg gegen den Pfosten.
+	var lined_up := absf(from.x - DOOR.x) < Areas.COOL_DOOR_WIDTH / 2 - 0.6
+	led.at = DOOR + Vector3(0, 0, 1.5 if inside == lined_up else -1.5)
+	return led
+
+
 ## Der Körper des Rolltors, für die Wegsuche.
 func door() -> RID:
 	return (_stop.get_parent() as StaticBody3D).get_rid()

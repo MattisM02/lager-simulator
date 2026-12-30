@@ -408,7 +408,8 @@ func _start() -> void:
 ## part: nur ein Drittel davon, -1 = alles.
 func _refresh(part := -1) -> void:
 	if part <= 0:
-		_waypoint.show_step(Guide.next_step(_game) if _game.guide_on else {}, _help_full)
+		var step := Guide.next_step(_game) if _game.guide_on else {}
+		_waypoint.show_step(CoolRoom.through_door(step, _game.player.global_position) if _game.hall.cool_room else step, _help_full)
 	if part == 1 or part < 0:
 		_status.refresh(_offers())
 	if part == 2 or part < 0:
