@@ -579,7 +579,7 @@ func can_place(item: StringName, at: Vector3, yaw: float) -> bool:
 func _kept_free() -> Array[Array]:
 	var stack := Rect2(Hall.EMPTY_STACK.x - 1.0, Hall.EMPTY_STACK.z - 0.9, 2.0, 1.8)
 	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"], [Hall.CLEANING_AREA, "Reinigungsplatz freihalten"],
-			[Hall.WAYS[0], "Fahrweg freihalten"], [Hall.WAYS[1], "Fahrweg freihalten"], [Areas.STAGING, "Bereitstellplatz freihalten"], [Areas.SHIPPING, "Versandplatz freihalten"],
+			[Hall.WAYS[0], "Fahrweg freihalten"], [Hall.WAYS[1], "Fahrweg freihalten"], [Areas.STAGING, "Bereitstellplatz freihalten"], [Areas.SHIPPING, "Versandplatz freihalten"], [Areas.TURNING, "Wendeplatz freihalten"],
 			[Areas.CHARGING, "Ladestation freihalten"], [Areas.WASTE, "Müllplatz freihalten"],
 			[Rect2(Hall.EAST - 2.0, Hall.EAST_DOOR - Hall.EAST_OPENING.x / 2 - 2.0, 2.0, Hall.EAST_OPENING.x + 4.0), "Eingang freihalten"],
 			[Hall.BOSS_OFFICE, "Platz für das Chefbüro"]]
@@ -635,6 +635,7 @@ func clear_spot(at: Vector3, taken: Array[Vector2]) -> Vector3:
 	const GAP := 1.7
 	var area := Hall.room_rect().grow(-1.2)
 	var walls: Array[Rect2] = Hall.KEPT_CLEAR.duplicate()
+	walls.append(Areas.TURNING)
 	for store: Store in get_tree().get_nodes_in_group("stores"):
 		walls.append(area_of(store))
 	var best := Vector3(Hall.MIDDLE, 0, 16.0)

@@ -68,7 +68,7 @@ func _init(watched: Game, errors: ScriptErrors) -> void:
 
 
 ## busy: Einkäufer da, viermal „Mehr Kunden“, Geld genug: der Wareneingang ist immer voll.
-func open(saat: int, pickers: int, busy := false) -> void:
+func open(saat: int, pickers: int, busy := false, haulers := 1) -> void:
 	game.weather._left = INF
 	game.day.phase = Day.Phase.WORK
 	game.progress.level = 7
@@ -85,7 +85,9 @@ func open(saat: int, pickers: int, busy := false) -> void:
 	game._order_count = 0
 	for i in 2:
 		game._new_order()
-	var posts: Array[StringName] = [&"fahrer_stapler", &"fahrer_bt"]
+	var posts: Array[StringName] = [&"fahrer_stapler"]
+	for i in haulers:
+		posts.append(&"fahrer_bt")
 	for i in pickers:
 		posts.push_front(&"personal")
 	for post in posts:

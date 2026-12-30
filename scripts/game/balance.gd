@@ -846,6 +846,10 @@ const CREW_REPLANS := 45.0
 ## So lange (s) darf ein BT-Fahrer seinem Ziel nicht näher kommen. Dann setzt er neu an, beim zweiten Mal bringt er die Palette
 ## zurück und nimmt eine andere.
 const HAULER_REPLANS := 30.0
+## So viele Paletten holt er höchstens auf einmal aus dem Wareneingang, solange fertige Aufträge auf ihn warten.
+const HAULER_HURRIES := 2
+## Und so oft fährt er dafür, bevor der nächste fertige Auftrag drankommt.
+const HAULER_FETCHES_BETWEEN := 1
 ## So lange (s) fährt man um etwas herum, das einem im Weg stand, und lässt eine Palette liegen, die nicht wegzubringen war.
 const CREW_SHUNS := 30.0
 ## Warten zwei so lange (s) aufeinander und näher als so viele Meter, weicht einer, höchstens alle so viele Sekunden.
