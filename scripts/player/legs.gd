@@ -37,6 +37,10 @@ var stretch := 1.0
 var way := Vector2(0, 1)
 ## So weit (m) geht die Hüfte über den Fuß, der trägt, zusätzlich zur Aufnahme.
 var shift := 0.0
+## So weit ist die Hüfte gegenüber den Füßen versetzt, siehe Momentum.
+var carry := Vector3.ZERO
+## So viel höher (m) kommt der Fuß im Schwung, damit das Knie steigt.
+var lift := 0.0
 
 var _fresh := true
 var _walked := false
@@ -201,6 +205,7 @@ func _walk(i: int, home: Transform3D, ball: Vector3, delta: float) -> Transform3
 		_swing[i] = maxf(_swing[i], fposmod(phase - span.y, 1.0) / maxf(1.0 - (span.y - span.x), 0.05))
 		var left := 1.0 - smoothstep(0.0, 0.9, _swing[i])
 		_off[i] = _off_from[i] * left
+		home.origin.y += lift * sin(PI * _swing[i]) * _swing[i] * 1.6
 		_turn[i] = _turn_from[i] * left
 	return _turned(home, i)
 
@@ -238,6 +243,10 @@ func _stand(i: int, home: Transform3D, moved: Vector3, spun: float, delta: float
 
 ## Reicht ein stehender Fuß nicht bis zum Boden, geht der Körper ein wenig tiefer, statt den Fuß zu heben.
 func _sink(skeleton: Skeleton3D, goals: Array[Transform3D], delta: float) -> void:
+	if carry != Vector3.ZERO:
+		var pelvis := skeleton.get_bone_global_pose(0)
+		pelvis.origin += carry
+		skeleton.set_bone_global_pose(0, pelvis)
 	var needs := 0.0
 	for i in 2:
 		if not is_down(i) or not walks and _steps[i] < 1.0:

@@ -14,7 +14,8 @@ diesen Dateien des Originals:
 | walk_calm, walk_easy | m_walk_neutral_01.max.fbx, m_walk_neutral_02.max.fbx |
 | walk_broad, walk_brisk | m_walk_cool_02.max.fbx, m_walk_fast_01.max.fbx |
 | walk_f, walk_f_easy, walk_f_brisk | f_walk_neutral.max.fbx, f_walk_neutral_02.max.fbx, f_walk_fast_01.max.fbx |
-| run_fast, run_f | m_run_fast_01.max.fbx, f_run_neutral.max.fbx |
+| run_f | f_run_neutral.max.fbx |
+| sprint, sprint_f | m_run_fast_01.max.fbx, f_run_fast_01.max.fbx |
 | sit | m_sit_chair_idle_neutral_01.max.fbx |
 
 Das Personal ist aus weiteren Rocketbox-Figuren zusammengesetzt (gleiche Lizenz). `parts/` und `woman.scn` entstehen

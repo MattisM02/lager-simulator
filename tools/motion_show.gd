@@ -16,7 +16,7 @@ const COLUMNS := 12
 ## Bei jedem so vielten Bild wird aufgenommen.
 const EVERY := 2
 ## Länge in Sekunden
-const MOTIONS := {"stehen": 12.0, "gehen": 3.0, "rennen": 2.0, "sprint": 2.0, "bremsen": 2.5, "anhalten": 4.0, "drehen": 3.0, "kurve": 3.0, "seitlich": 2.5, "buecken": 3.0}
+const MOTIONS := {"stehen": 12.0, "gehen": 3.0, "rennen": 2.0, "sprint": 2.0, "bremsen": 2.5, "losrennen": 3.2, "rennkurve": 2.4, "anhalten": 4.0, "drehen": 3.0, "kurve": 3.0, "seitlich": 2.5, "buecken": 3.0}
 const WALK := 1.45
 ## So schnell läuft die Spielfigur, und so schnell sprintet sie.
 const RUN := 4.5
@@ -128,6 +128,9 @@ func _film(folder: String, paths: PackedStringArray, motions: Array, person: int
 		sheets[n].save_jpg(folder.path_join("blatt%d.jpg" % n), 0.88)
 
 
+var _goes := 0.0
+
+
 func _make(person: int) -> void:
 	_who = Avatar.new()
 	_who.outfit = Crew.outfit(person)
@@ -147,6 +150,15 @@ func _pose(motion: String, t: float) -> void:
 		"bremsen":
 			# Aus dem Lauf in den Stand, so hart wie die Spielfigur bremst
 			_who.position.z -= clampf(RUN - (t - 0.6) * BRAKE, 0.0, RUN) / 60.0
+		"losrennen":
+			# Aus dem Stand los, nach einer Sekunde Sprint, dann Stopp, so hart wie die Spielfigur
+			var top := 0.0 if t < 0.5 or t > 2.2 else RUN if t < 1.3 else SPRINT
+			_goes = move_toward(_goes, top, BRAKE / 60.0) if t > -1.4 else 0.0
+			_who.position.z -= _goes / 60.0
+		"rennkurve":
+			var bend := PI * 0.75 * smoothstep(0.6, 1.8, t)
+			_who.rotation.y = bend
+			_who.position += Vector3(-sin(bend), 0, -cos(bend)) * SPRINT / 60.0
 		"anhalten":
 			# Anlaufen, gehen, anhalten, stehen: gleichmäßig mit 3 m/s²
 			var ramp := WALK / 3.0
@@ -204,7 +216,7 @@ func _measure() -> void:
 		var bones := []
 		for bone in _skeleton.get_bone_count():
 			bones.append(_skeleton.get_bone_pose(bone))
-		_take.append([_who.transform, bones])
+		_take.append([_who.transform.translated_local(_who._model.position), bones])
 	_watch.measure(1.0 / 60.0)
 
 

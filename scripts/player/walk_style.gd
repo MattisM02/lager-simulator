@@ -12,16 +12,20 @@ const STOUT := 0.04
 const LENGTH := 0.06
 
 var walk := &"walk"
-var run := &"run"
+## Gehen, Joggen, Sprint, siehe GaitMix.
+var gaits: Array[StringName] = []
 var length := 1.0
 
 
 func _init(outfit: Dictionary, own: bool) -> void:
 	var woman: bool = (outfit.get("body", "m107") as String).begins_with("f")
-	run = &"run_f" if woman else &"run"
 	walk = WOMEN[0] if woman else MEN[0]
-	if own or outfit.is_empty():
-		return
+	if not own and not outfit.is_empty():
+		_find(outfit, woman)
+	gaits.assign([walk, &"run_f", &"sprint_f"] if woman else [walk, &"run", &"sprint"])
+
+
+func _find(outfit: Dictionary, woman: bool) -> void:
 	var code := hash("%s %s %s" % [outfit.get("body", ""), outfit.get("head", ""), outfit.get("vest", "")])
 	length = 1.0 + LENGTH * (code / 7 % 201 / 100.0 - 1.0)
 	if outfit.has("gait"):

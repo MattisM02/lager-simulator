@@ -11,7 +11,8 @@ extends SceneTree
 const FOLDER := "res://assets/characters/worker/"
 const GAITS := {"m_walk_neutral": "walk", "m_walk_neutral_01": "walk_calm", "m_walk_neutral_02": "walk_easy", "m_walk_cool_02": "walk_broad",
 	"m_walk_fast_01": "walk_brisk", "f_walk_neutral": "walk_f", "f_walk_neutral_02": "walk_f_easy",
-	"f_walk_fast_01": "walk_f_brisk", "m_run_neutral": "run", "m_run_fast_01": "run_fast", "f_run_neutral": "run_f"}
+	"f_walk_fast_01": "walk_f_brisk", "m_run_neutral": "run", "m_run_fast_01": "sprint", "f_run_neutral": "run_f",
+	"f_run_fast_01": "sprint_f"}
 const FPS := 30.0
 ## So weit (m) wandert die Hüfte im Gehen von der Mitte zu jeder Seite.
 const SHIFT := 0.016
@@ -32,6 +33,9 @@ func _run() -> void:
 		root.add_child(people[-1])
 	var from := OS.get_cmdline_user_args()[0]
 	var library: AnimationLibrary = load(FOLDER + "worker_animations.res")
+	for old in library.get_animation_list():
+		if library.get_animation(old).has_meta("stands"):
+			library.remove_animation(old)
 	for file: String in GAITS:
 		var document := FBXDocument.new()
 		var state := FBXState.new()

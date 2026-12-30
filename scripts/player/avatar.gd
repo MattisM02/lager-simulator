@@ -6,10 +6,9 @@ const FOLDER := "res://assets/characters/worker/"
 ## Ab diesem Tempo wird aus Gehen Laufen.
 ## Mit den Augen im Kopf wirft sich der Rücken höchstens so weit (rad), sonst steht er bei einer Vollbremsung im Bild.
 const FIRST_SWAY := 0.04
-const RUN_FROM := 2.4
-const RUN_SLACK := 0.12
-## Ab hier ist es ein Sprint mit eigener Aufnahme (m/s).
-const SPRINT_FROM := 5.2
+## Die ersten Schritte sind um so viel kürzer, und so lange (s) dauert es bis zur vollen Länge.
+const FIRST_STEPS := 0.66
+const FIRST_TIME := 0.55
 ## So lange (s) gehen Bewegungen ineinander über: los und in den Lauf, und zurück in den Stand.
 const EASE := 0.22
 ## So viel (rad je rad/s) sind Kopf und Schultern beim Drehen voraus.
@@ -75,10 +74,12 @@ var _style: WalkStyle
 ## Wo die Figur im letzten Bild war und wohin sie gerade geht, vom Körper aus (siehe Legs.way).
 var _was := Vector3.INF
 var _way := Vector2(0, 1)
+## So lange (s) geht oder läuft sie schon.
+var _going := 0.0
+var _momentum := Momentum.new()
 var _rig: WorkerRig
 var _agree := 0.0
 var _model: Node3D
-var _pace := 0.0
 var _heading := 0.0
 ## Hält Packungen seitlich statt Kisten am Griff.
 var hugs := false
@@ -946,11 +947,11 @@ func _heads(step: float) -> Vector2:
 	return _way
 
 
-## Stellt die Beine auf diesen Gang ein und gibt zurück, wie schnell er läuft. Schneller heißt auch: längere Schritte.
-func _steps(clip: String, speed: float, heads: Vector2) -> float:
-	var gait := _player.get_animation(clip)
+## Stellt die Beine auf den gewählten Gang ein und gibt zurück, wie viele Doppelschritte je Sekunde es sind. Schneller heißt
+## auch: längere Schritte.
+func _steps(speed: float, heads: Vector2) -> float:
 	var legs := _rig.legs
-	var faster := absf(speed) / float(gait.get_meta("speed"))
+	var mix := _rig.mix
 	var back := signf(speed)
 	if heads.y < -0.2:
 		# Rückwärts läuft der Schritt rückwärts.
@@ -958,23 +959,28 @@ func _steps(clip: String, speed: float, heads: Vector2) -> float:
 		back = -back
 	legs.walks = true
 	legs.way = heads.normalized() if heads.length() > 0.1 else Vector2(0, 1)
-	legs.stands = gait.get_meta("stands")
-	legs.shift = gait.get_meta("shift")
-	legs.stretch = clampf(sqrt(faster) * _style.length, 0.55, 1.35)
-	return faster / legs.stretch * back
+	legs.stands = mix.stands
+	legs.shift = mix.shift
+	legs.stretch = clampf(sqrt(absf(speed) / (mix.stride * mix.beat)) * _style.length, 0.55, 1.35)
+	# Losgelaufen wird mit kurzen, schnellen Schritten.
+	legs.stretch *= lerpf(FIRST_STEPS, 1.0, smoothstep(0.0, FIRST_TIME, _going))
+	return absf(speed) / (mix.stride * legs.stretch) * back
 
 
 ## Von Gang zu Gang geht es im selben Schritt weiter; aus dem Stand hebt sich zuerst der Fuß, der gerade leer steht.
 func _change_clip(clip: String) -> void:
 	var before := _player.current_animation
 	var at := _player.current_animation_position / _player.current_animation_length if before != "" else 0.0
-	_player.play(clip, EASE if _rig.legs.walks else EASE_OUT)
+	var goes_on := before != "" and _player.get_animation(before).has_meta("stands")
+	# Von Gang zu Gang blendet schon GaitMix.
+	_player.play(clip, EASE_OUT if not _rig.legs.walks else 0.0 if goes_on else EASE)
 	if not _rig.legs.walks:
 		return
-	if not _player.get_animation(before).has_meta("stands"):
+	if not goes_on:
 		var free := 1 if _rig.stance and _rig.stance.side() > 0.0 else 0
 		at = fposmod((_rig.legs.stands[free] as Vector2).y - 0.04, 1.0)
-	_player.seek(at * _player.current_animation_length)
+	# Sofort schreiben, sonst läge ein Bild lang noch der alte Gang unter der neuen Mischung.
+	_player.seek(at * _player.current_animation_length, goes_on)
 
 
 func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_person: bool, pitch := 0.0) -> void:
@@ -983,6 +989,14 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_cheer = maxf(_cheer - step, 0.0)
 	_greet = maxf(_greet - step, 0.0)
 	_rig.raise = 0.0 if vehicle or carrying else clampf(minf(_greet, GREET_TIME - _greet) / 0.28, 0.0, 1.0)
+	var spin := clampf(angle_difference(_heading, rotation.y) / maxf(step, 0.001), -4.0, 4.0)
+	_heading = rotation.y
+	if vehicle or first_person or _hip.is_finite():
+		_momentum.rest()
+	else:
+		_momentum.follow(global_position, speed, spin, _rig.mix.gear, not carrying and at_table == null, step)
+		speed = _momentum.speed
+	_rig.legs.carry = _momentum.hips
 	var clip := "worker/idle"
 	var pace := 1.0
 	_rig.legs.walks = false
@@ -1008,7 +1022,8 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_rig.lean = vehicle.lean
 		if led and absf(led.steps_pace) > 0.12:
 			clip = "worker/walk"
-			pace = _steps(clip, led.steps_pace, Vector2(0, 1))
+			_rig.mix.single(_player.get_animation(clip))
+			pace = _steps(led.steps_pace, Vector2(0, 1)) * _player.get_animation(clip).length
 		if vehicle.hip.is_finite():
 			clip = "worker/sit"
 			_rig.hip = (vehicle.hip - vehicle.seat).rotated(Vector3.UP, -vehicle.seat_turn)
@@ -1031,18 +1046,18 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 			_hold_cup()
 		_rig.legs.plants = leap.state == Leap.GROUND and flat < 0.5
 		if speed > (WALKS_FROM if steps_in_place else 0.2) and flat < 0.5:
-			# Knapp an der Grenze wechselt der Gang nicht hin und her.
-			var runs := speed > RUN_FROM + (-RUN_SLACK if _player.current_animation.begins_with("worker/run") else RUN_SLACK)
-			clip = "worker/" + (_style.run if runs else _style.walk)
-			if runs and speed > SPRINT_FROM + (-RUN_SLACK if _player.current_animation == &"worker/run_fast" else RUN_SLACK):
-				clip = "worker/run_fast"
-			pace = _steps(clip, speed, heads)
+			clip = _rig.mix.choose(speed, _style.gaits, _player, step, _going)
+			pace = _steps(speed, heads) * _player.get_animation(clip).length
 	if at_table:
 		_rig.hands = at_table.hands
 	if _player.current_animation != clip:
 		_change_clip(clip)
+	_going = _going + step if _rig.legs.walks else 0.0
+	if not _rig.legs.walks:
+		_rig.mix.fade(step, EASE_OUT)
 	if _rig.legs.walks:
 		_rig.legs.phase = _player.current_animation_position / _player.current_animation_length
+		_rig.mix.phase = _rig.legs.phase
 	# In der Luft läuft niemand weiter.
 	_player.speed_scale = pace * (1.0 - 0.9 * leap.weight) if vehicle == null else pace
 	_rig.look = clampf(wrapf(look, -PI, PI), -1.1, 1.1)
@@ -1065,15 +1080,13 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 			_rig.look = -1.1
 			_rig.twist = -0.55
 	else:
-		var delta := maxf(get_process_delta_time(), 0.001)
-		var push := clampf((speed - _pace) / delta, -8.0, 8.0)
-		var spin := clampf(angle_difference(_heading, rotation.y) / delta, -4.0, 4.0)
-		var bank := spin * speed
 		if not first_person:
 			# Wer sich dreht, schaut zuerst hin, dann kommen die Schultern, zuletzt Becken und Füße.
 			_rig.look = clampf(_rig.look + spin * LEADS.x, -1.1, 1.1)
 			_rig.twist = spin * LEADS.y
-		_rig.sway = Vector2(0.02 * push + 0.018 * speed, clampf(-0.014 * bank, -0.16, 0.16))
+		_rig.sway = Vector2(0.018 * speed, 0.0) if first_person else _momentum.lean
+		# Der Blick bleibt vorn, auch wenn sich der Rumpf neigt.
+		_rig.nod -= _momentum.lean.x * 0.4
 		var stance: Vector3 = outfit.get("stance", Vector3.ZERO)
 		_rig.sway += Vector2(stance.x, stance.y)
 		_rig.nod += stance.z
@@ -1081,8 +1094,6 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 			_rig.sway.x -= strain
 	if first_person:
 		_rig.sway = _rig.sway.limit_length(FIRST_SWAY)
-	_pace = speed
-	_heading = rotation.y
 	_rig.hide_head = first_person
 	# Auf dem Rad sitzt der Rücken fast in der Kamera.
 	var hollow := first_person and vehicle is Bicycle
@@ -1114,6 +1125,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_model.position.z = behind * cos(look)
 	_model.position.y = eye_lag.y if first_person else 0.0
 	_model.position.z += eye_lag.z if first_person else 0.0
+	_model.position += global_basis.inverse() * _momentum.trail
 	if thrifty and not outfit.is_empty():
 		_take_turn(step)
 
