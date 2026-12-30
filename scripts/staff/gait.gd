@@ -132,7 +132,8 @@ func step(delta: float, pace: float, faces: Vector3, around: Surroundings, grid:
 	_velocity = _velocity.move_toward(goal, (Balance.CREW_DODGE_START if _threat else Balance.CREW_START) * delta)
 	_turn(delta, faces, off)
 	var before := who.position
-	_push(_velocity * delta)
+	if _velocity.length_squared() > 0.0001:
+		_push(_velocity * delta)
 	var made := Surroundings.flat(who.position - before)
 	speed = made.length() / maxf(delta, 0.0001)
 	if _velocity.length() > 0.05 and speed < _velocity.length() * 0.5:

@@ -271,8 +271,8 @@ func _run(delta: float) -> void:
 	_watch_lunch()
 	var seconds := _game.progress.work_time()
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, _game.player.rig.global_position.y) * (1.0 - _game.player.rig.aerial())
-	# Vierzigstel Sekunden machen beim Ausweichen keinen Unterschied, die Rechenzeit schon.
-	if Engine.get_process_frames() % 2 == 0:
+	# Zwanzigstel Sekunden machen beim Ausweichen keinen Unterschied, die Rechenzeit schon.
+	if Engine.get_process_frames() % 3 == 0:
 		_around.refresh(_game, _members)
 	else:
 		_find_a_way()

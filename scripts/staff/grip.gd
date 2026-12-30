@@ -15,6 +15,8 @@ var phase := Phase.NONE
 var _avatar: Avatar
 ## So viel lag auf der Palette, als er hinlangte.
 var _stock := 0
+## Bei wie vielen Packungen im Arm schon alles an seinem Platz ist, sonst -1.
+var _calm := -1
 var _nodes: Array[MeshInstance3D] = []
 var _pose := {}
 var _places: Array[Transform3D] = []
@@ -165,7 +167,11 @@ func step(delta: float, pace := 1.0) -> void:
 		var far := -who.to_local(_there[0].origin).z
 		lean = -clampf((far - 0.5) * 0.5, 0.0, 0.3) * (1.0 - _part if phase == Phase.LIFT else 1.0)
 	_avatar.strain = move_toward(_avatar.strain, lean, delta * 0.7)
-	_show()
+	# Im Arm liegt alles still: Das muss nicht jedes Bild neu gerechnet werden.
+	var now := goods.size() if phase == Phase.NONE and _stoop < 0.001 and _avatar.strain == lean else -1
+	if now < 0 or now != _calm:
+		_show()
+	_calm = now
 
 
 func _finish() -> void:
