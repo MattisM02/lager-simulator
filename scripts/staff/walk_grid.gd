@@ -181,6 +181,21 @@ func bar(at: Vector3, radius: float) -> void:
 				_weigh(cell)
 
 
+## Ein Weg, der diesen Stellen fernbleibt. Für alle anderen bleiben sie frei.
+func path_off(from: Vector3, to: Vector3, spots: Array[Vector3], radius: float) -> PackedVector3Array:
+	if avoid:
+		_note_blocks()
+	var before := _blocked.duplicate()
+	for at in spots:
+		bar(at, radius)
+	var way := path(from, to)
+	for cell: Vector2i in _blocked.keys():
+		if not before.has(cell):
+			_blocked.erase(cell)
+			_weigh(cell)
+	return way
+
+
 ## Steht inzwischen etwas auf diesem Weg?
 func is_cut(way: PackedVector3Array, from: Vector3) -> bool:
 	_note_blocks()

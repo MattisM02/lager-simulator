@@ -50,6 +50,8 @@ var _other_way := false
 ## Woher er kam: Geht es vor ihm nicht weiter, setzt er auf demselben Weg zurück.
 var _trail: Array[Transform3D] = []
 var _retreat := 0
+## An wem er gerade vorbeifährt, und bis zu welchem Bild er dafür keinen neuen Weg sucht.
+var _passes := {}
 var _until_free := false
 var _tugs := 0
 ## Bleibt er nach dem Aufnehmen mit der Gabel zwischen den Paletten, und steht er jetzt noch dort?
@@ -671,6 +673,44 @@ func _mind_others() -> void:
 			grid.bar(at + left * 1.6, 1.3)
 
 
+## Kommt jemand entgegen, ziehen beide schon von weitem nach rechts, statt erst voreinander zu halten. Geht das hier nicht,
+## bleibt es beim alten Weg.
+func _keep_right() -> void:
+	var here := vehicle.position * Vector3(1, 0, 1)
+	for other in (who.get_parent() as Crew).members():
+		if other == who or other.jack == null or other.jack == vehicle or _passes.get(other, 0) > Engine.get_physics_frames():
+			continue
+		var gap := (other.jack.position - vehicle.position) * Vector3(1, 0, 1)
+		if gap.length() < 2.5 or _comes_towards(other.jack) == null or not heads(gap.normalized()) or not _is_too_close(other.errand.drive):
+			continue
+		_passes[other] = Engine.get_physics_frames() + int(Balance.CREW_DRIVE.passes * Engine.physics_ticks_per_second)
+		var ahead := gap.normalized()
+		var left := Vector3.UP.cross(ahead)
+		var spots: Array[Vector3] = []
+		for far in range(2, ceili(gap.length()) + 2):
+			spots.append(here + ahead * far + left * 0.7)
+		var way := grid.path_off(vehicle.position, _moves[0][1], spots, 1.3)
+		way.remove_at(0)
+		var at := here
+		var fits := true
+		for next in way:
+			for far in range(3, ceili(gap.length()) + 1):
+				var middle := here + ahead * far
+				fits = fits and Geometry3D.get_closest_point_to_segment(middle, at, next).distance_to(middle) > 0.4
+			at = next
+		if fits and way:
+			_way = way
+		return
+
+
+## Führen die nächsten Stücke beider Wege zu dicht aneinander vorbei?
+func _is_too_close(other: StaffDrive) -> bool:
+	if _way.is_empty() or other._way.is_empty():
+		return false
+	var near := Geometry3D.get_closest_points_between_segments(vehicle.position, _way[0], other.vehicle.position, other._way[0])
+	return near[0].distance_to(near[1]) < Balance.CREW_DRIVE.apart
+
+
 ## Ein Kollege, der mir fahrend entgegenkommt.
 func _comes_towards(thing: Node3D) -> CrewMember:
 	var gap := (thing.global_position - vehicle.position) * Vector3(1, 0, 1)
@@ -703,6 +743,7 @@ func _is_blocked(delta: float) -> bool:
 	_looks -= 1
 	if _looks <= 0 or not is_instance_valid(_seen) and _seen != null:
 		_looks = SIGHT_EVERY
+		_keep_right()
 		_seen = _in_sight()
 	var thing: Variant = _seen
 	if thing == null:

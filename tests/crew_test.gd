@@ -1087,7 +1087,7 @@ func test_two_haulers_keep_off_each_others_forks() -> void:
 
 ## Auf dem Hauptweg kommen sich BT und Hand-Ameise entgegen: Beide halten sich rechts und kommen ohne Rangieren vorbei.
 func test_hauler_and_picker_pass_each_other_head_on() -> void:
-	await _start(2)
+	await _start(2, 4)
 	_send_player_away()
 	_game.progress.owned[&"fahrer_bt"] = 1
 	_game.progress.changed.emit()
@@ -1126,7 +1126,7 @@ func test_hauler_and_picker_pass_each_other_head_on() -> void:
 		if there.is_over() and back.is_over():
 			break
 		seconds = i / 60
-	check(there.reason == Duty.DONE and back.reason == Duty.DONE and seconds < 35, "Nach %d s: BT %s bei %s, Packer %s bei %s" % [seconds, there.reason, hauler.jack.position, back.reason, picker.jack.position])
+	check(there.reason == Duty.DONE and back.reason == Duty.DONE and seconds < 30, "Nach %d s: BT %s bei %s, Packer %s bei %s" % [seconds, there.reason, hauler.jack.position, back.reason, picker.jack.position])
 
 
 ## Voller Wareneingang: Er holt vorn zuerst, dreht erst draußen, und der Lkw lädt nichts in die Reihe, in der er fährt.
