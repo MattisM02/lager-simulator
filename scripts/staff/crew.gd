@@ -234,7 +234,12 @@ func _run(delta: float) -> void:
 		fresh.lanes = _lanes
 		add_child(fresh)
 		fresh.lost_goods.connect(func(goods: Array[StringName], at: Vector3) -> void:
-			Fallen.drop(_game, goods[0], goods.size(), 0, at, [], false, true))
+			if Packs.CATALOG.has(goods[0]):
+				Fallen.drop(_game, goods[0], goods.size(), 0, at, [], false, true)
+				return
+			# Obst liegt in Kisten.
+			for i in goods.size():
+				LooseCrate.drop(_game, goods[i], Transform3D(Basis.IDENTITY, at + Vector3(0.45, 0.2 + i * 0.3, 0))))
 		fresh.duty_ended.connect(func(duty: Duty, reason: StringName) -> void:
 			if fresh.picking:
 				fresh.picking.note(duty, reason)
@@ -328,7 +333,7 @@ func _watch_jams(delta: float) -> void:
 	var waits := _members.filter(func(member: CrewMember) -> bool: return maxf(member.errand.stalled(), member.picking.waits if member.picking else 0.0) > Balance.CREW_JAM.after)
 	waits = waits.filter(func(member: CrewMember) -> bool:
 		return waits.any(func(other: CrewMember) -> bool: return other != member and other.position.distance_to(member.position) < Balance.CREW_JAM.near))
-	waits = waits.filter(func(member: CrewMember) -> bool: return member.picking != null and not member.errand.drive.is_committed())
+	waits = waits.filter(func(member: CrewMember) -> bool: return member.picking != null and not member.grip.goods and not member.errand.drive.is_committed())
 	if waits.is_empty():
 		return
 	var riding := waits.filter(func(member: CrewMember) -> bool: return member.errand.rides())
