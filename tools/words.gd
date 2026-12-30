@@ -27,8 +27,9 @@ const STAYS: Array[String] = ["Kistenbach", "Hofladen", "Eis", "Flohmarkt", "Blu
 	"EyeBlinkTop", "EyeBlinkBottom", "Eye", "MouthCorner", "Cheek", "InnerEyebrow", "OuterEyebrow"]
 ## Gemalte Schilder, Gebäude und Lkw stehen in Großbuchstaben unter warehouse/ und day/.
 const PAINTED: Array[String] = ["res://scripts/warehouse", "res://scripts/day"]
-## Die Marken auf den Verpackungen sind aufgedruckt.
-const PRINTS := "res://scripts/warehouse/pack_models.gd"
+## Bei den Waren zählen nur ihr Name und die Abteilung: Marke und Inhalt sind aufgedruckt.
+const WARES := "res://scripts/goods/"
+const WARE_NAME := "(\"title\": |^const TITLE := )$"
 
 
 func _initialize() -> void:
@@ -115,15 +116,17 @@ static func texts() -> Array[Dictionary]:
 			at += 1
 			for found in literal.search_all(row):
 				var raw := found.get_string(1)
-				if raw == "" or file == PRINTS or found.get_string().begins_with("#") or STAYS.has(raw):
+				if raw == "" or found.get_string().begins_with("#") or STAYS.has(raw):
 					continue
 				var before := row.left(found.get_start())
+				if file.begins_with(WARES) and not RegEx.create_from_string(WARE_NAME).search(before):
+					continue
 				# Suchwörter des Ausbaubaums stehen in beiden Sprachen da und werden nie angezeigt.
 				if before.ends_with("\"words\": "):
 					continue
 				if not call.search(before):
 					# Knochen, Farbnamen und Teile der Straßenkulisse.
-					if file == PRINTS or file.ends_with("/worker_face.gd") or file.contains("/road/"):
+					if file.ends_with("/worker_face.gd") or file.contains("/road/"):
 						continue
 					var bare := form.sub(raw, "", true)
 					if not german.search(bare) and not is_small_text(row, found.get_start()) or silent.search(before) or ClassDB.class_exists(raw) or raw.begins_with("Bip01") \

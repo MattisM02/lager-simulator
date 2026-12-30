@@ -1434,7 +1434,7 @@ func test_nothing_ever_floats() -> void:
 	var fell := 0
 	for mode: StringName in Balance.STACK_RULES:
 		Stack.mode = mode
-		for round in 80:
+		for round in 100:
 			var stack := Stack.new()
 			for i in 40:
 				var good: StringName = goods[rng.randi_range(0, goods.size() - 1)]
