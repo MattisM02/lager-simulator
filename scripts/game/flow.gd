@@ -159,7 +159,11 @@ static func slot(id: StringName, index: int) -> Vector3:
 	var area: Rect2 = areas[id]
 	var columns := maxi(int(area.size.x / PITCH.x), 1)
 	@warning_ignore("integer_division")
-	return Vector3(area.position.x + (index % columns + 0.5) * PITCH.x, 0, area.position.y + (index / columns + 0.5) * PITCH.y)
+	var row := index / columns
+	if id == BEREIT:
+		# Der BT kommt von Norden: Die hinterste Reihe zuerst, sonst verstellt er sich den Weg.
+		row = maxi(int(area.size.y / PITCH.y), 1) - 1 - row
+	return Vector3(area.position.x + (index % columns + 0.5) * PITCH.x, 0, area.position.y + (row + 0.5) * PITCH.y)
 
 
 ## Auf welcher Fläche dieser Punkt liegt: ANNAHME, BEREIT, VERSAND, ABGABE oder &"".

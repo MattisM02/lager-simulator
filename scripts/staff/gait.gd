@@ -29,6 +29,10 @@ var docks := false
 var _docking := false
 var _steps_in := false
 const DOCK := 1.3
+## Steht er in einem Regal oder im Spalt dahinter: das Regal, die Stelle davor, und wann er wieder nachsieht.
+var _caught: Rack = null
+var _outlet := Vector3.INF
+var _looks_in := 0.0
 
 var _velocity := Vector2.ZERO
 var _choice := Vector2.ZERO
@@ -111,6 +115,8 @@ func left_to_go() -> float:
 
 ## Ein Bild weiter. pace: gewünschtes Tempo; faces: dorthin schaut er im Stehen, unendlich heißt egal.
 func step(delta: float, pace: float, faces: Vector3, around: Surroundings, grid: WalkGrid) -> void:
+	if _steps_out(delta):
+		return
 	var here := Surroundings.flat(who.position)
 	var wish := _wish(here, pace)
 	_clock -= delta
@@ -141,6 +147,69 @@ func step(delta: float, pace: float, faces: Vector3, around: Surroundings, grid:
 	if _velocity.length() > 0.05 and speed < _velocity.length() * 0.5:
 		_velocity = _velocity.lerp(made / maxf(delta, 0.0001), minf(12.0 * delta, 1.0))
 	_watch(delta)
+
+
+## Beim Rangieren gerät man an der Deichsel schon einmal in ein leeres Fach. Von dort geht es immer heraus auf den Gang,
+## geradewegs und sichtbar, nur nie weiter hinein.
+func _steps_out(delta: float) -> bool:
+	_looks_in -= delta
+	if _looks_in <= 0.0:
+		_looks_in = 0.25
+		_find_outlet()
+	if not _outlet.is_finite() or not is_instance_valid(_caught):
+		return false
+	var to := Surroundings.flat(_outlet - who.position)
+	if to.length() < 0.08:
+		_outlet = Vector3.INF
+		_velocity = Vector2.ZERO
+		# Der alte Weg begann drinnen.
+		wants_way = not way.is_empty()
+		return false
+	_choice = Vector2.ZERO
+	_velocity = _velocity.move_toward(to.normalized() * minf(Balance.CREW_WALK * 0.6, to.length() * 4.0), Balance.CREW_START * delta)
+	var before := who.position
+	_motion.exclude_bodies = [_caught.get_rid()]
+	_push(_velocity * delta)
+	_motion.exclude_bodies = []
+	speed = Surroundings.flat(who.position - before).length() / maxf(delta, 0.0001)
+	_turn(delta, Vector3.INF, 0.0)
+	return true
+
+
+## Durch ein leeres Fach hinaus: nach vorn, nie in den Spalt zum Regal dahinter.
+func _find_outlet() -> void:
+	_outlet = Vector3.INF
+	var gap := is_between_racks(who.position)
+	var least := INF
+	for rack: Rack in who.get_tree().get_nodes_in_group("racks"):
+		var inside := rack.to_local(who.global_position)
+		if absf(inside.x) > Store.LENGTH / 2 or absf(inside.z) > rack.depth() / 2 + (GAP if gap else 0.0):
+			continue
+		for column in Store.PER_LEVEL:
+			if rack.slots[column] != null:
+				continue
+			var x := rack.to_local(rack.slot_transform(column).origin).x
+			for side: float in [-1.0, 1.0]:
+				var at := rack.to_global(Vector3(x, 0, side * (rack.depth() / 2 + Balance.CREW_BODY + 0.1)))
+				at.y = who.global_position.y
+				var far := at.distance_to(who.global_position)
+				if far < least and not is_between_racks(at):
+					least = far
+					_caught = rack
+					_outlet = at
+
+
+const GAP := 0.7
+
+
+## Rücken an Rücken: hinter dem einen Regal und schon fast im nächsten.
+func is_between_racks(at: Vector3) -> bool:
+	var sides := {}
+	for rack: Rack in who.get_tree().get_nodes_in_group("racks"):
+		var local := rack.to_local(at)
+		if absf(local.x) < Store.LENGTH / 2 and absf(local.z) > rack.depth() / 2 and absf(local.z) < rack.depth() / 2 + GAP:
+			sides[signf((rack.global_basis.z * local.z).dot(rack.global_basis.z.abs()))] = true
+	return sides.size() > 1
 
 
 ## Wohin es ohne Hindernisse ginge.

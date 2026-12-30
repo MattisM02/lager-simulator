@@ -475,6 +475,57 @@ func test_picker_reaches_the_last_slot_of_the_aisle() -> void:
 	check(absf(angle_difference(jack.rotation.y, PI / 2)) < 0.1, "Schaut nach %.2f" % jack.rotation.y)
 
 
+## Zwischen zwei Regalen Rücken an Rücken holt niemand Ware. Wer doch einmal im Regal steht, geht heraus und packt weiter.
+func test_picker_inside_a_rack_walks_out_and_packs_on() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.money = 100000
+	_game.buy_upgrade(&"gang")
+	await physics_frames(120)
+	var member := await _only_one(Vector3(16, 0, 4.0))
+	var racks := get_tree().get_nodes_in_group("racks").filter(func(rack: Rack) -> bool: return rack.global_position.z > 0.0 and rack.slots[0] != null)
+	check(not racks.is_empty(), "Kein Regal mit Ware")
+	if racks.is_empty():
+		return
+	var rack: Rack = racks[-1]
+	var source := rack.slots[0] as Pallet
+	var behind := rack.global_position - Vector3(0, 0, 0.96)
+	check(not member.errand._is_open(Vector3(source.global_position.x, 0, behind.z), source), "Der Spalt hinter dem Regal gilt als frei")
+	var jack := _game.crew._jack_of(member)
+	jack.position = Vector3(source.global_position.x - 1.5, 0, 2.95)
+	jack.rotation.y = PI / 2
+	await physics_frames(30)
+	var target := Pallet.create()
+	jack.grab(target)
+	# Im leeren Fach daneben.
+	if rack.slots[1] != null:
+		(rack.slots[1] as Pallet).free()
+		rack.slots[1] = null
+	member.position = rack.slot_transform(1).origin * Vector3(1, 0, 1) - Vector3(0, 0, 0.3)
+	member.gait.go(PackedVector3Array([member.position]))
+	_watch = CrewWatch.new(_game)
+	# Ohne Aufgabe bleibt er nicht darin stehen.
+	for i in 60 * 10:
+		await _look(1)
+		if not Planner.area_of(rack).has_point(Vector2(member.position.x, member.position.z)):
+			break
+	check(member.position.z > rack.global_position.z + 0.5, "Steht ohne Aufgabe noch bei %s" % member.position)
+	member.position = rack.slot_transform(1).origin * Vector3(1, 0, 1) - Vector3(0, 0, 0.3)
+	member.gait.go(PackedVector3Array([member.position]))
+	_watch = CrewWatch.new(_game)
+	member.give(Duty.new(&"packen").mount(jack).take(source, 1, source.crates[-1]).put(target, null))
+	var out := INF
+	for i in 60 * 45:
+		await _look(1)
+		if out == INF and not Planner.area_of(rack).has_point(Vector2(member.position.x, member.position.z)):
+			out = i / 60.0
+		if member.duty == null:
+			break
+	check(out <= 10.0, "Kommt erst nach %.1f s heraus" % out)
+	check(target.crates.size() == 1, "Packt nicht weiter, steht bei %s" % member.position)
+	check(_watch.total(["sprung"]) == 0, "Springt: %s" % [_watch.events.slice(0, 3)])
+
+
 ## Das Auffangnetz: Kommt sein Gerät nirgends mehr an, plant er neu und holt die Ware am Ende zu Fuß.
 func test_picker_who_never_arrives_walks_in_the_end() -> void:
 	await _start(1)

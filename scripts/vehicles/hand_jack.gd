@@ -71,6 +71,11 @@ func _goal(swing := steer) -> Vector3:
 	return (at + Basis(Vector3.UP, swing) * beside) * Vector3(1, 0, 1)
 
 
+## Wo man die losgelassene Deichsel greift.
+func stand() -> Vector3:
+	return _goal()
+
+
 ## Das Personal lässt los. Sein Platz an der Deichsel ist sofort wieder frei, sonst schöbe er ihn selbst zur Seite.
 func let_go() -> void:
 	staffed = false

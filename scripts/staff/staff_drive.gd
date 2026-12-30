@@ -307,7 +307,8 @@ static func _is_open(slot: Dictionary) -> bool:
 
 
 ## Von welcher Seite er herankommt, die nächste zuerst: [{at, goal, yaw}]. deep: Lage der Last am Fahrzeug.
-## pallet: die er holen will. Steht eine andere davor, fährt er lieber von der anderen Seite heran.
+## pallet: die er holen will. Steht eine andere davor, fährt er lieber von der anderen Seite heran. Der BT meidet den Wendeplatz,
+## solange er von außen herankommt, und erst recht, wenn dort schon der andere ist.
 func _ends(place: Transform3D, deep: float, pallet: Pallet = null) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for side: float in [1.0, -1.0]:
@@ -323,10 +324,15 @@ func _ends(place: Transform3D, deep: float, pallet: Pallet = null) -> Array[Dict
 			var tight := vehicle is LongJack and _to_edge(at, out) > 0.1
 			if vehicle is LongJack and _is_post_ahead(at, out, goal):
 				continue
-			found.append({"at": at, "goal": goal, "yaw": atan2(back.x, back.z), "full": tight or pallet != null and _is_barred(pallet, out, absf(deep) + RUN_UP)})
+			var last := 2 if tight else 0
+			if (pallet or vehicle is LongJack) and _is_barred(place.origin, pallet, out, absf(deep) + RUN_UP):
+				last += 8
+			if vehicle is LongJack and Areas.TURNING.has_point(Vector2(at.x, at.z)):
+				last += 4 if _is_turning_place_taken() else 1
+			found.append({"at": at, "goal": goal, "yaw": atan2(back.x, back.z), "last": last})
 	found.sort_custom(func(one: Dictionary, other: Dictionary) -> bool:
-		if one.full != other.full:
-			return other.full
+		if one.last != other.last:
+			return one.last < other.last
 		return vehicle.position.distance_squared_to(one.at) < vehicle.position.distance_squared_to(other.at))
 	return found
 
@@ -362,12 +368,17 @@ static func _to_edge(at: Vector3, out: Vector3) -> float:
 	return 0.0
 
 
-## Steht zwischen ihm und der Palette noch eine andere am Boden?
-func _is_barred(pallet: Pallet, out: Vector3, far: float) -> bool:
+func _is_turning_place_taken() -> bool:
+	return (who.get_parent() as Crew).jacks().any(func(other: Vehicle) -> bool:
+		return other is LongJack and other != vehicle and Areas.TURNING.grow(1.0).has_point(Vector2(other.global_position.x, other.global_position.z)))
+
+
+## Steht zwischen ihm und dem Platz noch eine andere am Boden?
+func _is_barred(at: Vector3, pallet: Pallet, out: Vector3, far: float) -> bool:
 	for other: Pallet in vehicle.get_tree().get_nodes_in_group("pallets"):
-		if other == pallet or other.collision_layer == 0 or other.global_position.y > 0.5:
+		if other == pallet or other in loads() or other.collision_layer == 0 or other.global_position.y > 0.5:
 			continue
-		var gap := other.global_position - pallet.global_position
+		var gap := other.global_position - at
 		if gap.dot(out) > 0.3 and gap.dot(out) < far and absf(gap.dot(out.cross(Vector3.UP))) < 0.8:
 			return true
 	return false
