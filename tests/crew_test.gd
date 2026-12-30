@@ -860,6 +860,56 @@ func test_hauler_who_never_arrives_takes_another_pallet() -> void:
 
 
 ## Kommt er nicht an sein Gerät heran, packt er zu Fuß weiter.
+## Der Packer arbeitet zu Fuß an einem Fach, vor dem der Stapler gerade die Gabel senken will, und kommt zwischen ihm,
+## dem Regal und der Palette auf seinem eigenen Gerät nicht heraus: Keiner von beiden darf dort stehen bleiben.
+func test_picker_on_foot_and_stower_never_block_each_other() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := _game.crew.members()[0]
+	_game.orders.resize(1)
+	# Eine Ware aus einem Regal, in der Mitte einer Reihe.
+	var good := &""
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.rack is Rack and _game.flow.is_pickable(pallet) and pallet.crates.size() >= 8 and absf(pallet.rack.to_local(pallet.global_position).x) < 1.0:
+			good = pallet.crates[0]
+	check(good != &"", "Keine Ware im Regal")
+	_game.orders[0].lines = {good: 4} as Dictionary[StringName, int]
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 90:
+		await _look(1)
+		if member.picking and is_instance_valid(member.picking.pallet) and member.jack.load_pallet == member.picking.pallet and _game.stowers()[0].truck:
+			break
+	var picking := member.picking
+	var source := picking._source(good)
+	var out := source.rack.global_basis.z.normalized()
+	if (source.global_position - source.rack.global_position).dot(out) < 0.0:
+		out = -out
+	var side := out.cross(Vector3.UP)
+	var floor_at := source.global_position * Vector3(1, 0, 1)
+	member.drop_duty()
+	if member.errand.rides():
+		member.errand._get_off_now()
+	picking._plans = 2
+	member.jack.position = floor_at + side * 3.2 + out * 1.9
+	member.jack.rotation.y = atan2(-side.x, -side.z)
+	member.position = floor_at + side * 0.9 + out * 1.0
+	var stower := _game.stowers()[0]
+	stower.truck.position = floor_at + out * 2.95
+	stower.truck.rotation.y = atan2(out.x, out.z)
+	stower._set_fork(2.3)
+	stower._steps.assign([[Stower.Step.LIFT, 0.15, stower.truck.rotation.y]])
+	var stood := stower.truck.position
+	var blocks := 0
+	for i in 60 * 90:
+		await _look(1)
+		blocks += int(stower.truck.position.distance_to(stood) < 0.3)
+		if picking.pallet.crates.size() == 4:
+			break
+	check(blocks < 60 * 40, "Der Stapler steht %.0f s fest" % (blocks / 60.0))
+	check(picking.pallet.crates.size() == 4, "Der Packer kommt nicht weiter: %d von 4, %s bei %s" % [picking.pallet.crates.size(), picking.stuck, member.position])
+
+
 ## Ein BT kommt ihm entgegen, beide rangieren hin und her: Das ist auch ein Stau, obwohl sich beide bewegen.
 func test_crew_notices_someone_who_only_shuffles_back_and_forth() -> void:
 	await _start(1)

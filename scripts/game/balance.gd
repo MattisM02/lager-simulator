@@ -451,6 +451,8 @@ const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration"
 ## around: So weit neben dem Wareneingang (m) holt er auch, was jemand verschoben hat.
 ## So viel Luft (m) lassen Stapler seitlich und nach vorn zu jedem, der zu Fuß ist. Sonst warten sie.
 const STOWER_KEEPS := 0.7
+## Kommt jemand vor ihm nicht weg, setzt er höchstens so weit (m) zurück und wartet so lange (s), bis er neu Anlauf nimmt.
+const STOWER_BACKS := {"far": [0.4, 0.8, 1.2, 1.6], "pause": 8.0}
 const STOWER := {"speed": 2.2, "turn": 100.0, "rest": 1.5, "patience": 4.0, "keep_off": 2.2, "around": 5.0}
 ## Anteil vom Tempo mit ganz gehobener Gabel; was die Ladung ausmacht, steht unter LOAD_*.
 const RAISED_PACE := 0.45
