@@ -12,7 +12,7 @@ const AIR_STEP := 4.0
 const FIRST_STEPS := 0.74
 const FIRST_TIME := 0.55
 ## So lange (s) gehen Bewegungen ineinander über: los und in den Lauf, und zurück in den Stand.
-const EASE := 0.22
+const EASE := 0.32
 ## So viel (rad je rad/s) sind Kopf und Schultern beim Drehen voraus.
 const LEADS := Vector2(0.2, 0.09)
 const EASE_OUT := 0.35
@@ -1033,7 +1033,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_rig.lean = vehicle.lean
 		_rig.legs.plants = led != null
 		if led and not first_person:
-			_drawbar.follow(global_transform, led.steer, cos(led.walker_turn - led.steer) < 0.0, step)
+			_drawbar.follow(global_transform, led.steer, cos(led.walker_turn - led.steer) < 0.0, led.hands, step)
 			_rig.legs.carry = Vector3(0, -_drawbar.sinks, 0)
 		else:
 			_drawbar.rest()

@@ -27,12 +27,17 @@ const FOLLOWS := 7.0
 var lean := Vector2.ZERO
 var twist := 0.0
 var sinks := 0.0
+## Welche Hand zieht: 1 links, -1 rechts
+var _side := -1.0
 var _at := Vector3.INF
 var _speed := Vector3.ZERO
 var _push := Vector3.ZERO
 
 
-func follow(body: Transform3D, steer: float, faces_jack: bool, step: float) -> void:
+func follow(body: Transform3D, steer: float, faces_jack: bool, hands: Array[Node3D], step: float) -> void:
+	var both := hands.size() == 2 and hands[0] != null and hands[1] != null
+	if hands.size() == 2 and (hands[0] == null) != (hands[1] == null):
+		_side = 1.0 if hands[1] == null else -1.0
 	var last := _at
 	_at = body.origin
 	if step <= 0.0 or not last.is_finite() or last.distance_squared_to(_at) > 1.0:
@@ -50,8 +55,8 @@ func follow(body: Transform3D, steer: float, faces_jack: bool, step: float) -> v
 	var soft := 1.0 - exp(-FOLLOWS * step)
 	lean = lean.lerp(Vector2(steady - push.z, push.x), soft)
 	sinks = lerpf(sinks, KNEES * maxf(-goes, 0.0), soft)
-	# Die rechte Hand hält hinter dem Rücken: Die Schultern drehen sich nach rechts zu ihr.
-	var turned := 0.0 if faces_jack else -minf(SHOULDER + STEERING * absf(steer), TURNED_MOST) * clampf(_speed.length() / FULL * 2.0, 0.0, 1.0)
+	# Eine Hand hält hinter dem Rücken: Die Schultern drehen sich zu ihr. Halten beide, bleiben sie gerade.
+	var turned := 0.0 if faces_jack or both else _side * minf(SHOULDER + STEERING * absf(steer), TURNED_MOST) * clampf(_speed.length() / FULL * 2.0, 0.0, 1.0)
 	twist = lerpf(twist, turned, soft)
 
 
