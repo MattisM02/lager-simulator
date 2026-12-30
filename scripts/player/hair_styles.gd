@@ -125,26 +125,25 @@ const QUIFF_LINE: Array[Vector2] = [Vector2(0.0, 0.33), Vector2(0.25, 0.36), Vec
 		Vector2(1.12, -0.52), Vector2(1.32, -0.6), Vector2(1.43, -0.2), Vector2(1.62, -0.18), Vector2(1.78, -0.42), Vector2(2.0, -0.68), Vector2(2.4, -0.88), Vector2(3.15, -0.94)]
 
 
-static func hairline(turn: float) -> float:
+static func hairline(turn: float, head := _head, style := _style) -> float:
 	var side := absf(turn)
-	var points: Array = QUIFF_LINE if _style == &"tolle" else HAIRLINE
+	var points: Array = QUIFF_LINE if style == &"tolle" else HAIRLINE
 	var high: float = points[-1].y
 	for i in points.size() - 1:
 		if side <= points[i + 1].x:
 			high = lerpf(points[i].y, points[i + 1].y, smoothstep(points[i].x, points[i + 1].x, side))
 			break
-	high -= CORNERS.get(_head, 0.0) * smoothstep(0.35, 0.6, side) * (1.0 - smoothstep(0.85, 1.1, side))
+	high -= CORNERS.get(head, 0.0) * smoothstep(0.35, 0.6, side) * (1.0 - smoothstep(0.85, 1.1, side))
 	# Kein Mensch hat eine gleichmäßige Linie, und die Seiten sind verschieden.
 	return high + 0.016 * sin(turn * 9.0 + 0.8) + 0.011 * sin(turn * 21.0 + 2.0)
 
 
 ## Für den Shader des Kopfes: 49 Höhen von hinten über links, vorn und rechts herum.
+## Lässt _head und _style in Ruhe: build() läuft gleichzeitig in einem anderen Thread und braucht sie.
 static func hairline_row(head: String, style := &"") -> PackedFloat32Array:
-	_head = head
-	_style = style
 	var row := PackedFloat32Array()
 	for i in 49:
-		row.append(hairline((i / 48.0 * 2.0 - 1.0) * PI))
+		row.append(hairline((i / 48.0 * 2.0 - 1.0) * PI, head, style))
 	return row
 
 

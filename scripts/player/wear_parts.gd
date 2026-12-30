@@ -52,7 +52,7 @@ static func _gold(rough: float) -> ShaderMaterial:
 
 static func build(item: StringName, geo: Geo, tint: Color, skin: Callable, ear := Vector3.ZERO, body := Vector3.ZERO) -> void:
 	match item:
-		&"kopfhoerer": _headphones(geo, tint)
+		&"kopfhoerer": _headphones(geo, tint, skin)
 		&"paketkopf": _box_head(geo)
 		&"klebebandkrone": _tape_crown(geo)
 		&"obstkiste": _fruit_box(geo, body)
@@ -83,22 +83,25 @@ static func build(item: StringName, geo: Geo, tint: Color, skin: Callable, ear :
 		&"bierhelm", &"seifenblasenhelm": FunHelmets.build(item, geo, tint, skin)
 
 
-static func _headphones(geo: Geo, tint: Color) -> void:
+static func _headphones(geo: Geo, tint: Color, skin: Callable) -> void:
+	# Auf kleinen Köpfen sind Bügel und Muscheln enger gestellt, sonst schweben sie.
+	var high: float = 0.103 + minf((skin.call(Vector3(0, 1.7, -0.012), Vector3.UP) as Vector3).y - 1.803, 0.0)
+	var wide := clampf((skin.call(Vector3(0, 1.72, -0.012), Vector3.RIGHT) as Vector3).x / 0.08, 0.86, 1.0)
 	var shell := Geo.material(tint, 0.35)
 	var dark := Geo.material(Color(0.05, 0.055, 0.06), 0.7)
 	var steel := Geo.material(Color(0.7, 0.72, 0.74), 0.3, 0.8)
 	var band: Array[Vector3] = []
 	for i in 13:
 		var turn := lerpf(-1.35, 1.35, i / 12.0)
-		band.append(Vector3(sin(turn) * 0.106, 1.722 + cos(turn) * 0.103, -0.012))
+		band.append(Vector3(sin(turn) * 0.106 * wide, 1.722 + cos(turn) * high, -0.012))
 	geo.hose(shell, 0.0095, band, 3, 10)
 	for i in range(3, 9):
 		geo.rod(dark, 0.0085, band[i] * Vector3(0.95, 1, 1) - Vector3(0, 0.0075, 0), band[i + 1] * Vector3(0.95, 1, 1) - Vector3(0, 0.0075, 0), 10)
-	for side: float in [-1.0, 1.0]:
+	for side: float in [-wide, wide]:
 		geo.rod(steel, 0.0035, Vector3(side * 0.1035, 1.755, -0.012), Vector3(side * 0.112, 1.69, -0.012), 8)
-		geo.cylinder(dark, 0.042, 0.024, Vector3(side * 0.086, 1.668, -0.012), Vector3(0, 0, 90 + side * 5), -1.0, 28)
-		geo.cylinder(shell, 0.044, 0.02, Vector3(side * 0.108, 1.668, -0.012), Vector3(0, 0, 90 + side * 5), 0.036 if side < 0.0 else 0.044, 28)
-		geo.cylinder(steel, 0.02, 0.003, Vector3(side * 0.1185, 1.668, -0.012), Vector3(0, 0, 90 + side * 5), -1.0, 24)
+		geo.cylinder(dark, 0.042, 0.024, Vector3(side * 0.086, 1.668, -0.012), Vector3(0, 0, 90 + signf(side) * 5), -1.0, 28)
+		geo.cylinder(shell, 0.044, 0.02, Vector3(side * 0.108, 1.668, -0.012), Vector3(0, 0, 90 + signf(side) * 5), 0.036 if side < 0.0 else 0.044, 28)
+		geo.cylinder(steel, 0.02, 0.003, Vector3(side * 0.1185, 1.668, -0.012), Vector3(0, 0, 90 + signf(side) * 5), -1.0, 24)
 
 
 ## Umzugskarton mit Gucklöchern, die Laschen oben halb offen.
