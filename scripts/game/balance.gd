@@ -878,8 +878,9 @@ const CREW_THINKS := 1.0
 const CREW_CLIMB := 0.6
 ## Fahren: pace = Teil des Höchsttempos, turn = Grad/s, ahead = so weit voraus (m) zielt man in die Kurve, patience = Sekunden
 ## vor einem Hindernis bis zum nächsten Weg, tries = so viele Wege, bis man aufgibt,
-## wedged = so lange probiert er zu drehen, bevor er sich Platz verschafft, jam = nach so vielen Sekunden Stillstand lassen sich Kollegen gegenseitig durch.
-const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12, "jam": 15.0, "wedged": 0.4}
+## wedged = so lange probiert er zu drehen, bevor er sich Platz verschafft, jam = nach so vielen Sekunden Stillstand lassen sich Kollegen gegenseitig durch,
+## lets_pass = so lange (s) hält er bei Gegenverkehr an und lässt den mit Vorfahrt vorbei.
+const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12, "jam": 15.0, "lets_pass": 5.0, "wedged": 0.4}
 ## So viel später als der Vordermann geht jeder nach der Ansage oder zur Pause los (Sekunden).
 const CREW_STAGGER := 0.3
 ## Näher als so viele Meter sieht man das Team auch von draußen, etwa durch die Glastür.

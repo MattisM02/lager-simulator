@@ -799,6 +799,50 @@ func test_hauler_drives_around_someone_in_his_lane() -> void:
 	check(_watch.total(["sprung", "spieler"]) == 0, "%s" % [_watch.events.slice(0, 5)])
 
 
+## Auf dem Hauptweg kommen sich BT und Hand-Ameise entgegen: Beide halten sich rechts und kommen ohne Rangieren vorbei.
+func test_hauler_and_picker_pass_each_other_head_on() -> void:
+	await _start(2)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_bt"] = 1
+	_game.progress.changed.emit()
+	for i in 1200:
+		await _look(1)
+		if _game.crew.haulers() and _game.crew.haulers()[0].jack and _game.crew.members()[0].jack and _game.crew.members()[1].jack:
+			break
+	var hauler := _game.crew.haulers()[0]
+	var picker := _game.crew.members()[0]
+	# Dazwischen packt noch jemand am Rand und macht die Gasse schmal.
+	var other := _game.crew.members()[1]
+	other.drop_duty()
+	other.picking._pause = INF
+	other.jack.position = Vector3(-15, 0, -2.2)
+	other.jack.rotation.y = -1.86
+	other.position = Vector3(-13.2, 0, -2)
+	picker.jack.position = Vector3(-21, 0, -4)
+	picker.jack.rotation.y = -1.8
+	picker.position = Vector3(-19.2, 0, -3.6)
+	hauler.jack.position = Vector3(-2, 0, -0.4)
+	hauler.jack.rotation.y = PI / 2
+	hauler.position = Vector3(-1, 0, -1.9)
+	await physics_frames(5)
+	hauler.jack.grab(_pallet(Vector3(1.3, 0, -0.4), 12))
+	var there := Duty.new(&"probe").mount(hauler.jack).drive(Vector3(-33, 0, -3))
+	var back := Duty.new(&"probe").mount(picker.jack).drive(Vector3(2, 0, -1))
+	hauler.drop_duty()
+	picker.drop_duty()
+	hauler.give(there)
+	picker.give(back)
+	await _look(5)
+	check(hauler.errand.drive.goes_before(picker.errand.drive) and not picker.errand.drive.goes_before(hauler.errand.drive), "Nicht genau einer hat Vorfahrt")
+	var seconds := 0
+	for i in 60 * 60:
+		await _look(1)
+		if there.is_over() and back.is_over():
+			break
+		seconds = i / 60
+	check(there.reason == Duty.DONE and back.reason == Duty.DONE and seconds < 35, "Nach %d s: BT %s bei %s, Packer %s bei %s" % [seconds, there.reason, hauler.jack.position, back.reason, picker.jack.position])
+
+
 ## Voller Wareneingang: Er holt vorn zuerst, dreht erst draußen, und der Lkw lädt nichts in die Reihe, in der er fährt.
 func test_hauler_empties_a_full_inbound() -> void:
 	var member := await _hauler()

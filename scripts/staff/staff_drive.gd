@@ -632,9 +632,46 @@ func _avoid(thing: Node3D) -> void:
 ## es sonst, bis er zurückgesetzt hat.
 func _mind_others() -> void:
 	_avoids = _avoids.filter(func(entry: Array) -> bool:
-		return is_instance_valid(entry[0]) and entry[2] > Engine.get_physics_frames() and entry[1].distance_to((entry[0] as Node3D).global_position) < 0.5)
+		return is_instance_valid(entry[0]) and entry[2] > Engine.get_physics_frames() \
+				and (entry[1].distance_to((entry[0] as Node3D).global_position) < 0.5 or _comes_towards(entry[0])))
 	for entry in _avoids:
-		grid.bar(entry[1], 1.3)
+		if not _comes_towards(entry[0]):
+			grid.bar(entry[1], 1.3)
+			continue
+		# Gegenverkehr: Beide halten sich rechts, sonst weichen sie immer wieder zur selben Seite aus. Geht das nicht, jedes
+		# dritte Mal, wie es gerade passt.
+		var at: Vector3 = (entry[0] as Node3D).global_position * Vector3(1, 0, 1)
+		grid.bar(at, 1.3)
+		if _tries % 3 != 0:
+			var left := Vector3.UP.cross((at - vehicle.position * Vector3(1, 0, 1)).normalized())
+			grid.bar(at + left * 1.6, 1.3)
+
+
+## Ein Kollege, der mir fahrend entgegenkommt.
+func _comes_towards(thing: Node3D) -> CrewMember:
+	var gap := (thing.global_position - vehicle.position) * Vector3(1, 0, 1)
+	if gap.length() > 7.0:
+		return null
+	for other in (who.get_parent() as Crew).members():
+		if other != who and (other.jack == thing or other.gait.body == thing):
+			return other if other.errand.drive.heads(-gap.normalized()) else null
+	return null
+
+
+## Feste Vorfahrt: erst das größere Gerät, dann wer beladen ist, dann die Reihenfolge im Team.
+func goes_before(other: StaffDrive) -> bool:
+	return _rank() > other._rank()
+
+
+func _rank() -> float:
+	return (4.0 if vehicle is LongJack else 0.0) + (2.0 if cargo() else 0.0) - who.get_index() / 1000.0
+
+
+## Fährt er gerade ungefähr in diese Richtung?
+func heads(to: Vector3) -> bool:
+	if _moves.is_empty() or _moves[0][0] != Move.DRIVE:
+		return false
+	return ((_moves[0][1] - vehicle.position) * Vector3(1, 0, 1)).normalized().dot(to) > 0.5
 
 
 ## Hält an, bevor es eng wird, und sucht nach einer Weile einen Weg außen herum.
@@ -649,6 +686,12 @@ func _is_blocked(delta: float) -> bool:
 		return false
 	_brake(delta)
 	_blocked += delta
+	var mate := _comes_towards(thing)
+	if mate and mate.errand.drive.goes_before(self):
+		# Er lässt den anderen vorbei und rangiert dabei nicht. Kommt der nicht durch, macht er nach einer Weile doch Platz.
+		if _blocked < Balance.CREW_DRIVE.lets_pass:
+			return true
+		_retreat = BACK
 	# Stehen sich zwei gegenüber, gibt einer zuerst nach.
 	if _blocked > Balance.CREW_DRIVE.patience + who.get_index() % 4 * 0.6:
 		_blocked = 0.0
