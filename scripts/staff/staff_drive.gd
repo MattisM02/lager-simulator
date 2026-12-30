@@ -15,6 +15,8 @@ const BACK := 8
 const TRAIL := 0.2
 ## So weit gerade heraus, bevor er wieder dreht (m).
 const CREEP := 0.9
+## Alle so viele Bilder sieht er nach, was vor ihm ist: Bei Schritttempo sind das keine 20 cm.
+const SIGHT_EVERY := 4
 ## So weit hinaus zum Umkehren (m, voraus und zur Seite).
 const WIDE := 1.4
 const TRAVEL_HEIGHT := 0.12
@@ -41,6 +43,11 @@ var _other_way := false
 var _trail: Array[Transform3D] = []
 var _retreat := 0
 var _tugs := 0
+## Was ihm zuletzt im Weg stand, und in wie vielen Bildern er wieder hinsieht.
+var _seen: Variant = null
+var _looks := 0
+var _tight := false
+var _tight_looks := 0
 ## Drehsinn auf dem langen Weg.
 var _spin := 0.0
 var _creep := Vector3.ZERO
@@ -249,6 +256,10 @@ func _is_close_in(yaw: float) -> bool:
 
 ## Ist vor der Deichsel in voller Länge kein Platz?
 func _is_tight(led: HandJack) -> bool:
+	_tight_looks -= 1
+	if _tight_looks > 0:
+		return _tight
+	_tight_looks = SIGHT_EVERY
 	var was := led.nearness
 	led.nearness = 0.0
 	# Auch keine Wand dazwischen.
@@ -256,7 +267,8 @@ func _is_tight(led: HandJack) -> bool:
 	var ray := PhysicsRayQueryParameters3D.create(led.position + up, led.to_global(led._goal()) + up, Layers.WORLD)
 	var free := led._room_at(led._goal()) and led.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 	led.nearness = was
-	return not free
+	_tight = not free
+	return _tight
 
 
 func _brake(delta: float) -> void:
@@ -427,7 +439,11 @@ func _find_way(goal: Vector3) -> bool:
 
 ## Hält an, bevor es eng wird, und sucht nach einer Weile einen Weg außen herum.
 func _is_blocked(delta: float) -> bool:
-	var thing := _in_sight()
+	_looks -= 1
+	if _looks <= 0 or not is_instance_valid(_seen) and _seen != null:
+		_looks = SIGHT_EVERY
+		_seen = _in_sight()
+	var thing: Variant = _seen
 	if thing == null:
 		_blocked = maxf(_blocked - delta * 0.5, 0.0)
 		return false

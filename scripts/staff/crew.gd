@@ -55,6 +55,8 @@ var _offsets := {}
 ## Flur und Räume neben der Halle, abgetastet wie sie: So führt nach jedem Umbau von selbst ein Weg hindurch.
 var _rooms := WalkGrid.new(Vector3(0.52, 1.2, 0.52))
 ## Was im Weg ist, für alle zusammen, und wer als Nächstes einen Weg bekommt.
+## So viele Bilder lang gilt, wie geschickt jemand ist.
+const KNOWS := 15
 var _around := Surroundings.new()
 var _jam_rest := 0.0
 var _turn := 0
@@ -234,7 +236,12 @@ func _run(delta: float) -> void:
 		fresh.lanes = _lanes
 		add_child(fresh)
 		fresh.lost_goods.connect(func(goods: Array[StringName], at: Vector3) -> void:
-			Fallen.drop(_game, goods[0], goods.size(), 0, at, [], false, true))
+			if Packs.CATALOG.has(goods[0]):
+				Fallen.drop(_game, goods[0], goods.size(), 0, at, [], false, true)
+				return
+			# Obst liegt in Kisten.
+			for i in goods.size():
+				LooseCrate.drop(_game, goods[i], Transform3D(Basis.IDENTITY, at + Vector3(0.45, 0.2 + i * 0.3, 0))))
 		fresh.duty_ended.connect(func(duty: Duty, reason: StringName) -> void:
 			if fresh.picking:
 				fresh.picking.note(duty, reason)
@@ -264,10 +271,13 @@ func _run(delta: float) -> void:
 	_watch_lunch()
 	var seconds := _game.progress.work_time()
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, _game.player.rig.global_position.y) * (1.0 - _game.player.rig.aerial())
-	_around.refresh(_game, _members)
+	# Vierzigstel Sekunden machen beim Ausweichen keinen Unterschied, die Rechenzeit schon.
+	if Engine.get_process_frames() % 2 == 0:
+		_around.refresh(_game, _members)
+	else:
+		_find_a_way()
 	_watch_jams(delta)
 	_watch_lanes()
-	_find_a_way()
 	for i in _members.size():
 		var member := _members[i]
 		if i >= _pickers:
@@ -278,9 +288,10 @@ func _run(delta: float) -> void:
 			continue
 		# Vor der Ansage ruht auch, was gestern liegen blieb.
 		var order := _order_of(i) if not _game.day.is_before_work() else null
-		member.skill = _game.progress.skill_pace(i) * _game.staff.picker_pace(i) * _game.progress.variety.effect(&"staff") * Balance.WORK_TIME / seconds
-		member.level = _game.progress.skill_level(i)
-		member.boost_time = _game.progress.boost_time()
+		if (Engine.get_process_frames() + i) % KNOWS == 0 or member.skill == 0.0:
+			member.skill = _game.progress.skill_pace(i) * _game.staff.picker_pace(i) * _game.progress.variety.effect(&"staff") * Balance.WORK_TIME / seconds
+			member.level = _game.progress.skill_level(i)
+			member.boost_time = _game.progress.boost_time()
 		if order != member.order and _grid.is_usable():
 			_close(member)
 			member.order = order
@@ -328,7 +339,7 @@ func _watch_jams(delta: float) -> void:
 	var waits := _members.filter(func(member: CrewMember) -> bool: return maxf(member.errand.stalled(), member.picking.waits if member.picking else 0.0) > Balance.CREW_JAM.after)
 	waits = waits.filter(func(member: CrewMember) -> bool:
 		return waits.any(func(other: CrewMember) -> bool: return other != member and other.position.distance_to(member.position) < Balance.CREW_JAM.near))
-	waits = waits.filter(func(member: CrewMember) -> bool: return member.picking != null and not member.errand.drive.is_committed())
+	waits = waits.filter(func(member: CrewMember) -> bool: return member.picking != null and not member.grip.goods and not member.errand.drive.is_committed())
 	if waits.is_empty():
 		return
 	var riding := waits.filter(func(member: CrewMember) -> bool: return member.errand.rides())

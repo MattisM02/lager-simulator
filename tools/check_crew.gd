@@ -49,7 +49,8 @@ func _run() -> void:
 	_game.day.open_shift(&"normal", &"tempo")
 	_bot.on = "ohnebot" not in args
 	var hud: Hud = _game.get_node("Hud")
-	hud._welcome.hide()
+	if hud.get("_greeting"):
+		hud.get("_greeting").hide()
 	hud._meeting.is_open = false
 	hud._meeting.hide()
 	hud._update_menu()

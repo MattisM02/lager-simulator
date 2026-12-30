@@ -114,6 +114,8 @@ func _next_places(pallet: Pallet, plan: Stack) -> Array[Transform3D]:
 
 ## Ein Bild weiter. pace: so viel schneller als gemütlich.
 func step(delta: float, pace := 1.0) -> void:
+	if phase == Phase.NONE and goods.is_empty() and (_nodes.is_empty() or not _nodes[0].visible) and _stoop < 0.001 and _avatar.strain == 0.0:
+		return
 	if phase != Phase.NONE:
 		_part += delta * pace / float(Balance.CREW_GRIP[phase])
 		if _part >= 1.0:

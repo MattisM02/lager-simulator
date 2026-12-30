@@ -188,7 +188,7 @@ func step(delta: float) -> void:
 		_try_cancel()
 		if _duty == null:
 			return
-	if not _mounted and drive.vehicle is HandJack and not drive.vehicle.is_physics_processing():
+	if not _mounted and drive.vehicle is HandJack and not drive.vehicle.is_physics_processing() and not (drive.vehicle as HandJack).is_upright():
 		# Losgelassen richtet sich die Deichsel auf.
 		drive.vehicle._animate(delta)
 	var now := _duty.step()
@@ -381,7 +381,8 @@ func _beside(vehicle: Vehicle) -> Vector3:
 	if vehicle is HandJack:
 		var at := vehicle.to_global(vehicle.seat)
 		at.y = Hall.ground_at(at)
-		if who.grid.is_free(at):
+		var stand := Surroundings.flat(at)
+		if who.grid.is_free(at) and not who.around.blocks.any(func(block: Surroundings.Block) -> bool: return block.thing != vehicle and block.gap(stand) < Balance.CREW_BODY):
 			return at
 	for offset: Vector3 in [Vector3(-1.05, 0, 0), Vector3(1.05, 0, 0), Vector3(0, 0, 1.9), Vector3(0, 0, -1.9)]:
 		var at := vehicle.global_transform * (offset + Vector3(vehicle.seat.x, 0, vehicle.seat.z) * 0.6)
