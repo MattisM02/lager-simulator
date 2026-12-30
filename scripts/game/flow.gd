@@ -421,8 +421,8 @@ func tick(delta: float, working := true) -> void:
 	clock += delta
 	_wait += delta
 	just_scanned = _wait >= 0.25 or _pick_ahead == null and _wait >= 0.23
-	if just_scanned and _pick_ahead == null and _wait < 0.4:
-		# Erst zählen, ein Bild später planen: Bei voller Halle ist beides zusammen ein Ruckler.
+	if just_scanned and _pick_ahead == null and delta < 0.1:
+		# Erst zählen, ein Bild später planen: Bei voller Halle ist beides zusammen ein Ruckler. Wer große Schritte macht, bekommt beides.
 		_pick_ahead = _count_pick()
 	elif just_scanned:
 		scan()
