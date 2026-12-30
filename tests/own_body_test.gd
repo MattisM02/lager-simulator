@@ -89,7 +89,7 @@ func test_hands_stay_on_the_crate_when_looking_down() -> void:
 			if pitch == 0.0:
 				level = off
 			print("    Hände an der Kiste, %s, Blick %.2f: %.3f m" % [outfit.get("body", "Spielfigur"), pitch, off])
-			check(off < level + 0.02, "%s, Blick %.2f: Hände %.2f m von der Kiste, geradeaus %.2f m" % [outfit.get("body", "Spielfigur"), pitch, off, level])
+			check(off < minf(level + 0.02, 0.11), "%s, Blick %.2f: Hände %.2f m von der Kiste, geradeaus %.2f m" % [outfit.get("body", "Spielfigur"), pitch, off, level])
 		_player.carry([] as Array[StringName])
 		await physics_frames(10)
 
