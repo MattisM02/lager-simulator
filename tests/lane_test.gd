@@ -278,3 +278,53 @@ func test_lane_guide_says_when_nobody_collects_at_shipping() -> void:
 	_game.flow.people[Flow.VERLADEN] = 1
 	check(not str(Guide.next_step(_game).get("text", "")).begins_with("Hier holt niemand ab"), "Trotz BT-Fahrer: %s" % Guide.next_step(_game))
 	Flow.dispatch = false
+
+
+func clean_up() -> void:
+	Goods.moved = {}
+	Goods.only_fruit = false
+	Flow.dispatch = false
+	await super()
+
+
+## Am Versandstellplatz liest der Warenfluss laufend mit: Auch dort zählt, was hineingeschoben wird, gerade oder schief.
+## Die Kette läuft hier nach Zeit wie in flow_test, mit einem Kommissionierer und einem BT-Fahrer.
+func test_lane_shipping_field_takes_what_is_pushed_onto_it() -> void:
+	Goods.moved = {}
+	Goods.only_fruit = true
+	for good: StringName in Goods.CATALOG:
+		Goods.moved[good] = &"regal"
+	_game = add_scene("res://scenes/main.tscn")
+	_game.weather._left = INF
+	await physics_frames(5)
+	_game.staff.bodies = false
+	_game.progress.level = 20
+	_game.progress.owned.merge({&"gang": 1, &"personal": 1, &"fahrer_bt": 1}, true)
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if GOOD in pallet.crates or (pallet.fresh and pallet.rack == null):
+			pallet.remove_from_group("pallets")
+			pallet.set_carried(true)
+			pallet.queue_free()
+	_order = _game.orders[0]
+	_order.lines = {GOOD: 5}
+	_order.quirks.clear()
+	if _order.job:
+		_game.jobs.list.erase(_order.job)
+		_order.job = null
+	_game.orders.assign([_order])
+	_paid = []
+	_game.paid.connect(func(amount: int, _at: Vector3, _own: bool) -> void: _paid.append(amount))
+	_game.flow.scan()
+	var field: Rect2 = Flow.areas[Flow.VERSAND]
+	var pallet := _pallet(_order.lines, Vector3(field.end.x + 0.9, 0, field.get_center().y), 30.0)
+	for i in 120:
+		_game.flow.tick(0.25)
+		_game._let_staff_work(0.25)
+	check(_paid.is_empty() and _order in _game.orders and pallet.is_in_group("pallets"), "Neben dem Versandstellplatz holt sie jemand ab")
+	await _shove(pallet, Vector3(-1.7, 0, 0), 0.3)
+	for i in 480:
+		if not _paid.is_empty():
+			break
+		_game.flow.tick(0.25)
+		_game._let_staff_work(0.25)
+	check(_paid.size() == 1 and _order not in _game.orders, "Hineingeschoben holt sie niemand ab: bezahlt %s" % [_paid])
