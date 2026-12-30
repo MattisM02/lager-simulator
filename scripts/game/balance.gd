@@ -83,10 +83,11 @@ const LAYER_PAY := 4.0
 ## Beim Setzen hält man den Griff so, dass er nur bis hier reicht (m), aber höchstens so viel tiefer als sonst.
 const SET_VIEW := 0.85
 const SET_LOWEST := 0.45
-## Dazu nimmt man ihn so weit (m) zur Seite.
-## Breites ab x (m) weicht aus, ab y ganz.
+## Dazu nimmt man ihn so weit (m) zur Seite. Breites ab x (m) weicht aus, ab y ganz.
 const SET_ASIDE := 0.26
 const SET_WIDE := Vector2(0.35, 0.7)
+## Obstkisten erst ab so vielen, über eine einzelne sieht man hinweg.
+const SET_CRATES := 2
 ## Beim Zielen auf die Palette ist der Griff in den Händen so durchsichtig, wenn er groß ist (über so vielen Metern).
 const SET_THROUGH := 0.36
 const SET_BULKY := 0.3

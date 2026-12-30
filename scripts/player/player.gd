@@ -476,7 +476,9 @@ func _aside() -> float:
 
 ## Zielt man gerade aus den eigenen Augen mit Ware auf eine Palette, auf die sie soll?
 func _sets() -> bool:
-	return (stacker.visible or _places) and not carried.is_empty() and vehicle == null and rig.is_first_person()
+	if carried.is_empty() or vehicle or not rig.is_first_person():
+		return false
+	return stacker.visible or _places and (Goods.is_pack(carried[0]) or carried.size() >= Balance.SET_CRATES)
 
 
 ## Ein großer Griff Regalware wird beim Zielen durchsichtig, sonst verdeckt er die Palette.
