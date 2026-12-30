@@ -247,7 +247,7 @@ func _bar() -> PlanBar:
 
 
 func _on_tile() -> bool:
-	return _tile != null and _tile.get_global_rect().has_point(get_viewport().get_mouse_position())
+	return is_instance_valid(_tile) and _tile.get_global_rect().has_point(get_viewport().get_mouse_position())
 
 
 ## Zur zuletzt gewählten Kachel oder von dort way Kacheln weiter.
@@ -258,10 +258,8 @@ func _to_tiles(way: int) -> void:
 		return
 	if not _on_tile():
 		_from = get_viewport().get_mouse_position()
-	_tile = row[clampi(row.find(_tile) + way, 0, row.size() - 1)]
-	# Waren rollen herein, wenn sie noch außerhalb liegen; erst danach stimmt ihr Ort.
-	if _bar().bring(_tile):
-		await get_tree().process_frame
+	# Eine Ware kann inzwischen einer dringenderen gewichen sein.
+	_tile = row[clampi((row.find(_tile) if is_instance_valid(_tile) else 0) + way, 0, row.size() - 1)]
 	_point(_tile.get_global_rect().get_center())
 
 

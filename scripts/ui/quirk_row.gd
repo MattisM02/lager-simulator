@@ -23,6 +23,7 @@ func _init() -> void:
 	for i in Balance.ORDER_KINDS.y - 1:
 		var picture := TextureRect.new()
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		picture.custom_minimum_size = Vector2(SIDE, SIDE)
 		picture.size_flags_vertical = SIZE_SHRINK_CENTER

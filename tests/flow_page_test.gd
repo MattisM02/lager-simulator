@@ -138,8 +138,18 @@ class FakeStaff extends Node:
 	func wages() -> int:
 		return 180
 
-	func move(from: StringName, to: StringName) -> bool:
-		counts[from] -= 1
+	func people() -> Array[Dictionary]:
+		var result: Array[Dictionary] = []
+		for id: StringName in counts:
+			for i: int in counts[id]:
+				result.append({"index": result.size(), "name": "P%d" % result.size(), "post": id, "idle": false, "waits": &""})
+		return result
+
+	func price_to(_index: int, _to: StringName) -> int:
+		return 0
+
+	func assign(index: int, to: StringName) -> bool:
+		counts[people()[index].post] -= 1
 		counts[to] += 1
 		return true
 
@@ -154,13 +164,50 @@ func test_flow_staff_page_moves_people() -> void:
 	var page := hud._shop._staff
 	hud._shop._show_page(Shop.STAFF)
 	var money := _game.money
-	page.take(&"hand")
-	check(page._rows[&"stapler"].plus.text == "→" and page._rows[&"hand"].plus.disabled, "Kein Pfeil: %s" % page._rows[&"stapler"].plus.text)
+	page.take(0)
+	check(page._rows[&"stapler"].plus.text.strip_edges() == "→" and page._rows[&"hand"].plus.disabled, "Kein Pfeil: %s" % page._rows[&"stapler"].plus.text)
 	page._rows[&"stapler"].plus.pressed.emit()
-	check(staff.counts == {&"hand": 1, &"stapler": 1} and _game.money == money and page.taken == &"", "Umteilen: %s" % staff.counts)
-	page.take(&"hand")
-	page.take(&"hand")
-	check(page.taken == &"", "Zweiter Klick setzt nicht zurück")
+	check(staff.counts == {&"hand": 1, &"stapler": 1} and _game.money == money and page.taken.is_empty(), "Umteilen: %s" % staff.counts)
+	page.take(0)
+	page.take(0)
+	check(page.taken.is_empty(), "Zweiter Klick setzt nicht zurück")
+
+
+## Jeder ist einzeln wählbar, mit der Maus und nur mit Steuerkreuz und A: umteilen und entlassen treffen genau den Gemeinten.
+func test_flow_staff_page_picks_one_person() -> void:
+	var hud := await _start(false)
+	_game.progress.level = 8
+	_game.progress.owned[&"gang"] = 1
+	_game.money = 90000
+	for i in 3:
+		_game.staff.hire(&"kommi_hand")
+	hud.toggle_shop()
+	var page := hud._shop._staff
+	hud._shop._show_page(Shop.STAFF)
+	await physics_frames(3)
+	var row := page._rows[&"kommi_hand"]
+	var names := func(post: StringName) -> Array: return _game.staff.people().filter(func(one: Dictionary) -> bool: return one.post == post) \
+			.map(func(one: Dictionary) -> String: return one.name)
+	var before: Array = names.call(&"kommi_hand")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = Vector2(StaffPage.HEAD * 0.5, 12)
+	row.heads.gui_input.emit(click)
+	check(page.taken.get("name") == before[0], "Klick auf den ersten Kopf wählt %s" % page.taken)
+	row.minus.pressed.emit()
+	check(names.call(&"kommi_hand") == before.slice(1), "Entlassen traf jemand anderen: %s von %s" % [names.call(&"kommi_hand"), before])
+	# Steuerkreuz: über Minus zum hinteren, dann zum vorderen Kopf, A, hinunter bis zum Stapler, A.
+	page.choose_role(&"kommissionierer")
+	for i in 3:
+		page.step(Vector2.LEFT)
+	page.press()
+	check(page.taken.get("name") == before[1], "Steuerkreuz wählt %s" % page.taken)
+	while page._posts[page.chosen].id != &"fahrer_stapler":
+		page.step(Vector2.DOWN)
+	page.press()
+	check(before[1] in names.call(&"fahrer_stapler") and names.call(&"kommi_hand") == [before[2]], "Umgeteilt: %s" % [names.call(&"fahrer_stapler")])
+	check_fits(hud._shop)
 
 
 ## Vom Personal fertig gepackt: Der Auftrag zeigt den Transport und ist nicht mehr der nächste zum Packen.
@@ -235,7 +282,7 @@ func test_flow_staff_page_prices_a_move() -> void:
 	var page := hud._shop._staff
 	var row := page._rows[&"fahrer_stapler"]
 	var price: int = _game.staff.move_price(&"kommi_hand", &"fahrer_stapler")
-	page.take(&"kommi_hand")
+	page.take(_game.staff.people().filter(func(one: Dictionary) -> bool: return one.post == &"kommi_hand")[0].index)
 	check(price > 0 and row.plus.text.ends_with(Ui.euro(price)) and not row.plus.disabled, "Preis %d, Knopf „%s“" % [price, row.plus.text])
 	_game.money = price - 1
 	hud._shop._refresh_hall()

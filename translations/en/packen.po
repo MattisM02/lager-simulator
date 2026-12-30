@@ -34,11 +34,6 @@ msgstr "No room left: put it on the floor first, then restack"
 msgid "Umkarton auf %s stellen"
 msgstr "Put the case on %s"
 
-msgid "%d Packung"
-msgid_plural "%d Packungen"
-msgstr[0] "%d pack"
-msgstr[1] "%d packs"
-
 msgid "Reinigungsplatz freihalten"
 msgstr "Keep the cleaning bay clear"
 

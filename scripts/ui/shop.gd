@@ -202,8 +202,12 @@ func _init(game: Game) -> void:
 	_staff.gear_wanted.connect(func(kind: StringName) -> void:
 		bought.emit(FlowChain.part(_game, "staff").buy_gear(kind), false)
 		_refresh_hall())
-	_staff.moved.connect(func(from: StringName, to: StringName) -> void:
-		bought.emit(FlowChain.part(_game, "staff").move(from, to), false)
+	_staff.price_to = func(index: int, to: StringName) -> int: return FlowChain.part(_game, "staff").price_to(index, to)
+	_staff.moved.connect(func(index: int, to: StringName) -> void:
+		bought.emit(FlowChain.part(_game, "staff").assign(index, to), false)
+		_refresh_hall())
+	_staff.dismissed.connect(func(index: int) -> void:
+		bought.emit(FlowChain.part(_game, "staff").dismiss_person(index), false)
 		_refresh_hall())
 	_content.add_child(_staff)
 	_show_page(0)
@@ -287,6 +291,7 @@ func _fit() -> void:
 	for tab in _tabs:
 		tab.add_theme_font_size_override("font_size", Ui.SMALL if _narrow() else Ui.BODY)
 		tab.custom_minimum_size.x = 0.0 if _narrow() else float(tab.get_meta(&"wide"))
+	_milestones.grow(not _narrow())
 	var room := _room()
 	var page := _pages()[_page]
 	var fits := _confirm.visible or page.get_minimum_size().y <= room.y
@@ -400,7 +405,7 @@ func _refresh_hall() -> void:
 		_hall.refresh(areas, _game.money)
 	if _staff.visible:
 		var staff := FlowChain.part(_game, "staff")
-		_staff.refresh(StaffPage.posts_of(_game), staff.wages() if staff else _game.progress.wages(), _game.money)
+		_staff.refresh(StaffPage.posts_of(_game), staff.wages() if staff else _game.progress.wages(), _game.money, staff.people() if staff else ([] as Array[Dictionary]))
 
 
 func _change_staff(id: StringName, way: int) -> void:

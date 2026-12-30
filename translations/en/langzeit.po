@@ -446,7 +446,7 @@ msgid "Kommissionierer · Ameise"
 msgstr "Picker with pallet jack"
 
 msgid "Kommissionierer · Lange Ameise"
-msgstr "Picker with double jack"
+msgstr "Picker with twin jack"
 
 msgid "Gabelstaplerfahrer"
 msgstr "Forklift driver"

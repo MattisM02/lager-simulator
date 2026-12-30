@@ -98,6 +98,10 @@ class Knot extends Control:
 		lock.visible = near and state == State.LOCKED
 		queue_redraw()
 
+	## Breite des Namens im Baum.
+	func wide() -> float:
+		return minf(title.get_theme_font("font").get_string_size(tr(title.text), HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x, title.size.x) * title.scale.x
+
 	## Von Weitem gleicht die Schrift den Abstand ganz aus, aus der Nähe nur so weit, wie Name und Preis Platz haben.
 	static func lettering(zoom: float) -> float:
 		return 1.0 / zoom if zoom < PRICES_FROM else clampf(1.0 / zoom, 1.0, 1.2)
@@ -434,7 +438,8 @@ func _draw_wood(on: Control) -> void:
 	for id: StringName in nodes:
 		var rival := _progress.rival(id) if _progress else &""
 		if rival != &"" and _spot(rival).y > _spot(id).y:
-			_draw_or(on, Vector2(_bend(_spot(id)), (_spot(id).y + _spot(rival).y) / 2),
+			var names := maxf(_knots[id].wide(), _knots[rival].wide())
+			_draw_or(on, Vector2(_bend(_spot(id)), (_spot(id).y + _spot(rival).y) / 2), _spot(id).x - names / 2 - 6,
 					DIM if _knots[id].dim and _knots[rival].dim else 1.0, _knots[id].count + _knots[rival].count > 0)
 
 
@@ -449,11 +454,15 @@ func _draw_branch(on: Control, id: StringName, hub: Vector2, color: Color) -> vo
 		on.draw_circle(_along(path, _pulse[id]), 7.0, Ui.TEXT, true, -1.0, true)
 
 
-func _draw_or(on: Control, at: Vector2, faint: float, decided: bool) -> void:
-	on.draw_set_transform(at, 0.0, Vector2.ONE * Knot.lettering(zoom) * (1.0 if zoom >= PRICES_FROM or names_fit() else 0.75))
+## Endet spätestens bei „until“, sonst verdeckt das Schild den Anfang eines langen Namens.
+func _draw_or(on: Control, at: Vector2, until: float, faint: float, decided: bool) -> void:
+	var write := Knot.lettering(zoom) * (1.0 if zoom >= PRICES_FROM or names_fit() else 0.75)
 	var word := tr("oder")
 	var face := Ui.font(Ui.BOLD)
 	var wide := Ui.width(word, Ui.SMALL, face)
+	if _knots.values()[0].title.visible:
+		at.x = minf(at.x, until - (wide / 2 + 11) * write)
+	on.draw_set_transform(at, 0.0, Vector2.ONE * write)
 	var plate := Rect2(-wide / 2 - 8, -10, wide + 16, 20)
 	on.draw_style_box(Ui.box(Ui.SOLID, 10), plate.grow(3))
 	on.draw_style_box(Ui.box(Color(1, 1, 1, (0.1 if decided else 0.9) * faint), 10), plate)
