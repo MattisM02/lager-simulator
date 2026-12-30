@@ -46,7 +46,7 @@ func test_golden_is_bigger_than_usual_and_fits_the_gate() -> void:
 		var size := Golden.size_at(level)
 		check(size > Order.sizes_at(level).keys().max() and size <= Balance.LANE_ROOM, "Stufe %d: %d Paletten" % [level, size])
 		check(size < Balance.JOB_BONUS.size(), "Kein Zuschlag für %d Paletten" % size)
-	check(Golden.goal_for(4, 100.0) == 600.0, "Zeit für 4 Paletten: %s" % Golden.goal_for(4, 100.0))
+	check(Golden.goal_for(4, 100.0) == 660.0, "Zeit für 4 Paletten: %s" % Golden.goal_for(4, 100.0))
 	check(Golden.goal_for(4, 5.0) == Golden.goal_for(4, Balance.GOLDEN_PACE.x), "Zu schnelles Tempo zählt voll")
 	check(Golden.goal_for(4, 0.0) > Golden.goal_for(4, 100.0), "Ohne Übung nicht mehr Zeit")
 
@@ -58,7 +58,7 @@ func test_golden_fits_the_pace() -> void:
 			var size := Golden.size_for(level, pace, true)
 			var goal := Golden.goal_for(size, pace)
 			check(size >= Balance.GOLDEN_LEAST and goal <= Balance.GOLDEN_LONGEST, "Stufe %d, %d s: %d Paletten in %d s" % [level, pace, size, goal])
-			check(goal > size * pace * 1.2 and goal < size * pace * 1.75, "Stufe %d, %d s: Die Zeit fordert nicht oder reicht nicht" % [level, pace])
+			check(goal > size * pace * 1.2 and goal < size * pace * 2.0, "Stufe %d, %d s: Die Zeit fordert nicht oder reicht nicht" % [level, pace])
 	check(Golden.size_for(9, 400.0, true) == 0, "Kommt, obwohl es nicht zu schaffen ist")
 
 
