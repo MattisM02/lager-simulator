@@ -1,6 +1,6 @@
 extends SceneTree
 ## Zeigt Umkartons im Licht des Studios, zum Prüfen neuer Waren:
-##   godot --path . --audio-driver Dummy -s res://tools/case_show.gd -- BILD.png [name name ... | neu | abteilung]
+##   godot --path . --audio-driver Dummy -s res://tools/case_show.gd -- BILD.png [name name ... | neu | abteilung | obst]
 ## Ohne Namen alle. „neu“ sind alle mit eigener Stufe.
 
 
@@ -14,6 +14,8 @@ func _run() -> void:
 	var file := asked[0]
 	var goods: Array = Packs.CATALOG.keys().filter(func(good: StringName) -> bool:
 		return asked.size() == 1 or good in asked or Packs.CATALOG[good].department in asked or "neu" in asked and (Packs.CATALOG[good].has("level") or Packs.CATALOG[good].has("cool")))
+	if "obst" in asked:
+		goods = Goods.FRUITS.keys()
 	var view := SubViewport.new()
 	view.own_world_3d = true
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -38,14 +40,14 @@ func _run() -> void:
 	const STEP := Vector2(0.86, 0.86)
 	for i in goods.size():
 		var node := MeshInstance3D.new()
-		node.mesh = Packs.case_mesh(goods[i], Stack.grip(goods[i]))
+		node.mesh = Goods.unit_mesh(goods[i], Goods.unit(goods[i]))
 		node.transform = Transform3D(turn, Vector3((i % per_row - (per_row - 1) / 2.0) * STEP.x, ((rows - 1) / 2.0 - i / per_row) * STEP.y - 0.2, 0))
 		view.add_child(node)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	view.size = Vector2i(1900, int(1900.0 * rows * STEP.y / (per_row * STEP.x)))
 	camera.size = rows * STEP.y
-	camera.transform = Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3.ZERO).translated_local(Vector3(0, 0, 8))
+	camera.transform = Transform3D(Basis(Vector3.RIGHT, -0.35 if Goods.is_pack(goods[0]) else -0.9), Vector3.ZERO).translated_local(Vector3(0, 0, 8))
 	view.add_child(camera)
 	for i in 8:
 		await process_frame

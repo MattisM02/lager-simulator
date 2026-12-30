@@ -108,7 +108,7 @@ func test_wares_have_their_picture() -> void:
 	var keys: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/goods/keys.json"))
 	for good: StringName in Packs.CATALOG:
 		check(keys.get(good) == PackModels.print_key(good), "Bild von %s fehlt oder ist veraltet: tools/pack_prints.gd laufen lassen" % good)
-		check(ResourceLoader.exists(PackModels.PRINT % good), "Bild von %s ist nicht importiert" % good)
+		check(ResourceLoader.exists(PackModels.PRINT % good), "Bild von %s fehlt" % good)
 	check(keys.size() == Packs.CATALOG.size(), "%d Bilder für %d Waren" % [keys.size(), Packs.CATALOG.size()])
 
 
@@ -132,3 +132,28 @@ func test_wares_can_be_searched() -> void:
 	check(&"cola" in Goods.search("prickelpeter") and &"cola" in Goods.search("getränke"), "Marke oder Abteilung findet nichts")
 	check(&"mehl" in Goods.search("flour"), "Englisch findet nichts")
 	check(Goods.search("xyzxyz").is_empty() and Goods.search("").size() == Goods.all().size(), "Leere Suche stimmt nicht")
+
+
+## Obst liegt offen in stapelbaren Kisten: Nichts darf über den Rand ragen oder durch die Wand.
+func test_wares_fruit_fits_its_crate_and_the_rules() -> void:
+	var english := Words.english()
+	var names := {}
+	for good: StringName in Goods.FRUITS:
+		var fruit: Dictionary = Goods.FRUITS[good]
+		check(not Packs.CATALOG.has(good), "%s gibt es auch als Regalware" % good)
+		check(not names.has(fruit.name), "Doppelter Name: %s" % fruit.name)
+		names[fruit.name] = true
+		check(english.has(fruit.name), "%s hat keinen englischen Namen" % good)
+		check(absf(fruit.sell / fruit.buy - 2.4) < 0.15, "%s: Verkauf %.1f passt nicht zum Einkauf %.1f" % [good, fruit.sell, fruit.buy])
+		var box := Goods.load_mesh(good).get_aabb()
+		check(box.end.y < Goods.CRATE_SIZE.y + 0.012, "%s ragt bis %.3f über die Kiste" % [good, box.end.y])
+		check(box.size.x < Goods.CRATE_SIZE.x + 0.02 and box.size.z < Goods.CRATE_SIZE.z + 0.02, "%s ragt durch die Wand: %s" % [good, box.size])
+		check(Goods.load_mesh(good).surface_get_array_index_len(0) / 3 < 14000, "%s hat zu viele Dreiecke" % good)
+
+
+func test_wares_fruit_comes_with_the_level() -> void:
+	Goods.level = 1
+	check(Goods.of(&"boden").size() == Goods.CATALOG.size(), "Auf Stufe 1 gibt es %d Sorten Obst" % Goods.of(&"boden").size())
+	Goods.level = 30
+	check(Goods.of(&"boden").size() == Goods.FRUITS.size(), "Am Ende fehlt Obst")
+	Goods.level = 1

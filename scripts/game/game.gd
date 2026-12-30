@@ -2454,7 +2454,7 @@ func _note_unsold() -> void:
 		return Goods.is_pack(good) and Goods.level_of(good) > 1 and not progress.sold.has(good)))
 
 
-## Mit der Lagerstufe wächst das Sortiment. Die neuen Netze entstehen eines je Bild.
+## Mit der Lagerstufe wächst das Sortiment. Die neuen Umkartons entstehen nebenbei.
 func _grow_listing(level: int) -> void:
 	var before := Goods.listed()
 	Goods.level = level
@@ -2462,10 +2462,7 @@ func _grow_listing(level: int) -> void:
 	var fresh := Goods.listed().filter(func(good: StringName) -> bool: return good not in before)
 	if fresh:
 		message.emit(tr("Neu im Sortiment: %s") % ", ".join(fresh.map(_with_trait)))
-	for good: StringName in fresh:
-		await get_tree().process_frame
-		if Goods.is_pack(good):
-			Packs.case_mesh(good, Goods.unit(good))
+	Packs.fetch(fresh.filter(Goods.is_pack))
 
 
 ## „Rotwein (zerbrechlich)“

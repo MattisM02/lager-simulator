@@ -12,7 +12,7 @@ const GOODS := {
 	&"ravioli": {"title": "Ravioli", "size": Vector3(0.3, 0.25, 0.2), "weight": 10.9, "bears": 110.0, "buy": 1.5, "sell": 3.3,
 		"look": {"form": "tablett", "item": "dose", "grid": Vector3i(3, 2, 2), "low": 0.18, "board": PackModels.KRAFT, "paper": Color(0.93, 0.62, 0.12), "accent": Color(0.7, 0.08, 0.06), "motif": "ravioli", "brand": "Kellenkuno", "note": "12 × 800 g"}},
 	&"thunfisch": {"title": "Thunfisch", "size": Vector3(0.34, 0.13, 0.255), "weight": 7.2, "bears": 100.0, "buy": 2.0, "sell": 4.3,
-		"look": {"form": "tablett", "item": "dose", "grid": Vector3i(4, 3, 3), "low": 0.28, "board": Color(0.12, 0.3, 0.52), "paper": Color(0.1, 0.48, 0.7), "accent": Color(0.97, 0.95, 0.9), "motif": "fisch", "brand": "Kapitän Gräte", "note": "36 × 195 g"}},
+		"look": {"form": "tablett", "item": "dose", "grid": Vector3i(4, 3, 3), "low": 0.28, "board": Color(0.12, 0.3, 0.52), "paper": Color(0.1, 0.48, 0.7), "accent": Color(0.97, 0.95, 0.9), "motif": "fisch", "brand": "Flossenfranz", "note": "36 × 195 g"}},
 	&"kokosmilch": {"title": "Kokosmilch", "size": Vector3(0.3, 0.11, 0.2), "weight": 5.3, "bears": 110.0, "buy": 1.6, "level": 8, "spill": [&"milch", 3.0, false],
 		"look": {"form": "tablett", "item": "dose", "grid": Vector3i(4, 1, 3), "low": 0.22, "board": PackModels.WHITE, "paper": Color(0.1, 0.5, 0.48), "accent": Color(0.97, 0.96, 0.9), "motif": "kokos", "brand": "Palmenpaul", "note": "12 × 400 ml"}},
 	&"sauerkraut": {"title": "Sauerkraut", "size": Vector3(0.4, 0.18, 0.2), "weight": 9.8, "bears": 110.0, "buy": 1.1, "level": 16,

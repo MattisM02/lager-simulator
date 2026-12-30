@@ -16,7 +16,7 @@ const GOODS := {
 	&"eis": {"title": "Eis", "size": Vector3(0.4, 0.24, 0.267), "weight": 6.4, "bears": 3.0, "buy": 1.8, "sell": 3.9,
 		"look": {"form": "tablett", "item": "becher", "grid": Vector3i(3, 2, 2), "low": 0.16, "board": Color(0.62, 0.86, 0.94), "paper": Color(0.7, 0.9, 0.96), "accent": Color(0.93, 0.36, 0.56), "cap": Color(0.98, 0.95, 0.86), "motif": "eis", "brand": "Schleckmatz", "note": "12 × 900 ml"}},
 	&"fischstaebchen": {"title": "Fischstäbchen", "size": Vector3(0.4, 0.18, 0.3), "weight": 7.2, "bears": 80.0, "buy": 2.2, "cool": 2,
-		"look": {"form": "karton", "board": Color(0.12, 0.34, 0.62), "accent": Color(0.98, 0.72, 0.12), "motif": "fischstab", "brand": "Kapitän Gräte", "note": "14 × 450 g", "layout": "ecke"}},
+		"look": {"form": "karton", "board": Color(0.12, 0.34, 0.62), "accent": Color(0.98, 0.72, 0.12), "motif": "fischstab", "brand": "Flossenfranz", "note": "14 × 450 g", "layout": "ecke"}},
 	&"quark": {"title": "Speisequark", "size": Vector3(0.3, 0.1, 0.2), "weight": 6.4, "bears": 20.0, "buy": 1.3, "cool": 1, "spill": [&"milch", 2.0, false],
 		"look": {"form": "tablett", "item": "becher", "grid": Vector3i(3, 1, 2), "low": 0.24, "board": PackModels.WHITE, "paper": Color(0.93, 0.96, 0.99), "accent": Color(0.18, 0.44, 0.78), "cap": Color(0.24, 0.5, 0.84), "motif": "kuh", "brand": "Cremelda", "note": "6 × 500 g"}},
 }
