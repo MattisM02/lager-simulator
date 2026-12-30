@@ -335,6 +335,13 @@ func _plan_refill() -> bool:
 		var slot := {"rack": store, "index": need.column}
 		if _is_open(slot) and _plan_fetch(from, slot):
 			return true
+	# Reicht der Rest unten für keinen Auftrag, wird er auch nie leer: Dann kommt die Reserve auf einen freien Greifplatz.
+	for work in _game.flow.waiting([Flow.NACHSTELLEN]):
+		var slot := {"rack": work.store, "index": work.slot}
+		if work.clears or not is_instance_valid(work.store) or work.pallet.rack == null or _is_slot_claimed(work.store, work.slot):
+			continue
+		if _is_free_to_take(work.pallet) and _is_open(slot) and _plan_fetch(work.pallet, slot):
+			return true
 	return false
 
 
