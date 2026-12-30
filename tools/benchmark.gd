@@ -7,6 +7,9 @@ extends SceneTree
 ## Eigene Szenen: je eine Datei in tools/benchmark_scenes, siehe benchmark_scene.gd.
 ## skripte: statt der Szenen, was jedes Skript je Bild und je Physikschritt kostet.
 ## zaehlen: Zeichenaufrufe, Dreiecke, Körper und Grafikspeicher statt Zeiten; hängt nicht davon ab, was nebenher läuft.
+## grenzen: die kurze feste Messung (etwa anderthalb Minuten) mit Grenzwert je Raum, siehe LIMITS. Setzt 1080p, hoch und regal
+## selbst, braucht --fixed-fps 60 und endet mit Fehlercode 1, wenn ein Raum darüber liegt. Jeder Raum läuft dreimal gleich ab,
+## von jedem Bild zählt das schnellste: So bleiben die eigenen Kosten übrig, auch wenn nebenher etwas läuft.
 ## werte=<Datei>: schreibt alle Bilder einzeln heraus, für benchmark_compare.gd.
 ##
 ## Alle Zeiten in Millisekunden. Bild: Abstand zweier Bilder. Skript: alles zwischen Bildbeginn und
@@ -23,6 +26,12 @@ extends SceneTree
 
 const GOAL := 1000.0 / 60.0
 const SECONDS := 12.0
+## Raum -> so viele Zeichenaufrufe je Bild im Schnitt darf er kosten. Sie hängen nicht vom Rechner ab: Wer Deko, Ware oder
+## Kleidung dazutut und darüber liegt, fasst Teile zusammen, statt die Grenze anzuheben.
+const LIMITS := {"gasse": 2000, "obst": 2000, "tore": 2000, "chefbuero": 2600, "luftbild": 2000}
+## Für alle Räume: 90 fps im Mittel, 60 fps im langsamsten Hundertstel, gemessen auf einer RTX 3080 mit Ryzen 5900X.
+const MOST_MEAN := 1000.0 / 90.0
+const MOST_SLOW := 1000.0 / 60.0
 const OWN_SCENES := "res://tools/benchmark_scenes"
 ## Bodenreihen, mit den Gängen, die auch im Spiel dazwischen bleiben.
 const FLOOR_ROWS: Array[float] = [-5.0, 0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0]
@@ -48,6 +57,8 @@ var _shelves := false
 var _photos := false
 var _scripts := false
 var _count := false
+var _limits := false
+var _over := 0
 var _values: FileAccess
 var _wanted: Array[String] = []
 ## Name -> Szene aus einer eigenen Datei.
@@ -80,6 +91,11 @@ func _initialize() -> void:
 			"bilder": _photos = true
 			"skripte": _scripts = true
 			"zaehlen": _count = true
+			"grenzen":
+				_limits = true
+				_shelves = true
+				_size = Vector2i(1920, 1080)
+				_quality = Game.Quality.HIGH
 			_:
 				if word.begins_with("werte="):
 					_values = FileAccess.open(word.trim_prefix("werte="), FileAccess.WRITE)
@@ -150,7 +166,9 @@ func _run() -> void:
 				await _scene(title, own.set_up, own.move, own.seconds)
 				own.tear_down()
 		_print_load()
-	quit()
+	if _limits:
+		print("GRENZEN: %s" % ("alle Räume eingehalten" if _over == 0 else "%d Räume darüber" % _over))
+	quit(mini(_over, 1))
 
 
 ## Was der Rechner zu tun bekommt, statt wie lange er braucht: gleich auch dann, wenn nebenher viel läuft.
@@ -334,8 +352,24 @@ func _is_wanted(title: String) -> bool:
 
 
 func _scene(title: String, set_up: Callable, move: Callable, seconds := SECONDS) -> void:
-	if not _is_wanted(title):
+	if not _is_wanted(title) or (_limits and not LIMITS.has(title)):
 		return
+	if _limits:
+		var passes: Array[Array] = []
+		for i in 3:
+			await _measure(set_up, move, 4.0)
+			passes.append(_frames.duplicate())
+		_judge(title, passes)
+		return
+	await _measure(set_up, move, seconds)
+	_print_result(title)
+	if _photos:
+		await RenderingServer.frame_post_draw
+		DirAccess.make_dir_recursive_absolute("user://benchmark")
+		root.get_texture().get_image().save_png("user://benchmark/%s.png" % title)
+
+
+func _measure(set_up: Callable, move: Callable, seconds: float) -> void:
 	set_up.call()
 	# Bis Texturen, Schatten und die zeitliche Glättung zur Ruhe kommen; Ereignisse zählen von Anfang an.
 	await _wait(0.7)
@@ -350,11 +384,38 @@ func _scene(title: String, set_up: Callable, move: Callable, seconds := SECONDS)
 	_measuring = false
 	for action in ["move_forward", "move_left"]:
 		Input.action_release(action)
-	_print_result(title)
-	if _photos:
-		await RenderingServer.frame_post_draw
-		DirAccess.make_dir_recursive_absolute("user://benchmark")
-		root.get_texture().get_image().save_png("user://benchmark/%s.png" % title)
+
+
+## Von jedem Bild das schnellste der Durchgänge gegen die Grenzen des Raums.
+func _judge(title: String, passes: Array[Array]) -> void:
+	var times: Array[float] = []
+	var draws := 0.0
+	var own := [0.0, 0.0, 0.0, 0.0]
+	var count: int = passes.map(func(frames: Array) -> int: return frames.size()).min()
+	for i in count:
+		var quickest: PackedFloat32Array = passes[0][i]
+		for frames in passes:
+			if frames[i][0] < quickest[0]:
+				quickest = frames[i]
+		times.append(quickest[0])
+		draws += quickest[6] / count
+		for part in 4:
+			own[part] += quickest[[1, 2, 3, 5][part]] / count
+	var sum := func(all: Array) -> float: return all.reduce(func(one: float, other: float) -> float: return one + other, 0.0)
+	var mean: float = sum.call(times) / count
+	times.sort()
+	var slow := times.slice(-maxi(count / 100, 1))
+	var last: float = sum.call(slow) / slow.size()
+	var faults := PackedStringArray()
+	if mean > MOST_MEAN:
+		faults.append("im Mittel unter 90 fps")
+	if last > MOST_SLOW:
+		faults.append("langsamstes 1 % unter 60 fps")
+	if draws > LIMITS[title]:
+		faults.append("mehr als %d Zeichenaufrufe" % LIMITS[title])
+	_over += 1 if faults else 0
+	print("%-10s %4.0f fps, langsamstes 1 %% %4.0f fps, %4d Zeichenaufrufe | Skript %.1f, Physik %.1f, Zeichnen %.1f, GPU %.1f ms | %s" % [
+			title, 1000.0 / mean, 1000.0 / last, draws, own[0], own[1], own[2], own[3], ", ".join(faults) if faults else "gut"])
 
 
 func _begin_frame() -> void:

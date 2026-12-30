@@ -4,6 +4,7 @@ extends Node
 
 ## Ware -> Bild ihrer Kiste.
 var goods := {}
+var _rest := 0
 
 
 func _init() -> void:
@@ -13,6 +14,9 @@ func _init() -> void:
 
 ## Neu ins Sortiment Gekommenes bekommt sein Bild, zwei je Bild, damit nichts stockt.
 func _process(_delta: float) -> void:
+	_rest -= 1
+	if _rest > 0:
+		return
 	var taken := 0
 	for good: StringName in Goods.listed() + Goods.locked().slice(0, PlanBar.PREVIEW):
 		if not goods.has(good):
@@ -20,6 +24,8 @@ func _process(_delta: float) -> void:
 			taken += 1
 			if taken == 2:
 				return
+	# Alles da: So oft kommt keine neue Ware dazu.
+	_rest = 20
 
 
 func _take(good: StringName) -> void:

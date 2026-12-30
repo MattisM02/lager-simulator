@@ -1747,10 +1747,10 @@ func _build_lights() -> void:
 			light.shadow_enabled = true
 			light.shadow_blur = 0.8
 			light.shadow_bias = 0.06
-			# Weit weg sieht man die Lampenschatten kaum, sie kosten aber genauso viel.
+			# Weit weg sieht man die Lampenschatten nicht mehr. Jede Lampe, unter der sich etwas bewegt, kostet aber jedes Bild 0,2 ms.
 			light.distance_fade_enabled = true
 			light.distance_fade_begin = 400.0
-			light.distance_fade_shadow = 38.0
+			light.distance_fade_shadow = 16.0
 			light.add_to_group("lamps")
 			light.light_specular = _gleam
 			_lamps.append(light)
