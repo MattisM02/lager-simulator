@@ -3714,6 +3714,30 @@ func test_old_saves_leave_the_turning_place_free() -> void:
 		check(told.any(func(text: String) -> bool: return "BT" in text) == (turn == "alt"), "%s: Meldungen %s" % [turn, told])
 
 
+## Der alte Versandplatz hatte zwölf Stellplätze, jetzt sind es acht: Was übrig ist, steht daneben auf freiem Boden.
+func test_old_saves_keep_every_pallet_of_a_full_shipping_place() -> void:
+	await _start(true)
+	var save := _game.to_save()
+	save.layout = 3
+	var crates: Array = save.pallets[0][1]
+	for x: float in [4.8, 6.4, 8.0, 9.6]:
+		for z: float in [3.0, 5.0, 7.0]:
+			save.pallets.append([Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), crates, false, false, true])
+	var pallets: int = save.pallets.size()
+	_game.free()
+	_game = load("res://scenes/main.tscn").instantiate()
+	_game._saved = save
+	add_child(_game)
+	await physics_frames(5)
+	var spots: Array = _game.to_save().pallets.map(func(entry: Array) -> Vector3: return entry[0].origin)
+	check(_game.may_save and spots.size() == pallets, "%d von %d Paletten" % [spots.size(), pallets])
+	check(spots.filter(func(at: Vector3) -> bool: return Flow.station_at(at) == Flow.VERSAND).size() == Flow.room(Flow.VERSAND), "Versandplatz ist nicht voll")
+	for i in spots.size():
+		check(not Areas.TURNING.has_point(Vector2(spots[i].x, spots[i].z)), "Palette im Wendeplatz: %s" % spots[i])
+		for k in i:
+			check(spots[i].distance_to(spots[k]) > 1.0, "Zwei Paletten ineinander: %s und %s" % [spots[i], spots[k]])
+
+
 func test_old_saves_leave_the_new_rooms_free() -> void:
 	await _start()
 	var save := _game.to_save()
