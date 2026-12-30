@@ -250,8 +250,8 @@ msgstr "All tiers reached"
 msgid "+%d %% Erlös"
 msgstr "+%d%% revenue"
 
-msgid "Je Stufe +%d %%, auch durchs Personal"
-msgstr "+%d%% per tier, your staff counts too"
+msgid "Je Stufe +%d %%"
+msgstr "+%d%% per tier"
 
 msgid "Umzug: neuer Standort %s"
 msgstr "Move: new site %s"

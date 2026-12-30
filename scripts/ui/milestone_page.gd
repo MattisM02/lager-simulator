@@ -88,6 +88,6 @@ func refresh(progress: Progress) -> void:
 		return
 	_shown = now
 	_total.text = tr("+%d %% Erlös") % roundi(progress.milestone_bonus() * 100.0)
-	_each.text = tr("Je Stufe +%d %%, auch durchs Personal") % roundi(Progress.TIER_BONUS * 100.0)
+	_each.text = tr("Je Stufe +%d %%") % roundi(Progress.TIER_BONUS * 100.0)
 	for card in _cards:
 		card.refresh(progress)

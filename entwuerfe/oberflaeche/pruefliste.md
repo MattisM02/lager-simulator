@@ -27,7 +27,7 @@ Stand 30.12.2026, aus den Bildern jeder Ansicht. ✔ = behoben.
 9. ✔ Boni und Meilensteine: Meldungen verdecken Text (7).
 10. ✔ Bestellansicht, Personal und Sammlung unten halb leer, Schrift klein (2).
 11. ✔ Größe „Groß“ bei 1280×720: halbe Ware neben dem Bestellknopf (2).
-12. Tagesende, Meeting, Karte über den Tag noch nicht angesehen.
+12. Tagesende und Meeting angesehen, in Ordnung (Runde 4). Offen: Wette, Umzug, Vorfälle.
 
 ## Quellen
 [1] NN/g, 10 Usability Heuristics Applied to Video Games: https://www.nngroup.com/articles/usability-heuristics-applied-video-games/
