@@ -6,7 +6,7 @@ extends SceneTree
 ## Der Film ist eine Folge von Bildern mit 30 je Sekunde, dazu ein Kontaktblatt je Aufnahme.
 ## Gemessen wird am fertigen Skelett:
 ##   rutscht  Tempo des ruhigsten Punkts am Boden (Ferse oder Ballen eines Fußes), Mitte und 95 %, in cm/s
-##   ruck     größte Drehung eines Knochens zum Vorgänger in einem Bild, in Grad
+##   ruck     größte Drehung eines Knochens zum Vorgänger in einem Bild, in Grad, Oberkörper und Beine getrennt
 ##   gegen    Becken gegen Schultern, ganzer Ausschlag um die Hochachse, in Grad
 ##   arme     ganzer Schwung der Oberarme vor und zurück, in Grad
 ##   hüfte    Weg der Hüfte auf/ab und zur Seite, in cm
@@ -15,21 +15,17 @@ const CELL := Vector2i(200, 300)
 const COLUMNS := 12
 ## Bei jedem so vielten Bild wird aufgenommen.
 const EVERY := 2
-## So nah über der Ruhehöhe berührt ein Fuß den Boden.
-const TOUCHES := 0.025
 ## Länge in Sekunden
 const MOTIONS := {"stehen": 12.0, "gehen": 3.0, "rennen": 2.0, "anhalten": 4.0, "drehen": 3.0, "kurve": 3.0, "seitlich": 2.5, "buecken": 3.0}
 const WALK := 1.45
 const RUN := 4.5
-const JOINTS := ["Bip01 Spine", "Bip01 Spine1", "Bip01 Head", "Bip01 L UpperArm", "Bip01 R UpperArm", "Bip01 L Forearm", "Bip01 R Forearm",
-	"Bip01 L Thigh", "Bip01 R Thigh", "Bip01 L Calf", "Bip01 R Calf", "Bip01 L Foot", "Bip01 R Foot"]
 
 var _who: Avatar
 var _skeleton: Skeleton3D
 var _camera := Camera3D.new()
 var _speed := 0.0
-var _last := {}
-var _data := {}
+var _watch: MotionWatch
+var _take := []
 var _count := 0
 
 
@@ -57,17 +53,18 @@ func _record(path: String, motions: Array, person: int) -> void:
 	_stage()
 	for motion: String in motions:
 		_make(person)
+		_watch = MotionWatch.new(_skeleton)
 		_skeleton.skeleton_updated.connect(_measure)
 		# Einschwingen in dem Zustand, mit dem die Bewegung beginnt
 		for i in 90:
 			_pose(motion, (i - 90) / 60.0)
 			await process_frame
-		_last.clear()
-		_data = {"slip": [], "jerk": 0.0, "bone": "", "against": [INF, -INF], "arm": [INF, -INF], "up": [INF, -INF], "side": [INF, -INF], "take": []}
+		_watch.clear()
+		_take = []
 		for i in int(MOTIONS[motion] * 60):
 			_pose(motion, i / 60.0)
 			await process_frame
-		takes[motion] = _data.take
+		takes[motion] = _take
 		_tell(motion)
 		_who.queue_free()
 		await process_frame
@@ -189,55 +186,16 @@ func _stage() -> void:
 
 
 func _measure() -> void:
-	if _data.is_empty():
-		return
 	_count += 1
 	if _count % EVERY == 0:
 		var bones := []
 		for bone in _skeleton.get_bone_count():
 			bones.append(_skeleton.get_bone_pose(bone))
-		_data.take.append([_who.transform, bones])
-	var world := _skeleton.global_transform
-	var delta := 1.0 / 60.0
-	var calmest := INF
-	for bone: String in ["Bip01 L Foot", "Bip01 R Foot", "Bip01 L Toe0", "Bip01 R Toe0"]:
-		var index := _skeleton.find_bone(bone)
-		var at := world * _skeleton.get_bone_global_pose(index).origin
-		if _last.has(bone) and at.y < _skeleton.get_bone_global_rest(index).origin.y + TOUCHES:
-			calmest = minf(calmest, Vector2(at.x - _last[bone].x, at.z - _last[bone].z).length() / delta)
-		_last[bone] = at
-	if calmest < INF:
-		_data.slip.append(calmest * 100.0)
-	for joint: String in JOINTS:
-		var pose := _skeleton.get_bone_global_pose(_skeleton.find_bone(joint)).basis.get_rotation_quaternion()
-		if _last.has("q" + joint):
-			var turned := rad_to_deg(pose.angle_to(_last["q" + joint]))
-			if turned > _data.jerk:
-				_data.jerk = turned
-				_data.bone = joint.trim_prefix("Bip01 ")
-		_last["q" + joint] = pose
-	var hips := _between("Bip01 L Thigh", "Bip01 R Thigh")
-	var shoulders := _between("Bip01 L UpperArm", "Bip01 R UpperArm")
-	_widen("against", rad_to_deg(Vector2(hips.x, hips.z).angle_to(Vector2(shoulders.x, shoulders.z))))
-	var arm := _skeleton.get_bone_global_pose(_skeleton.find_bone("Bip01 L Forearm")).origin - _skeleton.get_bone_global_pose(_skeleton.find_bone("Bip01 L UpperArm")).origin
-	_widen("arm", rad_to_deg(atan2(arm.z, -arm.y)))
-	var hip := _skeleton.get_bone_global_pose(0).origin
-	_widen("up", hip.y * 100.0)
-	_widen("side", hip.x * 100.0)
-
-
-func _between(left: String, right: String) -> Vector3:
-	return _skeleton.get_bone_global_pose(_skeleton.find_bone(left)).origin - _skeleton.get_bone_global_pose(_skeleton.find_bone(right)).origin
-
-
-func _widen(what: String, value: float) -> void:
-	_data[what] = [minf(_data[what][0], value), maxf(_data[what][1], value)]
+		_take.append([_who.transform, bones])
+	_watch.measure(1.0 / 60.0)
 
 
 func _tell(motion: String) -> void:
-	var slip: Array = _data.slip
-	slip.sort()
-	print("%-9s rutscht %5.1f / %5.1f cm/s  ruck %5.1f° (%s)  gegen %4.1f°  arme %5.1f°  hüfte %4.1f auf/ab %4.1f seitlich" % [motion, slip[slip.size() / 2],
-			slip[int(slip.size() * 0.95)], _data.jerk, _data.bone, _data.against[1] - _data.against[0], _data.arm[1] - _data.arm[0],
-			_data.up[1] - _data.up[0], _data.side[1] - _data.side[0]])
-	_data = {}
+	print("%-9s rutscht %5.1f / %5.1f cm/s  ruck oben %4.1f° (%s) beine %4.1f° (%s)  gegen %4.1f°  arme %5.1f°  hüfte %4.1f auf/ab %4.1f seitlich" % [motion,
+			_watch.slip(0.5), _watch.slip(0.95), _watch.jerk.upper, _watch.jerk_at.upper, _watch.jerk.legs, _watch.jerk_at.legs,
+			_watch.width("against"), _watch.width("arm"), _watch.width("up"), _watch.width("side")])

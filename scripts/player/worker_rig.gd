@@ -49,6 +49,9 @@ var on_floor := true
 var legs := Legs.new()
 ## Weiter weg (m) sieht niemand die Füße. Das Prüfwerkzeug schaut trotzdem hin.
 const FEET_SEEN := 25.0
+## Ab hier sind auch die Finger nur noch, wie sie die Aufnahme lässt.
+const FINGERS_SEEN := 12.0
+var _fine := true
 static var steps_afar := false
 var look := 0.0
 ## Neigung des Oberkörpers: x nach vorn, y zur Seite. Der Kopf gleicht sie halb aus.
@@ -89,6 +92,7 @@ var _calm_time := randf() * 100.0
 ## Je Hand die Fingerknochen und die Achse, um die sie sich krümmen.
 var _curls := {}
 var _shade: ShaderMaterial
+var _shade_bones := PackedInt32Array()
 var _shade_plane: MeshInstance3D
 var _hand_points: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## Letzter Griff je Hand im Raum des Skeletts, {} = kein Rohr. Beim Loslassen löst sich die Hand von dort.
@@ -114,13 +118,16 @@ func _shade_feet(skeleton: Skeleton3D) -> void:
 	_shade_plane.visible = on_floor
 	if not on_floor:
 		return
-	for side: String in ["L", "R"]:
-		var bone := skeleton.find_bone("Bip01 %s Foot" % side)
+	if _shade_bones.is_empty():
+		for bone: String in ["Bip01 L Foot", "Bip01 L Toe0", "Bip01 R Foot", "Bip01 R Toe0"]:
+			_shade_bones.append(skeleton.find_bone(bone))
+	for i in 2:
+		var bone := _shade_bones[i * 2]
 		var ankle := skeleton.get_bone_global_pose(bone).origin
-		var toe := skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Toe0" % side)).origin
+		var toe := skeleton.get_bone_global_pose(_shade_bones[i * 2 + 1]).origin
 		var lift := ankle.y - skeleton.get_bone_global_rest(bone).origin.y
 		var middle := ankle.lerp(toe, 0.55)
-		_shade.set_shader_parameter("left" if side == "L" else "right",
+		_shade.set_shader_parameter(&"left" if i == 0 else &"right",
 				Vector4(middle.x, middle.z, atan2(toe.x - ankle.x, toe.z - ankle.z), 1.0 - smoothstep(0.02, 0.2, lift)))
 
 
@@ -149,7 +156,9 @@ func _process_modification_with_delta(delta: float) -> void:
 		leap.apply(self, skeleton, _weights, smoothstep(0.0, 1.0, low))
 	if low > 0.0:
 		_squat(skeleton, smoothstep(0.0, 1.0, low))
-	if steps_afar or _is_near(skeleton):
+	var away := 0.0 if steps_afar else _away(skeleton)
+	_fine = away < FINGERS_SEEN
+	if away < FEET_SEEN:
 		legs.apply(skeleton, delta)
 	else:
 		legs.rests()
@@ -238,9 +247,10 @@ func _squat(skeleton: Skeleton3D, amount: float) -> void:
 		skeleton.set_bone_global_pose(foot, Transform3D(sole.basis, skeleton.get_bone_global_pose(foot).origin))
 
 
-func _is_near(skeleton: Skeleton3D) -> bool:
+## Abstand zur Kamera (m); ohne Kamera unendlich.
+func _away(skeleton: Skeleton3D) -> float:
 	var camera := get_viewport().get_camera_3d()
-	return camera != null and camera.global_position.distance_squared_to(skeleton.global_position) < FEET_SEEN * FEET_SEEN
+	return camera.global_position.distance_to(skeleton.global_position) if camera else INF
 
 
 ## Gewicht auf ein Bein: Die Hüfte wandert darüber und kippt, die Füße bleiben stehen, der freie etwas vor und außen.
@@ -609,6 +619,8 @@ func _hand_basis(skeleton: Skeleton3D, side: String, fingers: Vector3, palm: Vec
 ## Freie Hände sind locker gekrümmt, nicht flach wie in der Aufnahme. Die Achsen gelten im Raum
 ## des Knochens und werden nur einmal bestimmt, das spart viel Rechenzeit.
 func _loosen(skeleton: Skeleton3D, side: String, amount: float) -> void:
+	if not _fine:
+		return
 	if not _curls.has(side):
 		var index := skeleton.get_bone_global_rest(skeleton.find_bone("Bip01 %s Finger1" % side)).origin
 		var little := skeleton.get_bone_global_rest(skeleton.find_bone("Bip01 %s Finger4" % side)).origin

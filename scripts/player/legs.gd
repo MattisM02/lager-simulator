@@ -89,7 +89,7 @@ func apply(skeleton: Skeleton3D, delta: float) -> void:
 		# Versetzt, nicht gegangen
 		_fresh = true
 	var moved := world.origin - _was.origin
-	var spun := angle_difference(_was.basis.get_euler().y, world.basis.get_euler().y)
+	var spun := _between(_was.basis, world.basis)
 	_was = world
 	var goals: Array[Transform3D] = []
 	var balls: Array[Vector3] = []
@@ -254,6 +254,11 @@ func _reach(skeleton: Skeleton3D, bones: PackedInt32Array, goal: Transform3D, ou
 	c = skeleton.get_bone_global_pose(bones[2])
 	skeleton.set_bone_global_pose(bones[1], Transform3D(Basis(Quaternion((c.origin - b.origin).normalized(), (end - b.origin).normalized())) * b.basis, b.origin))
 	skeleton.set_bone_global_pose(bones[2], Transform3D(goal.basis.orthonormalized(), skeleton.get_bone_global_pose(bones[2]).origin))
+
+
+## Drehung um die Hochachse von a nach b.
+func _between(a: Basis, b: Basis) -> float:
+	return Vector2(b.x.x, b.x.z).angle_to(Vector2(a.x.x, a.x.z))
 
 
 func _flat(way_there: Vector3) -> Vector3:
