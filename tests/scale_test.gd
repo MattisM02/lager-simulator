@@ -142,7 +142,7 @@ func _everything_fits(language: int) -> void:
 			# Beim Öffnen federt das Fenster kurz.
 			await _frames(20)
 			var head := Vector2.ZERO
-			for page in 3:
+			for page in _hud._shop._pages().size():
 				_hud._shop._show_page(page)
 				await _frames(4)
 				var tab := _hud._shop._tabs[0].global_position
