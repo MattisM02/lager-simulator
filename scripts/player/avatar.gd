@@ -1033,7 +1033,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_rig.lean = vehicle.lean
 		_rig.legs.plants = led != null
 		if led and not first_person:
-			_drawbar.follow(global_transform, led.steer, cos(led.walker_turn - led.steer) < 0.0, step)
+			_drawbar.follow(global_transform, led.steer, cos(led.walker_turn - led.steer) < 0.0, led.hands, step)
 			_rig.legs.carry = Vector3(0, -_drawbar.sinks, 0)
 		else:
 			_drawbar.rest()
