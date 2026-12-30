@@ -297,6 +297,10 @@ func _stop_beside(source: Pallet) -> Dictionary:
 
 ## Will dort schon ein anderer halten?
 func _is_claimed(stands: Array[Vector3]) -> bool:
+	for stower in game.stowers():
+		for theirs in stower.claims():
+			if stands.any(func(at: Vector3) -> bool: return at.distance_to(theirs) < Balance.CREW_STAND_GAP):
+				return true
 	for other in game.crew.members():
 		if other == who or other.picking == null or other.picking == self:
 			continue

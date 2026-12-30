@@ -341,3 +341,27 @@ func test_he_is_solid_but_traps_nobody() -> void:
 	check(player.global_position.distance_to(he.truck.position) > 1.0 and player.global_position.y < 0.2, "Man kommt nicht heraus: %s" % player.global_position)
 	await physics_frames(3)
 	check(he.truck.collision_layer == Layers.VEHICLE, "Danach bleibt er durchlässig")
+
+
+## Stellt sich jemand vor das Fach, in das er gerade einfährt, wartet er mit Abstand und fährt weiter, sobald frei ist.
+func test_he_keeps_his_distance_to_people() -> void:
+	await _start()
+	var pallet := _game._spawn_inbound(&"aepfel", 0)
+	check(await _until(func() -> bool: return not _game.stower.cargo().is_empty() and _game.stower._steps and _game.stower._steps[0][0] == Stower.Step.LIFT and _game.stower._slot), "Kommt nicht bis vor das Fach")
+	var truck: Vehicle = _game.stower.truck
+	var goal: Vector3 = _game.stower.claims()[0]
+	var yaw: float = _game.stower._steps[0][2]
+	# Zwischen Gabel und Fach.
+	var spot := goal + Basis(Vector3.UP, yaw) * Vector3(0.9, 0, -0.6)
+	_game.player.global_position = spot
+	var near := INF
+	for i in 60 * 20:
+		_game.player.global_position = spot
+		await physics_frames(1)
+		var local := truck.to_local(spot)
+		if absf(local.x) < 1.2 and local.z < 0.0:
+			near = minf(near, -local.z)
+	check(near > 2.1, "Kommt bis auf %.2f m heran" % near)
+	check(pallet.rack == null, "Stellt sie jemandem vor die Füße")
+	_game.player.global_position = Vector3(0, 0, 9)
+	check(await _until(func() -> bool: return pallet.rack != null), "Fährt danach nicht weiter")
