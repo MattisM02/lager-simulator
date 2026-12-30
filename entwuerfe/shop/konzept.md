@@ -54,7 +54,7 @@ Kein Kauf und darum nicht im Shop: Meilensteine, Sammlung, Verdienst, Erfahrung 
 | geübt | 324, 330 → 308, 306 | 80, 80 → 73, 74 | 68, 66 → 71, 63 | 7 / 19 / 48 / 48 |
 
   Den Platz der weggefallenen Käufe füllen vorhandene: Verträge, Schulung, Flinke Hände, Ausbauten der Geräte. Die längste Lücke bleibt gleich (ruhig 20 min ab Minute 6, normal 10 min, geübt 5 min). Die 20 Minuten gibt es schon heute, sie kommen vom Sparen auf die Ameise. Das Modell kennt nur Gehen, kein Rennen. Zur Sicherheit auch mit Schuhen ganz ohne Wirkung gerechnet: 2. Standort höchstens 7 min später.
-- Stufe 3 und 4 werden fast zugleich gekauft. Vorschlag: Profischuhe erst ab Stufe 12, damit das Ziel länger trägt (noch nicht gerechnet).
+- Stufe 3 und 4 werden fast zugleich gekauft. Profischuhe erst ab Stufe 12 ändert daran nichts (gerechnet: gleiche Kaufzeitpunkte), darum bleibt es bei 10.
 
 ## 4. Der Stand
 
