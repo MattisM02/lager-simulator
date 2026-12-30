@@ -125,9 +125,10 @@ static func build(body: Node3D, fork: Node3D, number := "85") -> Dictionary:
 		hull.append(mat, place._arrays(mat), Transform3D(Basis.IDENTITY, SEAT), Basis.IDENTITY)
 	_panels(hull, look)
 	_prints(hull, number)
-	_load_rollers(hull, look)
 	Wear.dent(hull, DENTS)
 	hull.instance(body, "Hull")
+	# Lastrollen nahe der Spitze
+	RollerArms.put(body, fork, 1.16 + SPACING * (PLACES - 1), look.steel, look.dark)
 	_forks(fork, look, salt)
 	var parts := _moving(body, look)
 	parts.merge({"lens": lens, "tail_lens": tail})
@@ -480,18 +481,6 @@ static func _forks(fork: Node3D, look: Dictionary, salt: float) -> void:
 	VehiclePrint.put(forks, "quetschgefahr", 0.045, Vector3(0, 0.17, 0.2615))
 	VehiclePrint.put(forks, "max_2000", 0.035, Vector3(0, 0.115, 0.2615))
 	forks.instance(fork, "Forks")
-
-
-## Lastrollen nahe der Spitze. Sie bleiben am Boden, wenn die Gabel steigt.
-static func _load_rollers(hull: Geo, look: Dictionary) -> void:
-	const AT := 1.16 + SPACING * (PLACES - 1)
-	var roller := Geo.material(Color(0.82, 0.74, 0.55), 0.5)
-	for side: float in [-0.19, 0.19]:
-		for z: float in [AT - 0.04, AT + 0.04]:
-			hull.cylinder(roller, 0.035, 0.1, Vector3(side, 0.035, z), Vector3(0, 0, 90), -1.0, 20)
-			hull.cylinder(look.steel, 0.012, 0.13, Vector3(side, 0.035, z), Vector3(0, 0, 90))
-		for x: float in [-0.058, 0.058]:
-			hull.box(look.dark, Vector3(0.01, 0.03, 0.12), Vector3(side + x, 0.035, AT))
 
 
 static func _moving(body: Node3D, look: Dictionary) -> Dictionary:

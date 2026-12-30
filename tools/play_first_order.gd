@@ -702,6 +702,9 @@ func _turn_in_place(to: float) -> void:
 	var off := wrapf(to - vehicle.global_rotation.y, -PI, PI)
 	_stuck = _stuck + 1 if vehicle.global_position.distance_to(_last) < 0.004 else 0
 	_last = vehicle.global_position
+	if vehicle.walks:
+		_go_to(vehicle.global_rotation.y + signf(off) * 1.4)
+		return
 	_leg += 1
 	if _leg > 80 or _leg > 25 and _stuck > 12:
 		_leg = 0
@@ -823,6 +826,8 @@ func _steer_to(point: Vector3, back: bool) -> void:
 		_stuck = 0
 		_try += 1
 		_swing = 900 if absf(off) > 0.9 and _swing <= 0 and _tight < 6 else 0
+	if vehicle.walks:
+		_swing = 0
 	# In einer Gasse hilft Geradeausfahren nicht, wenn das Ziel hinter einem liegt: wenden in mehreren Zügen.
 	if _swing > 0:
 		_swing -= 1
@@ -841,6 +846,10 @@ func _steer_to(point: Vector3, back: bool) -> void:
 		var ways: Array = TRIES[_try % TRIES.size()]
 		_move(ways[0], ways[1])
 		return
+	if vehicle.walks:
+		# Zu Fuß an der Deichsel: dorthin gehen, wohin es soll. Zeigt das Gerät falsch, erst seitlich herum.
+		_go_to(vehicle.global_rotation.y + signf(off) * 1.4 if absf(off) > 1.0 else atan2(-way.x, -way.z))
+		return
 	# Einmal entschieden, bleibt er dabei: Sonst wechselt er an der Grenze ständig die Richtung.
 	# Mit Last fährt er früher rückwärts: Zum Wenden ist im Obstgang wenig Platz.
 	var other := not back and absf(off) > ((1.2 if _other else 1.6) if vehicle.load_pallet else 1.6 if _other else 2.2)
@@ -851,6 +860,12 @@ func _steer_to(point: Vector3, back: bool) -> void:
 	var fast: bool = absf(vehicle.speed) > ((0.9 if back or absf(off) > 0.3 else 1.8) if _gentle else 1.3 if back or absf(off) > 0.5 else _type[1])
 	_move(&"" if fast else &"back" if back != other else &"forward", turn if absf(off) > 0.06 else &"")
 	_look_to(vehicle.global_position + vehicle.global_basis.z * (5.0 if back else -5.0) + Vector3.UP * 0.8)
+
+
+func _go_to(yaw: float) -> void:
+	var eye := _player.rig.camera.global_position
+	_look_to(eye + Vector3(-sin(yaw), -0.2, -cos(yaw)) * 5.0, eye)
+	_move(&"forward" if absf(wrapf(yaw - _player.rig.yaw, -PI, PI)) < 0.5 else &"")
 
 
 func _look_to(at: Vector3, from := _player.rig.camera.global_position) -> void:
