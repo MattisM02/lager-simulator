@@ -312,6 +312,10 @@ func _do_crates(now: Array) -> void:
 		elif _flows:
 			_turns_on()
 		return
+	if not takes and who.grip.goods.is_empty() and not who.grip.is_busy():
+		# Beim Absetzen abgebrochen: Es stand schon, zurückzulegen ist nichts mehr.
+		_done()
+		return
 	look = pallet.global_position
 	if not _walks:
 		_from = pallet if takes else _from
