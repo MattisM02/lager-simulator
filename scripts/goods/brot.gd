@@ -11,4 +11,6 @@ const GOODS := {
 		"look": {"form": "folie", "item": "block", "grid": Vector3i(4, 1, 2), "paper": Color(0.55, 0.72, 0.48), "accent": Color(0.5, 0.2, 0.48), "motif": "brot", "brand": "Krümelkasimir", "note": "8 × 225 g"}},
 	&"baguettes": {"title": "Baguettes", "size": Vector3(0.2, 0.42, 0.15), "weight": 0.9, "bears": 6.0, "buy": 1.0, "level": 6,
 		"look": {"form": "lose", "inside": Color(0.96, 0.88, 0.68), "item": "baguette", "grid": Vector3i(1, 1, 1), "paper": Color(0.95, 0.9, 0.8), "accent": Color(0.2, 0.42, 0.4), "tint": Color(0.95, 0.9, 0.8), "cap": Color(0.82, 0.55, 0.26), "motif": "aehre", "brand": "Krustian", "note": "5 Stück"}},
+	&"gugelhupf": {"title": "Gugelhupf", "size": Vector3(0.2, 0.15, 0.2), "weight": 1.1, "bears": 4.0, "buy": 1.1, "level": 10, "trait": &"empfindlich",
+		"look": {"form": "lose", "item": "gugelhupf", "grid": Vector3i(1, 1, 1), "paper": Color(0.97, 0.94, 0.9), "accent": Color(0.86, 0.46, 0.56), "tint": Color(0.7, 0.42, 0.18), "cap": Color(0.98, 0.95, 0.9), "motif": "gugelhupf", "brand": "Napfnapoleon", "note": "800 g"}},
 }

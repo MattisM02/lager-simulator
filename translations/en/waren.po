@@ -336,3 +336,39 @@ msgstr "Teapots"
 #: scripts/goods/aktion.gd
 msgid "Tannenbäume"
 msgstr "Mini fir trees"
+
+#: scripts/goods/aktion.gd
+msgid "Kopfkissen"
+msgstr "Pillows"
+
+#: scripts/goods/aktion.gd
+msgid "Trittsteine"
+msgstr "Paving stones"
+
+#: scripts/goods/aktion.gd
+msgid "Teppiche"
+msgstr "Rugs"
+
+#: scripts/goods/aktion.gd
+msgid "Brennholz"
+msgstr "Firewood"
+
+#: scripts/goods/papier.gd
+msgid "Globen"
+msgstr "Globes"
+
+#: scripts/goods/brot.gd
+msgid "Gugelhupf"
+msgstr "Bundt cakes"
+
+#: scripts/goods/tierbedarf.gd
+msgid "Kauknochen"
+msgstr "Chew bones"
+
+#: scripts/goods/suesses_salziges.gd
+msgid "Eiswaffeln"
+msgstr "Waffle cones"
+
+#: scripts/goods/aktion.gd
+msgid "Karrenräder"
+msgstr "Barrow tyres"

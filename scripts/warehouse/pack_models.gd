@@ -303,7 +303,7 @@ func _loose(size: Vector3) -> void:
 
 
 ## Was oben spitz ist, trägt nichts: Jede Lage steht in einer Pappsteige, deren Eckpfosten die nächste halten.
-const POINTED: Array[String] = ["kaktus", "zwerg", "giesskanne", "torte", "kuerbis", "strauss", "haus", "hase", "baguette", "kratzbaum", "badeente", "poempel", "tanne", "teekanne"]
+const POINTED: Array[String] = ["kaktus", "zwerg", "giesskanne", "torte", "kuerbis", "strauss", "haus", "hase", "baguette", "kratzbaum", "badeente", "poempel", "tanne", "teekanne", "globus", "gugelhupf", "knochen", "waffel"]
 func _steige(size: Vector3, low: float, high: float) -> void:
 	var board := Color(0.62, 0.46, 0.3)
 	var rim := minf(high * 0.16, 0.04)
@@ -501,6 +501,8 @@ static func _steps(half: float, soft: float, cuts: int) -> PackedFloat32Array:
 ## Der Aufdruck läuft zweimal herum. lobe: so tief liegt jede zweite Kante, wie bei einem Kürbis.
 func _lathe(at: Vector3, rings: Array, segments := 12, lobe := 0.0) -> void:
 	var part := _part()
+	if _fine() and lobe == 0.0:
+		segments *= 2
 	var half := segments / 2
 	for ring: Array in rings:
 		var region: String = ring[6] if ring.size() > 6 else ""
@@ -521,6 +523,75 @@ func _lathe(at: Vector3, rings: Array, segments := 12, lobe := 0.0) -> void:
 					part.indices.append_array([corner, corner + 1, corner + 2])
 				else:
 					part.indices.append_array([corner, corner + 1, corner + 3, corner, corner + 3, corner + 2])
+
+
+## Fürs Foto (tools/pack_prints.gd) wird unverpackte Ware feiner gebaut als im Spiel: Rundungen, Bänder und Augen kommen aus dem Bild,
+## das Modell darunter braucht nur den Umriss.
+func _fine() -> bool:
+	return _look.form in ["lose", "umlose"] and painting.has(_good)
+
+
+## Kugel oder Ei mit glatter Rundung. paint färbt je Stelle ein (Richtung -> Farbe), square zieht sie zu vier Zipfeln aus wie ein Kissen.
+func _ball(at: Vector3, half: Vector3, tint: Color, stuff: float, segments := 12, lines := 6, paint := Callable(), square := 0.0) -> void:
+	var part := _part()
+	if _fine():
+		segments *= 3
+		lines *= 3
+	var base := part.points.size()
+	for b in lines + 1:
+		var rise := PI * (float(b) / lines - 0.5)
+		for a in segments + 1:
+			var turn := TAU * a / segments
+			var out := Vector3(sin(turn) * cos(rise), sin(rise), cos(turn) * cos(rise))
+			var wide := lerpf(1.0, 1.0 / maxf(absf(sin(turn)), absf(cos(turn))), square)
+			_point(at + out * Vector3(wide, 1, wide) * half, (out / half).normalized(), _uv(""), _ink("", paint.call(out) if paint.is_valid() else tint, stuff))
+	var row := segments + 1
+	for b in lines:
+		for a in segments:
+			var corner := base + b * row + a
+			if b < lines - 1:
+				part.indices.append_array([corner, corner + row, corner + row + 1])
+			if b > 0:
+				part.indices.append_array([corner, corner + row + 1, corner + 1])
+
+
+## Liegende Walze entlang x. ends: Ringe der Stirnseite von außen nach innen als [Anteil am Halbmesser, Farbe], der erste färbt auch den Mantel.
+func _log(at: Vector3, length: float, radius: float, ends: Array, segments: int, stuff: float, flat := 1.0) -> void:
+	var part := _part()
+	if _fine():
+		segments *= 2
+	elif ends.size() > 1:
+		# Die Ringe zeigt das Foto
+		ends = ends.slice(0, 1) + [[1.0, ends[0][1]]]
+	for i in segments:
+		var one := Vector3(0, cos(TAU * i / segments) * flat, sin(TAU * i / segments)) * radius
+		var two := Vector3(0, cos(TAU * (i + 1) / segments) * flat, sin(TAU * (i + 1) / segments)) * radius
+		var side := Vector3(length / 2.0, 0, 0)
+		var base := part.points.size()
+		for spot: Vector3 in [one, two]:
+			for way: float in [-1.0, 1.0]:
+				_point(at + spot + side * way, Vector3(0, spot.y / flat, spot.z).normalized(), _uv(""), _ink("", ends[0][1], stuff))
+		part.indices.append_array([base, base + 1, base + 3, base, base + 3, base + 2])
+		if ends.size() < 2:
+			continue
+		for way: float in [-1.0, 1.0]:
+			for k in range(1 if ends[1][0] == 1.0 else 0, ends.size()):
+				var inner: float = ends[k + 1][0] if k + 1 < ends.size() else 0.0
+				var from := part.points.size()
+				for spot: Vector3 in [one * ends[k][0], two * ends[k][0], one * inner, two * inner]:
+					_point(at + spot + side * way, Vector3.RIGHT * way, _uv(""), _ink("", ends[k][1], stuff))
+				var order := [from, from + 1, from + 2, from + 1, from + 3, from + 2] if way < 0.0 else [from, from + 2, from + 1, from + 1, from + 2, from + 3]
+				part.indices.append_array(order.slice(0, 3) if inner == 0.0 else order)
+
+
+## Verformung für _body: um z gedreht.
+static func _tilt(at: Vector3, _half: Vector3, angle: float) -> Vector3:
+	return at.rotated(Vector3.BACK, angle)
+
+
+## Erfundene Kontinente für den Globus.
+static func _land(out: Vector3, sea: Color, land: Color) -> Color:
+	return land if sin(out.x * 5.0 + 1.0) + sin(out.y * 4.0 + out.z * 3.0) + cos(out.z * 6.0 - out.x * 2.0) > 0.7 else sea
 
 
 ## Stellt die Produkte in ihr Raster. Was niemand sieht, wird weggelassen.
@@ -671,20 +742,24 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 				var tall := h * (0.96 if i % 2 == 0 else 0.86)
 				_lathe(foot + Vector3((i - 2) * cell.x * 0.155, 0, (0.13 if i % 2 == 0 else -0.13) * cell.z), [[cell.x * 0.115, h * 0.55, cell.x * 0.11, tall * 0.94, cap, PAPER], [cell.x * 0.11, tall * 0.94, 0.0, tall, cap.lerp(WHITE, 0.25), PAPER]], 6)
 		"kratzbaum":
-			_body(Vector3(cell.x * 0.94, h * 0.06, cell.z * 0.94), foot + Vector3(0, h * 0.03, 0), {}, tint, PAPER, 0.0, "u")
-			_lathe(foot, [[r * 0.2, h * 0.06, r * 0.2, h * 0.5, cap, BOARD]], 8)
-			_body(Vector3(cell.x * 0.8, h * 0.05, cell.z * 0.8), foot + Vector3(0, h * 0.52, 0), {}, tint, PAPER)
-			_lathe(foot + Vector3(-r * 0.4, 0, -r * 0.3), [[r * 0.17, h * 0.54, r * 0.17, h * 0.8, cap, BOARD]], 8)
-			_lathe(foot + Vector3(-r * 0.2, 0, -r * 0.1), [[r * 0.4, h * 0.8, r * 0.72, h * 0.95, tint, PAPER], [r * 0.72, h * 0.95, r * 0.5, h * 0.95, tint, PAPER], [r * 0.5, h * 0.95, 0.0, h * 0.84, tint * 0.7, PAPER]], 8)
-			_body(Vector3(r * 0.22, r * 0.22, r * 0.22), foot + Vector3(r * 0.5, h * 0.34, r * 0.5), {}, accent, PAPER)
+			# Bretter und Mulde rund gepolstert
+			_lathe(foot, [[r * 0.94, 0.0, r, h * 0.03, tint, PAPER], [r, h * 0.03, r * 0.94, h * 0.06, tint, PAPER], [r * 0.94, h * 0.06, 0.0, h * 0.065, tint, PAPER]], 16)
+			_lathe(foot, [[r * 0.2, h * 0.06, r * 0.2, h * 0.5, cap, BOARD]], 10)
+			_ball(foot + Vector3(0, h * 0.53, 0), Vector3(r * 0.86, h * 0.045, r * 0.86), tint, PAPER, 16, 4)
+			_lathe(foot + Vector3(-r * 0.4, 0, -r * 0.3), [[r * 0.17, h * 0.55, r * 0.17, h * 0.82, cap, BOARD]], 10)
+			_lathe(foot + Vector3(-r * 0.2, 0, -r * 0.1), [[r * 0.3, h * 0.8, r * 0.62, h * 0.83, tint, PAPER], [r * 0.62, h * 0.83, r * 0.77, h * 0.89, tint, PAPER], [r * 0.77, h * 0.89, r * 0.76, h * 0.95, tint, PAPER],
+				[r * 0.76, h * 0.95, r * 0.66, h * 0.98, tint, PAPER], [r * 0.66, h * 0.98, r * 0.54, h * 0.95, tint, PAPER], [r * 0.54, h * 0.95, 0.0, h * 0.86, tint * 0.7, PAPER]], 16)
+			_ball(foot + Vector3(r * 0.5, h * 0.34, r * 0.5), Vector3.ONE * r * 0.13, accent, PAPER, 10, 5)
 			_body(Vector3(r * 0.03, h * 0.12, r * 0.03), foot + Vector3(r * 0.5, h * 0.44, r * 0.5), {}, WHITE, PAPER, 0.0, "uo")
 		"badeente":
-			rings = [[r * 0.5, 0.0, r * 0.82, h * 0.2, tint, FILM], [r * 0.82, h * 0.2, r * 0.7, h * 0.42, tint, FILM], [r * 0.7, h * 0.42, 0.0, h * 0.5, tint, FILM]]
-			_lathe(foot + Vector3(0, 0, r * 0.14), [[r * 0.3, h * 0.42, r * 0.5, h * 0.6, tint, FILM], [r * 0.5, h * 0.6, r * 0.42, h * 0.82, tint, FILM], [r * 0.42, h * 0.82, 0.0, h * 0.95, tint, FILM]], 8)
-			_body(Vector3(r * 0.42, h * 0.08, r * 0.34), foot + Vector3(0, h * 0.62, r * 0.72), {}, cap, FILM)
-			_body(Vector3(r * 0.5, h * 0.2, r * 0.3), foot + Vector3(0, h * 0.42, -r * 0.72), {}, tint, FILM, 0.0, "", 0, func(at: Vector3, half: Vector3) -> Vector3: return at + Vector3(0, half.y * 0.6 * (1.0 if at.z < 0.0 else -0.6), 0))
-			for side: float in [-1.0, 1.0]:
-				_body(Vector3(r * 0.1, r * 0.13, 0.003), foot + Vector3(side * r * 0.2, h * 0.74, r * 0.62), {}, Color(0.06, 0.05, 0.05), FILM, 0.0, "lrouh")
+			_ball(foot + Vector3(0, h * 0.26, -r * 0.05), Vector3(r * 0.8, h * 0.26, r * 0.88), tint, FILM, 8, 5)
+			_ball(foot + Vector3(0, h * 0.68, r * 0.2), Vector3(r * 0.52, h * 0.32, r * 0.52), tint, FILM, 8, 4)
+			_ball(foot + Vector3(0, h * 0.63, r * 0.72), Vector3(r * 0.26, h * 0.05, r * 0.28), cap, FILM, 4, 3)
+			_ball(foot + Vector3(0, h * 0.42, -r * 0.8), Vector3(r * 0.3, h * 0.14, r * 0.2), tint, FILM, 4, 3)
+			if _fine():
+				for side: float in [-1.0, 1.0]:
+					_ball(foot + Vector3(side * r * 0.72, h * 0.3, -r * 0.1), Vector3(r * 0.12, h * 0.13, r * 0.42), tint * 0.93, FILM, 8, 4)
+					_ball(foot + Vector3(side * r * 0.24, h * 0.76, r * 0.62), Vector3(r * 0.07, h * 0.045, r * 0.07), Color(0.06, 0.05, 0.05), FILM, 8, 4)
 		"rollen":
 			# Geschenkpapier: sieben Rollen im Bündel, jede in einer der drei Farben
 			for i in 7:
@@ -706,6 +781,78 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 				var turn := TAU * i / 5.0
 				var up: float = [0.3, 0.54, 0.34, 0.74, 0.5][i]
 				_body(Vector3.ONE * r * 0.17, foot + Vector3(sin(turn), 0, cos(turn)) * r * (0.83 if up < 0.4 else 0.6 if up < 0.6 else 0.36) + Vector3(0, h * up, 0), {}, [cap, accent][i % 2], FILM, 0.0, "u")
+		"reifen":
+			# Vier Reifen übereinander, oben und unten rund, in der Mitte offen
+			for i in 4:
+				var low := h * i / 4.0
+				var tall := h / 4.0
+				rings.append_array([[r * 0.84, low, r, low + tall * 0.2, tint, FILM], [r, low + tall * 0.2, r, low + tall * 0.8, tint * 1.25, FILM], [r, low + tall * 0.8, r * 0.84, low + tall, tint, FILM],
+					[r * 0.84, low + tall, r * 0.58, low + tall * 0.96, tint * 1.5, FILM], [r * 0.58, low + tall * 0.96, r * 0.54, low, cap, METAL]])
+			_lathe(foot, [[r * 0.54, 0.004, 0.0, 0.004, tint * 0.6, FILM]], 16)
+		"kissen":
+			# Zwei pralle Kissen, vom Folienband zusammengehalten
+			for i in 2:
+				_ball(foot + Vector3(0, h * (0.25 + 0.5 * i), 0), Vector3(cell.x, h * 0.54, cell.z) / 2.0, tint, PAPER, 16, 6, Callable(), 0.85)
+			if _fine():
+				_body(Vector3(cell.x * 0.26, h * 0.99, cell.z * 0.96), middle, {}, accent, FILM, 0.0, "lr")
+		"platten":
+			# Drei Trittsteine mit gebrochener Kante, zwei Bänder darum
+			for i in 3:
+				_body(Vector3(cell.x, h * 0.31, cell.z), foot + Vector3(0, h * (0.155 + 0.335 * i), 0), {}, tint * (1.0 - 0.07 * (i % 2)), PAPER, h * 0.05 if _fine() else 0.0)
+			if _fine():
+				for side: float in [-0.27, 0.27]:
+					_body(Vector3(cell.x * 0.05, h * 1.005, cell.z * 1.005), middle + Vector3(cell.x * side, 0, 0), {}, accent, FILM, 0.0, "lr")
+		"teppich":
+			# Aufgerollt, an den Enden sieht man die Wicklung
+			_log(middle, cell.x, r, [[1.0, tint], [0.84, cap], [0.72, tint], [0.56, cap], [0.44, tint], [0.28, cap], [0.16, tint * 0.4]], 16, PAPER)
+			if _fine():
+				for side: float in [-0.3, 0.3]:
+					_log(middle + Vector3(cell.x * side, 0, 0), cell.x * 0.07, r * 1.02, [[1.0, accent]], 16, FILM)
+		"holz":
+			# Scheite im Bündel: Rinde außen, helles Holz an den Enden
+			for y in 3:
+				for x in 3:
+					var thick: float = cell.z / 6.0 * [1.0, 0.92, 0.97, 0.9, 1.0][(x + y * 2) % 5]
+					var bark: Color = tint * [1.0, 0.86, 1.12][(x * 2 + y) % 3]
+					_log(foot + Vector3(0, h * (y + 0.5) / 3.0, cell.z * ((x + 0.5) / 3.0 - 0.5)), cell.x * [1.0, 0.96, 0.98][(x + y) % 3], thick, [[1.0, bark], [0.86, cap], [0.4, cap * 0.86]], 9, BOARD, h / 6.0 / (cell.z / 6.0))
+			if _fine():
+				for side: float in [-0.26, 0.26]:
+					_body(Vector3(cell.x * 0.045, h, cell.z), middle + Vector3(cell.x * side, 0, 0), {}, accent, FILM, 0.0, "lr")
+		"globus":
+			_lathe(foot, [[r * 0.6, 0.0, r * 0.1, h * 0.34, accent, BOARD]], 8)
+			_ball(foot + Vector3(0, h * 0.64, 0), Vector3(r * 0.9, h * 0.3, r * 0.9), tint, FILM, 10, 5, _land.bind(tint, cap))
+			# Der Bügel läuft an der Seite von unten nach oben
+			var steps := 12 if _fine() else 4
+			for i in steps:
+				var one := PI * i / steps
+				var two := PI * (i + 1) / steps
+				var low := Vector2(sin(one) * r * 0.96, -cos(one) * h * 0.335)
+				var high := Vector2(sin(two) * r * 0.96, -cos(two) * h * 0.335)
+				_body(Vector3(r * 0.07, low.distance_to(high) * 1.06, r * 0.12), foot + Vector3((low.x + high.x) / 2.0, h * 0.64 + (low.y + high.y) / 2.0, 0), {}, accent, METAL, 0.0, "ou", 0, _tilt.bind((high - low).angle() - PI / 2.0))
+		"gugelhupf":
+			# Rillen am Rand, Loch in der Mitte, der Zuckerguss läuft in Nasen herunter
+			rings = [[r * 0.98, 0.0, r * 0.84, h * 0.66, tint, PAPER], [r * 0.84, h * 0.66, r * 0.72, h * 0.88, cap, FILM], [r * 0.72, h * 0.88, r * 0.54, h, cap, FILM],
+				[r * 0.54, h, r * 0.34, h * 0.9, cap, FILM], [r * 0.34, h * 0.9, r * 0.24, h * 0.4, tint * 0.7, PAPER], [r * 0.24, h * 0.4, 0.0, h * 0.4, tint * 0.4, PAPER]]
+			if _fine():
+				for i in 12:
+					var turn := TAU * i / 12.0
+					var drip: float = h * [0.12, 0.22, 0.15, 0.27, 0.18][i % 5]
+					_ball(foot + Vector3(sin(turn) * r * 0.79, h * 0.68, cos(turn) * r * 0.79), Vector3(r * 0.13, drip, r * 0.13), cap, FILM, 6, 3)
+		"knochen":
+			_log(middle, cell.x * 0.72, cell.z * 0.2, [[1.0, tint]], 8, PAPER, h * 0.62 / (cell.z * 0.4))
+			for side: float in [-1.0, 1.0]:
+				for flank: float in [-1.0, 1.0]:
+					_ball(middle + Vector3(side * cell.x * 0.39, 0, flank * cell.z * 0.24), Vector3(cell.x * 0.11, h * 0.5, cell.z * 0.26), tint, PAPER, 6, 3)
+			if _fine():
+				_log(middle, cell.x * 0.3, cell.z * 0.23, [[1.0, accent]], 10, FILM, h * 0.68 / (cell.z * 0.46))
+		"waffel":
+			# Ein Stapel Eiswaffeln, Spitze nach unten, jede steckt in der nächsten
+			rings = [[r * 0.1, 0.0, r * 0.56, h * 0.5, tint, PAPER]]
+			for i in 3:
+				var low := h * (0.5 + 0.1667 * i)
+				rings.append_array([[r * (0.56 + 0.06 * i), low, r * (0.76 + 0.12 * i), low + h * 0.12, tint * (0.88 if i % 2 else 1.06), PAPER], [r * (0.76 + 0.12 * i), low + h * 0.12, r * (0.66 + 0.06 * i), low + h * 0.1667, cap, PAPER]])
+			rings.append([r * 0.78, h, 0.0, h * 0.72, cap * 0.8, PAPER])
+			_lathe(foot, [[r * 0.36, h * 0.2, r * 0.56, h * 0.42, accent, PAPER]], 8)
 		"teekanne":
 			# Teekanne mit Tülle, Henkel und Knauf
 			rings = [[r * 0.4, 0.0, r * 0.68, h * 0.22, tint, FILM], [r * 0.68, h * 0.22, r * 0.68, h * 0.44, tint, FILM], [r * 0.68, h * 0.44, r * 0.38, h * 0.7, tint, FILM], [r * 0.42, h * 0.7, r * 0.3, h * 0.78, cap, FILM], [r * 0.3, h * 0.78, 0.0, h * 0.82, cap, FILM]]
@@ -763,7 +910,7 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 	if hide.contains("o") and _look.item != "rolle":
 		# Unter der nächsten Lage sieht man nur den Mantel.
 		rings = rings.filter(func(ring: Array) -> bool: return ring[2] > 0.0)
-	_lathe(foot, rings, 10 if _look.item in ["flasche", "rolle"] else 18 if _look.item in ["fass", "laib", "ballon"] else 8 if _look.item in ["hase", "tanne", "badeente", "teekanne"] else 10 if _look.item in ["kaktus", "strauss", "topf"] else 12, 0.12 if _look.item == "kuerbis" else 0.0)
+	_lathe(foot, rings, 10 if _look.item in ["flasche", "rolle"] else 18 if _look.item in ["fass", "laib", "ballon"] else 16 if _look.item == "reifen" else 8 if _look.item in ["hase", "tanne", "teekanne", "waffel"] else 10 if _look.item in ["kaktus", "strauss", "topf"] else 12, 0.12 if _look.item == "kuerbis" else 0.08 if _look.item == "gugelhupf" else 0.0)
 
 
 ## Oben zusammengedrückt und unten voll.
