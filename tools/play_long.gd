@@ -175,6 +175,7 @@ func _run() -> void:
 	var paced := 0
 	# "gold=3": Nach so vielen gemerkten Paletten kommt ein goldener Auftrag, und solange er läuft, bummelt der Bot nicht.
 	var until_gold := -1
+	var gold_done := 0
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("gold="):
 			until_gold = int(arg.get_slice("=", 1))
@@ -187,9 +188,11 @@ func _run() -> void:
 			until_gold -= 1
 			if until_gold == 0:
 				_game.golden.call_in()
-		if _game.golden.job():
-			_pause = 0
-			_owes = 0
+		var gold := _game.golden.job()
+		if gold and gold.staged.size() != gold_done:
+			gold_done = gold.staged.size()
+			print("GOLD %.0f s: %d von %d steht, von Hand %d, übrig %.0f s" % [_clock / 60.0, gold_done, gold.size,
+					gold.staged.filter(func(order: Order) -> bool: return order.by_hand).size(), gold.left])
 		if _clock % 21600 == 0:
 			var file := FileAccess.open(_out + "/stand_%.1f.txt" % (_clock / 216000.0), FileAccess.WRITE)
 			file.store_string(var_to_str({"clock": _clock, "day": _game.day.number, "game": _game.to_save()}))
@@ -335,7 +338,8 @@ func _turn() -> void:
 		# Meist eine Palette je Auftrag; läuft der Wareneingang voll, räumt er ihn erst leer.
 		_to_store = clampi(get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size() - 4, 1, 8)
 		var storing := _storing_time() * _to_store if _fresh() else 0.0
-		_pause = roundi((storing + (span + storing) * float(_means_of.idle) / (1.0 - float(_means_of.idle))) * 60.0)
+		var idle := 0.0 if _game.golden.job() else float(_means_of.idle)
+		_pause = roundi((storing + (span + storing) * idle / (1.0 - idle)) * 60.0)
 		_release()
 	if _pause > 0 and not _game.day.is_over():
 		_pause -= 1
