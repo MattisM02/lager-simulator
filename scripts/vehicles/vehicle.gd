@@ -80,6 +80,8 @@ var extras: Array[Node3D] = []
 var wheels: Array[Node3D] = []
 
 var speed := 0.0
+## Klemmt an Regal oder Wand, während man weglenkt.
+var wedged := false
 var steer := 0.0
 ## Fahrwunsch von −1 (zurück) bis 1 (vor): Stellung von Daumenschalter oder Pedal. Danach richten sich Antrieb und Figur.
 var wish := 0.0
@@ -299,6 +301,7 @@ func _set_drive(values: Dictionary) -> void:
 ## Ein Fahrschritt. throttle und turn von -1 bis 1, turn > 0 lenkt nach links.
 func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var old_speed := speed
+	wedged = false
 	var slick := Spills.hold(global_position)
 	var hold := slick
 	_brakes = absf(speed) > 0.1 and (brake or speed * throttle < 0.0)
@@ -349,9 +352,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	if yaw_step != 0.0 and not _can_turn(yaw_step):
 		yaw_step = 0.0
 		speed = move_toward(speed, 0.0, braking * delta)
-		# Nebenan steht etwas im Weg der Drehung: Wer fast steht und lenkt, schwenkt um die hintere Ecke.
-		if driver and absf(speed) < Balance.VEER.held and absf(turn) > Balance.VEER.steer and throttle != 0.0:
-			_veer(_far_corner(turn, signf(throttle)), turn, signf(throttle), delta)
+		_veer_off_solid(speed, turn, throttle, delta)
 	var motion := _after(yaw_step, delta).origin - global_position
 	rotate_y(yaw_step)
 	velocity = Vector3(motion.x, 0, motion.z) / delta
@@ -375,6 +376,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 					if rack:
 						rack.strain(roundi(absf(speed - real) * RackWear.BUMP))
 				speed = real
+				_veer_off_solid(real, turn, throttle, delta)
 	var lateral := speed * yaw_step / delta
 	force = Vector2((speed - old_speed) / delta, lateral).length()
 	_sway(Vector2((speed - old_speed) / delta, lateral), delta)
@@ -1014,12 +1016,12 @@ func _veer(at: Vector3, turn: float, way: float, delta: float) -> bool:
 	var pace := 0.0
 	if absf(turn) > Veer.steer:
 		pace = Veer.turn * turn * way
-	elif absf(side) > Veer.outside * _half_wide():
+	elif absf(side) > Veer.outside * _half_wide() and not _is_square_on():
 		pace = Veer.turn * Veer.ease * signf(side) * way
 	if pace == 0.0:
 		return false
 	var turned := Basis(Vector3.UP, pace * delta)
-	# Erst auf der Stelle, sonst ein wenig zurück.
+	# Erst auf der Stelle, sonst ein wenig zurück: Ein Pfosten lässt der Kante daneben keinen Platz.
 	for part in 4:
 		var back := global_basis.z * way * Veer.give * part / 3.0
 		var next: Variant = contact.ease_out(Transform3D(turned * global_basis, at + turned * (global_position - at) + back), Veer.give)
@@ -1027,6 +1029,28 @@ func _veer(at: Vector3, turn: float, way: float, delta: float) -> bool:
 			global_transform = next
 			return true
 	return false
+
+
+## An Regal und Wand nur, wer fast steht, Gas gibt und lenkt: Ohne Lenken bleibt man dort stehen wie bisher.
+## Gedreht wird um die Berührung, sonst um die hintere Ecke: Dann schwenkt alles vom Pfosten neben der Last weg.
+func _veer_off_solid(pace: float, turn: float, throttle: float, delta: float) -> void:
+	if absf(pace) > Balance.VEER.held or absf(turn) < Balance.VEER.steer or throttle == 0.0 or not driver:
+		return
+	wedged = true
+	var way := signf(throttle)
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		var at := hit.get_position()
+		if hit.get_collider() is StaticBody3D and absf(hit.get_normal().y) < 0.5 and global_position.distance_to(at) < 3.0:
+			if _veer(Vector3(at.x, global_position.y, at.z), turn, way, delta):
+				return
+	_veer(_far_corner(turn, way), turn, way, delta)
+
+
+## Steht gerade vor der Palette, an der es hängt.
+func _is_square_on() -> bool:
+	var askew := wrapf(global_rotation.y - contact.stuck.get("yaw", 0.0), -PI / 4.0, PI / 4.0)
+	return absf(askew) < Balance.VEER.square
 
 
 ## Die Ecke am nachlaufenden Ende, auf der Seite, von der man weglenkt.

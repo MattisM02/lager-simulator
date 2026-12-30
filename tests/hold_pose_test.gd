@@ -81,3 +81,20 @@ func test_player_uses_the_same_hold() -> void:
 	player.carry([])
 	await physics_frames(30)
 	check(player._avatar._rig.hands.is_empty() and player._avatar.strain < 0.01, "Hände halten noch fest")
+
+
+## Kein Handgelenk wird beim Tragen weiter verdreht, als es ein Mensch kann; sonst rutschte die Hand von der Ware ab.
+func test_wrists_stay_natural_while_carrying() -> void:
+	Goods.level = 30
+	var game: Game = add_scene("res://scenes/main.tscn")
+	await physics_frames(3)
+	var rig: WorkerRig = game.player._avatar._rig
+	for load: Array in SAMPLES.values() + [[&"reis", 9], [&"traubensaft", 8], [&"hundefutter", 8], [&"weisswein", 5]]:
+		game.player.carry([])
+		game.player.carry(_many(load[0], load[1]))
+		await physics_frames(25)
+		for side in 2:
+			var name := "%d %s, %s" % [load[1], load[0], ["links", "rechts"][side]]
+			var strain := rig.strain[side]
+			check(absf(strain.x) < Balance.WRIST_BEND, "%s: %.0f° gebeugt" % [name, rad_to_deg(strain.x)])
+			check(-strain.y < Balance.WRIST_THUMB and strain.y < Balance.WRIST_LITTLE, "%s: %.0f° zur Seite" % [name, rad_to_deg(strain.y)])
