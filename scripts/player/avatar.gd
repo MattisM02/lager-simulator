@@ -12,7 +12,7 @@ const AIR_STEP := 4.0
 const FIRST_STEPS := 0.74
 const FIRST_TIME := 0.55
 ## So lange (s) gehen Bewegungen ineinander über: los und in den Lauf, und zurück in den Stand.
-const EASE := 0.22
+const EASE := 0.32
 ## So viel (rad je rad/s) sind Kopf und Schultern beim Drehen voraus.
 const LEADS := Vector2(0.2, 0.09)
 const EASE_OUT := 0.35
