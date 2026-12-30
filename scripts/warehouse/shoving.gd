@@ -89,6 +89,9 @@ static func move(pallet: Pallet, by: Vector3, turn: float, but: Array[RID] = [])
 		return false
 	PalletNoises.push(pallet, by.length() / pallet.get_physics_process_delta_time())
 	pallet.global_transform = there
+	# Wo sie danach zur Ruhe kommt, sieht Jobs nach: In der Ladebahn zählt sie wie abgesetzt.
+	pallet.pushed = Engine.get_physics_frames()
+	pallet.add_to_group(Pallet.RESTLESS)
 	_leave_slot(pallet)
 	return true
 

@@ -240,6 +240,24 @@ const JOB_BONUS: Array[float] = [0.0, 0.0, 0.1, 0.15, 0.2, 0.25, 0.3]
 const LANE_ROOM := 8
 ## Sind alle Paletten da, aber nicht alle einwandfrei, kann man so viele Sekunden noch eine zurückholen.
 const JOB_GRACE := 6.0
+
+# --- Ladebahn: was als abgegeben zählt ---
+## So weit (m) darf die Mitte einer Palette neben der Bahn liegen: Was sichtbar hineinragt, zählt. Sie ist 1,2 m lang.
+const LANE_SLACK := 0.6
+## Was schon bereitsteht, darf die Gabel beim Wegfahren so weit (m) mitnehmen. Zwischen den Bahnen sind 3 m frei.
+const STAGED_SLACK := 1.2
+## Bis so weit (m) neben der Bahn zeigt der Wegweiser, dass die fertige Palette knapp daneben steht.
+const LANE_NEAR := 1.5
+## So lange (s) muss eine geschobene Palette stillstehen, bevor sie in der Bahn zählt: Vorbeischieben zählt nicht.
+const LANE_REST := 0.8
+## So lange (s) muss eine Palette unberührt stehen, auf der in der Bahn gepackt wurde, bevor sie von selbst zählt.
+const LANE_PACKED_REST := 2.0
+## Stand am Bildrand eben noch „Verladen“, darf sie beim Absenken so weit (m) weiterrollen und zählt trotzdem.
+const LANE_ROLL := 0.15
+## So lange (s) nach dem Hinweis „Verladen“ wird gemeldet, dass die Palette daneben steht.
+const LANE_PROMISE := 3.0
+## Bis so weit (m) sieht man an einer bereitgestellten Palette, die wievielte ihres Auftrags sie ist.
+const STAGED_TAG_SEEN := 16.0
 ## Der kleinere Auftrag zur Auswahl soll in so vielen Sekunden zu schaffen sein: etwas weniger als ein Arbeitstag.
 const SMALL_JOB_TIME := 480.0
 ## So stark zählt die neueste Palette für das gemerkte Tempo.
