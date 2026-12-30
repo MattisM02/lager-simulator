@@ -300,6 +300,8 @@ func _process(delta: float) -> void:
 	var menu := _shop.is_open or _day.is_open or _day.drive != null or _meeting.is_open
 	# Vor einem Fenster in der Bildmitte tritt alles andere zurück, auch Feiern warten.
 	_notices.hold = menu
+	# Über dem Ausbaufenster stehen Meldungen unter dessen Reitern.
+	_notices.position.y = _shop.tabs_end() + Ui.GAP if _shop.is_open else float(Ui.MARGIN)
 	if _shop.warm != _game.warm_up:
 		_shop.warm = _game.warm_up
 		_status.warm = _game.warm_up

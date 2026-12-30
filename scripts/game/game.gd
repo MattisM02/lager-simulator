@@ -236,6 +236,7 @@ func _ready() -> void:
 	var fresh_start := not _saved.has("racks")
 	Goods.level = 1
 	Goods.cool = 0
+	Goods.shelved = true
 	Goods.kept.clear()
 	Goods.unsold.clear()
 	add_child(spills)
@@ -250,6 +251,7 @@ func _ready() -> void:
 		progress.from_save(_saved.get("progress", {}))
 		Goods.level = progress.level
 		Goods.cool = progress.count(&"kuehle")
+		Goods.shelved = progress.count(&"gang") > 0
 		_set_up()
 		arrived = progress.site > 0
 		day.from_save(_saved.get("day", {}))
@@ -353,7 +355,6 @@ func _set_up() -> void:
 		_give_zone(hall.next_zone())
 	open_bought()
 	var fruit := Goods.of(&"boden")
-	var shelved := Goods.of(&"regal")
 	# Drei Obstreihen mit zwei Gängen dazwischen, von Süden nach Norden wie der Weg hindurch.
 	for i in FIRST_STOCK.size() if fruit else 0:
 		for k in FIRST_STOCK[i].size():
@@ -362,18 +363,11 @@ func _set_up() -> void:
 			var block := add_store(&"boden", at, 0.0) if k == 0 else get_tree().get_nodes_in_group("floors")[-1] as Store
 			if FIRST_STOCK[i][k] and FIRST_STOCK[i][k][0] in fruit:
 				_store(block, k, FIRST_STOCK[i][k][0], FIRST_STOCK[i][k][1])
-	var racks: Array[Rack] = []
-	for at in Areas.rack_spots(&"gang_1").slice(0, FIRST_RACKS) if shelved else []:
-		racks.append(add_rack(at, 0.0))
-	for i in mini(shelved.size(), racks.size() * 2):
-		_store(racks[i / 2], i % 2 * 2, shelved[i], Goods.per_pallet(shelved[i]))
-	if shelved:
-		# Die Reserve steht über ihrem Greifplatz.
-		_store(racks[0], Store.PER_LEVEL, shelved[0], Goods.per_pallet(shelved[0]))
 	add_vehicle(HandJack.new(), Vector3(4.4, 0, 21.8), 0.0)
 	# Nicht neben die Deichsel: Von dort fährt man gleich nach Westen los.
 	add_vehicle(Bicycle.new(), Vector3(2.6, 0, 25.4), 0.25)
 	if progress.count(&"gang"):
+		fit_out_aisle(true)
 		lend_forklift()
 	_add_scrubber()
 	_spawn_inbound(fruit[1] if fruit.size() > 1 else Goods.listed()[1])
@@ -804,6 +798,9 @@ func look_at_spot(at: Vector3) -> void:
 
 ## Bestellt eine volle Palette. Sie kommt nach kurzer Zeit im Wareneingang an.
 func order_goods(good: StringName, by_hand := true) -> bool:
+	if good in Goods.locked() and not Goods.shelved:
+		message.emit(tr("%s gibt es ab Gang 1") % Goods.title(good))
+		return false
 	if good in Goods.locked():
 		message.emit(tr("%s gibt es ab Lagerstufe %d") % [Goods.title(good), Goods.level_of(good)])
 		return false
@@ -968,6 +965,7 @@ func buy_upgrade(id: StringName) -> bool:
 	if id == &"kuehle":
 		_grow_listing(Goods.level)
 	if id == &"gang" and progress.count(id) == 1:
+		fit_out_aisle()
 		lend_forklift()
 		message.emit("Gang 1 ist offen, der Stapler gehört dazu")
 	elif hall.open_zones.size() > opened:
@@ -975,6 +973,27 @@ func buy_upgrade(id: StringName) -> bool:
 	if id == &"einlagerer":
 		message.emit(tr("%s räumt jetzt den Wareneingang leer") % Stower.NAME)
 	return true
+
+
+## Mit Gang 1 kommen seine ersten Regale samt Ware, und ab da bestellen Kunden Regalware. Steht auf einem
+## Platz etwas, kommt der nächste dran; Regale aus älteren Spielständen zählen mit. empty: Die Halle ist noch leer.
+func fit_out_aisle(empty := false) -> void:
+	Goods.shelved = true
+	var shelved := Goods.of(&"regal")
+	if shelved.is_empty():
+		return
+	var there := get_tree().get_nodes_in_group("racks").filter(func(rack: Rack) -> bool:
+		return is_ancestor_of(rack) and Areas.zone_at(Vector2(rack.global_position.x, rack.global_position.z)) == &"gang_1").size()
+	var racks: Array[Rack] = []
+	for at in Areas.rack_spots(&"gang_1"):
+		if there + racks.size() < FIRST_RACKS and (empty or ($Planner as Planner).can_place(&"regal", at, 0.0)):
+			racks.append(add_rack(at, 0.0))
+	if racks.is_empty():
+		return
+	for i in mini(shelved.size(), racks.size() * 2):
+		_store(racks[i / 2], i % 2 * 2, shelved[i], Goods.per_pallet(shelved[i]))
+	# Die Reserve steht über ihrem Greifplatz.
+	_store(racks[0], Store.PER_LEVEL, shelved[0], Goods.per_pallet(shelved[0]))
 
 
 ## Mit Gang 1 kommt der alte Stapler: Ab da füllt man selbst nach. Wer schon einen hat, bekommt keinen zweiten.
@@ -2401,7 +2420,7 @@ func _keep_goods() -> void:
 	for order in orders + jobs.list.reduce(func(all: Array[Order], job: Job) -> Array[Order]: return all + job.ahead, [] as Array[Order]):
 		there.merge(order.lines)
 	for good: StringName in there:
-		if Goods.is_pack(good) and Goods.level_of(good) > Goods.level and not Goods.is_cool(good):
+		if Goods.is_pack(good) and (not Goods.shelved or Goods.level_of(good) > Goods.level) and not Goods.is_cool(good):
 			Goods.kept.append(good)
 
 
@@ -2847,6 +2866,7 @@ func from_save(data: Dictionary) -> void:
 	flow.from_save(data.get("flow", {}))
 	Goods.level = progress.level
 	Goods.cool = progress.count(&"kuehle")
+	Goods.shelved = progress.count(&"gang") > 0
 	day.from_save(data.get("day", {}))
 	_order_count = data.order_count
 	for entry: Array in data.orders:
