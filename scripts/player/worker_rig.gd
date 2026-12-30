@@ -97,6 +97,13 @@ var _nod := 0.0
 var _calm_time := randf() * 100.0
 ## Je Hand die Fingerknochen und die Achse, um die sie sich krümmen.
 var _curls := {}
+## Kontaktschatten (m): Kantenlänge, Abstand zur Fläche, Suche nach ihr von so weit über bis so weit unter den Füßen,
+## und je Meter Höhe um diesen Anteil größer.
+const SHADE_SIZE := 3.2
+const SHADE_ABOVE := 0.012
+const SHADE_FROM := 0.3
+const SHADE_REACH := 6.0
+const SHADE_GROWS := 0.6
 var _shade: ShaderMaterial
 var _shade_plane: MeshInstance3D
 var _hand_points: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -110,10 +117,12 @@ func _ready() -> void:
 	_shade_plane = MeshInstance3D.new()
 	_shade_plane.name = "FootShade"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(2.4, 2.4)
+	plane.size = Vector2.ONE * SHADE_SIZE
 	_shade_plane.mesh = plane
 	_shade_plane.material_override = _shade
-	_shade_plane.position.y = 0.012
+	# Ihre Lage kommt je Bild neu, passend zur gezeigten Figur.
+	_shade_plane.top_level = true
+	_shade_plane.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_shade_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	get_parent().add_child.call_deferred(_shade_plane)
 
@@ -131,6 +140,33 @@ func _shade_feet(skeleton: Skeleton3D) -> void:
 		var middle := ankle.lerp(toe, 0.55)
 		_shade.set_shader_parameter("left" if side == "L" else "right",
 				Vector4(middle.x, middle.z, atan2(toe.x - ankle.x, toe.z - ankle.z), 1.0 - smoothstep(0.02, 0.2, lift)))
+
+
+## Je Bild und nicht im Takt der Haltung: Die Spielfigur rechnet ihre im Takt der Physik, gezeigt wird sie dazwischen.
+func _process(_delta: float) -> void:
+	if on_floor and is_visible_in_tree():
+		_ground_shade(get_skeleton())
+
+
+## Der Kontaktschatten liegt immer auf der Fläche unter der Figur, auch wenn sie springt oder auf einer Rampe steht.
+## Je höher sie ist, desto größer und blasser wird er; ganz ohne Boden darunter gibt es keinen.
+func _ground_shade(skeleton: Skeleton3D) -> void:
+	var here := skeleton.get_global_transform_interpolated()
+	var from := here.origin + Vector3.UP * SHADE_FROM
+	var query := PhysicsRayQueryParameters3D.create(from, here.origin + Vector3.DOWN * SHADE_REACH, Layers.SOLID | Layers.SLOPE)
+	var hit := skeleton.get_world_3d().direct_space_state.intersect_ray(query)
+	# In einer eigenen kleinen Bühne (Vorschau) gibt es keine Körper: Dort bleibt er unter den Füßen.
+	_shade_plane.visible = not hit.is_empty() or skeleton.get_world_3d() != get_tree().root.world_3d
+	if not _shade_plane.visible:
+		return
+	var up: Vector3 = hit.normal if hit and hit.normal.y > 0.7 else Vector3.UP
+	var ground: Vector3 = hit.position if hit else here.origin
+	var height := maxf(here.origin.y - ground.y, 0.0)
+	var turned := Basis(Quaternion(Vector3.UP, up)) * here.basis
+	_shade_plane.global_transform = Transform3D(turned.scaled_local(Vector3.ONE * (1.0 + height * SHADE_GROWS)), ground + up * SHADE_ABOVE)
+	var hips := skeleton.get_bone_global_pose(0).origin
+	_shade.set_shader_parameter("hips", Vector2(hips.x, hips.z))
+	_shade.set_shader_parameter("height", height)
 
 
 func _process_modification_with_delta(delta: float) -> void:
