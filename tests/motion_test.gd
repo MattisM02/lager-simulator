@@ -13,6 +13,7 @@ const JERK_SLIDE := 45.0
 
 var _who: Avatar
 var _watch: MotionWatch
+var _carries := false
 
 
 # Die Füße setzt sonst nur, wer nah an der Kamera ist.
@@ -73,6 +74,16 @@ func test_motion_runs_off_and_brakes_with_weight() -> void:
 		await _walk(1.0, func(_t: float) -> float: return 0.0)
 		_check_jerk("Person %d rennt los und bremst" % person, JERK_RUN, JERK_RUN)
 		check(_who._momentum.trail.length() < 0.01, "Person %d steht %.2f m neben sich" % [person, _who._momentum.trail.length()])
+
+
+## Mit einer Kiste in den Händen bleibt der Körper bei ihr, sonst rissen die Hände ab.
+func test_motion_body_stays_with_what_it_carries() -> void:
+	await _make(Crew.outfit(1))
+	_carries = true
+	await _walk(0.5, func(_t: float) -> float: return 0.0)
+	await _walk(0.4, func(_t: float) -> float: return 4.5)
+	_carries = false
+	check(_who._model.position.length() < 0.01, "Der Körper hängt %.2f m hinter der Kiste" % _who._model.position.length())
 
 
 ## Das Tempo darf an keiner Stelle den Gang umspringen lassen.
@@ -154,5 +165,5 @@ func _walk(seconds: float, pace: Callable, first_person := false, way := Vector3
 	for i in int(seconds * 60.0):
 		var speed: float = pace.call(i / 60.0)
 		_who.position += way * speed / 60.0
-		_who.update(null, speed, false, 0.0, first_person)
+		_who.update(null, speed, _carries, 0.0, first_person)
 		await get_tree().process_frame
