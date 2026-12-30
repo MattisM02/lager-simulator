@@ -635,6 +635,9 @@ msgstr "Keep the shipping area clear"
 msgid "Zwischen „Sonstige ab“ und Versand wendet jetzt der BT. Was dort stand, ist umgezogen"
 msgstr "The BT now turns between the reserve drop and shipping. What stood there has moved"
 
+msgid "Für einige Regale war kein Platz mehr. Regale und Ware sind erstattet: +%s"
+msgstr "There was no room left for some racks. Racks and goods have been refunded: +%s"
+
 msgid "Wendeplatz freihalten"
 msgstr "Keep the turning area clear"
 

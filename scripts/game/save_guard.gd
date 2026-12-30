@@ -49,13 +49,13 @@ static func spare(path: String, ending: String) -> String:
 	return result
 
 
-## Was nach dem Laden weniger da ist als im Spielstand, sonst &"".
-static func missing(before: Dictionary, now: Dictionary) -> StringName:
+## Was nach dem Laden weniger da ist als im Spielstand, sonst &"". given_back: erstattete Lagerplätze und Paletten.
+static func missing(before: Dictionary, now: Dictionary, given_back := Vector2i.ZERO) -> StringName:
 	if now.get("money", 0) < before.get("money", 0):
 		return &"money"
-	if _stores(now) < _stores(before):
+	if _stores(now) + given_back.x < _stores(before):
 		return &"stores"
-	if _pallets(now) < _pallets(before):
+	if _pallets(now) + given_back.y < _pallets(before):
 		return &"pallets"
 	return &""
 
