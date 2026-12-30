@@ -530,6 +530,55 @@ func test_the_shadow_stays_on_the_ground() -> void:
 	check(above > 0.0 and above < 0.02, "%.3f m über der Rampe" % above)
 
 
+## Auf Palette und Bürotreppe, und beim Personal, das herumläuft.
+func test_the_shadow_fits_pallet_stairs_and_staff() -> void:
+	await _start()
+	var shade: MeshInstance3D = _player.find_children("FootShade", "MeshInstance3D", true, false)[0]
+	var pallet := Pallet.create(&"aepfel", 24)
+	_game.add_child(pallet)
+	pallet.global_position = HIGH
+	await _stand(HIGH + Vector3(0, pallet.height() + 0.05, 0))
+	await physics_frames(20)
+	await get_tree().process_frame
+	check(_player.is_on_floor() and _player.global_position.y > HIGH.y + 1.0, "steht nicht auf der Palette")
+	_on_ground(shade, _player.global_position.y, "Palette")
+	pallet.free()
+	_player.global_position = Office.FOOT + Vector3(0, 0.05, 0)
+	_player.rig.yaw = PI
+	_key(KEY_W, true)
+	var climbed := false
+	for i in 200:
+		await physics_frames(1)
+		await get_tree().process_frame
+		if _player.global_position.y < 0.5 or _player.global_position.y > Office.FLOOR - 0.3:
+			continue
+		climbed = true
+		_player._avatar._rig._process(0.0)
+		var spot := shade.get_global_transform_interpolated()
+		var off := (_player.get_global_transform_interpolated().origin - spot.origin).dot(spot.basis.y.normalized())
+		check(shade.visible and absf(off) < 0.06, "Treppe: %.3f m unter den Füßen" % off)
+		check(spot.basis.y.angle_to(Vector3.UP) > 0.3, "liegt auf der Treppe waagerecht")
+	check(climbed, "kommt die Treppe nicht hoch: %s" % _player.global_position)
+	_key(KEY_W, false)
+	_player.crew = null
+	_game.progress.owned[&"personal"] = 4
+	_game.progress.changed.emit()
+	await physics_frames(200)
+	var seen := 0
+	for i in 40:
+		await physics_frames(5)
+		for member: CrewMember in _game.crew._members:
+			var rig := member._avatar._rig
+			if not member.visible or not rig.on_floor:
+				continue
+			seen += 1
+			rig._process(0.0)
+			var feet := rig.get_skeleton().get_global_transform_interpolated().origin
+			var off := rig._shade_plane.global_position.y - feet.y
+			check(rig._shade_plane.visible and absf(off) < 0.03, "Personal bei %s: Schatten %.3f m daneben, sichtbar %s" % [feet, off, rig._shade_plane.visible])
+	check(seen > 20, "kaum Personal gesehen: %d" % seen)
+
+
 func _on_ground(shade: MeshInstance3D, ground: float, what: String) -> void:
 	# process_frame kommt vor _process: So steht er, wie ihn dieses Bild zeigt.
 	_player._avatar._rig._process(0.0)
