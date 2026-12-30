@@ -653,8 +653,11 @@ msgstr "Keep the shutter clear"
 msgid "Hier steht die Wand der Kühle"
 msgstr "The cold store wall is here"
 
-msgid "Spielstand unvollständig geladen: Der alte bleibt, gesichert wird nicht"
-msgstr "Save only partly loaded: the old one stays, nothing is being saved"
+msgid "Speichern gesperrt: Der Spielstand wurde nicht vollständig geladen. Neuer Fortschritt geht beim Beenden verloren, dein alter Stand bleibt erhalten."
+msgstr "Saving is blocked: your save did not load completely. New progress will be lost when you quit, your old save is kept."
+
+msgid "Speichern fehlgeschlagen: Ist auf der Festplatte noch Platz? Neuer Fortschritt geht sonst beim Beenden verloren."
+msgstr "Saving failed: is there space left on your drive? Otherwise new progress will be lost when you quit."
 
 msgid "Gerät kaufen"
 msgstr "Buy equipment"

@@ -172,6 +172,8 @@ var _staff_time := 0.0
 var _saved := {}
 ## Erst wenn der Stand ganz geladen ist, darf ein neuer an seine Stelle.
 var may_save := false
+## Der letzte Versuch zu schreiben schlug fehl, zum Beispiel weil die Platte voll ist.
+static var write_failed := false
 var _backed_up := true
 ## Beim Start lag ein Spielstand vor.
 var loaded := false
@@ -499,8 +501,6 @@ func _process(delta: float) -> void:
 		if _keeps_save():
 			if may_save:
 				_save_aside(to_save())
-			else:
-				message.emit("Spielstand unvollständig geladen: Der alte bleibt, gesichert wird nicht")
 
 
 ## Was nur in der Schicht läuft: Aufträge, Fristen, Personal. Vor dem Stempeln und danach ruht es, nichts verfällt.
@@ -2787,7 +2787,7 @@ func settle(crate: LooseCrate) -> void:
 
 ## Nach jedem Griff zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
 func _show_packed(pallet: Pallet) -> void:
-	if pallet.begun < 0.0 and (pallet.by_crew or (pallet.stack.pieces.size() == 1 if pallet.stack else pallet.crates.size() == 1)):
+	if pallet.begun < 0.0 and (pallet.by_crew or pallet.was_empty):
 		pallet.begun = _clock
 	pallet.by_crew = false
 	var work := Guide.own_work(self)
@@ -3197,6 +3197,15 @@ func save_game() -> void:
 	_write_save(to_save())
 
 
+## Warum Fortschritt gerade verloren ginge, sonst "". Die Oberfläche zeigt es, solange es so ist, siehe SaveWarning.
+func save_trouble() -> String:
+	if not may_save:
+		return "Speichern gesperrt: Der Spielstand wurde nicht vollständig geladen. Neuer Fortschritt geht beim Beenden verloren, dein alter Stand bleibt erhalten."
+	if write_failed:
+		return "Speichern fehlgeschlagen: Ist auf der Festplatte noch Platz? Neuer Fortschritt geht sonst beim Beenden verloren."
+	return ""
+
+
 ## Sichert, ohne das Bild anzuhalten. Der Stand ist eine Kopie, das Spiel darf weiterlaufen.
 func _save_aside(data: Dictionary, path := SAVE_PATH) -> void:
 	if not may_save:
@@ -3234,10 +3243,11 @@ static func _write_file(data: Dictionary, path: String) -> void:
 	var fresh := path + ".neu"
 	var file := FileAccess.open(fresh, FileAccess.WRITE)
 	if file == null or not file.store_var(data):
+		write_failed = true
 		push_warning("Spielstand nicht geschrieben: %s" % error_string(FileAccess.get_open_error()))
 		return
 	file.close()
-	DirAccess.rename_absolute(fresh, path)
+	write_failed = DirAccess.rename_absolute(fresh, path) != OK
 
 
 ## Der letzte Spielstand oder leer.

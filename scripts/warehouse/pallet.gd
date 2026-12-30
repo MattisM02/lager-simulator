@@ -368,6 +368,8 @@ func wrap() -> void:
 
 ## Spielzeit, zu der die erste Kiste von Hand daraufkam, −1 = nicht von Hand begonnen.
 var begun := -1.0
+## War sie leer, bevor zuletzt etwas daraufkam? Dann hat, wer es ablegte, sie angefangen.
+var was_empty := false
 ## Vom Personal gepackt oder angefangen: nie die angefangene Palette des Spielers, bis er selbst etwas darauflegt.
 var by_crew := false
 ## Lagerware, die jemand von ihrem Platz geschoben hat.
@@ -396,6 +398,7 @@ func add_crate(good: StringName) -> bool:
 func add_crates(good: StringName, count: int) -> bool:
 	if not accepts(good) or crates.size() + count > capacity():
 		return false
+	was_empty = crates.is_empty()
 	if Goods.is_pack(good) and not is_sorted() and rack == null:
 		if stack == null:
 			stack = Stack.new()
@@ -416,6 +419,7 @@ func add_crates(good: StringName, count: int) -> bool:
 
 ## Stellt einen Block genau dorthin, wo er ist.
 func put_piece(piece: Stack.Piece) -> void:
+	was_empty = crates.is_empty()
 	if stack == null:
 		stack = Stack.new()
 	stack.add(piece)

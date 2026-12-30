@@ -1,9 +1,11 @@
 extends "res://tools/play_first_order.gd"
 ## Prüft, ob das Personal wirklich Ware auf die Paletten bringt: neues Spiel, Gang 1, Packer, Stapler- und BT-Fahrer.
-##   godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/check_packing.gd -- [saat=3] [sekunden=930] [packer=2] [bt=1] [spieler=0] [voll=0]
+##   godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/check_packing.gd -- [saat=3] [sekunden=930] [packer=2] [spieler=0] [voll=0] [bt=1]
 ## Endet mit „BESTANDEN“ und Code 0 oder „NICHT BESTANDEN“, den Gründen und Code 1. Fasst keinen Spielstand an.
 ## STOCKT: nichts auf die Palette gebracht. NETZ: Das Auffangnetz des Packers griff. FREI: Ein Packer hat keinen Auftrag, mit Grund.
 ## LIEGT: Gepacktes geht nicht hinaus, mit dem, was der BT-Fahrer tut.
+## Der BT-Fahrer darf nie klemmen (NETZ BT) und nie müßig sein, solange etwas zu fahren ist (MUESSIG). Ein einzelner ist bei vier
+## Packern ein gewollter Engpass. Ab bt=2 muss er mithalten: Nichts Gepacktes liegt länger als zwei Minuten, fast alles geht hinaus.
 ## BESTAND: Ware verschwand oder entstand. HAENGT: steht mitten in der Arbeit still. DRAUSSEN: außerhalb der Halle.
 ## spieler=1: Jemand geht und fährt dazwischen, packt eigene Aufträge, verlädt sie und bestellt nach (Bot aus play_first_order.gd). Sonst steht
 ## die Figur still am Startplatz. Dann bestellt niemand nach und der Eilauftrag bleibt dem Spieler: Fehlt Ware, darf ein Packer frei sein.
@@ -55,5 +57,5 @@ func _run() -> void:
 				_play()
 			await physics_frame
 	_release()
-	var title := "Saat %s, %s s, %s Packer, %s BT%s" % [values.saat, values.sekunden, values.packer, values.bt, (", Spieler packt mit" if plays else "") + (", Wareneingang voll" if values.voll != "0" else "")]
+	var title := "Saat %s, %s s, %s Packer%s" % [values.saat, values.sekunden, values.packer, (", Spieler packt mit" if plays else "") + (", Wareneingang voll" if values.voll != "0" else "") + (", %s BT-Fahrer" % values.bt if values.bt != "1" else "")]
 	quit(0 if watch.close(title, plays) else 1)
