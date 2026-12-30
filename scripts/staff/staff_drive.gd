@@ -39,6 +39,8 @@ var _moves: Array[Array] = []
 var _way := PackedVector3Array()
 var _speed := 0.0
 var _blocked := 0.0
+## Was ihm im Weg stand, wo und bis zu welchem Bild er darum herumfährt: Die Karte kennt nur, was immer dort steht.
+var _avoids: Array[Array] = []
 var _tries := 0
 ## Beim Drehen gestreift: so lange schon, und ob er es gerade andersherum versucht.
 var _stopped := 0.0
@@ -565,6 +567,7 @@ func _find_way(goal: Vector3) -> bool:
 	_tries += 1
 	if _tries > Balance.CREW_DRIVE.tries:
 		return false
+	_mind_others()
 	var way := grid.path(vehicle.position, goal)
 	way.remove_at(0)
 	var first := (way[0] if way else goal) - vehicle.position
@@ -577,6 +580,20 @@ func _find_way(goal: Vector3) -> bool:
 				break
 	_way = way if way else PackedVector3Array([goal])
 	return true
+
+
+func _avoid(thing: Node3D) -> void:
+	_avoids = _avoids.filter(func(entry: Array) -> bool: return is_instance_valid(entry[0]) and entry[0] != thing)
+	_avoids.append([thing, thing.global_position, Engine.get_physics_frames() + int(Balance.CREW_SHUNS * Engine.physics_ticks_per_second)])
+
+
+## Sperrt vor jedem neuen Weg, was ihm eben im Weg stand und noch dort steht. Die Karte wird laufend neu gelesen und vergisst
+## es sonst, bis er zurückgesetzt hat.
+func _mind_others() -> void:
+	_avoids = _avoids.filter(func(entry: Array) -> bool:
+		return is_instance_valid(entry[0]) and entry[2] > Engine.get_physics_frames() and entry[1].distance_to((entry[0] as Node3D).global_position) < 0.5)
+	for entry in _avoids:
+		grid.bar(entry[1], 1.3)
 
 
 ## Hält an, bevor es eng wird, und sucht nach einer Weile einen Weg außen herum.
@@ -594,7 +611,7 @@ func _is_blocked(delta: float) -> bool:
 	# Stehen sich zwei gegenüber, gibt einer zuerst nach.
 	if _blocked > Balance.CREW_DRIVE.patience + who.get_index() % 4 * 0.6:
 		_blocked = 0.0
-		grid.bar(thing.global_position, 1.3)
+		_avoid(thing)
 		if _tries % 2 == 1:
 			_retreat = BACK
 		_way.clear()
