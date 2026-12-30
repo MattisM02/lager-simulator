@@ -1357,6 +1357,32 @@ func test_big_crew_has_a_spot_each() -> void:
 			taken.append(at)
 
 
+## Das Prüfwerkzeug selbst: Eine weite freie Anfahrt ist kein Stocken, wer an Ware nicht herankommt, die da ist, schon.
+func test_packing_watch_knows_a_long_way_from_a_jam() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var picking := both[0].picking
+	var source := picking._sources(&"zitronen")[0]
+	both[0].jack.position = Vector3(20, 0, 5)
+	both[0].duty = Duty.new(&"packen", picking.order).mount(both[0].jack).drive(source.global_position + Vector3(0, 0, 4))
+	for blocked: bool in [false, true]:
+		var watch := PackingWatch.new(_game, PackingWatch.ScriptErrors.new())
+		var allowed := 0.0
+		for second in 200:
+			watch._second = second
+			watch._check_clocks()
+			allowed = watch._clocks[both[0]].allowed
+			if not blocked and second > allowed + PackingWatch.NOTED - 5:
+				picking.pallet.crates.append(&"zitronen")
+				watch._check_clocks()
+				break
+		picking.pallet.crates.clear()
+		var faults := watch._faults.filter(func(fault: String) -> bool: return fault.begins_with("#%d " % picking.order.number))
+		check(allowed > 30.0, "Der Weg zählt nicht: erlaubt nur %.0f s" % allowed)
+		check(faults.size() == int(blocked), "%s: %s" % ["Blockiert fällt nicht durch" if blocked else "Freie Anfahrt fällt durch", faults])
+
+
 ## Wer erst quer durch die Halle kommt, hält niemandem den Platz frei, der schon da ist. Er sucht sich nachher einen anderen.
 func test_picker_far_away_holds_no_stop() -> void:
 	var both := await _two_pickers()

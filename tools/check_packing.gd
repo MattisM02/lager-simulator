@@ -2,7 +2,9 @@ extends "res://tools/play_first_order.gd"
 ## Prüft, ob das Personal wirklich Ware auf die Paletten bringt: neues Spiel, Gang 1, Packer, Stapler- und BT-Fahrer.
 ##   godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/check_packing.gd -- [saat=3] [sekunden=930] [packer=2] [spieler=0] [voll=0] [bt=1]
 ## Endet mit „BESTANDEN“ und Code 0 oder „NICHT BESTANDEN“, den Gründen und Code 1. Fasst keinen Spielstand an.
-## STOCKT: nichts auf die Palette gebracht. NETZ: Das Auffangnetz des Packers griff. FREI: Ein Packer hat keinen Auftrag, mit Grund.
+## STOCKT: 100 s nichts auf die Palette gebracht. Ist die Ware da, fällt der Lauf durch, wenn er 100 s über die erlaubte Zeit (Weg im
+## normalen Tempo und 20 s) hinaus nicht herankommt, oder wenn das Netz griff, ein Weg fehlte oder er mehrfach umkehrte. Ab 180 s immer.
+## NETZ: Das Auffangnetz des Packers griff. FREI: Ein Packer hat keinen Auftrag, mit Grund.
 ## LIEGT: Gepacktes geht nicht hinaus, mit dem, was der BT-Fahrer tut.
 ## Der BT-Fahrer darf nie klemmen (NETZ BT) und nie müßig sein, solange etwas zu fahren ist (MUESSIG). Ein einzelner ist bei vier
 ## Packern ein gewollter Engpass. Ab bt=2 muss er mithalten: Nichts Gepacktes liegt länger als zwei Minuten, fast alles geht hinaus.

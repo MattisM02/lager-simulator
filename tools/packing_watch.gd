@@ -5,6 +5,9 @@ extends RefCounted
 ## So lange (s) ohne Fortschritt wird gemeldet, so lange gilt es als Fehler.
 const NOTED := 100
 const FAILED := 180
+## Wer nur einen weiten Weg hat, stockt nicht: Der Weg im normalen Tempo und so viele Sekunden zum Rangieren sind erlaubt.
+## Warten zählt nicht dazu. Danach sind NOTED Sekunden, in denen die Ware da ist, ein Fehler.
+const SHUNTS := 20.0
 ## So lange (s) darf nichts Gepacktes hinausgehen, obwohl etwas bereitsteht.
 const WAITS := 240
 ## Mit mehreren BT-Fahrern: So lange (s) darf eine fertige Palette liegen, und dieser Anteil muss hinaus sein.
@@ -57,6 +60,10 @@ var _hauls := 0
 var _lost := {}
 ## Je Person: Auftrag, gepackte Einheiten, seit wann.
 var _progress := {}
+## Je Person die Uhr dazu, siehe _check_clocks: Weg, erlaubte Zeit und wie lange die Ware danach schon da war.
+var _clocks := {}
+var _nets_seen := 0
+var _stalls := 0
 var _still := {}
 ## Je Person die laufende Aufgabe, ihr Schritt und die Sekunden je Sache, die noch nicht geschafft ist.
 var _tasks := {}
@@ -148,6 +155,7 @@ func second(number: int) -> void:
 	_units_before = now
 	_pallets_before = shown
 	_tell_nets()
+	_check_clocks()
 	_check_people()
 	_check_tasks()
 	_check_racks()
@@ -165,6 +173,7 @@ func close(title: String, with_player: bool) -> bool:
 		_faults.append("am Ende hängt noch %s" % stuck)
 	if _notes.size() > MOST:
 		_faults.append("%d Auffälligkeiten, erlaubt sind %d" % [_notes.size(), MOST])
+	print("STOCKT %d Zeilen" % _stalls)
 	print("AUFFÄLLIG %d-mal: %s" % [_notes.size(), ", ".join(_notes) if _notes else "nichts"])
 	if _packed == 0:
 		_faults.append("nichts gepackt")
@@ -393,6 +402,66 @@ func _matter(duty: Duty, index: int) -> String:
 	return "%s %s %s" % [duty.kind, now[0], goal]
 
 
+## Seit der letzten Ware: Wie weit musste er, wie lange darf das dauern, und wie lange kommt er danach nicht an Ware, die da ist?
+func _check_clocks() -> void:
+	var nets := Picking.replanned.slice(_nets_seen)
+	_nets_seen = Picking.replanned.size()
+	for member in game.crew.members():
+		var picking := member.picking
+		if picking == null:
+			_clocks.erase(member)
+			continue
+		var count := picking.pallet.crates.size() if is_instance_valid(picking.pallet) else 0
+		var clock: Dictionary = _clocks.get(member, {})
+		if clock.is_empty() or clock.order != picking.order or clock.count != count:
+			clock = {"order": picking.order, "count": count, "since": _second, "far": 0.0, "allowed": 0.0, "kinds": {}, "duty": 0,
+					"there": false, "late": 0, "nets": 0, "turns": 0, "lost": false, "failed": false}
+			_clocks[member] = clock
+		clock.nets += nets.filter(func(net: String) -> bool: return net.begins_with(member.nickname + " ")).size()
+		clock.lost = clock.lost or picking.stuck == Duty.NO_WAY
+		if member.duty and member.duty.get_instance_id() != clock.duty:
+			clock.duty = member.duty.get_instance_id()
+			clock.turns += int(member.duty.kind == &"zurueck")
+			_allow_way(member, clock)
+		clock.there = count >= picking.goods.size() or not picking._sources(picking.goods[count]).is_empty()
+		if _second - clock.since > clock.allowed and clock.there:
+			clock.late += 1
+			if clock.late >= NOTED and not clock.failed:
+				clock.failed = true
+				_faults.append("#%d kommt ab %d s nicht an Ware, die da ist, bei %d von %d (%s)" % [picking.order.number, _second - NOTED, count, picking.goods.size(), _of_clock(clock)])
+
+
+## Jede Art Weg zählt einmal: zum Gerät, zur leeren Palette, zur Ware, zum Tor. Ein zweiter Versuch verlängert nichts.
+func _allow_way(member: CrewMember, clock: Dictionary) -> void:
+	var duty := member.duty
+	if clock.kinds.has(duty.kind) or not duty.kind in [&"losgehen", &"holen", &"packen", &"heran", &"abgeben"]:
+		return
+	for step in duty.steps:
+		if not step[0] in [Duty.Step.MOUNT, Duty.Step.GRAB, Duty.Step.DRIVE, Duty.Step.SET_DOWN]:
+			continue
+		var goal: Vector3 = step[1].origin if step[1] is Transform3D else step[1].global_position if step[1] is Node3D else step[1]
+		var on_foot: bool = step[0] == Duty.Step.MOUNT
+		var from := member.global_position if on_foot else member.jack.global_position
+		var way := game.crew.way(from, goal) if on_foot else member.lanes.path(from, goal)
+		var far := 0.0
+		for i in range(1, way.size()):
+			far += way[i].distance_to(way[i - 1])
+		if far < 1.0:
+			continue
+		if clock.allowed == 0.0:
+			clock.allowed = SHUNTS
+		clock.kinds[duty.kind] = true
+		clock.far += far
+		clock.allowed += far / (Balance.CREW_WALK if on_foot else member.jack.max_forward * member.jack.drive_factor)
+
+
+func _of_clock(clock: Dictionary) -> String:
+	if clock.is_empty():
+		return "keine Uhr"
+	return "Weg %.0f m, erlaubt %.0f s, Ware %s, danach %d s, Netz %d, umgekehrt %d%s" % [clock.far, clock.allowed, "da" if clock.there else "fehlt",
+			clock.late, clock.nets, clock.turns, ", kein_weg" if clock.lost else ""]
+
+
 ## Hänger ist auch, wer herumläuft und nichts auf die Palette bringt.
 func _check_picking() -> void:
 	for member in game.crew.members():
@@ -409,7 +478,12 @@ func _check_picking() -> void:
 		var idle: int = _second - _progress[member].since
 		if idle < NOTED:
 			continue
-		_say("STOCKT %s seit %d s, fehlt %s" % [member.nickname, idle, picking.goods.slice(count, count + 1)])
+		var clock: Dictionary = _clocks.get(member, {})
+		_stalls += 1
+		_say("STOCKT %s seit %d s, fehlt %s; %s" % [member.nickname, idle, picking.goods.slice(count, count + 1), _of_clock(clock)])
+		if clock and clock.there and not clock.failed and (clock.nets > 0 or clock.lost or clock.turns > 1):
+			clock.failed = true
+			_faults.append("#%d stockt bei %d von %d, obwohl die Ware da ist (%s)" % [picking.order.number, count, picking.goods.size(), _of_clock(clock)])
 		_tell(member)
 		if idle >= FAILED and not _progress[member].failed:
 			_progress[member].failed = true
