@@ -88,6 +88,11 @@ func _gui_input(event: InputEvent) -> void:
 		press()
 
 
+## Der Tag, der hier zu Ende geht. Beim Gast kann der Host schon weiter sein.
+func number() -> int:
+	return _result.number
+
+
 func result_level() -> int:
 	return _result.rise.level
 

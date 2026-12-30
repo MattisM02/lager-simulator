@@ -136,7 +136,7 @@ func proceed() -> void:
 func _go_on() -> void:
 	_game.day.feast = {}
 	is_open = false
-	_veil_text.text = tr("Tag %d") % (_game.day.number + 1)
+	_veil_text.text = tr("Tag %d") % (evening.number() + 1)
 	_veil.show()
 	var tween := create_tween()
 	tween.tween_property(_veil, "modulate:a", 1.0, FADE)

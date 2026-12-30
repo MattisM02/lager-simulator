@@ -103,6 +103,83 @@ func test_evening_plays_to_the_end_and_waits() -> void:
 	check(EveningView.pace(1) <= 2.0 and EveningView.pace(12) < EveningView.pace(3), "Tempo falsch")
 
 
+## Eine Taste, wie sie wirklich ankommt; echo: Sie wird noch vom Einsteigen gehalten.
+func _hit(key: Key, echo := false) -> void:
+	for pressed: bool in [true] if echo else [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = pressed
+		event.echo = echo
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await physics_frames(2)
+
+
+func test_evening_takes_real_keys_twice_and_ignores_a_held_one() -> void:
+	for key: Key in [KEY_E, KEY_ENTER]:
+		await _start()
+		_earn_levels(3)
+		_go_home()
+		await physics_frames(roundi(EveningView.PATIENCE * 60) + 5)
+		await _hit(key, true)
+		check(not _view.evening.is_done, "Gehaltene Taste überspringt")
+		await _hit(key)
+		check(_view.evening.is_done and _view.is_open, "Der erste Druck zeigt nicht alles")
+		await _hit(key)
+		check(_view.is_open, "Ein Doppeldruck wischt die Zahlen weg")
+		await physics_frames(roundi(EveningView.PATIENCE * 60) + 5)
+		await _hit(key)
+		check(not _view.is_open, "Der zweite Druck geht nicht weiter")
+		for i in 3:
+			await _hit(key)
+		await physics_frames(90)
+		check(_day.number == 2 and _day.phase == Day.Phase.MORNING and not _game.player.in_menu, "Tag %d, Phase %d" % [_day.number, _day.phase])
+		_game.free()
+
+
+## Ohne Stufe ist man schnell durch, viele Stufen werden zügiger statt länger, und jede klingt genau einmal.
+func test_evening_lasts_as_long_as_it_has_to_tell() -> void:
+	var lasted := {}
+	for steps: int in [0, 1, 3, 12]:
+		await _start()
+		_earn_levels(steps)
+		_game.progress.stats[&"earned"] += 800
+		var rung: Array[StringName] = []
+		_view.rang.connect(func(id: StringName) -> void: rung.append(id))
+		_go_home()
+		var frames := 0
+		while not _view.evening.is_done and frames < 1800:
+			await physics_frames(1)
+			frames += 1
+		lasted[steps] = frames / 60.0
+		check(rung.count(&"level") == steps and rung.count(&"payout") == 1, "%d Stufen klingen so: %s" % [steps, rung])
+		check(_view.evening._badge.text == str(1 + steps) and _game.progress.level == 1 + steps, "%d Stufen: %s" % [steps, _view.evening._badge.text])
+		_game.free()
+	print("  Feierabend dauert: %s" % lasted)
+	check(lasted[0] < 5.0 and lasted[0] < lasted[1] and lasted[12] < 11.0, "Dauer in Sekunden: %s" % lasted)
+
+
+## Der Host ist schon im nächsten Morgen, der Gast liest noch: Ihm wird nichts weggenommen und kein Tag übersprungen.
+func test_evening_of_a_guest_survives_the_host_moving_on() -> void:
+	await _start()
+	_day.go_on()
+	var state := _day.shared()
+	_day.number = 1
+	_day.phase = Day.Phase.WORK
+	_go_home()
+	state.number = 2
+	state.working = false
+	_day.follow(bytes_to_var(var_to_bytes(state)))
+	await physics_frames(5)
+	check(_view.is_open and _day.number == 2, "Offen %s, Tag %d" % [_view.is_open, _day.number])
+	await _press()
+	await _press()
+	check(_view._veil_text.text == "Tag 2", "Die Blende sagt %s" % _view._veil_text.text)
+	await physics_frames(90)
+	check(_day.number == 2 and _day.phase == Day.Phase.MORNING and not _view.is_open and not _game.player.in_menu, "Tag %d, Phase %d" % [_day.number, _day.phase])
+
+
 func test_evening_is_honest_about_a_bad_day() -> void:
 	check(EveningView.net({"earned": 100, "wages": 300}) == -200, "Lohn fehlt")
 	check(EveningView.net({"earned": 100, "bet": {"pay": -40}}) == 60 and EveningView.net({"earned": 100, "bet": {"pay": 40}}) == 100, "Wette falsch gezählt")
@@ -147,6 +224,23 @@ func _rich_evening() -> void:
 func _facts() -> Array:
 	var progress := _game.progress
 	return [_game.money, progress.level, progress.xp, progress.stat(&"earned")]
+
+
+## Die große Zahl ist, was der Tag der Kasse gebracht hat, und die kleine Zeile nennt jeden Posten daraus.
+func test_evening_sum_matches_the_till() -> void:
+	await _rich_evening()
+	var before := _game.money
+	var results: Array[Dictionary] = []
+	_day.ended.connect(func(result: Dictionary) -> void: results.append(result))
+	_day._go_home()
+	var result := results[0]
+	var gain: int = result.goal.bonus + result.bet.pay + result.get("record", {}).get("pay", 0) - result.wages
+	check(_game.money - before == gain, "Kasse %d, Posten %d" % [_game.money - before, gain])
+	# 1000 € kamen schon während der Schicht herein.
+	check(EveningView.net(result) == 1000 + gain, "Unterm Strich %d statt %d" % [EveningView.net(result), 1000 + gain])
+	var texts := texts_of(_view.evening._parts)
+	for amount: int in [result.goal.bonus, result.bet.pay, -result.wages]:
+		check(EveningView.signed(amount) in texts, "%d fehlt in %s" % [amount, texts])
 
 
 ## Am Auto wird alles auf einmal gebucht. Wer danach schließt, wann auch immer, verliert nichts und bekommt nichts doppelt.
