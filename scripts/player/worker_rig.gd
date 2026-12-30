@@ -179,8 +179,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	_twist = lerpf(_twist, twist, soft * 0.7)
 	_nod = lerpf(_nod, nod, soft)
 	var bend := Basis.from_euler(Vector3(_sway.x, _twist, _sway.y) * 0.5)
-	_turn(skeleton, "Bip01 Spine", bend)
-	_turn(skeleton, "Bip01 Spine1", bend)
+	# An der Deichsel drehen sich nur die Schultern: Am untersten Wirbel hängen die Oberschenkel, das Becken bleibt in Laufrichtung.
+	_turn(skeleton, "Bip01 Spine", Basis.from_euler(Vector3(_sway.x, 0.0, _sway.y) * 0.5) if legs.led else bend)
+	_turn(skeleton, "Bip01 Spine1", Basis.from_euler(Vector3(_sway.x * 0.5, _twist, _sway.y * 0.5)) if legs.led else bend)
 	_turn(skeleton, "Bip01 Neck", Basis.from_euler(Vector3(-_sway.x * 0.5, _look * 0.4, -_sway.y * 0.5)))
 	# Zuletzt die Füße: Die Oberschenkel hängen am untersten Wirbel, jede Neigung des Rumpfs nähme sie sonst mit.
 	if away < FEET_SEEN:

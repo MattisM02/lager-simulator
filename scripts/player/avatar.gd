@@ -81,6 +81,7 @@ var _way := Vector2(0, 1)
 ## So lange (s) geht oder läuft sie schon.
 var _going := 0.0
 var _momentum := Momentum.new()
+var _drawbar := DrawbarBody.new()
 var _rig: WorkerRig
 var _agree := 0.0
 var _model: Node3D
@@ -969,8 +970,9 @@ func _steps(speed: float, heads: Vector2) -> float:
 	legs.stands = mix.stands
 	legs.shift = mix.shift
 	legs.stretch = clampf(sqrt(absf(speed) / (mix.stride * mix.beat)) * _style.length, 0.55, 1.35)
-	# Losgelaufen wird mit kurzen, schnellen Schritten.
-	legs.stretch *= lerpf(FIRST_STEPS, 1.0, smoothstep(0.0, FIRST_TIME, _going))
+	# Losgelaufen wird mit kurzen, schnellen Schritten, an der Deichsel gleich mit einem langen.
+	if not _rig.legs.led:
+		legs.stretch *= lerpf(FIRST_STEPS, 1.0, smoothstep(0.0, FIRST_TIME, _going))
 	return absf(speed) / (mix.stride * legs.stretch) * back
 
 
@@ -1020,6 +1022,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_cup.hide()
 	var led := vehicle as HandJack
 	_rig.on_floor = vehicle == null or led != null
+	_rig.legs.led = led != null
 	_rig.low = maxf(low, stoop if not first_person else 0.0) if vehicle == null else 0.0
 	_rig.flat = flat
 	_rig.leap = leap if vehicle == null else null
@@ -1029,6 +1032,11 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_rig.feet = vehicle.feet
 		_rig.lean = vehicle.lean
 		_rig.legs.plants = led != null
+		if led and not first_person:
+			_drawbar.follow(global_transform, led.steer, cos(led.walker_turn - led.steer) < 0.0, step)
+			_rig.legs.carry = Vector3(0, -_drawbar.sinks, 0)
+		else:
+			_drawbar.rest()
 		if led and absf(led.steps_pace) > 0.12:
 			clip = "worker/walk"
 			_rig.mix.single(_player.get_animation(clip))
@@ -1090,6 +1098,9 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		# Gas, Bremse und Kurven spürt man im Sitz stärker als das Fahrzeug selbst.
 		# Auf dem Fahrrad neigt sich der Fahrer schon mit dem Rad.
 		_rig.sway = (Vector2(-vehicle.body.rotation.x, -vehicle.body.rotation.z) * 2.5).limit_length(0.2) if vehicle.has_fork else Vector2.ZERO
+		if led:
+			_rig.sway = _drawbar.lean
+			_rig.twist = _drawbar.twist
 		if vehicle.seat_turn != 0.0:
 			# Quer sitzend: Der Kopf geht zur Fahrtrichtung, die Schultern ein Stück mit.
 			if absf(vehicle.speed) > 0.15 and not first_person:
