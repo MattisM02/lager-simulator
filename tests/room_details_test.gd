@@ -108,6 +108,18 @@ func test_every_way_leads_past_the_furniture() -> void:
 		for step in 20:
 			var at := Entrance.CREW_WAY[i].lerp(Entrance.CREW_WAY[i + 1], step / 20.0)
 			check(not walker.test_move(Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.02), Vector3.ZERO), "Der Weg des Personals stößt bei %s an" % at)
+	# Sonst sucht es sich seinen Weg selbst und muss dabei von überall ins Lager und zu den Pausentischen finden.
+	for start: Vector3 in Entrance.CREW_START:
+		for goal: Vector3 in [Entrance.HALL_SPOT, Entrance.CREW_WAY[0], Entrance.PINBOARD]:
+			var path := game.crew.way(start, goal)
+			check(path.size() > 0 and Vector2(path[-1].x - goal.x, path[-1].z - goal.z).length() < 0.6, "Das Personal findet von %s nicht nach %s" % [start, goal])
+	# Ein Stapler passt mittig durch das Tor der Werkstatt bis vor die Arbeitsfläche.
+	var truck := BoxShape3D.new()
+	truck.size = Vector3(1.6, 1.8, 2.6)
+	shape.shape = truck
+	var depth := Areas.WORKSHOP.position.y + Areas.WORKSHOP.size.y - Workshop.FREE.end.y
+	for z: float in [Areas.WORKSHOP.position.y - 1.5, Areas.WORKSHOP.position.y + 1.0, Areas.WORKSHOP.position.y + 2.5, depth - 1.3]:
+		check(not walker.test_move(Transform3D(Basis.IDENTITY, Vector3(Areas.WORKSHOP_GATE.x, 0.15, z)), Vector3.ZERO), "Kein Platz für den Stapler bei z %.1f" % z)
 	game.queue_free()
 
 

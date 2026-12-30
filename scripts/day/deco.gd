@@ -325,7 +325,7 @@ func _office() -> void:
 	_by._put(DecoParts.binoculars, Office.WEST + 0.105, Office.DESK.z + 1.62, 24.0, sill)
 	_by._put(DecoParts.cactus, Office.WEST + 0.1, Office.DESK.z - 1.75, 0.0, sill)
 	# Puttmatte in der freien Mitte, der Schläger lehnt an der Wand
-	_by._put(DecoParts.putting_mat, 20.35, 40.6, 183.0)
+	_by._put(DecoParts.putting_mat, 19.95, 40.9, 183.0)
 	_by._put(DecoParts.putter, east, 43.3, -90.0)
 	_hang("kind_haus", 0.22, east, 42.85, -90.0, 1.5, 2.0)
 	_hang("mannschaft", 0.34, east, 38.3, -90.0, 1.65, -0.6, true)
