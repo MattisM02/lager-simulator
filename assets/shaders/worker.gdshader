@@ -122,6 +122,10 @@ uniform vec4 iris : source_color = vec4(0.0);
 uniform float lip_hair = 0.0;
 /** Trikot mit kurzen Ärmeln statt Weste und Hemd, mit dieser Nummer auf dem Rücken. 0 = keins. Farben und Wappen sind erfunden. */
 uniform int jersey = 0;
+/** Arbeitshemd mit kurzen Ärmeln statt Weste, Alpha 0 = keins. */
+uniform vec4 shirt_color : source_color = vec4(0.0);
+/** Kräftige Schultern, Brust, Rücken und Arme, 0 bis 1. */
+uniform float muscle = 0.0;
 const float SLEEVE = -0.7;
 /** Alle Köpfe haben dasselbe Auge an derselben Stelle im Bild: Mitte und Halbmesser der Iris. */
 const vec2 EYE_AT = vec2(0.2637, 0.9326);
@@ -138,6 +142,10 @@ float crease(vec2 at, vec2 a, vec2 b, float wide) {
 /** Weg entlang des schräg ausgestreckten Arms, zur Hand hin größer. */
 float arm(vec3 at) {
 	return dot(vec2(abs(at.x), at.z), vec2(0.683, -0.730));
+}
+
+float bump(float at, float wide) {
+	return exp(-at * at / (wide * wide));
 }
 
 /** Ziffer 1 bis 9 aus sieben Balken; at: x von -1 bis 1, y von -1.7 bis 1.7. y des Ergebnisses: dunkler Rand */
@@ -181,7 +189,24 @@ void vertex() {
 		vec3 away = normalize(vec3(rest.x, 1.3 * max(rest.z - 1.3, 0.0), 0.02 - rest.y) + vec3(0.0, 0.0, 0.0001));
 		VERTEX += (tailored ? mix(away, NORMAL, smoothstep(0.21, 0.3, abs(rest.x))) : NORMAL) * bulk * cover;
 	}
-	if (jersey > 0 && abs(rest.x) > 0.25) {
+	if (muscle > 0.0) {
+		float side = abs(rest.x);
+		float limb = smoothstep(0.17, 0.24, side);
+		float front = 1.0 - smoothstep(-0.03, 0.03, rest.y);
+		float along = arm(rest);
+		float grow = 0.013 * bump(along + 0.87, 0.075) * limb;
+		grow += 0.015 * bump(along + 0.735, 0.07) * limb;
+		grow += 0.008 * bump(along + 0.53, 0.07) * limb;
+		VERTEX += NORMAL * grow * muscle;
+		vec3 trunk = vec3(0.0, 0.0, 0.0);
+		trunk.z += 0.017 * bump(side - 0.085, 0.06) * bump(rest.z - 1.345, 0.06) * front;
+		trunk.x += sign(rest.x) * 0.014 * smoothstep(0.08, 0.15, side) * bump(rest.z - 1.3, 0.1) * (1.0 - limb);
+		trunk.z -= 0.01 * bump(rest.z - 1.36, 0.1) * bump(side - 0.09, 0.07) * (1.0 - front);
+		trunk.y += 0.012 * bump(side - 0.095, 0.04) * bump(rest.z - 1.485, 0.045);
+		// Netz: x quer, y oben, z vorn
+		VERTEX += trunk * muscle;
+	}
+	if ((jersey > 0 || shirt_color.a > 0.0) && abs(rest.x) > 0.25) {
 		// Bloßer Unterarm: dünner als der Ärmel, der ihn sonst umgibt.
 		VERTEX -= NORMAL * 0.013 * smoothstep(SLEEVE, SLEEVE + 0.015, arm(rest)) * (1.0 - smoothstep(wrist - 0.06, wrist, arm(rest)));
 	}
@@ -283,7 +308,7 @@ void fragment() {
 		color = mix(color, cross_cloth, blue * plaid.a * smoothstep(0.98, 1.0, rest.z));
 	}
 	float smooth_part = 0.0;
-	if (jersey > 0 && fabric && rest.z > 0.93) {
+	if ((jersey > 0 || shirt_color.a > 0.0) && fabric && rest.z > 0.93) {
 		float outer = step(0.25, abs(rest.x));
 		float along = arm(rest);
 		float bare = outer * smoothstep(SLEEVE - 0.002, SLEEVE + 0.002, along);
@@ -305,6 +330,21 @@ void fragment() {
 		shirt = mix(shirt, BLUE, smoothstep(0.166, 0.169, abs(rest.x)));
 		shirt = mix(shirt, BLACK, outer * smoothstep(SLEEVE - 0.026, SLEEVE - 0.022, along));
 		shirt = mix(shirt, BLUE, smoothstep(1.452, 1.456, rest.z));
+		if (shirt_color.a > 0.0) {
+			// Hemd aus festem Stoff: Knopfleiste, zwei Brusttaschen, Kragen und umgeschlagener Ärmel dunkler abgesetzt
+			shirt = shirt_color.rgb * mix(0.85, 1.12, texture(stains, rest.xz * 5.0).r);
+			if (rest.y < 0.0 && outer < 0.5) {
+				shirt *= 1.0 - 0.45 * band(abs(rest.x) - 0.016, 0.0012);
+				vec2 knob = vec2(rest.x, fract(rest.z / 0.085) * 0.085 - 0.042);
+				shirt = mix(shirt, vec3(0.42, 0.38, 0.31), 1.0 - smoothstep(0.0042, 0.005, length(knob)));
+				vec2 pocket = abs(vec2(abs(rest.x) - 0.092, rest.z - 1.275)) - vec2(0.046, 0.05);
+				shirt *= 1.0 - 0.45 * band(max(pocket.x, pocket.y), 0.0013);
+				shirt *= 1.0 - 0.35 * band(rest.z - 1.3, 0.0012) * step(pocket.x, 0.0);
+			}
+			shirt *= 1.0 - 0.5 * outer * band(along - SLEEVE + 0.032, 0.0018);
+			shirt *= mix(1.0, 0.8, outer * smoothstep(SLEEVE - 0.033, SLEEVE - 0.031, along));
+			shirt *= mix(1.0, 0.75, smoothstep(1.452, 1.456, rest.z));
+		}
 		float palm = smoothstep(-0.045, -0.035, along - wrist) * outer;
 		vec3 arm_skin = vec3(0.54, 0.325, 0.225) * mix(0.92, 1.06, texture(stains, rest.xy * 7.0).r);
 		float keep = warm * max(palm, step(1.44, rest.z));

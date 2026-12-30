@@ -300,6 +300,10 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 			geo.box(Geo.material(Color(0.93, 0.93, 0.9), 0.4), Vector3(0.054, 0.082, 0.003), Vector3(0.095, 1.27, 0.142), Vector3(-8, 14, 0), 0.001)
 			geo.box(Geo.material(Color(0.05, 0.2, 0.5), 0.5), Vector3(0.054, 0.02, 0.004), Vector3(0.095, 1.3, 0.1385), Vector3(-8, 14, 0))
 			geo.box(dark, Vector3(0.02, 0.024, 0.004), Vector3(0.083, 1.268, 0.146), Vector3(-8, 14, 0))
+		&"namensschild":
+			bone = "Bip01 Spine2"
+			place = Transform3D(Basis.from_euler(Vector3(-0.1, 0.28, 0)), Vector3(0.092, 1.365, 0.158))
+			geo.box(Geo.material(Color(0.78, 0.79, 0.8), 0.35, 0.6), Vector3(0.07, 0.022, 0.003), Vector3.ZERO, Vector3.ZERO, 0.001)
 		&"schnauzbart":
 			# Dicht und weich: dunkler Grund, darüber feine Strähnen, die sich nach außen legen und unten ausfransen
 			var tint: Color = look.get("hair", Color(0.4, 0.4, 0.4))
@@ -407,6 +411,8 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 	if woman and _own and item in [&"brille", &"sonnenbrille", &"sternbrille"]:
 		place.basis = Basis.from_scale(Vector3(0.92, 1, 1))
 	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * place.translated(shift)
+	if item == &"namensschild":
+		Geo.sign_text(piece, "BJÖRN", Vector3(0, 0, 0.0022), 0.012)
 	# Was statt des Helms auf dem Kopf sitzt, bleibt auch von weitem.
 	if item != look.get("hat", &""):
 		piece.visibility_range_end = GEAR_RANGE
@@ -900,7 +906,7 @@ static func _part_mesh(person: String, part: String) -> Mesh:
 
 ## Trägt diese Person die anliegende Weste? Trikot und Karohemd bleiben, wie sie sind.
 func _fits(person: String) -> bool:
-	return not outfit.has("jersey") and not outfit.has("plaid") and _part_mesh(person, "body").has_meta("fit")
+	return not outfit.has("jersey") and not outfit.has("shirt") and not outfit.has("plaid") and _part_mesh(person, "body").has_meta("fit")
 
 
 func _material(look: String, part: String) -> ShaderMaterial:
@@ -926,6 +932,8 @@ func _material(look: String, part: String) -> ShaderMaterial:
 		for feature: String in ["bulk", "worn"]:
 			material.set_shader_parameter(feature, outfit.get(feature, 0.0))
 		material.set_shader_parameter("jersey", outfit.get("jersey", 0))
+		material.set_shader_parameter("shirt_color", outfit.get("shirt", Color(0, 0, 0, 0)))
+		material.set_shader_parameter("muscle", outfit.get("muscle", 0.0))
 		material.set_shader_parameter("plaid", outfit.get("plaid", Color(0, 0, 0, 0)))
 	elif part == "head":
 		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
