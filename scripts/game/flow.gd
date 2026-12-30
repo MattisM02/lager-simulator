@@ -669,7 +669,12 @@ func _best(free: Dictionary, pallet: Pallet) -> Array:
 	var best := []
 	var least := INF
 	var at := pallet.global_position
+	var kinds := {}
+	for good: StringName in pallet.contents():
+		kinds[Goods.store(good)] = true
 	for store: Store in free:
+		if kinds.size() > 1 or not kinds.has(store.kind()):
+			continue
 		var near := INF
 		var slot := -1
 		for index: int in free[store]:
@@ -677,7 +682,7 @@ func _best(free: Dictionary, pallet: Pallet) -> Array:
 			if far < near:
 				near = far
 				slot = index
-		if near - BESIDE_SAME >= least or not store.takes(pallet):
+		if near - BESIDE_SAME >= least:
 			continue
 		if store.amount_of(pallet.crates[0]) > 0:
 			near -= BESIDE_SAME

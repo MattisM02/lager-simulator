@@ -149,7 +149,7 @@ func _build_vehicles(eye: Node3D) -> void:
 
 ## Godot malt jeden Buchstaben erst, wenn er zum ersten Mal vorkommt. Bei „+24 Nektarinen“ über der Lieferung
 ## stünde das Bild dafür einen Augenblick.
-func _draw_letters(eye: Node3D) -> void:
+static func _draw_letters(eye: Node3D) -> void:
 	var letters := {}
 	for letter in "0123456789+−.,!%×€ ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜabcdefghijklmnopqrstuvwxyzäöüß" \
 			+ "".join(Goods.all().keys().map(Goods.title)):
