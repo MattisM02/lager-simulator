@@ -63,13 +63,13 @@ static func plastic(color: Color, rough := 0.6, extra := {}) -> ShaderMaterial:
 
 ## Gestrichener Beton, an dem die Kanten abgeschlagen sind.
 static func concrete(color: Color, grain: float, extra := {}) -> ShaderMaterial:
-	var look := {"color": color, "grain": grain, "rough": 0.85, "bare": RAW_CONCRETE, "bare_metal": 0.0, "tender": 0.8}
+	var look := {"color": color, "grain": grain, "rough": 0.85, "bare": RAW_CONCRETE, "bare_metal": 0.0, "relief": 1.5, "tender": 0.8}
 	look.merge(extra, true)
 	return _used("concrete", look)
 
 
 static func wood(color: Color, grain: float) -> ShaderMaterial:
-	return _used("wood", {"color": color, "grain": grain, "rough": 0.85, "bare": Color(0.66, 0.52, 0.36), "bare_metal": 0.0, "tender": 0.5, "soil": 0.8, "level": -2.0})
+	return _used("wood", {"color": color, "grain": grain, "rough": 0.85, "bare": Color(0.66, 0.52, 0.36), "bare_metal": 0.0, "tender": 0.5, "soil": 0.8, "relief": 2.5, "level": -2.0})
 
 
 static func _used(skin: String, look: Dictionary) -> ShaderMaterial:
