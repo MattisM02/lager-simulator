@@ -99,7 +99,8 @@ func _film(folder: String, paths: PackedStringArray, motions: Array, person: int
 		var motion: String = motions[row]
 		var count: int = all[0][motion].size()
 		for i in count:
-			var strip := Image.create(CELL.x * 2 * all.size(), CELL.y * 2, false, Image.FORMAT_RGB8)
+			# Oben von der Seite, unten von schräg vorn
+			var strip := Image.create(CELL.x * 2 * all.size(), CELL.y * 4, false, Image.FORMAT_RGB8)
 			for n in all.size():
 				var frame: Array = all[n][motion][mini(i, all[n][motion].size() - 1)]
 				for who in people:
@@ -109,17 +110,18 @@ func _film(folder: String, paths: PackedStringArray, motions: Array, person: int
 				_who.transform = frame[0]
 				for bone in _skeleton.get_bone_count():
 					_skeleton.set_bone_pose(bone, frame[1][bone])
-				_look_at_it(motion)
-				await process_frame
-				await RenderingServer.frame_post_draw
-				var image := root.get_texture().get_image()
-				image.convert(Image.FORMAT_RGB8)
-				image.resize(int(CELL.y * 2.0 * image.get_width() / image.get_height()), CELL.y * 2, Image.INTERPOLATE_LANCZOS)
-				var part := image.get_region(Rect2i(image.get_width() / 2 - CELL.x, 0, CELL.x * 2, CELL.y * 2))
-				strip.blit_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(n * CELL.x * 2, 0))
-				if i * COLUMNS % count < COLUMNS:
-					part.resize(CELL.x, CELL.y, Image.INTERPOLATE_LANCZOS)
-					sheets[n].blit_rect(part, Rect2i(Vector2i.ZERO, CELL), Vector2i(i * COLUMNS / count * CELL.x, row * CELL.y))
+				for view in 2:
+					_look_at_it(motion, view == 1)
+					await process_frame
+					await RenderingServer.frame_post_draw
+					var image := root.get_texture().get_image()
+					image.convert(Image.FORMAT_RGB8)
+					image.resize(int(CELL.y * 2.0 * image.get_width() / image.get_height()), CELL.y * 2, Image.INTERPOLATE_LANCZOS)
+					var part := image.get_region(Rect2i(image.get_width() / 2 - CELL.x, 0, CELL.x * 2, CELL.y * 2))
+					strip.blit_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(n * CELL.x * 2, view * CELL.y * 2))
+					if view == 0 and i * COLUMNS % count < COLUMNS:
+						part.resize(CELL.x, CELL.y, Image.INTERPOLATE_LANCZOS)
+						sheets[n].blit_rect(part, Rect2i(Vector2i.ZERO, CELL), Vector2i(i * COLUMNS / count * CELL.x, row * CELL.y))
 			strip.save_jpg(folder.path_join("b%04d.jpg" % number), 0.85)
 			number += 1
 	for n in sheets.size():
@@ -165,9 +167,10 @@ func _pose(motion: String, t: float) -> void:
 	_look_at_it(motion)
 
 
-func _look_at_it(motion: String) -> void:
+func _look_at_it(motion: String, slanted := false) -> void:
 	var at := _who.position + Vector3(0, 0.95, 0)
-	_camera.look_at_from_position(at + (Vector3(0, 0, -5) if motion in ["stehen", "seitlich", "drehen"] else Vector3(5, 0.0, 0)), at)
+	var from := Vector3(0, 0.8, -5) if motion in ["stehen", "seitlich", "drehen"] else Vector3(5, 0.8, 0)
+	_camera.look_at_from_position(at + (from.rotated(Vector3.UP, 0.95) if slanted else from), at)
 
 
 func _stage() -> void:
