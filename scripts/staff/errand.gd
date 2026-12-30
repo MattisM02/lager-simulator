@@ -410,10 +410,8 @@ func _is_open(at: Vector3, pallet: Pallet) -> bool:
 		if who.gait.is_between_racks(at):
 			return false
 	var spot := Surroundings.flat(at)
-	for block in who.around.blocks:
-		# Derselbe Platz wie im Gehen: In einen engeren Spalt kommt sie nicht hinein und liefe endlos davor herum.
-		if block.thing != pallet and block.gap(spot) < Balance.CREW_ROOM:
-			return false
+	if not fits(at, pallet):
+		return false
 	for walker in who.around.walkers:
 		if walker.thing != who and walker.at.distance_to(spot) < Balance.CREW_BODY * 2.0:
 			return false
@@ -421,6 +419,14 @@ func _is_open(at: Vector3, pallet: Pallet) -> bool:
 	query.position = at + Vector3.UP * 0.9
 	query.collision_mask = Layers.WORLD
 	return who.get_world_3d().direct_space_state.intersect_point(query, 1).is_empty()
+
+
+## Passt man dort hin? Es gilt derselbe Abstand wie im Gehen, auch der größere zu allem, was fährt: Sonst käme man nie an
+## und liefe endlos davor herum.
+func fits(at: Vector3, except: Node3D = null) -> bool:
+	var spot := Surroundings.flat(at)
+	return not who.around.blocks.any(func(block: Surroundings.Block) -> bool:
+		return block.thing != except and block.gap(spot) < Balance.CREW_ROOM + (Balance.CREW_CLEARANCE if block.drives else 0.0))
 
 
 func _do_use(now: Array, delta: float) -> void:
@@ -466,14 +472,12 @@ func _beside(vehicle: Vehicle) -> Vector3:
 		seat = (vehicle as HandJack).stand()
 		var at := vehicle.to_global(seat)
 		at.y = Hall.ground_at(at)
-		var stand := Surroundings.flat(at)
-		if not _is_shut(at) and who.grid.is_free(at) and not who.around.blocks.any(func(block: Surroundings.Block) -> bool: return block.thing != vehicle and block.gap(stand) < Balance.CREW_BODY):
+		if not _is_shut(at) and who.grid.is_free(at) and fits(at, vehicle):
 			return at
 	for offset: Vector3 in [Vector3(-1.05, 0, 0), Vector3(1.05, 0, 0), Vector3(0, 0, 1.9), Vector3(0, 0, -1.9)]:
 		var at := vehicle.global_transform * (offset + Vector3(seat.x, 0, seat.z) * 0.6)
 		at.y = Hall.ground_at(at)
-		var spot := Surroundings.flat(at)
-		if who.around.blocks.any(func(block: Surroundings.Block) -> bool: return block.gap(spot) < Balance.CREW_BODY + 0.02) or not who.grid.is_free(at) or _is_shut(at):
+		if not fits(at) or not who.grid.is_free(at) or _is_shut(at):
 			continue
 		if at.distance_to(who.position) < least:
 			least = at.distance_to(who.position)
