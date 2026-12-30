@@ -17,6 +17,8 @@ const HANDLE := Vector2(0.08, 0.06)
 const INSET := 0.07
 ## Beide Hände seitlich an etwas, das man gerade nimmt oder absetzt.
 const REACH := {"left": &"griff", "right": &"griff"}
+## Beide Hände an der vorderen Kante, wenn daneben gleich das nächste steht.
+const PULL := {"left": &"rand", "right": &"rand"}
 
 
 static func weight(goods: Array[StringName]) -> float:
@@ -119,6 +121,10 @@ static func _hand(grip: StringName, side: float, held: AABB) -> Dictionary:
 		&"unten":
 			var x := middle.x + side * maxf(held.size.x / 2 - INSET, minf(held.size.x / 4, 0.06))
 			return _rest(Vector3(x, held.position.y, middle.z + minf(held.size.z * 0.2, 0.08)), Vector3.DOWN, Vector3(-side * 0.15, 0, -1), 0.0)
+		&"rand":
+			# Von vorn über die obere Kante, die Finger dahinter.
+			var out := maxf(held.size.x / 2 - INSET, minf(held.size.x / 4, 0.06))
+			return _rest(Vector3(middle.x + side * out, held.end.y + 0.02, held.end.z - 0.01), Vector3(0, 0.8, 0.6), Vector3(-side * 0.1, -0.35, -1), 0.7)
 		&"mitte":
 			# Eine Hand trägt allein.
 			return _rest(Vector3(middle.x + side * 0.02, held.position.y, middle.z), Vector3.DOWN, Vector3(-side * 0.5, 0, -1), 0.0)

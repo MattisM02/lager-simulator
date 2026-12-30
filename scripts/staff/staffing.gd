@@ -23,7 +23,10 @@ const WATCH := 0.5
 ## Schrifthöhe des Wartegrunds (m) aus der Ferne, und ab welcher Entfernung (m) sie voll gilt.
 const MARK_SIZE := 0.42
 const MARK_FULL := 20.0
-## Kurz und groß über dem Kopf: warum jemand steht.
+## Nur bei dem, den man aus so vielen Metern ansieht (Cosinus zur Blickrichtung), steht der Grund; über allen anderen ein kleines „!“.
+const READ_NEAR := 7.0
+const READ_AIM := 0.96
+## Warum jemand steht.
 const WAIT_NAMES := {&"ware": "Ware fehlt", &"geraet": "Kein Gerät", &"platz": "Kein Platz", &"weg": "Kein Weg", &"auftrag": "Frei"}
 const TASK_NAMES := {&"packen": "Packen", &"nachstellen": "Nachstellen", &"einlagern": "Einlagern", &"annahme": "Annahme", &"verladen": "Verladen"}
 ## Wer in einer Rolle alles macht, heißt nach ihr.
@@ -80,6 +83,8 @@ func _physics_process(delta: float) -> void:
 func _process(_delta: float) -> void:
 	var working := _game.day.is_working()
 	var camera := get_viewport().get_camera_3d()
+	var read := -1
+	var best := READ_AIM
 	for index in maxi(_people.size(), _marks.size()):
 		if index >= _marks.size():
 			_marks.append(CrewMember.make_tag(self, Vector3.ZERO))
@@ -98,10 +103,16 @@ func _process(_delta: float) -> void:
 				at = (body as Node3D).global_position + Vector3(0, 2.0, 0)
 		mark.visible = camera != null and at.is_finite() and WAIT_NAMES.has(state.get("waits", &""))
 		if mark.visible:
-			mark.text = tr(WAIT_NAMES[state.waits])
 			mark.global_position = at
+			mark.text = "!"
+			var aim := -camera.global_basis.z.dot(camera.global_position.direction_to(at - Vector3.UP * 0.6))
+			if aim > best and camera.global_position.distance_to(at) < READ_NEAR:
+				best = aim
+				read = index
 			# Aus der Nähe klein, von oben so groß wie die Namensschilder.
 			mark.pixel_size = MARK_SIZE * clampf(camera.global_position.distance_to(at) / MARK_FULL, 0.3, 1.0) / mark.font_size
+	if read >= 0:
+		_marks[read].text = tr(WAIT_NAMES[_states[read].waits])
 
 
 # --- Zählen und einstellen --------------------------------------------------------------------------

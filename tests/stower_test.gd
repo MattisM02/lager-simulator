@@ -339,3 +339,57 @@ func test_he_is_solid_but_traps_nobody() -> void:
 	check(player.global_position.distance_to(he.truck.position) > 1.0 and player.global_position.y < 0.2, "Man kommt nicht heraus: %s" % player.global_position)
 	await physics_frames(3)
 	check(he.truck.collision_layer == Layers.VEHICLE, "Danach bleibt er durchlässig")
+
+
+## Stellt sich jemand vor das Fach, in das er gerade einfährt, wartet er mit Abstand und fährt weiter, sobald frei ist.
+func test_he_keeps_his_distance_to_people() -> void:
+	await _start()
+	var pallet := _game._spawn_inbound(&"aepfel", 0)
+	check(await _until(func() -> bool: return not _game.stower.cargo().is_empty() and _game.stower._steps and _game.stower._steps[0][0] == Stower.Step.LIFT and _game.stower._slot), "Kommt nicht bis vor das Fach")
+	var truck: Vehicle = _game.stower.truck
+	var goal: Vector3 = _game.stower.claims()[0]
+	var yaw: float = _game.stower._steps[0][2]
+	# Zwischen Gabel und Fach.
+	var spot := goal + Basis(Vector3.UP, yaw) * Vector3(0.9, 0, -0.6)
+	_game.player.global_position = spot
+	var near := INF
+	for i in 60 * 20:
+		_game.player.global_position = spot
+		await physics_frames(1)
+		var local := truck.to_local(spot)
+		if absf(local.x) < 1.2 and local.z < 0.0:
+			near = minf(near, -local.z)
+	check(near > 2.1, "Kommt bis auf %.2f m heran" % near)
+	check(pallet.rack == null, "Stellt sie jemandem vor die Füße")
+	_game.player.global_position = Vector3(0, 0, 9)
+	check(await _until(func() -> bool: return pallet.rack != null), "Fährt danach nicht weiter")
+
+
+## Unten liegt noch etwas, aber für den Auftrag zu wenig: So wird der Greifplatz nie leer. Die Reserve muss trotzdem herunter.
+func test_he_refills_when_the_rest_is_too_little() -> void:
+	await _start()
+	_game.money = 100000
+	_game.buy_upgrade(&"gang")
+	_game.flow.phase = maxi(_game.flow.phase, 2)
+	await physics_frames(60)
+	var stores := get_tree().get_nodes_in_group("stores")
+	var good := &""
+	var reserve: Pallet
+	var low: Pallet
+	for store: Store in stores:
+		for column in Store.PER_LEVEL:
+			if low == null and store.slots[column] and store.slots[column].crates.size() > 4 and store.reserve_above(column).any(func(p: Pallet) -> bool: return p.crates and p.crates[0] == store.slots[column].crates[0]):
+				low = store.slots[column]
+				good = low.crates[0]
+				reserve = store.reserve_above(column)[0]
+	check(low != null, "Kein Fach mit Reserve")
+	if low == null:
+		return
+	for pallet: Pallet in _game.pick_sources(good):
+		while pallet.crates.size() > (3 if pallet == low else 0):
+			pallet.remove_crate(good)
+	var order := Order.new()
+	order.lines = {good: 20} as Dictionary[StringName, int]
+	_game.orders.append(order)
+	check(await _until(func() -> bool: return reserve.global_position.y < 0.5 and reserve.rack != null, MINUTE * 3), "Reserve bleibt oben: %s" % [_game.flow.waiting([Flow.NACHSTELLEN]).map(func(work: Flow.Work) -> Vector3: return work.to)])
+	check(low.crates.size() == 3, "Der Rest ist weg")

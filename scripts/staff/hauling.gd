@@ -18,6 +18,21 @@ var stuck := &""
 var _works: Array[Flow.Work] = []
 var _pause := 0.0
 
+## Jedes Mal, wenn das Auffangnetz griff, für Tests und Prüfwerkzeuge.
+static var replanned: Array[String] = []
+
+## Das Auffangnetz: seit wann er nicht näher kommt, wie nah er war, womit, und wie oft er schon neu ansetzte.
+var _idle := 0.0
+var _nearest := INF
+var _about: Pallet
+var _loaded := false
+var _plans := 0
+## Palette -> wo sie stand, bevor er sie holte.
+var _homes := {}
+var _returns := false
+## Palette -> bis zu welchem Bild er sie liegen lässt.
+var _shuns := {}
+
 
 func _init(for_game: Game, member: CrewMember, vehicle: Vehicle) -> void:
 	game = for_game
@@ -28,6 +43,7 @@ func _init(for_game: Game, member: CrewMember, vehicle: Vehicle) -> void:
 ## tasks: was er darf, das Dringendste zuerst; leer außerhalb der Arbeitszeit.
 func step(delta: float, tasks: Array) -> void:
 	_pause -= delta
+	_watch(delta)
 	if who.duty or _pause > 0.0 or not who.lanes.is_usable():
 		return
 	_pause = Balance.CREW_THINKS
@@ -35,7 +51,9 @@ func step(delta: float, tasks: Array) -> void:
 		_bring()
 	elif _find_works(tasks):
 		var duty := Duty.new(_works[0].task, _works[0]).mount(jack)
+		_homes.clear()
 		for work in _works:
+			_homes[work.pallet] = work.pallet.global_transform
 			duty.grab(work.pallet)
 		_give(duty)
 	elif jack.position.distance_to(who.home) > 1.0:
@@ -51,6 +69,8 @@ func step(delta: float, tasks: Array) -> void:
 func note(duty: Duty, reason: StringName) -> void:
 	stuck = &"" if reason == Duty.DONE else reason
 	var loaded: Array[Pallet] = (jack as LongJack).loads()
+	if duty.kind == &"zurueck" and reason == Duty.DONE:
+		_returns = false
 	# Steht sie am Ziel, zählt sie. Was weder dort noch auf der Gabel ist, darf ein anderer holen.
 	for work in _works.duplicate():
 		if work.pallet in loaded:
@@ -99,7 +119,7 @@ func _find_works(tasks: Array) -> bool:
 ## Was frei ist, ohne das, was der Stapler gerade holt.
 func _open(tasks: Array) -> Array[Flow.Work]:
 	return game.flow.waiting(tasks).filter(func(work: Flow.Work) -> bool:
-		return not game.stowers().any(func(stower: Stower) -> bool: return stower.wants(work.pallet)))
+		return _shuns.get(work.pallet, 0) < Engine.get_physics_frames() and not game.stowers().any(func(stower: Stower) -> bool: return stower.wants(work.pallet)))
 
 
 static func _far(work: Flow.Work, thing: Node3D) -> float:
@@ -113,11 +133,70 @@ func _bring() -> void:
 		_give(Duty.new(&"abstellen").mount(jack).set_down(game.crew.free_floor(jack.position)))
 		return
 	var work: Flow.Work = mine[0]
+	if _returns:
+		if _homes.has(work.pallet) and game.crew.is_bay_free(_homes[work.pallet], who):
+			_give(Duty.new(&"zurueck").mount(jack).set_down(_homes[work.pallet]))
+			return
+		_returns = false
 	var place := _goal(work)
 	if game.crew.is_bay_free(place, who):
 		_give(Duty.new(BRINGS, work).mount(jack).set_down(place))
 	else:
 		stuck = Duty.NO_SPACE
+
+
+## Womit er gerade beschäftigt ist: mit der nächsten, die er holt, sonst mit der äußersten auf der Gabel.
+func _current() -> Flow.Work:
+	var loaded: Array[Pallet] = (jack as LongJack).loads()
+	var brings: bool = loaded and (who.duty == null or who.duty.kind in [BRINGS, &"zurueck"])
+	for work in _works:
+		if is_instance_valid(work.pallet) and (work.pallet == jack.load_pallet if brings else work.pallet not in loaded):
+			return work
+	return null
+
+
+## Das Auffangnetz: Kommt er lange nicht näher, setzt er zurück und fährt anders. Hilft das nicht, bringt er die Palette
+## wieder dorthin, wo sie stand, und holt erst einmal eine andere.
+func _watch(delta: float) -> void:
+	var work := _current()
+	if work == null:
+		_idle = 0.0
+		_about = null
+		return
+	if stuck == Duty.NO_SPACE and who.duty == null:
+		# Am Ziel ist alles voll: Da hilft kein anderer Weg.
+		_idle = 0.0
+		return
+	var loaded := work.pallet in (jack as LongJack).loads()
+	if work.pallet != _about or loaded != _loaded:
+		if work.pallet != _about:
+			_plans = 0
+		_about = work.pallet
+		_loaded = loaded
+		_nearest = INF
+	var goal := work.pallet.global_position
+	if loaded:
+		goal = (_homes[work.pallet] as Transform3D).origin if _returns and _homes.has(work.pallet) else work.to
+	var far := Vector2(jack.position.x - goal.x, jack.position.z - goal.z).length()
+	if far < _nearest - 1.0:
+		_nearest = far
+		_idle = 0.0
+	_idle += delta
+	if _idle > Balance.HAULER_REPLANS:
+		_replan(work, loaded)
+
+
+func _replan(work: Flow.Work, loaded: bool) -> void:
+	_idle = 0.0
+	_nearest = INF
+	_plans += 1
+	var again := _plans % 2 == 1
+	_returns = loaded and not again
+	replanned.append("%s %s %s %s %s" % [who.nickname, work.task, "again" if again else "back" if loaded else "other", stuck, jack.position.snappedf(0.1)])
+	if not again:
+		_shuns[work.pallet] = Engine.get_physics_frames() + int((Balance.CREW_SHUNS + Balance.HAULER_REPLANS) * Engine.physics_ticks_per_second)
+	who.errand.restart()
+	_pause = 0.0
 
 
 func _give(duty: Duty) -> void:

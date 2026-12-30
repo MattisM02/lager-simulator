@@ -8,7 +8,7 @@ extends SceneTree
 ## Führt in jeder Datei tests/*_test.gd alle Methoden test_* aus. Ein Test ist rot,
 ## wenn ein check() fehlschlägt, die Engine einen Fehler oder eine Warnung meldet
 ## oder er länger als TIMEOUT_SECONDS braucht. Wer viel Spielzeit braucht, bekommt in seiner Datei eine eigene Frist:
-## const LONG := {&"test_name": 60.0}
+## const TEST_SECONDS := {&"test_name": 60.0}
 
 const TEST_DIR := "res://tests"
 const TIMEOUT_SECONDS := 30.0
@@ -94,7 +94,7 @@ func _run() -> void:
 			found += 1
 			if (found - 1) % parts != part:
 				continue
-			_restart_timeout(script.get_script_constant_map().get("LONG", {}).get(StringName(method.name), TIMEOUT_SECONDS))
+			_restart_timeout(script.get_script_constant_map().get("TEST_SECONDS", {}).get(StringName(method.name), TIMEOUT_SECONDS))
 			await suite.call(method.name)
 			await suite.clean_up()
 			var problems := suite.take_failures() + _errors.take()
