@@ -287,7 +287,9 @@ func _run(delta: float) -> void:
 			member.show_tag(height)
 			continue
 		# Vor der Ansage ruht auch, was gestern liegen blieb.
-		var order := _order_of(i) if not _game.day.is_before_work() else null
+		var order := member.order
+		if (Engine.get_process_frames() + i) % 3 == 0:
+			order = _order_of(i) if not _game.day.is_before_work() else null
 		if (Engine.get_process_frames() + i) % KNOWS == 0 or member.skill == 0.0:
 			member.skill = _game.progress.skill_pace(i) * _game.staff.picker_pace(i) * _game.progress.variety.effect(&"staff") * Balance.WORK_TIME / seconds
 			member.level = _game.progress.skill_level(i)

@@ -4,7 +4,7 @@ extends RefCounted
 ## hindurch. Der Körper stößt wirklich an, siehe _push(). Werte in Balance unter „Personal“.
 
 ## So oft je Sekunde wählt jemand neu, wohin er ausweicht; wenn es eng wird, öfter.
-const LOOKS := 7.0
+const LOOKS := 6.0
 const LOOKS_URGENT := 20.0
 ## So weit voraus (Sekunden) prüft er.
 const AHEAD: Array[float] = [0.2, 0.5, 0.9, 1.4]

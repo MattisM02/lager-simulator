@@ -50,6 +50,9 @@ var palms_inward := false
 var on_floor := true
 ## Beim Drehen und Rücken auf der Stelle bleiben die Füße stehen und setzen abwechselnd um.
 var plants := false
+## Weiter weg (m) sieht niemand die Füße. Das Prüfwerkzeug schaut trotzdem hin.
+const FEET_SEEN := 25.0
+static var steps_afar := false
 var _planted := 0.0
 ## Je Fuß: wo er in der Halle steht, woher er kommt und wie weit der Schritt ist (1 = steht).
 var _soles: Array[Transform3D] = [Transform3D(), Transform3D()]
@@ -147,7 +150,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		leap.apply(self, skeleton, _weights, smoothstep(0.0, 1.0, low))
 	if low > 0.0:
 		_squat(skeleton, smoothstep(0.0, 1.0, low))
-	if plants or _planted > 0.0:
+	if (plants or _planted > 0.0) and (steps_afar or _is_near(skeleton)):
 		_plant(skeleton, delta)
 	var soft := 1.0 - exp(-9.0 * delta)
 	_look = lerpf(_look, look if absf(look) > 0.05 else _toward_watcher(to_skeleton), soft if absf(look) > 0.05 else soft * 0.35)
@@ -232,6 +235,11 @@ func _squat(skeleton: Skeleton3D, amount: float) -> void:
 		_reach(skeleton, "Bip01 %s Thigh" % name, "Bip01 %s Calf" % name, foot, to, Vector3(out * 0.35, 0.4, 1.0))
 		sole.basis = Basis(Vector3.RIGHT, -0.7 * flat * amount) * sole.basis
 		skeleton.set_bone_global_pose(foot, Transform3D(sole.basis, skeleton.get_bone_global_pose(foot).origin))
+
+
+func _is_near(skeleton: Skeleton3D) -> bool:
+	var camera := get_viewport().get_camera_3d()
+	return camera != null and camera.global_position.distance_squared_to(skeleton.global_position) < FEET_SEEN * FEET_SEEN
 
 
 ## Hält jeden Fuß in der Halle fest, bis er zu weit vom Körper weg ist; dann macht er einen kleinen Schritt, nie beide zugleich.

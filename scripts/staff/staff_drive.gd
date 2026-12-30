@@ -8,6 +8,8 @@ enum Move {DRIVE, LIFT, SLIDE, GRAB, DROP}
 const MASK := Layers.SOLID | Layers.LOOSE | Layers.PLAYER | Layers.STAFF
 ## So weit voraus schaut er auf seinem Weg (m).
 const SIGHT: Array[float] = [0.6, 1.3, 2.1]
+## Wer die Hand-Ameise zieht, geht weit vor ihr: Er muss auch vor sich selbst rechtzeitig halten.
+const SIGHT_ON_FOOT: Array[float] = [0.6, 1.3, 2.1, 2.9]
 ## So viel Weg zum Ausrichten vor einem Platz.
 const RUN_UP := 1.45
 ## So viele Punkte seiner Spur setzt er zurück, und so weit liegen sie auseinander (m).
@@ -600,7 +602,14 @@ func _is_blocked(delta: float) -> bool:
 
 
 func _in_sight() -> Node3D:
-	for far in SIGHT:
+	var looks := SIGHT_ON_FOOT if vehicle is HandJack else SIGHT
+	var straight := (_way[0] - vehicle.position) * Vector3(1, 0, 1)
+	if straight.length() > looks[-1]:
+		# Geradeaus genügt ein langer Blick statt vieler kurzer.
+		var from := looks[0] - 0.5
+		var to := looks[-1] + 0.5
+		return _hit(vehicle.position + straight.normalized() * (from + to) / 2.0, atan2(-straight.x, -straight.z), Vector3(1.0, 1.0, to - from))
+	for far in looks:
 		var at := vehicle.position
 		for next in _way:
 			var length := at.distance_to(next)
