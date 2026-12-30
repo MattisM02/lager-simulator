@@ -9,8 +9,20 @@ static var _far_look: StandardMaterial3D
 static var _averages := {}
 static var _shapes := {}
 
+## Solange das gilt, merkt sich ein Geo nur die Baufolge. Gab es genau diese schon, nimmt mesh() das fertige Netz, statt
+## alles noch einmal zu errechnen: Der zweite Stapler kostet so fast nichts. Für ganze Fahrzeuge, siehe Vehicle.
+static var sharing := false
+## Baufolge -> fertiges Netz
+static var _made := {}
+
 ## Material -> Part
-var _surfaces := {}
+var _surfaces := {}:
+	get:
+		if not _plan.is_empty():
+			_follow_plan()
+		return _surfaces
+## Baufolge, noch nicht ausgeführt: abwechselnd Name und Angaben
+var _plan := []
 
 
 ## Punkte eines Materials. Direkt gesammelt statt über SurfaceTool: Das liest jeden Körper
@@ -148,6 +160,8 @@ static func paper(barcode: bool) -> StandardMaterial3D:
 
 ## Bedruckte Fläche, zeigt ohne Drehung nach +Z.
 func sheet(mat: Material, size: Vector2, at: Vector3, turn := Vector3.ZERO) -> Geo:
+	if sharing:
+		return _later(&"sheet", [mat, size, at, turn])
 	if not _shapes.has("sheet"):
 		_shapes["sheet"] = QuadMesh.new().get_mesh_arrays()
 	var basis := _turned(turn)
@@ -155,6 +169,8 @@ func sheet(mat: Material, size: Vector2, at: Vector3, turn := Vector3.ZERO) -> G
 
 
 func box(mat: Material, size: Vector3, at: Vector3, turn := Vector3.ZERO, bevel := 0.0) -> Geo:
+	if sharing:
+		return _later(&"box", [mat, size, at, turn, bevel])
 	var basis := _turned(turn)
 	if bevel > 0.0:
 		return append(mat, _bevelled(size, bevel), Transform3D(basis, at), basis)
@@ -165,11 +181,15 @@ func box(mat: Material, size: Vector3, at: Vector3, turn := Vector3.ZERO, bevel 
 
 func cylinder(mat: Material, radius: float, height: float, at: Vector3, turn := Vector3.ZERO,
 		top := -1.0, segments := 16) -> Geo:
+	if sharing:
+		return _later(&"cylinder", [mat, radius, height, at, turn, top, segments])
 	var basis := _turned(turn)
 	return append(mat, _cylinder(radius, radius if top < 0.0 else top, height, segments), Transform3D(basis, at), basis)
 
 
 func sphere(mat: Material, radius: float, at: Vector3, stretch := Vector3.ONE, segments := 12) -> Geo:
+	if sharing:
+		return _later(&"sphere", [mat, radius, at, stretch, segments])
 	var key := ["sphere", segments]
 	if not _shapes.has(key):
 		var mesh := SphereMesh.new()
@@ -182,6 +202,8 @@ func sphere(mat: Material, radius: float, at: Vector3, stretch := Vector3.ONE, s
 
 
 func ring(mat: Material, radius: float, thickness: float, at: Vector3, turn := Vector3.ZERO) -> Geo:
+	if sharing:
+		return _later(&"ring", [mat, radius, thickness, at, turn])
 	var key := ["ring", radius, thickness]
 	if not _shapes.has(key):
 		var mesh := TorusMesh.new()
@@ -196,6 +218,8 @@ func ring(mat: Material, radius: float, thickness: float, at: Vector3, turn := V
 
 ## Rohr zwischen zwei Punkten.
 func rod(mat: Material, radius: float, from: Vector3, to: Vector3, segments := 10) -> Geo:
+	if sharing:
+		return _later(&"rod", [mat, radius, from, to, segments])
 	var basis := Basis(Quaternion(Vector3.UP, (to - from).normalized()))
 	return append(mat, _cylinder(1.0, 1.0, 1.0, segments),
 			Transform3D(basis * Basis.from_scale(Vector3(radius, from.distance_to(to), radius)), (from + to) / 2.0), basis)
@@ -203,6 +227,8 @@ func rod(mat: Material, radius: float, from: Vector3, to: Vector3, segments := 1
 
 ## Schlauch oder Kabel in weichem Bogen durch alle Punkte.
 func hose(mat: Material, radius: float, points: Array[Vector3], steps := 5, sides := 7) -> Geo:
+	if sharing:
+		return _later(&"hose", [mat, radius, points.duplicate(), steps, sides])
 	var before := points[0]
 	for i in points.size() - 1:
 		for step in steps:
@@ -216,6 +242,8 @@ func hose(mat: Material, radius: float, points: Array[Vector3], steps := 5, side
 ## Körper aus einem Seitenprofil (x = Tiefe, y = Höhe), quer über width gezogen.
 ## Ecken des Profils werden mit radius gerundet, die Seitenkanten mit edge.
 func hull(mat: Material, profile: PackedVector2Array, width: float, at: Vector3, radius := 0.1, edge := 0.08) -> Geo:
+	if sharing:
+		return _later(&"hull", [mat, profile.duplicate(), width, at, radius, edge])
 	const ARC := 5
 	if Geometry2D.is_polygon_clockwise(profile):
 		profile = profile.duplicate()
@@ -320,7 +348,36 @@ static func _pad(colors: PackedColorArray, count: int) -> void:
 		colors[i] = Color.WHITE
 
 
+func _later(step: StringName, how: Array) -> Geo:
+	_plan.append_array([step, how])
+	return self
+
+
+func _follow_plan() -> void:
+	var plan := _plan
+	_plan = []
+	var was := sharing
+	sharing = false
+	for i in range(0, plan.size(), 2):
+		callv(plan[i], plan[i + 1])
+	sharing = was
+
+
+## Das Netz zur Baufolge, beim ersten Mal errechnet. Ohne Baufolge hat dieses Geo schon eigene Flächen.
+func _shared(kind: String, make: Callable) -> ArrayMesh:
+	if _plan.is_empty():
+		return make.call()
+	var key := [kind, _plan.duplicate()]
+	if not _made.has(key):
+		_made[key] = make.call()
+	return _made[key]
+
+
 func mesh() -> ArrayMesh:
+	return _shared("mesh", _mesh)
+
+
+func _mesh() -> ArrayMesh:
 	var result := ArrayMesh.new()
 	for mat: Material in _surfaces:
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(mat), [], (_surfaces[mat] as Part).lods)
@@ -385,6 +442,10 @@ static func lods_of(source: ArrayMesh) -> Array:
 ## Wie mesh(), dazu gröbere Fassungen für die Ferne, zwischen denen die Engine selbst wählt.
 ## Kostet rund 1 ms je 1000 Dreiecke: nur für Netze, die einmal gebaut und oft gezeigt werden.
 func mesh_with_lods() -> ArrayMesh:
+	return _shared("lods", _mesh_with_lods)
+
+
+func _mesh_with_lods() -> ArrayMesh:
 	var steps := ImporterMesh.new()
 	for mat: Material in _surfaces:
 		steps.add_surface(Mesh.PRIMITIVE_TRIANGLES, _arrays(mat), [], {}, mat)
@@ -429,6 +490,8 @@ func bend(warp: Callable, longest := 0.7) -> Geo:
 ## Beult alles bisher Gebaute im Umkreis ein. Die Punktfarbe merkt sich, wie stark (Rot: 1 = heil), damit der Lack dort abplatzt.
 ## Danach nichts mehr anhängen.
 func dent(at: Vector3, radius: float, push: Vector3) -> Geo:
+	if sharing:
+		return _later(&"dent", [at, radius, push])
 	const STEP := 0.004
 	var near := AABB(at - Vector3.ONE * radius, Vector3.ONE * radius * 2.0)
 	var give := func(spot: Vector3) -> float:

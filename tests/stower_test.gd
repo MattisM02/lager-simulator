@@ -3,7 +3,7 @@ extends TestCase
 
 const MINUTE := 60 * 60
 ## Bis zu drei Minuten Spielzeit.
-const LONG := {&"test_he_clears_the_inbound": 60.0}
+const TEST_SECONDS := {&"test_he_clears_the_inbound": 60.0}
 
 var _game: Game
 

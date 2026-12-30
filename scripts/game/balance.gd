@@ -812,6 +812,8 @@ const CREW_CRATE_EASY := 3.5
 ## Ab so viel vom Anheben dreht man sich bei Obst schon weiter, und bis zu diesem Winkel (rad) setzt man schon an.
 const CREW_TURNS_ON := 0.45
 const CREW_LEANS_IN := 0.8
+## Schneller (m/s) schwingt niemand eine Kiste vom Stapel in den Arm oder zurück.
+const CREW_CRATE_PACE := 5.0
 ## So weit auseinander (m) greifen die Hände höchstens.
 const CREW_SPAN := 0.62
 ## So nah (m) tritt man an eine Palette heran, von ihrem Rand.

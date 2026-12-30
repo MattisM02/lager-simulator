@@ -8,6 +8,8 @@ const SIZE := Vector2i(340, 212)
 const HIGH := 1.5
 ## Mittig über der Gabel: Links und rechts ist zu sehen, ob die Palette gerade ins Fach kommt.
 const EYE := Vector3(0, 2.55, 0.55)
+## Auf der obersten Ebene bleibt sie unter den Dachträgern (m über dem Boden).
+const TOP := Areas.CLEAR_HEIGHT - 0.3
 
 var warm := false
 var _view := SubViewport.new()
@@ -87,7 +89,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	var fork := _vehicle.fork
 	var look := Vector3(0, 0.55, _vehicle.load_z)
-	_eye.global_transform = Transform3D(Basis.IDENTITY, fork.to_global(EYE)).looking_at(fork.to_global(look))
+	var eye := fork.to_global(EYE)
+	eye.y = minf(eye.y, TOP)
+	_eye.global_transform = Transform3D(Basis.IDENTITY, eye).looking_at(fork.to_global(look))
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 

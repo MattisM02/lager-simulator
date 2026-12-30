@@ -53,6 +53,9 @@ func _ready() -> void:
 		_show(id, _game.progress.count(id))
 
 
+var _price_wait := 0.0
+
+
 func _process(delta: float) -> void:
 	var player := _game.player
 	var aimed := &"" if player.in_menu or player.rig.is_plan() else player.aimed_upgrade()
@@ -63,7 +66,10 @@ func _process(delta: float) -> void:
 		_frame_look.albedo_color = color
 		_frame_look.emission = color
 	_keep_buying(aimed, delta)
-	_show_prices()
+	_price_wait -= delta
+	if _price_wait <= 0.0:
+		_price_wait = 0.1
+		_show_prices()
 	if player.in_menu or not (player.rig.is_plan() or player.global_position.distance_to(global_position) < NEAR):
 		return
 	for id: StringName in GRID:
