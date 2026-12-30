@@ -2690,14 +2690,14 @@ func test_building_rules() -> void:
 	var count := _racks().size()
 	check(planner.place(&"regal", Vector3(4, 0, 30), 0.0), "freier Platz abgelehnt")
 	await physics_frames(2)
-	check(_game.money == 550 and _racks().size() == count + 1, "Regal nicht gekauft")
+	check(_game.money == 1000 - Rack.PRICE and _racks().size() == count + 1, "Regal nicht gekauft")
 	for blocked: Vector3 in [Vector3(4, 0, 30), Vector3(6, 0, -4), Vector3(18, 0, 40), Vector3(0, 0, 16), Vector3(24, 0, 0)]:
 		check(not planner.can_place(&"regal", blocked, 0.0), "Regal bei %s erlaubt" % blocked)
 	_game.money = 100
 	check(not planner.place(&"regal", Vector3(4, 0, 34), 0.0), "Kauf ohne Geld")
 	check(planner.demolish(Vector3(4, 0, 30)), "leeres Regal nicht abgerissen")
 	check(not planner.demolish(_racks()[0].global_position), "volles Regal abgerissen")
-	check(_game.money == 325, "Geld nach Abriss: %d" % _game.money)
+	check(_game.money == 100 + Rack.PRICE / 2, "Geld nach Abriss: %d" % _game.money)
 
 
 func test_quality_levels_can_be_cycled() -> void:
@@ -4743,11 +4743,9 @@ func test_whole_conveyor_carries_more_crates_with_every_step() -> void:
 	var belt: Conveyor = _game.get_node("Conveyor")
 	_game.progress.level = Balance.UPGRADES[&"bahn"].level
 	_game.money = 1000000
-	check(not _game.buy_upgrade(&"bahn"), "Förderbahn ohne Einkäufer und Einlagerer")
+	check(not _game.buy_upgrade(&"bahn"), "Förderbahn ohne Einkäufer")
 	check(belt.find_children("*", "GeometryInstance3D", true, false).is_empty(), "Bahn hängt schon")
 	_game.progress.add(&"einkaeufer")
-	check(not _game.buy_upgrade(&"bahn"), "Förderbahn ohne Einlagerer")
-	_game.progress.add(&"einlagerer")
 	check(not _game.buy_upgrade(&"bahn"), "Förderbahn ohne Express-Tor")
 	_game.progress.add(&"tor")
 	check(_game.buy_upgrade(&"bahn") and _game.buy_upgrade(&"bahn"), "Förderbahn abgelehnt")
@@ -6866,7 +6864,7 @@ func test_hud_plan_bar_marks_what_is_too_expensive() -> void:
 	_tap(KEY_TAB)
 	# Bis alle Kacheln an ihrem Platz sind.
 	await _frames(120)
-	_game.money = 500
+	_game.money = Rack.PRICE + 50
 	await _frames(12)
 	var planner: Planner = _game.get_node("Planner")
 	var lift: PlanBar.Tile = hud._plan._tools[&"stapler"]
@@ -6877,7 +6875,7 @@ func test_hud_plan_bar_marks_what_is_too_expensive() -> void:
 	await _frames(3)
 	check(planner.tool == &"stapler" and lift.button_pressed, "zu teures Werkzeug lässt sich nicht wählen")
 	hud._plan._hall.pressed.emit()
-	check(hud._notices.toasts().size() == 1 and _game.money == 500, "kein Hinweis beim zu teuren Anbau: %d €, %s" % [_game.money, hud._notices.toasts().map(func(toast: Control) -> String: return texts_of(toast))])
+	check(hud._notices.toasts().size() == 1 and _game.money == Rack.PRICE + 50, "kein Hinweis beim zu teuren Anbau: %d €, %s" % [_game.money, hud._notices.toasts().map(func(toast: Control) -> String: return texts_of(toast))])
 	_game.money = 100000
 	await _frames(12)
 	check(not lift._dear, "bleibt als zu teuer markiert")
@@ -7309,7 +7307,7 @@ func test_hud_level_banner_names_only_what_is_new() -> void:
 	await _start()
 	var progress := _game.progress
 	var notices := (_game.get_node("Hud") as Hud)._notices
-	progress.owned = {&"personal": 1, &"einkaeufer": 1, &"einlagerer": 1, &"vertraege": 1, &"tor": 1}
+	progress.owned = {&"personal": 1, &"einkaeufer": 1, &"vertraege": 1, &"tor": 1}
 	progress.level = 3
 	notices.show_level(3, progress)
 	await _frames(3)

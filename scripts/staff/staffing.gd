@@ -42,11 +42,6 @@ const CHOICES: Array[StringName] = [&"personal", &"fahrer_stapler", &"fahrer_bt"
 var _people: Array[Dictionary] = []
 ## Geräte des Betriebs fürs Personal: Art -> Anzahl.
 var gear := {}
-## So viele alte Ausbauten „einlagerer“ sind schon zu Gabelstaplerfahrern geworden.
-var _legacy := 0
-var _old_hands := 0
-## Ist _legacy schon bestimmt, aus dem Spielstand oder beim ersten Abgleich?
-var _seen := false
 ## Lohn, der zuletzt zum Feierabend abging.
 var last_wages := 0
 var _stowers: Array[Stower] = []
@@ -541,7 +536,7 @@ func stowers() -> Array[Stower]:
 
 func to_save() -> Dictionary:
 	return {"people": _people.map(func(person: Dictionary) -> Array: return [person.post, person.task, person.name, int(person.worth)]), "gear": gear.duplicate(),
-			"legacy": _legacy, "named": _named}
+			"named": _named}
 
 
 ## Ältere Spielstände kennen nur Köpfe je Rolle: Daraus entstehen die Leute, der Einlagerer wird Gabelstaplerfahrer.
@@ -560,10 +555,6 @@ func from_save(data: Dictionary) -> void:
 			_people.append({"post": post, "task": entry[1] if entry[1] in tasks_of(post) else &"", "name": entry[2], "transit": null,
 					"worth": int(entry[3]) if known else _switch_price_at(post, place, 0)})
 	gear = (data.get("gear", {}) as Dictionary).duplicate()
-	# Wer aus einem alten Spielstand schon einen Staplerfahrer mitbringt, bekommt für den Einlagerer keinen zweiten.
-	_legacy = data.get("legacy", mini(_game.progress.count(&"einlagerer"), count_of(&"fahrer_stapler")))
-	_seen = true
-	_old_hands = 0
 	_named = data.get("named", _people.size())
 	_sync()
 
@@ -593,26 +584,13 @@ func _sync() -> void:
 	if not is_node_ready():
 		return
 	var progress := _game.progress
-	var legacy := progress.count(&"einlagerer")
-	if not _seen:
-		# Ohne Spielstand der Einteilung (neues Spiel, neuer Standort): Wer schon einen Staplerfahrer mitbringt, bekommt für
-		# den alten Einlagerer keinen zweiten.
-		_seen = true
-		_legacy = mini(legacy, count_of(&"fahrer_stapler"))
-	if legacy != _legacy:
-		progress.owned[&"fahrer_stapler"] = maxi(count_of(&"fahrer_stapler") + legacy - _legacy, 0)
-		_old_hands = maxi(_old_hands + legacy - _legacy, 0)
-	_legacy = legacy
 	var moved := false
 	for post: StringName in Balance.ROLES:
 		var there := _people.filter(func(person: Dictionary) -> bool: return person.post == post).size()
 		while there < count_of(post):
-			# Die Einlagerin von früher behält ihren Namen.
-			var old := post == &"fahrer_stapler" and _old_hands > 0
-			_old_hands -= 1 if old else 0
-			_people.append({"post": post, "task": &"", "name": Stower.NAME if old else NAMES[_named % NAMES.size()], "transit": null,
+			_people.append({"post": post, "task": &"", "name": NAMES[_named % NAMES.size()], "transit": null,
 						"worth": _switch_price_at(post, there, 0)})
-			_named += 0 if old else 1
+			_named += 1
 			there += 1
 			gear[device_of(post)] = maxi(int(gear.get(device_of(post), 0)), _needed(device_of(post)))
 			moved = true

@@ -20,14 +20,16 @@ Minuten seit Spielbeginn. Preise stehen in `Balance.ZONES` und `Balance.ROLES`, 
 |---|---|---|---|
 | 2: Gang 1 | 7 | 4 | 2 |
 | Ameise, erste Einstellung | 26 | 14 | 7 |
-| 3: Stapler- / BT-Fahrer | 46–61 / 65–84 | 32–38 / 37–42 | 15–17 / 23–25 |
+| 3: Stapler- / BT-Fahrer | 46–61 / 65–92 | 32–37 / 37–40 | 15–17 / 23–32 |
 | 4: Obst | 41–55 | 20 | 13–15 |
-| Gang 2 / Aktuell | 81–99 / 91–93 | 65–67 / 46–52 | 37–39 / 29–38 |
-| Kühle | 106–119 | 77–78 | 50–53 |
-| 5: Rolltor | 106–119 | 80–82 | 54–56 |
-| Zweiter Standort | 168–175 | 126–130 | 86–87 |
-| Längste Strecke ohne Neues bis Stunde 15 | 51 | 48 | 44 |
+| Gang 2 / Aktuell | 81–98 / 83–91 | 46–54 / 46–54 | 37–38 / 25–28 |
+| Kühle | 97–108 | 68–69 | 45–50 |
+| 5: Rolltor | 106–117 | 74–76 | 45–52 |
+| Zweiter Standort | 163–173 | 113–116 | 73–79 |
+| Längste Strecke ohne Neues bis Stunde 15 | 51 | 37–40 | 40–44 |
 
+- **Vorläufig:** Die Tabelle rechnet beim Personal mit 80 s je Auftrag (`Balance.WORK_TIME`). Mit Umkartons sind an einem einzelnen Kommissionierer 168 s je Regalauftrag und 132 s je Obstauftrag gemessen, jeweils bis zum Geld. Mit 145 s gerechnet kommt der zweite Standort nach 189–197 / 130–136 / 80–84 Minuten. Die Preise folgen, wenn der Durchsatz von vier Leuten gemessen ist.
+- Ziel für den zweiten Standort: normal rund 2 Stunden, ruhig unter 3. Gedreht wird zuerst am Tempo, dann an „Mehr Kunden“ und den Personalpreisen, zuletzt an den Bereichspreisen.
 - Angenommen, nicht gemessen: Je ein Stapler- und ein BT-Fahrer zusammen lagern alle 32 Sekunden eine Palette mehr ein.
 - Löhne nehmen höchstens ein Fünftel der Kasse je Tag, der Rest ist erlassen. Niemand gerät in eine Sackgasse.
 - Umteilen kostet die Differenz der Einstellungspreise. Sonst wäre jede teure Rolle über eine billige zu haben.
@@ -39,8 +41,9 @@ Der Bot spielt mit `tools/play_long.gd` Stunden am Stück: bestellt, lagert ein,
 - Der Lkw im Wareneingang brachte nur sechs Paletten, jetzt achtzehn, und beide fuhren zugleich weg. Jetzt wird erst einer ganz leer.
 - Personal übernahm den Auftrag, dessen Palette man selbst schon halb voll hatte. Behoben.
 - Vier letzte Äpfel im Wareneingang galten als Lieferung, und der Auftrag über acht wartete ewig. Behoben, danach schaffte das Personal in der zweiten Stunde deutlich mehr.
-- Vier Läufe über fünf Stunden (Halle, Leute, Lkw und Tage echt, Packen und Einlagern nach Zeitplan): kein Hänger, längste Zeit ohne Neues 39 bis 49 Minuten, zweiter Standort nach 2,7 bis 3,1 Stunden. Der Sternpreis ist seitdem von 1,5 auf 1,2 Mio. € gesenkt, also kommt er etwas früher.
+- Vier Läufe über fünf Stunden (Halle, Leute, Lkw und Tage echt, Packen und Einlagern nach Zeitplan): kein Hänger, längste Zeit ohne Neues 39 bis 49 Minuten, zweiter Standort nach 2,7 bis 3,1 Stunden. Der Sternpreis ist seitdem von 1,5 auf 1,1 Mio. € gesenkt, also kommt er etwas früher.
 - **Ab etwa Stunde 1,2 hängt alles am Einlagern.** Der Wareneingang steht voll, fünf bis sieben Leute sind nur zu 5 bis 40 % beschäftigt und schaffen im Schnitt 24 Aufträge je Schicht. Weitere Kommissionierer bringen dann fast nichts. Die Rechnung nahm vorher 56 an und war damit in den ersten Stunden etwa doppelt so schnell wie das Spiel; jetzt ist sie daran geeicht.
+- In der neuen Halle blieb der Bot nach gut einer halben Stunde an den Westtoren hängen. Ein Teil war ein Fehler im Spiel: Beim Wegfahren zog die Gabel die bereitgestellte Palette rund 30 cm mit, und der Auftrag war wieder offen. Behoben. Der Bot richtet sich jetzt nach der Lage der Palette. Beim Wenden im Obstgang schiebt er weiter Ware vom Platz.
 - Freie Plätze im Wareneingang (`INBOUND_SPARE`): 2 und 4 im Vergleich, je zwei Läufe. Verdienst bis Stunde 4,5 zusammen 7,4 und 7,9 Mio. €, Personal 837 und 864 Aufträge; zwischen zwei Startwerten schwankt es viel stärker. Kein messbarer Unterschied, es bleibt bei 2.
 
 ## Nach Stunde 15: kleine Bausteine
