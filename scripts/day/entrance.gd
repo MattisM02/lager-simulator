@@ -268,7 +268,12 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 		door = _threshold(there, 0.7)
 	# Erst im Flur bis vor die Tür, sonst zeigt der Pfeil schräg durch die Wand.
 	if absf(from.z - door.z) > 0.7:
-		return Vector3(clampf(door.x, HALLWAY_WEST + 0.8, HALLWAY_EAST - 0.8), FLOOR, door.z)
+		# An der Ostwand stehen Möbel: Wer aus einem Zimmer kommt, geht erst gerade bis in die Mitte.
+		for room: StringName in [&"herren", &"damen", &"wc", &"vorrat", &"kueche", &"kantine"]:
+			var out := _threshold(room, 0.0)
+			if from.x > HALLWAY + 0.8 and absf(from.z - out.z) < 0.8:
+				return Vector3(HALLWAY, FLOOR, out.z)
+		return Vector3(HALLWAY, FLOOR, door.z)
 	return door
 
 
