@@ -28,7 +28,7 @@ const GOAL := 1000.0 / 60.0
 const SECONDS := 12.0
 ## Raum -> so viele Zeichenaufrufe je Bild im Schnitt darf er kosten. Sie hängen nicht vom Rechner ab: Wer Deko, Ware oder
 ## Kleidung dazutut und darüber liegt, fasst Teile zusammen, statt die Grenze anzuheben.
-const LIMITS := {"gasse": 2000, "obst": 2000, "tore": 2000, "chefbuero": 2600, "luftbild": 2000}
+const LIMITS := {"gasse": 1500, "obst": 1700, "tore": 1700, "chefbuero": 2500, "luftbild": 2000}
 ## Für alle Räume: 90 fps im Mittel, 60 fps im langsamsten Hundertstel, gemessen auf einer RTX 3080 mit Ryzen 5900X.
 const MOST_MEAN := 1000.0 / 90.0
 const MOST_SLOW := 1000.0 / 60.0
@@ -389,6 +389,7 @@ func _measure(set_up: Callable, move: Callable, seconds: float) -> void:
 ## Von jedem Bild das schnellste der Durchgänge gegen die Grenzen des Raums.
 func _judge(title: String, passes: Array[Array]) -> void:
 	var times: Array[float] = []
+	var rows: Array[PackedFloat32Array] = []
 	var draws := 0.0
 	var own := [0.0, 0.0, 0.0, 0.0]
 	var count: int = passes.map(func(frames: Array) -> int: return frames.size()).min()
@@ -398,6 +399,7 @@ func _judge(title: String, passes: Array[Array]) -> void:
 			if frames[i][0] < quickest[0]:
 				quickest = frames[i]
 		times.append(quickest[0])
+		rows.append(quickest)
 		draws += quickest[6] / count
 		for part in 4:
 			own[part] += quickest[[1, 2, 3, 5][part]] / count
@@ -416,6 +418,10 @@ func _judge(title: String, passes: Array[Array]) -> void:
 	_over += 1 if faults else 0
 	print("%-10s %4.0f fps, langsamstes 1 %% %4.0f fps, %4d Zeichenaufrufe | Skript %.1f, Physik %.1f, Zeichnen %.1f, GPU %.1f ms | %s" % [
 			title, 1000.0 / mean, 1000.0 / last, draws, own[0], own[1], own[2], own[3], ", ".join(faults) if faults else "gut"])
+	# Die fünf längsten: Wer macht den Ruckler?
+	rows.sort_custom(func(one: PackedFloat32Array, other: PackedFloat32Array) -> bool: return one[0] > other[0])
+	print("           längste: %s" % "; ".join(rows.slice(0, 5).map(func(row: PackedFloat32Array) -> String:
+			return "%.0f = %.1f + %.1f + %.1f" % [row[0], row[1], row[2], row[3]])))
 
 
 func _begin_frame() -> void:

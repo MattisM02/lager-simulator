@@ -403,19 +403,40 @@ func take_back(pallet: Pallet) -> bool:
 
 ## In diesem Bild wurde die Halle gelesen: Anderes Teures wartet ein Bild.
 var just_scanned := false
+## Schon ein Bild vor dem Blick durch die Halle gezählt, sonst null.
+var _pick_ahead: Variant = null
 
 
 ## working: Die Schicht läuft, das Personal arbeitet.
 func tick(delta: float, working := true) -> void:
 	clock += delta
 	_wait += delta
-	just_scanned = _wait >= 0.25
-	if just_scanned:
+	just_scanned = _wait >= 0.25 or _pick_ahead == null and _wait >= 0.23
+	if just_scanned and _pick_ahead == null and _wait < 0.4:
+		# Erst zählen, ein Bild später planen: Bei voller Halle ist beides zusammen ein Ruckler.
+		_pick_ahead = _count_pick()
+	elif just_scanned:
 		scan()
 		_judge(_wait)
 		_wait = 0.0
 	if working:
 		_act(delta)
+
+
+## Was an Ware zum Greifen steht.
+func _count_pick() -> Dictionary:
+	var pick := {}
+	if _game == null or not _game.is_inside_tree():
+		return pick
+	for pallet: Pallet in _game.get_tree().get_nodes_in_group("pallets"):
+		if pallet.staged or pallet.is_queued_for_deletion():
+			continue
+		if pallet.collision_layer != 0 and (phase < 2 or
+				(pallet.rack_slot < pallet.rack.first_reserve() if pallet.rack else is_pickable(pallet))):
+			var there := pallet.contents()
+			for good: StringName in there:
+				pick[good] = pick.get(good, 0) + int(there[good])
+	return pick
 
 
 ## Liest aus der Halle, was zu tun ist. Bekannte Arbeit behält ihr Alter und ihren Bearbeiter.
@@ -424,7 +445,8 @@ func scan() -> void:
 		return
 	_watch_phase()
 	var found: Array[Work] = []
-	var pick := {}
+	var pick: Dictionary = _count_pick() if _pick_ahead == null else _pick_ahead
+	_pick_ahead = null
 	var reserve := {}
 	var free_pick: Array = []
 	var free_reserve: Array = []
@@ -466,14 +488,7 @@ func scan() -> void:
 	var loose: Array[Pallet] = []
 	_taken_bays.clear()
 	for pallet: Pallet in _game.get_tree().get_nodes_in_group("pallets"):
-		if pallet.staged or pallet.is_queued_for_deletion():
-			continue
-		if pallet.collision_layer != 0 and (phase < 2 or
-				(pallet.rack_slot < pallet.rack.first_reserve() if pallet.rack else is_pickable(pallet))):
-			var there := pallet.contents()
-			for good: StringName in there:
-				pick[good] = pick.get(good, 0) + int(there[good])
-		if pallet.rack or pallet.crates.is_empty():
+		if pallet.rack or pallet.staged or pallet.is_queued_for_deletion() or pallet.crates.is_empty():
 			continue
 		loose.append(pallet)
 		if pallet.collision_layer == 0:

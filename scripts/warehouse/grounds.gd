@@ -573,7 +573,7 @@ static func flood(parent: Node3D, at: Vector3, way: Vector3, angle: float, reach
 	light.transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.normalized().y) < 0.99 else Vector3.BACK), at)
 	light.light_color = color
 	light.light_energy = energy
-	light.light_cull_mask = ~Layers.INDOOR & 0xFFFFFFFF
+	light.light_cull_mask = ~(Layers.INDOOR | Layers.OFFICE_FLOOR) & 0xFFFFFFFF
 	light.spot_range = reach
 	light.spot_angle = angle
 	light.spot_attenuation = 0.9
@@ -594,7 +594,7 @@ static func headlights(parent: Node3D, at: Vector3) -> Node3D:
 	beam.rotation_degrees.x = -7.0
 	beam.light_color = Color(1.0, 0.94, 0.82)
 	beam.light_energy = 9.0
-	beam.light_cull_mask = ~Layers.INDOOR & 0xFFFFFFFF
+	beam.light_cull_mask = ~(Layers.INDOOR | Layers.OFFICE_FLOOR) & 0xFFFFFFFF
 	beam.spot_range = 24.0
 	beam.spot_angle = 32.0
 	beam.spot_attenuation = 0.9

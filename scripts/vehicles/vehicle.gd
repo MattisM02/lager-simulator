@@ -708,7 +708,7 @@ func _grip(parent: Node3D, at: Vector3) -> Node3D:
 
 
 ## Ab so vielen Metern ist ein Fahrzeug nur noch ein Netz je bewegtem Teil.
-const FAR_LOOK := 24.0
+const FAR_LOOK := 18.0
 ## So weit führen die Hände ein Lenkrad mit, dann greifen sie nach und bleiben dort (Bogenmaß).
 const WHEEL_FOLLOW := 0.35
 
