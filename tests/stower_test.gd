@@ -17,7 +17,7 @@ func _start(hired := true) -> void:
 		if pallet.rack == null:
 			pallet.free()
 	if hired:
-		_game.progress.owned[&"einlagerer"] = 1
+		_game.progress.owned[&"fahrer_stapler"] = 1
 	_game.player.global_position = Vector3(0, 0, 9)
 	await physics_frames(3)
 
@@ -40,16 +40,12 @@ func _free_slots(kind: StringName) -> int:
 
 func test_he_is_for_sale_at_his_level() -> void:
 	await _start(false)
-	var data: Dictionary = Balance.UPGRADES[&"einlagerer"]
-	_game.money = data.base
-	_game.progress.level = data.level
-	check(not _game.buy_upgrade(&"einlagerer"), "Ohne Einkäufer zu haben")
-	_game.progress.add(&"einkaeufer")
-	_game.progress.level = data.level - 1
-	check(not _game.buy_upgrade(&"einlagerer"), "Zu früh zu haben")
-	_game.progress.level = data.level
+	_game.money = _game.progress.price(&"fahrer_stapler")
+	_game.progress.level = Balance.ROLES[&"fahrer_stapler"].level - 1
+	check(not _game.staff.hire(&"fahrer_stapler"), "Zu früh zu haben")
+	_game.progress.level += 1
 	check(_game.stower.truck == null, "Er ist schon da")
-	check(_game.buy_upgrade(&"einlagerer") and _game.money == 0, "Nicht zu haben")
+	check(_game.staff.hire(&"fahrer_stapler") and _game.money == 0, "Nicht zu haben")
 	await physics_frames(3)
 	check(_game.stower.truck != null, "Er kommt nicht")
 	check(not _game.stower.truck.is_in_group("vehicles") and _game.stower.truck.collision_layer == Layers.VEHICLE, "Man läuft durch ihn hindurch oder steigt bei ihm auf")
@@ -264,7 +260,7 @@ func test_without_the_upgrade_he_leaves() -> void:
 	await _start()
 	var pallet := _game._spawn_inbound(&"aepfel", 7)
 	check(await _until(func() -> bool: return not _game.stower.cargo().is_empty()), "Er nimmt nichts auf")
-	_game.progress.owned.erase(&"einlagerer")
+	_game.progress.owned.erase(&"fahrer_stapler")
 	# Er bringt zu Ende, was er auf der Gabel hat, stellt den Stapler ab und geht: Niemand verschwindet mitten in der Halle.
 	await physics_frames(3)
 	check(not _game.stower.is_hired() and _game.staff.count_of(&"fahrer_stapler") == 0, "Er bleibt ohne Ausbau eingestellt")

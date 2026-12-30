@@ -242,6 +242,7 @@ func _ready() -> void:
 	add_child(spills)
 	var guard := SaveGuard.new()
 	OS.add_logger(guard)
+	progress.has_jack = false
 	var before := _saved
 	if not fresh_start:
 		from_save(_saved)
@@ -746,6 +747,7 @@ func add_vehicle(vehicle: Vehicle, at: Vector3, yaw: float) -> Vehicle:
 	vehicle.pallet_dropped.connect(_on_pallet_dropped)
 	vehicle.jolted.connect(_on_jolted.bind(vehicle))
 	add_child(vehicle)
+	progress.has_jack = progress.has_jack or vehicle is PalletJack and vehicle is not HandJack and vehicle is not LongJack
 	_tune(vehicle)
 	vehicle.rest_on_ground()
 	return vehicle
@@ -768,6 +770,7 @@ func _tune(vehicle: Vehicle) -> void:
 	vehicle.fork_factor = progress.fork_factor(kind)
 	vehicle.start_factor = 1.0 + Balance.START_STEP * progress.count(StringName(kind + "_antritt"))
 	vehicle.brake_factor = 1.0 + Balance.BRAKE_STEP * progress.count(StringName(kind + "_antritt")) + Balance.BT_BRAKE_STEP * progress.count(StringName(kind + "_bremse"))
+	vehicle.load_hold = 1.0 + Balance.HOLD_STEP * progress.count(&"sichern")
 	vehicle.grip_factor = 1.0 + Balance.GRIP_STEP * curves
 	vehicle.curve_loss = 1.0 - Balance.CURVE_STEP * curves
 	vehicle.load_share = 1.0 - Balance.LOAD_EASE * (progress.count(StringName(kind + "_last")) + progress.count(StringName(kind + "_zug")))
@@ -970,8 +973,6 @@ func buy_upgrade(id: StringName) -> bool:
 		message.emit("Gang 1 ist offen, der Stapler gehört dazu")
 	elif hall.open_zones.size() > opened:
 		message.emit(tr("%s ist offen") % tr(Areas.TITLES[hall.open_zones[-1]]))
-	if id == &"einlagerer":
-		message.emit(tr("%s räumt jetzt den Wareneingang leer") % Stower.NAME)
 	return true
 
 

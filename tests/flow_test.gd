@@ -171,7 +171,9 @@ func test_phases_follow_investments() -> void:
 	progress.owned[&"obst"] = 1
 	check(Flow.phase_of(progress) == 4, "Obst ist kein Lagerwachstum")
 	progress.owned[&"rolltor"] = 1
-	check(Flow.phase_of(progress) == 5, "Rolltor ist keine Automatisierung")
+	check(Flow.phase_of(progress) == 4, "Das Rolltor allein ist schon Automatisierung")
+	progress.owned[&"leitstand"] = 1
+	check(Flow.phase_of(progress) == 5, "Leitstand ist keine Automatisierung")
 	for entry: Dictionary in Balance.PHASES:
 		check((entry.needs as Dictionary).keys().all(func(id: StringName) -> bool: return Progress.is_known(id)), "unbekannte Investition in %s" % entry.name)
 	await _start()
@@ -226,3 +228,16 @@ func _work_of(task: StringName) -> Flow.Work:
 	work.from = Vector3.ZERO
 	work.to = Vector3(20, 0, 0)
 	return work
+
+
+## Mit dem Leitstand holt der Stapler Reserve, bevor unten etwas fehlt.
+func test_control_desk_refills_ahead() -> void:
+	await _start()
+	_in_rack(0, 5)
+	_in_rack(3, Goods.per_pallet(GOOD))
+	var refills := func() -> bool:
+		_flow.scan()
+		return _flow._works.any(func(work: Flow.Work) -> bool: return work.task == Flow.NACHSTELLEN)
+	check(not refills.call(), "Ohne Leitstand wird nachgefüllt, obwohl es unten reicht")
+	_game.progress.owned[&"leitstand"] = 1
+	check(refills.call(), "Mit Leitstand wird nicht früher nachgefüllt")
