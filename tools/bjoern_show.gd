@@ -4,7 +4,7 @@ extends SceneTree
 
 ## Kamera vom Kopf oder der Körpermitte aus: Ort (Figur schaut nach +z), Ziel, Bildwinkel
 const VIEWS := [[Vector3(0.0, 1.68, 1.5), Vector3(0, 1.62, 0), 17.0], [Vector3(-1.0, 1.7, 1.1), Vector3(0, 1.62, 0), 17.0],
-		[Vector3(0.0, 1.4, 3.6), Vector3(0, 0.92, 0), 33.0], [Vector3(-2.3, 1.4, 2.8), Vector3(0, 0.92, 0), 33.0], [Vector3(1.6, 1.5, -3.2), Vector3(0, 0.92, 0), 33.0]]
+		[Vector3(-0.35, 1.45, 1.75), Vector3(0, 1.25, 0), 30.0], [Vector3(0.0, 1.4, 3.6), Vector3(0, 0.92, 0), 33.0], [Vector3(-2.3, 1.4, 2.8), Vector3(0, 0.92, 0), 33.0], [Vector3(1.6, 1.5, -3.2), Vector3(0, 0.92, 0), 33.0]]
 
 
 func _init() -> void:

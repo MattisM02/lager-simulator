@@ -195,8 +195,8 @@ void vertex() {
 		float front = 1.0 - smoothstep(-0.03, 0.03, rest.y);
 		float along = arm(rest);
 		float grow = 0.016 * bump(along + 0.87, 0.075) * limb;
-		grow += 0.015 * bump(along + 0.735, 0.07) * limb;
-		grow += 0.008 * bump(along + 0.53, 0.07) * limb;
+		grow += 0.02 * bump(along + 0.735, 0.075) * limb;
+		grow += 0.011 * bump(along + 0.54, 0.07) * limb;
 		VERTEX += NORMAL * grow * muscle;
 		vec3 trunk = vec3(0.0, 0.0, 0.0);
 		trunk.z += 0.021 * bump(side - 0.085, 0.06) * bump(rest.z - 1.345, 0.06) * front;
@@ -205,6 +205,10 @@ void vertex() {
 		trunk.y += 0.012 * bump(side - 0.095, 0.04) * bump(rest.z - 1.485, 0.045);
 		// Netz: x quer, y oben, z vorn
 		VERTEX += trunk * muscle;
+	}
+	if (shirt_color.a > 0.0 && abs(rest.x) < 0.1 && rest.y < -0.155 && rest.z > 1.12 && rest.z < 1.22) {
+		// Der Knoten der Weste verschwindet hinter dem Hemd.
+		VERTEX -= NORMAL * 0.02;
 	}
 	if ((jersey > 0 || shirt_color.a > 0.0) && abs(rest.x) > 0.25) {
 		// Bloßer Unterarm: dünner als der Ärmel, der ihn sonst umgibt.
@@ -349,6 +353,13 @@ void fragment() {
 		}
 		float palm = smoothstep(-0.045, -0.035, along - wrist) * outer;
 		vec3 arm_skin = vec3(0.54, 0.325, 0.225) * mix(0.92, 1.06, texture(stains, rest.xy * 7.0).r);
+		if (shirt_color.a > 0.0) {
+			arm_skin *= vec3(0.97, 0.83, 0.75);
+			// Lederband über der Kante, an der Unterarm und Hand zusammenstoßen
+			float strap = band(along - wrist + 0.028, 0.02);
+			arm_skin = mix(arm_skin, vec3(0.07, 0.035, 0.018) * mix(0.7, 1.3, texture(stains, rest.xz * 14.0).r), strap);
+			palm *= 1.0 - strap;
+		}
 		float keep = warm * max(palm, step(1.44, rest.z));
 		color = mix(mix(shirt, arm_skin, bare), color, keep);
 		warm = max(max(warm * keep, bare), palm);
@@ -362,6 +373,10 @@ void fragment() {
 	vec2 joint = vec2(0.0);
 	ROUGHNESS = rough;
 	NORMAL_MAP = texture(bumps, UV).rgb;
+	if (shirt_color.a > 0.0 && blue < 0.5 && rest.z < 1.26 && abs(rest.x) < 0.25) {
+		// Knoten und Reflexband der Weste gehören nicht aufs Hemd, nur ihre weichen Falten.
+		NORMAL_MAP = textureLod(bumps, UV, 4.5).rgb;
+	}
 	if (fabric) {
 		// In den Falten sammelt sich Schatten, auf den Kanten ist der Stoff heller gescheuert.
 		if (tailored) {
