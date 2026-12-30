@@ -267,7 +267,9 @@ func _animate(delta: float) -> void:
 			_spot = _spot.move_toward(_goal(), maxf(Balance.CREW_AT_THE_DRAWBAR - absf(speed) * 0.5, 0.8) * delta if staffed else maxf(Walk.pace * delta, _spot.distance_to(_goal()) * 0.12))
 		# Gezogen geht man neben der Deichsel, der Arm hängt nach hinten.
 		var beside := Basis(Vector3.UP, steer) * Vector3(0.0 if _to_fork else (Walk.pull as Vector3).x, 0, 0) if driver else Vector3.ZERO
-		_aside = _aside.move_toward(beside + (_step_aside() if driver else Vector3.ZERO), delta)
+		_aside = _aside.move_toward(beside, delta)
+		if driver:
+			_aside += _step_aside(_spot + _aside)
 		seat = _spot + _aside
 		_pace(last, delta)
 	var close := led and (_joined if driver else _spot.distance_to(_goal()) < Walk.close)
@@ -311,8 +313,8 @@ func _face(delta: float) -> void:
 
 
 ## So weit rückt man vom Platz an der Deichsel weg, um nicht in Wand, Regal oder Palette zu stehen. Das Fahrzeug merkt davon nichts.
-func _step_aside() -> Vector3:
-	return (global_basis.inverse() * _out_of(to_global(_spot), Layers.SOLID)).limit_length(Walk.aside)
+func _step_aside(from: Vector3) -> Vector3:
+	return (global_basis.inverse() * _out_of(to_global(from), Layers.SOLID)).limit_length(Walk.aside)
 
 
 func _out_of(place: Vector3, mask: int) -> Vector3:
