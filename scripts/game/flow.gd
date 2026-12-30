@@ -457,8 +457,8 @@ func scan() -> void:
 	var pick: Dictionary = _count_pick() if _pick_ahead == null else _pick_ahead
 	_pick_ahead = null
 	var reserve := {}
-	var free_pick: Array = []
-	var free_reserve: Array = []
+	var free_pick := {}
+	var free_reserve := {}
 	var empty_low: Array[Pallet] = []
 	var counts := [0, 0, 0, 0]
 	for store: Store in _game.get_tree().get_nodes_in_group("stores"):
@@ -468,7 +468,10 @@ func scan() -> void:
 			var low := index < first_reserve
 			counts[0 if low else 2] += 1
 			if pallet == null:
-				(free_pick if low else free_reserve).append([store, index])
+				var free := free_pick if low else free_reserve
+				if not free.has(store):
+					free[store] = []
+				(free[store] as Array).append(index)
 			elif pallet.crates.is_empty():
 				if low:
 					empty_low.append(pallet)
@@ -572,8 +575,8 @@ func _aim_at_gate(work: Work, pallet: Pallet) -> void:
 
 
 ## Warenannahme -> Sonstige ab -> Regal -> Greifplatz, dazu leere Paletten weg.
-func _plan_supply(arrived: Array[Pallet], ready: Array[Pallet], pick: Dictionary, reserve: Dictionary, free_pick: Array,
-		free_reserve: Array, empty_low: Array[Pallet], need: Dictionary, found: Array[Work]) -> void:
+func _plan_supply(arrived: Array[Pallet], ready: Array[Pallet], pick: Dictionary, reserve: Dictionary, free_pick: Dictionary,
+		free_reserve: Dictionary, empty_low: Array[Pallet], need: Dictionary, found: Array[Work]) -> void:
 	if phase < 2:
 		return
 	# Leere Paletten auf Greifplätzen müssen weg, sonst kann dort niemand nachstellen.
@@ -608,8 +611,8 @@ func _plan_supply(arrived: Array[Pallet], ready: Array[Pallet], pick: Dictionary
 			place = _best(free_reserve if down else free_pick, pallet)
 		_aim(work, place)
 		if not place.is_empty():
-			free_pick.erase(place)
-			free_reserve.erase(place)
+			_strike(free_pick, place[0], place[1])
+			_strike(free_reserve, place[0], place[1])
 			if is_pick(place[0], place[1]):
 				coming[good] = int(coming.get(good, 0)) + pallet.crates.size()
 	# Reserve -> Greifplatz, sobald unten weniger liegt, als die Aufträge brauchen. Ab Phase 5 schon vorher.
@@ -624,7 +627,8 @@ func _plan_supply(arrived: Array[Pallet], ready: Array[Pallet], pick: Dictionary
 			continue
 		var place := _below(pallet, free_pick)
 		_aim(work, place)
-		free_pick.erase(place)
+		if place:
+			_strike(free_pick, place[0], place[1])
 
 
 ## Dieselbe Arbeit wie beim letzten Mal, sonst eine neue.
@@ -653,37 +657,41 @@ func _aim(work: Work, place: Array) -> void:
 	work.to = work.store.slot_transform(work.slot).origin if place else Vector3.INF
 
 
-static func _strike(free: Array, store: Store, index: int) -> void:
-	for place: Array in free:
-		if place[0] == store and place[1] == index:
-			free.erase(place)
-			return
+static func _strike(free: Dictionary, store: Store, index: int) -> void:
+	if free.has(store):
+		(free[store] as Array).erase(index)
 
 
 ## Das nächste freie Fach, in das diese Palette darf: [Lagerplatz, Fach] oder leer. Neben gleicher Ware zuerst.
-func _best(free: Array, pallet: Pallet) -> Array:
+## free: Lagerplatz -> freie Fächer. Gezählt wird nur dort, wo ein Fach überhaupt noch näher sein kann.
+func _best(free: Dictionary, pallet: Pallet) -> Array:
+	const BESIDE_SAME := 15.0
 	var best := []
 	var least := INF
-	# Je Lagerplatz, nicht je Fach: Passt die Ware hinein, und was ist es wert, dass sie dort schon liegt?
-	var worth := {}
-	for place: Array in free:
-		var store: Store = place[0]
-		if not worth.has(store):
-			worth[store] = (15.0 if store.amount_of(pallet.crates[0]) > 0 else 0.0) if store.takes(pallet) else -1.0
-		if worth[store] < 0.0:
+	var at := pallet.global_position
+	for store: Store in free:
+		var near := INF
+		var slot := -1
+		for index: int in free[store]:
+			var far := store.slot_spot(index).distance_to(at)
+			if far < near:
+				near = far
+				slot = index
+		if near - BESIDE_SAME >= least or not store.takes(pallet):
 			continue
-		var far: float = store.slot_spot(place[1]).distance_to(pallet.global_position) - worth[store]
-		if far < least:
-			least = far
-			best = place
+		if store.amount_of(pallet.crates[0]) > 0:
+			near -= BESIDE_SAME
+		if near < least:
+			least = near
+			best = [store, slot]
 	return best
 
 
 ## Der Greifplatz unter dieser Reservepalette, sonst der nächste freie.
-func _below(pallet: Pallet, free_pick: Array) -> Array:
-	for place: Array in free_pick:
-		if place[0] == pallet.rack and place[1] == pallet.rack_slot % Store.PER_LEVEL:
-			return place
+func _below(pallet: Pallet, free_pick: Dictionary) -> Array:
+	var under := pallet.rack_slot % Store.PER_LEVEL
+	if under in free_pick.get(pallet.rack, []):
+		return [pallet.rack, under]
 	return _best(free_pick, pallet)
 
 
