@@ -294,7 +294,7 @@ func test_packs_can_be_put_on_the_floor_and_picked_up() -> void:
 	await _start()
 	_shelf_order({&"mehl": 36, &"penne": 24})
 	var hand: Array[StringName] = []
-	hand.resize(1)
+	hand.resize(Goods.unit(&"mehl"))
 	hand.fill(&"mehl")
 	_player.carry(hand)
 	_player.hurt[&"mehl"] = 1
@@ -303,15 +303,15 @@ func test_packs_can_be_put_on_the_floor_and_picked_up() -> void:
 	_key(KEY_F)
 	await physics_frames(3)
 	var heaps := _group("lying").filter(func(node: Node) -> bool: return node is Fallen)
-	check(heaps.size() == 1 and heaps[0].count == 1 and heaps[0].neat and _player.carried.is_empty(), "F stellt die Packung nicht ab: %s" % [heaps])
-	check(heaps[0].hurt + _player.hurt[&"mehl"] == 1, "Die eingedrückte Packung ist weg oder doppelt")
+	check(heaps.size() == 1 and heaps[0].count == hand.size() and heaps[0].neat and _player.carried.is_empty(), "F stellt den Umkarton nicht ab: %s" % [heaps])
+	check(heaps[0].hurt + _player.hurt.get(&"mehl", 0) == 1, "Die eingedrückte Packung ist weg oder doppelt")
 	await physics_frames(40)
 	_stand_at(_player.global_position, heaps[0].global_position)
 	await physics_frames(3)
 	check(_player.find_target() == heaps[0], "Haufen nicht im Griff: %s" % _player.find_target())
 	_key(KEY_E)
 	await physics_frames(3)
-	check(_player.carried.size() == 1 and _player.hurt[&"mehl"] == 1, "Nicht aufgehoben: %d" % _player.carried.size())
+	check(_player.carried == hand and _player.hurt[&"mehl"] == 1, "Nicht aufgehoben: %d" % _player.carried.size())
 
 
 # --- Wackeln und Stürzen ---
@@ -503,17 +503,14 @@ func test_e_takes_what_you_look_at() -> void:
 		check("wieder nehmen" in _player.prompt(), "Kein Hinweis: %s" % _player.prompt())
 		_key(KEY_E)
 		await physics_frames(3)
-		check(_player.vehicle == null and _player.carried == [wanted.good], "Nicht genommen: %s" % [_player.carried])
+		check(_player.vehicle == null and _player.carried.size() == 9 and _player.carried.count(wanted.good) == 9, "Nicht genommen: %s" % [_player.carried])
 		check(pallet.crates.size() + _player.carried.size() == 72, "Ware verschwindet oder entsteht: %d" % (pallet.crates.size() + _player.carried.size()))
 		await physics_frames(60)
 		check(_floating(pallet.stack) == 0, "Etwas schwebt danach")
 		# Wieder darauf, an dieselbe Stelle.
 		_player.carry([] as Array[StringName])
-		var open := pallet.stack.pieces.filter(func(each: Stack.Piece) -> bool: return each.count == 8)
-		check(open.size() == 1 and pallet.stack.is_free(open[0]), "Es fehlt nicht genau eine Packung, und zwar oben")
-		open[0].count += 1
-		pallet.stack.settle()
-		pallet.crates = pallet.stack.flat()
+		check(pallet.stack.pieces.size() == 7 and pallet.stack.pieces.all(func(each: Stack.Piece) -> bool: return each.count == 9), "Es fehlt nicht genau ein Umkarton")
+		pallet.put_piece(_piece(&"mehl", 0.2, 0.3))
 		check(pallet.contents() == goods, "Danach fehlt etwas: %s" % pallet.contents())
 		order.rate(pallet)
 		check([order.neat, order.bond, order.damage, order.matches(pallet), _game.money] == wage, "Auftrag oder Geld ändern sich")
@@ -1116,7 +1113,7 @@ func _follow(pallet: Pallet, chance: int) -> String:
 		elif step.get("key", "") == "interact":
 			var piece: Stack.Piece = stack.pieces.filter(stack.is_free).back()
 			pallet.take_from(piece)
-			_player._receive(piece.good, 0, Transform3D.IDENTITY)
+			_player._receive(piece.good, piece.count, piece.hurt, Transform3D.IDENTITY)
 		elif step.sign == &"abstellen":
 			_set_grip(pallet, stack, order.lines, rng if clumsy else null)
 		elif "aufheben" in step.text:
@@ -1129,7 +1126,7 @@ func _follow(pallet: Pallet, chance: int) -> String:
 				good = order.lines.keys()[rng.randi_range(0, order.lines.size() - 1)]
 			var open: int = order.lines[good] - pallet.contents().get(good, 0) - _player.carried.count(good)
 			if open > 0 and _player.has_free_hands():
-				_player._receive(good, 0, Transform3D.IDENTITY)
+				_player._receive(good, mini(open, Goods.unit(good)), 0, Transform3D.IDENTITY)
 		else:
 			return "unerwartet: %s" % step
 	return "nicht fertig: %s, Auftrag %s" % [path.slice(-6), order.lines]
@@ -1304,16 +1301,14 @@ func _half_tower() -> Stack:
 	return stack
 
 
-## Packungen, die in der Luft hängen: nachgemessen an jeder einzelnen, so wie sie gezeichnet wird, nicht mit Stack selbst.
+## Umkartons, die in der Luft hängen: nachgemessen an jedem einzelnen, so wie sie gezeichnet wird, nicht mit Stack selbst.
 func _floating(stack: Stack) -> int:
 	var boxes: Array[AABB] = []
 	var owners: Array[Stack.Piece] = []
 	for piece in stack.pieces:
-		for i in piece.count:
-			var spot := PackView.spot(piece, i)
-			var size: Vector3 = Packs.CATALOG[piece.good].size
-			boxes.append(spot * AABB(Vector3(-size.x / 2, 0, -size.z / 2), size))
-			owners.append(piece)
+		var size := Stack.block(piece.good, piece.count)
+		boxes.append(PackView.spot(piece) * AABB(Vector3(-size.x / 2, 0, -size.z / 2), size))
+		owners.append(piece)
 	var result := 0
 	for i in boxes.size():
 		var box := boxes[i]
@@ -1360,7 +1355,7 @@ func test_nothing_ever_floats() -> void:
 	var fell := 0
 	for mode: StringName in Balance.STACK_RULES:
 		Stack.mode = mode
-		for round in 60:
+		for round in 80:
 			var stack := Stack.new()
 			for i in 40:
 				var good: StringName = goods[rng.randi_range(0, goods.size() - 1)]
@@ -1675,7 +1670,7 @@ func test_a_hard_throw_topples_the_stack() -> void:
 	check(pallet.stack == null, "Harter Treffer wirft nichts um")
 
 
-func test_a_fallen_grip_is_one_part_and_each_press_takes_one() -> void:
+func test_a_fallen_case_is_one_part_and_one_press_takes_it() -> void:
 	await _start()
 	var pallet := _shelf_order({&"mehl": 36})
 	for z: float in [-0.3, 0.3]:
@@ -1688,7 +1683,7 @@ func test_a_fallen_grip_is_one_part_and_each_press_takes_one() -> void:
 	await physics_frames(3)
 	_key(KEY_E)
 	await physics_frames(3)
-	check(_group("lying").size() == 2 and heap.count == Stack.grip(&"mehl") - 1 and _player.carried.size() == 1, "Ein Druck nimmt %d Packungen, %d Teile liegen noch" % [_player.carried.size(), _group("lying").size()])
+	check(_group("lying").size() == 1 and _player.carried.size() == Stack.grip(&"mehl") and _player._carry_nodes.size() == 1, "Ein Druck nimmt %d Packungen, %d Teile liegen noch" % [_player.carried.size(), _group("lying").size()])
 
 
 func test_signs_show_height_and_what_comes_next() -> void:
@@ -1884,9 +1879,9 @@ func test_damage_is_modelled_before_anything_falls() -> void:
 	pallet.put_piece(_piece(&"mehl", 0.2, 0.3))
 	check(Packs._waiting.size() >= 2, "Nichts vorgemerkt")
 	await physics_frames(60)
-	var size: Vector3 = Packs.CATALOG[&"mehl"].size
+	var size := Stack.block(&"mehl", Stack.grip(&"mehl"))
 	for stage: PackModels.Damage in [PackModels.Damage.DENTED, PackModels.Damage.BURST]:
-		check(PackModels._meshes.has([&"mehl", size, "s%d" % stage]), "Stufe %d entsteht erst beim Einsturz" % stage)
+		check(PackModels._meshes.has([&"mehl#", size, "s%d" % stage]), "Stufe %d entsteht erst beim Einsturz" % stage)
 
 
 func test_a_damaged_pack_leaves_the_whole_one_alone() -> void:

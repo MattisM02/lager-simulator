@@ -1,8 +1,8 @@
 extends TestCase
-## Haltungen beim Tragen: eine Packung anders als viele, Hände an der Oberfläche, freie Sicht.
+## Haltungen beim Tragen: Leichtes anders als Schweres, Hände an der Oberfläche, freie Sicht.
 
-const SAMPLES := {&"tragegriff": [&"wasser", 1], &"kiste": [&"aepfel", 1], &"kisten": [&"aepfel", 4], &"kasten": [&"wasserkasten", 1], &"unterarme": [&"hundefutter", 1],
-		&"locker": [&"tee", 1], &"seitlich": [&"waschpulver", 1], &"gestapelt": [&"mehl", 3], &"brust": [&"mehl", 9]}
+const SAMPLES := {&"kiste": [&"aepfel", 1], &"kisten": [&"aepfel", 4], &"kasten": [&"wasserkasten", 2], &"unterarme": [&"hundefutter", 4],
+		&"locker": [&"tee", 2], &"seitlich": [&"spiralnudeln", 4], &"gestapelt": [&"mais", 6], &"brust": [&"mehl", 9]}
 
 
 func _many(good: StringName, count: int) -> Array[StringName]:
@@ -26,20 +26,19 @@ func test_one_pack_is_held_differently_than_many() -> void:
 func test_hands_touch_and_nothing_pokes_through() -> void:
 	Goods.level = 30
 	for good: StringName in Goods.all():
-		for count: int in [1, 2, 3, Goods.grip(good), Goods.grip(good) * 2]:
+		for count: int in [1, 2, 3, Goods.unit(good), Goods.unit(good) * 2]:
 			var goods := _many(good, count)
 			var pose := HoldPose.of(goods)
 			var name := "%d %s (%s)" % [count, good, pose.id]
 			var places := HoldPose.places(goods, pose)
-			check(places.size() == count, name)
+			check(places.size() == Goods.units(goods).size(), name)
 			var meshes: Array[Mesh] = []
-			for each in goods:
-				meshes.append(Goods.crate_mesh(each))
+			for unit in Goods.units(goods):
+				meshes.append(Goods.unit_mesh(unit[0], unit[1]))
 			var all := LoadRoom.around(places, meshes)
 			var held := HoldPose.box(goods, pose)
 			check(all.position.y > -0.02 and held.position.y - pose.layer * Goods.CRATE_SIZE.y < 0.03 and all.grow(0.03).encloses(held), "%s: hängt neben den Händen" % name)
-			if pose.id != &"tragegriff":
-				check(all.end.z < -0.15, "%s: steckt %.2f im Bauch" % [name, all.end.z])
+			check(all.end.z < -0.15, "%s: steckt %.2f im Bauch" % [name, all.end.z])
 			var top: float = pose.height + all.end.y
 			check(top < Player.EYE_HEIGHT - 0.1, "%s: %.2f m hoch vor den Augen" % [name, top])
 			var free := 0
@@ -52,7 +51,7 @@ func test_hands_touch_and_nothing_pokes_through() -> void:
 				# Handrücken und Handgelenk bleiben draußen.
 				var wrist: Vector3 = hand.at * Vector3(0, WorkerRig.WRIST_UP, WorkerRig.WRIST_BACK)
 				check(not held.has_point(wrist), "%s: Handgelenk steckt darin" % name)
-			check(free == int(pose.id in [&"locker", &"tragegriff"]), "%s: %d Hände frei" % [name, free])
+			check(free == int(pose.id == &"locker"), "%s: %d Hände frei" % [name, free])
 
 
 ## In der Hand der Spielfigur liegt es genauso, die freie Hand schwingt mit, und beim Dazunehmen springt nichts.
@@ -65,7 +64,7 @@ func test_player_uses_the_same_hold() -> void:
 		player.carry(_many(SAMPLES[id][0], SAMPLES[id][1]))
 		await physics_frames(40)
 		var hands := player._avatar._rig.hands
-		check(hands.size() == 2 and hands.count(null) == int(id in [&"locker", &"tragegriff"]), "%s: Hände %s" % [id, hands])
+		check(hands.size() == 2 and hands.count(null) == int(id == &"locker"), "%s: Hände %s" % [id, hands])
 		var held: AABB = player._held_box
 		for hand in hands:
 			if hand:

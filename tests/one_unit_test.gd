@@ -25,6 +25,14 @@ func _supply(good: StringName, count: int, at: Vector3) -> Pallet:
 	return _game._add_pallet(crates, Transform3D(Basis.IDENTITY, at))
 
 
+## Voll beladene Hände: ein ganzer Umkarton oder eine Kiste.
+func _unit(good: StringName) -> Array[StringName]:
+	var result: Array[StringName] = []
+	result.resize(Goods.unit(good))
+	result.fill(good)
+	return result
+
+
 ## Grad nach links und oben: So ungenau darf man schauen, bei voller wie bei fast leerer Palette.
 func test_one_press_puts_the_unit_back() -> void:
 	await _start()
@@ -33,14 +41,14 @@ func test_one_press_puts_the_unit_back() -> void:
 			var pallet := _supply(good, count, Vector3(4, 0, 6.9))
 			await physics_frames(3)
 			for look: Vector2 in [Vector2(0, -25), Vector2(0, 30), Vector2(-40, -10), Vector2(40, 0)]:
-				_player.carry([good])
+				_player.carry(_unit(good))
 				_player.rig.yaw = deg_to_rad(look.x)
 				_player.rig.pitch = deg_to_rad(look.y)
 				await physics_frames(3)
 				check(_player.prompt() == "E  %s zurücklegen" % Goods.title(good), "%s %d, Blick %s: %s" % [good, count, look, _player.prompt()])
 				_player.interact()
-				check(_player.carried.is_empty() and pallet.crates.size() == count + 1, "%s %d, Blick %s: nicht zurückgelegt" % [good, count, look])
-				pallet.crates.pop_back()
+				check(_player.carried.is_empty() and pallet.crates.size() == count + Goods.unit(good), "%s %d, Blick %s: nicht zurückgelegt" % [good, count, look])
+				pallet.crates.resize(count)
 				pallet._refresh()
 			_player.carry([good])
 			_player.rig.yaw = PI
@@ -81,7 +89,7 @@ func test_never_more_than_one_unit() -> void:
 		_player.rig.pitch = -0.4
 		await physics_frames(3)
 		_player.interact()
-		check(_player.carried.size() == 1 and pallet.crates.size() == 19, "%d in der Hand" % _player.carried.size())
+		check(_player.carried == _unit(good) and _player._carry_nodes.size() == 1 and pallet.crates.size() == 20 - Goods.unit(good), "%d in der Hand" % _player.carried.size())
 		_player.interact()
 		check(_player.carried.is_empty() and pallet.crates.size() == 20, "Der zweite Druck legt nicht zurück")
 		# Der Flug auf die Palette muss vorbei sein.
@@ -95,7 +103,7 @@ func test_one_unit_from_a_heap() -> void:
 	await physics_frames(30)
 	var heap: Fallen = get_tree().get_nodes_in_group("lying")[0]
 	_player._pick_up(heap)
-	check(_player.carried.size() == 1 and heap.count == 4, "Vom Haufen: %d" % _player.carried.size())
+	check(_player.carried.size() == 5 and _player._carry_nodes.size() == 1 and heap.is_queued_for_deletion(), "Vom Haufen: %d" % _player.carried.size())
 
 
 ## Gekauftes aus alten Ständen wirkt weiter: schneller mit Last und ein längerer Arm.
@@ -107,7 +115,7 @@ func test_old_upgrades_keep_their_worth() -> void:
 	check(is_equal_approx(_player.longer_arm, Balance.ARM_STEP), "Flinke Hände: %.2f" % _player.longer_arm)
 
 
-## Ein alter Stand hatte mehrere Einheiten in der Hand: Eine bleibt, der Rest kommt zu seiner Ware oder auf den Boden.
+## Ein alter Stand hatte Verschiedenes in der Hand: Ein Umkarton bleibt, der Rest kommt zu seiner Ware oder auf den Boden.
 func test_old_save_with_full_hands_loses_nothing() -> void:
 	await _start()
 	_supply(&"mehl", 5, Vector3(4, 0, 6.9))
@@ -130,11 +138,11 @@ func test_old_save_with_full_hands_loses_nothing() -> void:
 func test_throws_the_whole_unit() -> void:
 	await _start()
 	for good: StringName in [&"aepfel", &"rotwein"]:
-		_player.carry([good])
+		_player.carry(_unit(good))
 		await physics_frames(3)
 		_player.throw_crate(1.0)
 		var flying := get_tree().get_nodes_in_group("lying")
-		check(_player.carried.is_empty() and flying.size() == 1 and flying[0].good == good, "%s fliegt nicht als eine Einheit" % good)
+		check(_player.carried.is_empty() and flying.size() == 1 and flying[0].good == good and flying[0].count == Goods.unit(good), "%s fliegt nicht als eine Einheit" % good)
 		flying[0].free()
 	Fallen.drop(_game, &"rotwein", 2, 2, Vector3(4, 0, 7.6), [], true)
 	await physics_frames(10)
@@ -156,3 +164,43 @@ func test_staff_pallet_keeps_a_begun_block() -> void:
 			break
 	check(plan.flat().size() == 48, "Der Plan selbst hat sich verändert")
 	pallet.free()
+
+
+## Jede Ware kommt in einem Umkarton, den jemand tragen kann, und eine Palette davon steht nicht höher als erlaubt.
+func test_every_good_comes_in_a_case_one_can_carry() -> void:
+	for good: StringName in Packs.CATALOG:
+		var many := Goods.unit(good)
+		var size := Goods.unit_size(good, many)
+		var kilo := Goods.unit_kilo(good, many)
+		check(many == Stack.grip(good), "%s: %d statt %d Packungen" % [good, many, Stack.grip(good)])
+		check(maxf(size.x, size.z) <= 0.85 and size.y <= 0.61 and minf(size.x, size.z) >= 0.15, "%s misst %s" % [good, size])
+		check(kilo > 0.3 and kilo <= 25.0, "%s wiegt %.1f kg" % [good, kilo])
+		if many > 1:
+			var part := Goods.unit_size(good, 1)
+			check(part.y <= size.y + 0.001 and Goods.unit_kilo(good, 1) < kilo, "%s: ein angebrochener ist nicht kleiner" % good)
+		check(Pallet.SIZE.y + Packs.cases_high(good, Goods.per_pallet(good)) <= Balance.SUPPLY_TOP + 0.001, "%s steht zu hoch" % good)
+
+
+## Ein Stand ohne Umkartons: angefangene, gestapelte Paletten behalten jede Packung, und nichts hängt danach in der Luft.
+func test_old_stacked_pallets_keep_every_pack() -> void:
+	await _start()
+	var lines: Dictionary[StringName, int] = {&"spaghetti": 40, &"milch": 24, &"mehl": 18}
+	var pallet := _supply(&"", 0, Vector3(4, 0, 6.9))
+	pallet.stack = Stack.pack(lines)
+	pallet.stack.pieces[-1].count = 1
+	for piece in pallet.stack.pieces:
+		if Packs.case_of(piece.good).turned != null:
+			piece.turned = not piece.turned
+	pallet.crates = pallet.stack.flat()
+	var before := pallet.contents()
+	var data: Dictionary = _game.to_save()
+	data.erase("cases")
+	data = bytes_to_var(var_to_bytes(data))
+	pallet.free()
+	_game.from_save(data)
+	await physics_frames(120)
+	var there := get_tree().get_nodes_in_group("pallets").filter(func(each: Pallet) -> bool: return each.stack != null and not each.crates.is_empty())
+	check(there.size() == 1, "%d Paletten" % there.size())
+	check(there[0].contents() == before, "Vorher %s, jetzt %s" % [before, there[0].contents()])
+	check(not there[0].stack.pieces.any(func(piece: Stack.Piece) -> bool: return piece.loose), "Etwas liegt lose")
+	check(get_tree().get_nodes_in_group("lying").is_empty(), "Etwas ist heruntergefallen")

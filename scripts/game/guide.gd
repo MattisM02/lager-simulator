@@ -331,7 +331,7 @@ static func _pack(game: Game, carrier: Vehicle, order: Order, hand: bool) -> Dic
 	if not player.carried.is_empty() and not early and (fetch == &"" or where == null or not player.has_free_hands() or at_work or order.fixed_goods() and fetch not in player.carried):
 		var top: StringName = player.carried.back()
 		if order.is_stacked() and pallet.stack and not _asked("platz", [pallet, pallet.stack.mark(), top, player.carried.count(top)], func() -> bool:
-				return pallet.stack.has_room(top, 1)):
+				return pallet.stack.has_room(top, player.carried.count(top))):
 			var aside := _step("Passt nirgends mehr: erst auf den Boden, dann umstapeln", pallet.global_position, 1.0, top, &"abstellen", "umstapeln")
 			aside["key"] = "put_down"
 			return aside
@@ -405,7 +405,7 @@ static func _too_far(game: Game, carrier: Vehicle, where: Pallet, order: Order) 
 	for good: StringName in order.lines:
 		var source := _on_way(player, game.sources_of(good), where)
 		if source and order.lines[good] > there.get(good, 0):
-			var trips: int = order.lines[good] - there.get(good, 0)
+			var trips := ceili(float(order.lines[good] - there.get(good, 0)) / Goods.unit(good))
 			saved += trips * (pallet.global_position.distance_to(source.global_position) - where.global_position.distance_to(source.global_position))
 	return saved > Balance.RIDE_WORTH
 
@@ -414,7 +414,7 @@ static func _too_far(game: Game, carrier: Vehicle, where: Pallet, order: Order) 
 ## Das Probieren dauert bis zu einer Zehntelsekunde und läuft darum im Hintergrund. Leer, solange es keine Antwort gibt.
 static func _plan(pallet: Pallet, order: Order, carried: Array) -> Dictionary:
 	var held: StringName = carried.back() if carried else &""
-	var count := 1 if held else 0
+	var count := carried.count(held)
 	var stack := pallet.stack if pallet.stack else Stack.new()
 	var key := [stack.mark(), order.lines.hash(), held, count, Stack.mode]
 	if _rest_task >= 0 and WorkerThreadPool.is_task_completed(_rest_task):

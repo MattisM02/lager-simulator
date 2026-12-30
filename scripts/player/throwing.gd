@@ -50,7 +50,7 @@ func power() -> float:
 
 ## Wie schwer die oberste Kiste wiegt, 0 = federleicht bis 1.
 func _burden() -> float:
-	return clampf(Goods.kilo(_player.carried.back()) / Assist.THROW_WEIGHTY, 0.0, 1.0) if _player.carried else 0.0
+	return clampf(Goods.unit_kilo(_player.carried.back(), _player.carried.size()) / Assist.THROW_WEIGHTY, 0.0, 1.0) if _player.carried else 0.0
 
 
 ## So sitzt die Kiste beim Ausholen: hoch und nach hinten, Schweres kommt kaum hoch.
@@ -76,7 +76,7 @@ func _process(delta: float) -> void:
 	if not _dots.visible:
 		return
 	var from := _player.top_crate()
-	var start := push(power(), Goods.kilo(_player.carried.back()))
+	var start := push(power(), Goods.unit_kilo(_player.carried.back(), _player.carried.size()))
 	for i in Assist.THROW_DOTS:
 		var t := (i + 2) * Assist.THROW_DOT_TIME
 		_dots.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, from + start * t + Vector3.DOWN * 4.9 * t * t))

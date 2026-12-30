@@ -493,8 +493,27 @@ static func _veil() -> ShaderMaterial:
 func _held_top() -> float:
 	var top := HANDS_HEIGHT
 	for i in _carry_places.size():
-		top = maxf(top, HANDS_HEIGHT + _carry_places[i].origin.y + Packs.CATALOG[carried[mini(i, carried.size() - 1)]].size.y)
+		top = maxf(top, HANDS_HEIGHT + _carry_places[i].origin.y + _held_size().y)
 	return top
+
+
+## Außenmaß dessen, was man in der Hand hat.
+func _held_size() -> Vector3:
+	return Goods.unit_size(carried.back(), carried.count(carried.back()))
+
+
+## Nimmt alles aus den Händen und gibt zurück, wie viele Packungen davon eingedrückt sind.
+func _empty_hands() -> int:
+	var good: StringName = carried.back()
+	var broken := mini(hurt.get(good, 0), carried.size())
+	hurt.clear()
+	carried.clear()
+	return broken
+
+
+func _fill_hands(good: StringName, many: int) -> void:
+	for i in many:
+		carried.append(good)
 
 
 ## Umschalt halten: rennen, bis die Puste ausgeht. Mit Kisten auf dem Arm geht sie doppelt so schnell aus.
@@ -715,10 +734,11 @@ func _pick_up(thing: Node3D) -> void:
 	if broken:
 		tidy.toss_in(thing)
 		return
+	var many: int = thing.count if thing is LooseCrate else 1
 	var good: StringName = thing.take()
 	if vehicle:
 		var pallet := vehicle.load_pallet
-		if pallet.add_crate(good):
+		if pallet.add_crates(good, many):
 			var way: Array[Transform3D] = [from]
 			pallet.fly_in(way)
 			packed.emit(pallet)
@@ -726,7 +746,7 @@ func _pick_up(thing: Node3D) -> void:
 	_grab_from.clear()
 	_grab = 0.0
 	_grab_from.append(from)
-	carried.append(good)
+	_fill_hands(good, many)
 	_show_carried()
 
 
@@ -747,7 +767,7 @@ func throw_crate(swing: float) -> void:
 	if carried.is_empty() or vehicle:
 		return
 	Pad.rumble(lerpf(0.25, 0.7, swing), lerpf(0.07, 0.14, swing))
-	var push := throwing.push(swing, Goods.kilo(carried.back()))
+	var push := throwing.push(swing, Goods.unit_kilo(carried.back(), carried.size()))
 	var crate := _let_go(Vector3.ZERO)
 	crate.linear_velocity = Vector3.ZERO
 	crate.launch(push, Basis(Vector3.UP, rig.yaw).x * -Assist.THROW_SPIN * swing * randf_range(0.3, 1.0))
@@ -765,8 +785,10 @@ func _let_go(push: Vector3) -> LooseCrate:
 	if not _has_room(at):
 		# Vor der Wand oder einem Regal: genau dort, wo man selbst steht.
 		at.origin = Vector3(global_position.x, maxf(at.origin.y, global_position.y + 0.1), global_position.z)
-	var crate := LooseCrate.drop(get_parent(), carried.pop_back(), at, Vector3(velocity.x, 0, velocity.z) * 0.5 + push)
-	hurt[crate.good] = mini(hurt.get(crate.good, 0), carried.count(crate.good))
+	var good: StringName = carried.back()
+	var many := carried.size()
+	_empty_hands()
+	var crate := LooseCrate.drop(get_parent(), good, at, Vector3(velocity.x, 0, velocity.z) * 0.5 + push, many)
 	_grab = 1.0
 	_show_carried()
 	return crate
@@ -775,12 +797,11 @@ func _let_go(push: Vector3) -> LooseCrate:
 ## Regalware kommt ordentlich auf den Boden.
 func _put_down_pack() -> void:
 	var good: StringName = carried.back()
-	var at := load_room.clear_spot(Stack.block(good, 1), 0.75)
+	var at := load_room.clear_spot(_held_size(), 0.75)
 	var from: Array[Transform3D] = [_carry_nodes[-1].global_transform]
-	var broken := mini(hurt.get(good, 0), 1)
-	hurt[good] = hurt.get(good, 0) - broken
-	carried.pop_back()
-	Fallen.drop(get_parent(), good, 1, broken, at, from, false, true)
+	var many := carried.size()
+	var broken := _empty_hands()
+	Fallen.drop(get_parent(), good, many, broken, at, from, false, true)
 	PackNoises.hit(get_parent(), good, at, Balance.SET_DOWN)
 	_grab = 1.0
 	_show_carried()
@@ -918,10 +939,7 @@ func _put_piece() -> void:
 	_put_from = from[0].origin
 	_put_to = stacker.global_position
 	_put = 0.0
-	var broken := mini(hurt.get(good, 0), 1)
-	hurt[good] = hurt.get(good, 0) - broken
-	stacker.put(broken)
-	carried.pop_back()
+	stacker.put(_empty_hands())
 	if not filled:
 		pallet.fly_in(from)
 	Pad.rumble(0.35, 0.09)
@@ -934,8 +952,9 @@ func _take_piece(pallet: Pallet) -> void:
 	var piece := piece_in_view(pallet)
 	if piece == null:
 		return
-	var from := pallet.global_transform * Transform3D(Basis.IDENTITY, Vector3.UP * Pallet.SIZE.y) * PackView.spot(piece, piece.count - 1)
-	_receive(piece.good, pallet.take_from(piece), from)
+	var from := pallet.global_transform * Transform3D(Basis.IDENTITY, Vector3.UP * Pallet.SIZE.y) * PackView.spot(piece)
+	var taken := pallet.take_from(piece)
+	_receive(taken.good, taken.count, taken.hurt, from)
 
 
 ## Gepacktes Obst: die Kiste, die man ansieht und nehmen kann, sonst -1. Vom Vorrat nimmt man weiter die oberste.
@@ -956,24 +975,31 @@ func _take_crate(pallet: Pallet) -> void:
 	_show_carried()
 
 
-## Der Block, von dem man hier eine Packung nehmen kann, oder null.
+## Der Umkarton, den man hier nehmen kann, oder null.
 func piece_in_view(pallet: Pallet) -> Stack.Piece:
 	return Stacker.seen(pallet, eye(), _gaze()) if carried.is_empty() else null
 
 
 func _pick_up_heap(heap: Fallen) -> void:
 	var from := Transform3D(Basis.IDENTITY, heap.grip_point())
-	_receive(heap.good, heap.take_some(1), from)
+	var many := mini(heap.count, Goods.unit(heap.good))
+	_receive(heap.good, many, heap.take_some(many), from)
 
 
-func _receive(good: StringName, broken: int, from: Transform3D) -> void:
-	hurt[good] = hurt.get(good, 0) + broken
-	carried.append(good)
+func _receive(good: StringName, many: int, broken: int, from: Transform3D) -> void:
+	hurt[good] = broken
+	_fill_hands(good, many)
 	_grab_from = [from] as Array[Transform3D]
 	_grab = 0.0
 	Pad.rumble(0.35, 0.09)
 	PackNoises.hit(get_parent(), good, from.origin, Balance.SET_DOWN)
 	_show_carried()
+
+
+## So viel nimmt ein Griff von dieser Vorratspalette: einen vollen Umkarton. Fehlt dem Auftrag weniger (left), einen kleineren.
+static func take_count(pallet: Pallet, good: StringName, left := 0) -> int:
+	var many := mini(Goods.unit(good), pallet.crates.count(good))
+	return mini(many, left) if left > 0 else many
 
 
 func _move_crate(pallet: Pallet, puts: bool) -> void:
@@ -987,10 +1013,12 @@ func _move_crate(pallet: Pallet, puts: bool) -> void:
 				pallet.global_position + Vector3.UP * 0.6)
 	if puts:
 		var from: Array[Transform3D] = [_carry_nodes[-1].global_transform]
-		if pallet.add_crate(good):
-			carried.pop_back()
+		# Ist fast kein Platz mehr, bleibt der Rest in der Hand.
+		var many := mini(carried.size(), pallet.capacity() - pallet.crates.size())
+		if pallet.add_crates(good, many):
+			carried.resize(carried.size() - many)
 			# Eingedrücktes tauscht man am Lagerplatz gegen heile Ware.
-			hurt[good] = maxi(hurt.get(good, 0) - 1, 0)
+			hurt.clear()
 			pallet.fly_in(from)
 			_put_from = from[0].origin
 			_put_to = pallet.top_place().origin
@@ -1007,8 +1035,9 @@ func _move_crate(pallet: Pallet, puts: bool) -> void:
 			carried.append(wrong)
 		else:
 			_grab_from.append(pallet.global_transform * pallet._place_of(pallet.crates.size() - 1))
-			carried.append(good)
-			pallet.crates.pop_back()
+			var many := take_count(pallet, good, hint.get("left", 0))
+			_fill_hands(good, many)
+			pallet.crates.resize(pallet.crates.size() - many)
 			pallet._refresh()
 	_show_carried()
 
@@ -1111,7 +1140,11 @@ func prompt(task := {}) -> String:
 		unwanted = hint.tone < 0
 		if seen >= 0:
 			return tr("E  %s zurücknehmen   ·   %s") % [Goods.title(pallet.crates[seen]), tr(hint.text)]
-		return tr("E  %s zurücknehmen   ·   %s" if hint.back else "E  %s nehmen   ·   %s") % [Goods.title(hint.get("good", pallet.crates.back())), tr(hint.text)]
+		var name := Goods.title(hint.get("good", pallet.crates.back()))
+		if pallet.is_sorted():
+			# Der Auftrag zählt Packungen: So sieht man, wie viele der Umkarton bringt.
+			name = "%d× %s" % [take_count(pallet, pallet.crates.back(), hint.get("left", 0)), name]
+		return tr("E  %s zurücknehmen   ·   %s" if hint.back else "E  %s nehmen   ·   %s") % [name, tr(hint.text)]
 	if target:
 		return _lying_prompt(target, "E  %s nehmen")
 	if wrong_pallet():
@@ -1176,7 +1209,7 @@ func _show_mark() -> void:
 		mark.fade()
 		var there: Dictionary = crate_hint.call(pallet, true)
 		stacker.soft = Pad.active and Assist.aims()
-		stacker.aim(pallet, carried.back(), 1, eye(), _gaze(), there.get("lines", {}))
+		stacker.aim(pallet, carried.back(), carried.size(), eye(), _gaze(), there.get("lines", {}))
 		return
 	stacker.fade()
 	if target and target.is_in_group("lying"):
@@ -1211,7 +1244,10 @@ func _show_mark() -> void:
 	if hint.has("good"):
 		mark.show_at(pallet.place_of(hint.good).translated_local(Vector3.UP * Goods.CRATE_SIZE.y / 2), -1)
 		return
-	mark.show_at(pallet.grip_frame(1, puts), hint.tone)
+	var many := 1
+	if pallet.is_sorted():
+		many = mini(carried.size(), pallet.capacity() - pallet.crates.size()) if puts else take_count(pallet, pallet.crates[0], hint.get("left", 0))
+	mark.show_at(pallet.grip_frame(maxi(many, 1), puts), hint.tone)
 
 
 ## Zielhilfe beim Einlagern: was es gerade bringt und wohin noch.
@@ -1419,7 +1455,7 @@ func carry(crates: Array) -> void:
 
 
 func _show_carried() -> void:
-	var shown := carried
+	var shown := Goods.units(carried)
 	while _carry_nodes.size() > shown.size():
 		_carry_nodes.pop_back().queue_free()
 	for i in shown.size():
@@ -1427,14 +1463,14 @@ func _show_carried() -> void:
 			var node := MeshInstance3D.new()
 			add_child(node)
 			_carry_nodes.append(node)
-		_carry_nodes[i].mesh = Goods.crate_mesh(shown[i])
+		_carry_nodes[i].mesh = Goods.unit_mesh(shown[i][0], shown[i][1])
 	_through = 0.0
 	var before := _carry_places
 	if shown:
-		_pose = HoldPose.of(shown)
+		_pose = HoldPose.of(carried)
 		if before.is_empty():
 			_high = _pose.height
-	_carry_base = HoldPose.places(shown, _pose)
+	_carry_base = HoldPose.places(carried, _pose)
 	if shown.is_empty():
 		_turn = 0.0
 		_turn_to = 0.0

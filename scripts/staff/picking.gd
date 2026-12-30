@@ -128,6 +128,17 @@ func _fetch_empty() -> Duty:
 	return Duty.new(&"holen", order).mount(jack).grab(pallet)
 
 
+## So viele Packungen gehören von hier an noch in denselben Umkarton. Obst: immer eine Kiste.
+func _unit_at(there: int) -> int:
+	if plan == null:
+		return 1
+	for piece in plan.pieces:
+		if there < piece.count:
+			return piece.count - there
+		there -= piece.count
+	return 1
+
+
 ## Von unten: Was oben liegt, holt der Stapler herunter.
 func _source(good: StringName) -> Pallet:
 	var best: Pallet = null
@@ -165,9 +176,10 @@ func _pick(there: int) -> Duty:
 	# Alles, was hier liegt, in einem Halt, Einheit für Einheit.
 	var left: int = source.contents().get(good, 0)
 	while there < goods.size() and goods[there] == good and left > 0:
-		duty.take(source, 1, good).put(pallet, plan)
-		there += 1
-		left -= 1
+		var many := mini(_unit_at(there), left)
+		duty.take(source, many, good).put(pallet, plan)
+		there += many
+		left -= many
 	return duty
 
 
