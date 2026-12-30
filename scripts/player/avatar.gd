@@ -624,6 +624,8 @@ func _wear(person: String, part: String, look: String) -> void:
 	var material := _material(look, part)
 	material.set_shader_parameter("raise", 0.068 if person.begins_with("f") else 0.0)
 	piece.material_override = material
+	if part != "helmet":
+		_hollow_looks.append(material)
 	if part == "body":
 		_body_look = material
 	elif part == "helmet":
@@ -768,8 +770,8 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_pace = speed
 	_heading = rotation.y
 	_rig.hide_head = first_person
-	# Auf dem Rad sitzt der Rücken fast in der Kamera.
-	var hollow := first_person and vehicle is Bicycle
+	# Am Steuer sitzen Kragen und Rücken fast in der Kamera.
+	var hollow := first_person and vehicle != null
 	if hollow != _hollow:
 		_hollow = hollow
 		for part in _hollow_looks:
