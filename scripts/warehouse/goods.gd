@@ -171,7 +171,7 @@ static func sell(good: StringName) -> float:
 
 
 ## Waren zu einem Suchtext, das Passendste zuerst: Anfang des Namens, Anfang eines Wortes darin, irgendwo im Namen, dann Marke und
-## Abteilung. Deutsch und Englisch gelten immer beide, Umlaute auch als ae oder a. Ohne Text kommen alle.
+## Abteilung. Deutsch und Englisch gelten immer beide, Umlaute auch als ae oder a. Ohne Text kommen alle, bei kleinen Tippfehlern das Ähnliche.
 static func search(text: String, among: Array[StringName] = []) -> Array[StringName]:
 	if _index.is_empty():
 		var english := Words.english()
@@ -197,6 +197,11 @@ static func search(text: String, among: Array[StringName] = []) -> Array[StringN
 	var result: Array[StringName] = []
 	for rank in ranks:
 		result.append_array(rank)
+	if result.is_empty() and wanted:
+		# Nichts passt: vielleicht vertippt, je nach Länge ein oder zwei Zeichen.
+		for good: StringName in among if among else all().keys():
+			if Array(String(_index[good][0]).split(" ", false)).any(func(word: String) -> bool: return SkillSearch._match(wanted, word) > 0.0):
+				result.append(good)
 	return result
 
 

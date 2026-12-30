@@ -52,7 +52,7 @@ func _init() -> void:
 	visible = false
 	var top := Ui.row(self, 10)
 	_total = Ui.label(top, Ui.TITLE, Ui.MONEY, Ui.BOLD)
-	Ui.label(top, Ui.BODY, Ui.MUTED).text = "auf den Grundlohn, bei jedem Auftrag. Alle Boni nehmen sich gegenseitig mal."
+	Ui.label(top, Ui.BODY, Ui.MUTED).text = "auf den Grundlohn"
 	var sides := Ui.row(self, 12)
 	sides.size_flags_vertical = SIZE_EXPAND_FILL
 	var always := _side(sides, "Immer, auch fürs Personal")

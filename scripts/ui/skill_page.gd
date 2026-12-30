@@ -10,10 +10,9 @@ signal released
 signal picked
 
 const PARTNERS := {&"auftraege": "Kunden", &"personal": "Personal", &"schulung": "Schulung"}
-const LONGEST := 24
 
 var tree: SkillTree
-var field: LineEdit
+var field: SearchField
 var _areas := {}
 var _nodes := {}
 var _progress: Progress
@@ -33,17 +32,6 @@ var _cap: Control
 var _star: Button
 ## Der Umzug liegt auf demselben Platz wie die Einzelheiten.
 var move := MoveCard.new()
-
-
-class Lens extends Control:
-	func _init() -> void:
-		custom_minimum_size = Vector2(18, 18)
-		size_flags_vertical = SIZE_SHRINK_CENTER
-		mouse_filter = MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		draw_circle(Vector2(7.5, 7.5), 5.5, Ui.MUTED, false, 2.0, true)
-		draw_line(Vector2(11.5, 11.5), Vector2(16, 16), Ui.MUTED, 2.4, true)
 
 
 ## Rundes Zeichen eines Bereichs.
@@ -71,22 +59,8 @@ func _init(areas: Dictionary, nodes: Dictionary) -> void:
 	_nodes = nodes
 	add_theme_constant_override("separation", 10)
 	var top := Ui.row(self, 6)
-	var box := Ui.row(Ui.panel(top, Ui.box(Ui.RAISED, 19, 0, Ui.EDGE)), 8)
-	Ui.apart(box).custom_minimum_size.x = 4
-	box.add_child(Lens.new())
-	field = LineEdit.new()
-	field.placeholder_text = "Suchen"
-	field.focus_mode = FOCUS_NONE
-	field.mouse_filter = MOUSE_FILTER_IGNORE
-	field.caret_force_displayed = true
-	field.caret_blink = true
-	field.max_length = LONGEST
-	field.custom_minimum_size = Vector2(210, 36)
-	field.add_theme_font_size_override("font_size", Ui.BODY)
-	for state: String in ["normal", "focus", "read_only"]:
-		field.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	field.add_theme_color_override("font_placeholder_color", Ui.FAINT)
-	box.add_child(field)
+	field = SearchField.new(top)
+	field.asked.connect(_search)
 	_star = Chip.new(&"stern", Ui.ACCENT)
 	_star.pressed.connect(func() -> void:
 		choose_move(true)
@@ -168,18 +142,7 @@ func choose_move(on: bool) -> void:
 
 ## Taste im Suchfeld. True, wenn sie dorthin gehört.
 func type(event: InputEventKey) -> bool:
-	if not event.pressed:
-		return false
-	if event.keycode == KEY_BACKSPACE:
-		if field.text != "":
-			_search("" if event.is_command_or_control_pressed() else field.text.left(-1))
-		return true
-	# Strg allein ist ein Befehl, Strg mit Alt ist AltGr.
-	if event.unicode < 32 or event.unicode == 127 or event.ctrl_pressed != event.alt_pressed or event.meta_pressed:
-		return false
-	if field.text.length() < LONGEST and not (field.text == "" and event.unicode == 32):
-		_search(field.text + String.chr(event.unicode))
-	return true
+	return field.type(event)
 
 
 func is_searching() -> bool:
@@ -187,8 +150,6 @@ func is_searching() -> bool:
 
 
 func _search(text: String) -> void:
-	field.text = text
-	field.caret_column = text.length()
 	tree.search(text)
 	if text == "":
 		tree.overview()
@@ -201,7 +162,7 @@ func settle() -> void:
 
 
 func clear() -> void:
-	_search("")
+	field.ask("")
 
 
 func go_to_area(area: StringName) -> void:
