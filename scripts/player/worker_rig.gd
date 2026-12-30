@@ -69,6 +69,8 @@ var raise := 0.0
 var elbow := Vector3.INF
 # Von Anfang an, sonst blickt die Ich-Ansicht im ersten Bild in den eigenen Kopf.
 var hide_head := true
+## So groß ist der Kopf gegenüber der Vorlage; Haare, Helm und alles am Kopf wachsen mit.
+var head_size := 1.0
 
 ## Haltung im Stehen und Leben im Gesicht; null bei der Spielfigur.
 var stance: WorkerStance
@@ -229,7 +231,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	_shade_feet(skeleton)
 	if face and not hide_head:
 		_animate_face(skeleton, to_skeleton, delta)
-	skeleton.set_bone_pose_scale(skeleton.find_bone(HEAD), Vector3.ONE * (0.001 if hide_head else 1.0))
+	skeleton.set_bone_pose_scale(skeleton.find_bone(HEAD), Vector3.ONE * (0.001 if hide_head else head_size))
 
 
 ## In die Hocke: Das Becken sinkt, die Füße bleiben, wo der Schritt sie hinsetzt. Beim Rutschen liegt man fast, ein Bein
