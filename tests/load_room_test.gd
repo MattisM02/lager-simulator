@@ -304,3 +304,25 @@ func test_goods_turn_in_the_hand() -> void:
 		await physics_frames(5)
 		_player.carry([] as Array[StringName])
 		check(not _player.stacker.turned and _player._turn == 0.0, "Drehung bleibt mit leeren Händen")
+
+
+## Mit einem Karton zwischen den Paletten der schmalen Gasse eingeklemmt: Längs der Gasse kommt man immer wieder heraus.
+func test_load_room_never_locks_him_in_a_narrow_gap() -> void:
+	await _start()
+	_game.money += 20000
+	_game.buy_upgrade(&"gang")
+	await physics_frames(30)
+	var carton: Array[StringName] = [&"penne", &"penne", &"penne", &"penne"]
+	for z: float in [0.3, -0.12, -0.2]:
+		for yaw: float in [PI / 2, -PI / 2]:
+			for key: String in ["move_forward", "move_back"]:
+				_player.global_position = Vector3(20.995, 0.001, z)
+				_player.velocity = Vector3.ZERO
+				_player.carry(carton)
+				_player.rig.yaw = yaw
+				await physics_frames(10)
+				var from := _player.global_position
+				Input.action_press(key)
+				await physics_frames(60)
+				Input.action_release(key)
+				check(_player.global_position.distance_to(from) > 1.0, "z %.2f, Blick %.1f, %s: steckt fest" % [z, yaw, key])

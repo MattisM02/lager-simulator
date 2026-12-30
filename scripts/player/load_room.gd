@@ -31,6 +31,9 @@ const BAND := Vector2(0.55, 2.0)
 const SPECK := 0.00004
 ## Andere Leute, als Säule (m).
 const PERSON := 0.24
+## So lange (s) steckt man höchstens mit der Last fest, und so lange hält sie einen danach nicht auf.
+const WEDGED := 0.3
+const LETS_GO := 0.6
 
 ## 0 = ausgestreckt, 1 = ganz am Körper.
 var pull := 0.0
@@ -47,6 +50,9 @@ var _far := AABB()
 var _grown := 0.0
 var _people: Array[Vector2] = []
 var _came := Vector3.ZERO
+var _wedged := 0.0
+var _last_at := Vector3.INF
+var _lets_go := 0.0
 
 
 func _init(player: Player) -> void:
@@ -223,6 +229,19 @@ func _body_free(at: Vector3) -> bool:
 	return not _player.test_move(Transform3D(_player.global_basis, _player.global_position + Vector3.UP * 0.02), at - _player.global_position)
 
 
+## Hat der Körper ohne die Last dort Platz? Etwas schmaler gerechnet, damit Berühren nicht zählt.
+func _alone_free(at: Vector3) -> bool:
+	var body := CylinderShape3D.new()
+	body.radius = 0.2
+	body.height = 1.4
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = body
+	query.transform.origin = at + Vector3.UP * 0.9
+	query.collision_mask = _player.collision_mask
+	query.exclude = [_player.get_rid()]
+	return _player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
 ## Vor dem Laufen: Last wachsen lassen, heben oder senken und die feste Form setzen. down: so tief hielte man sie gern.
 func before_move(delta: float, down: float) -> void:
 	_shape.disabled = is_empty() or _player.vehicle != null
@@ -239,6 +258,19 @@ func before_move(delta: float, down: float) -> void:
 		_grow(delta, yaw)
 	_heave(delta, -down)
 	_place_shape()
+	# Eingeklemmt: Er will gehen, kommt aber nicht vom Fleck, und die Last hat nicht ganz Platz. Kommt der Körper allein
+	# weiter, hält sie ihn nicht länger fest, bis er frei steht.
+	var wants := Vector3(_player.velocity.x, 0, _player.velocity.z)
+	if wants.length() < 0.1 or _grown >= 1.0 or Vector2(at.x - _last_at.x, at.z - _last_at.z).length() > 0.05:
+		_wedged = 0.0
+		_last_at = at
+	_wedged += delta
+	_lets_go = maxf(_lets_go - delta, 0.0)
+	if _wedged > WEDGED:
+		_wedged = 0.0
+		if _alone_free(at + wants.normalized() * 0.1):
+			_lets_go = LETS_GO
+	_shape.disabled = _lets_go > 0.0
 
 
 func _grow(delta: float, yaw: float) -> void:
