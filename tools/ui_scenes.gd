@@ -1,6 +1,7 @@
 extends SceneTree
 ## Fotografiert Anzeigen, die man selten sieht: Sonderfälle des Wegweisers, Zielhilfe am Stapler, Planung und Laden.
-##   godot --path . --audio-driver Dummy --screen 1 [--resolution 960x540] -s res://tools/ui_scenes.gd -- <Ordner> [en]
+##   godot --path . --audio-driver Dummy --screen 1 [--resolution 960x540] -s res://tools/ui_scenes.gd -- <Ordner> [en] [gross] [spaet]
+## spaet: nur Planung und Laden in einem weiten Spielstand.
 
 var _game: Game
 var _player: Player
@@ -19,6 +20,8 @@ func _run() -> void:
 	_folder = OS.get_cmdline_user_args()[0]
 	if "en" in OS.get_cmdline_user_args():
 		Settings.change(&"sprache", 1)
+	if "gross" in OS.get_cmdline_user_args():
+		Settings.change(&"groesse", UiScale.LARGE)
 	DirAccess.make_dir_recursive_absolute(_folder)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_player = _game.get_node("Player")
@@ -28,25 +31,48 @@ func _run() -> void:
 	# Fest auf Hoch: Sonst stuft die Automatik mitten im Lauf ab, und die Bilder sind nicht vergleichbar.
 	_game.choose_quality(0)
 	await _wait(1.5)
-	await _plan("a_planung_neu")
-	await _shop("b_laden_neu")
-	_player.rig.toggle_plan()
-	await _wait(2.0)
-	await _guide()
-	await _fork()
-	await _vehicles()
-	await _pause()
+	if "spaet" not in OS.get_cmdline_user_args():
+		await _plan("a_planung_neu")
+		await _shop("b_laden_neu")
+		_player.rig.toggle_plan()
+		await _wait(2.0)
+		await _guide()
+		await _fork()
+		await _vehicles()
+		await _pause()
 	_game.progress.goal = 5
 	_game.progress.level = 5
 	_game.progress.stars = 2
 	_game.progress.streak = 3
 	_game.progress.streak_left = 30.0
 	_game.money = 5000
+	_game.progress.owned[&"gang"] = 1
+	Goods.shelved = true
+	_game.progress.changed.emit()
+	await _cards()
 	await _plan("a_planung_spaeter")
-	for item: StringName in [&"boden", &"regal", &"stapler"].filter(_hud._plan._tools.has):
+	for item: StringName in [&"boden", &"regal", &"stapler"].filter(func(id: StringName) -> bool: return _hud._plan._tools.has(id)):
 		_hud._plan.point_at(_hud._plan._tools[item])
 		await _wait(0.4)
 		await _shot("a_zeigt_" + item)
+	# Es fehlt etwas: Die Zeile nennt es, die Bestellansicht zeigt es zuerst.
+	var lines: Dictionary = _game.orders[0].lines.duplicate()
+	_game.orders[0].lines = {&"aepfel": 400}
+	await _wait(0.4)
+	await _shot("a_es_fehlt_eins")
+	_game.orders[0].lines = {&"aepfel": 400, &"gurken": 600}
+	await _wait(0.4)
+	await _shot("a_es_fehlt")
+	if "_sheet" in _hud:
+		_hud._open_sheet()
+		await _wait(0.8)
+		await _shot("a_waren")
+		_hud._sheet.field.ask("mil")
+		await _wait(0.4)
+		await _shot("a_waren_suche")
+		_hud._sheet.field.ask("")
+		_hud._sheet.close()
+	_game.orders[0].lines = lines
 	_hud._plan.point_at(_hud._plan._goods[&"aepfel"])
 	await _wait(0.4)
 	await _shot("a_zeigt_ware")
@@ -65,6 +91,7 @@ func _run() -> void:
 	await _wait(1.0)
 	await _shot("g_aufstieg")
 	await _large()
+	_hud.hide()
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	root.add_child(layer)
@@ -77,6 +104,19 @@ func _run() -> void:
 	quit()
 
 
+## Bildzeiten über zwei Sekunden: Mittel und schlimmstes Bild. Nur zum Vergleich zweier Ansichten im selben Lauf.
+func _pace(what: String) -> void:
+	var times: Array[float] = []
+	var last := Time.get_ticks_usec()
+	while times.reduce(func(sum: float, one: float) -> float: return sum + one, 0.0) < 2000.0:
+		await process_frame
+		var now := Time.get_ticks_usec()
+		times.append((now - last) / 1000.0)
+		last = now
+	times.sort()
+	print("%s: Mitte %.1f ms, 95 %% unter %.1f ms, schlimmstes %.1f ms" % [what, times[times.size() / 2], times[int(times.size() * 0.95)], times[-1]])
+
+
 ## Spätes Spiel: lange Beträge, Eilauftrag, alle Seiten im Laden, Planung mit ganzen Sätzen.
 func _large() -> void:
 	var progress := _game.progress
@@ -84,8 +124,9 @@ func _large() -> void:
 	progress.stars = 12
 	progress.level = 48
 	progress.goal = 12
-	for id: StringName in progress.stats:
-		progress.stats[id] = 1234567
+	for id: StringName in Progress.MILESTONES:
+		progress._tiers[id] = 7
+		progress.stats[id] = roundi(Progress.tier_target(id, 7) * 0.62)
 	for good: StringName in Goods.CATALOG:
 		progress.sold[good] = 5000
 	progress.practice["Ameise"] = 60000.0
@@ -98,18 +139,83 @@ func _large() -> void:
 	await _wait(1.2)
 	await _shot("k_spaet")
 	_hud.toggle_shop()
-	for page: String in ["ausbauten", "meilensteine", "boni"]:
-		_hud._shop._show_page(["ausbauten", "meilensteine", "boni"].find(page))
+	var pages := ["ausbauten", "meilensteine", "boni", "sammlung", "halle", "personal"]
+	for page: String in pages:
+		_hud._shop._show_page(pages.find(page))
 		await _wait(0.6)
 		await _shot("k_laden_" + page)
+		if page == "personal":
+			await _people()
 	_hud.toggle_shop()
 	_player.rig.toggle_plan()
 	_hud._help_full = true
 	await _wait(2.0)
 	await _shot("k_planung_worte")
 	_hud._help_full = false
+	Goods.level = 30
+	_game.progress.changed.emit()
+	await _wait(3.0)
+	await _pace("Planung")
+	var begun := Time.get_ticks_usec()
+	_hud._open_sheet()
+	for i in 2:
+		await process_frame
+	print("Bestellansicht offen nach %.1f ms" % ((Time.get_ticks_usec() - begun) / 1000.0))
+	await _shot("k_waren_sofort")
+	await _wait(3.0)
+	await _shot("k_waren")
+	await _pace("Bestellansicht")
+	Pad.active = true
+	for way: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.DOWN]:
+		_hud._sheet.step(way)
+	await _wait(0.4)
+	await _shot("k_waren_gamepad")
+	Pad.active = false
+	_hud._sheet.close()
 	_player.rig.toggle_plan()
 	await _wait(1.0)
+
+
+## Einzeln wählen: mit dem Steuerkreuz auf einem Kopf, dann herausgehoben mit den Preisen fürs Umteilen.
+func _people() -> void:
+	var staff: StaffPage = _hud._shop._staff
+	staff.choose_role(&"kommissionierer")
+	while staff._posts[staff.chosen].count == 0:
+		staff.step(Vector2.DOWN)
+	for i in 3:
+		staff.step(Vector2.LEFT)
+	await _wait(0.3)
+	await _shot("k_personal_rahmen")
+	staff.press()
+	staff.step(Vector2.DOWN)
+	await _wait(0.3)
+	await _shot("k_personal_umteilen")
+
+
+## Die große Auftragskarte: alles fehlt, nur eine Ware fehlt, halb gepackt.
+func _cards() -> void:
+	var before := _game.orders.duplicate()
+	var packs := Goods.listed().filter(Goods.is_pack)
+	var order := Order.random(12, _game.rng)
+	order.quirks.clear()
+	order.lines = {}
+	for good: StringName in packs.slice(0, 4):
+		order.lines[good] = Goods.unit(good) * 4
+	_game.orders.assign([order] + before)
+	await _wait(1.5)
+	await _shot("i_karte_alles_fehlt")
+	order.lines = {&"aepfel": 12, &"gurken": 8, packs[1]: Goods.unit(packs[1]) * 2, &"zitronen": 3}
+	await _wait(1.0)
+	await _shot("i_karte_eins_fehlt")
+	var jack: Vehicle = get_nodes_in_group("vehicles")[0]
+	jack.grab(Pallet.create(&"aepfel", 12))
+	for i in 5:
+		jack.load_pallet.add_crate(&"gurken")
+	await _wait(1.0)
+	await _shot("i_karte_halb")
+	jack.load_pallet.free()
+	jack.load_pallet = null
+	_game.orders.assign(before)
 
 
 ## Was in der Ameise und auf dem Fahrrad vom Auftrag zu sehen ist.

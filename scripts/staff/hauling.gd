@@ -108,12 +108,37 @@ func _find_works(tasks: Array) -> bool:
 		return work.task == urgent.task and _far(work, urgent.pallet) < NEAR and (work.task != Flow.VERLADEN or _lane(work) == _lane(urgent)))
 	var last: Node3D = jack
 	while found and _works.size() < LongJack.PLACES:
-		found.sort_custom(func(one: Flow.Work, other: Flow.Work) -> bool: return _far(one, last) < _far(other, last))
-		var work: Flow.Work = found.pop_front()
+		# Hinten in der Reihe kommt er erst heran, wenn vorn nichts mehr steht.
+		var open := found.filter(_is_open_in_front)
+		if open.is_empty():
+			break
+		open.sort_custom(func(one: Flow.Work, other: Flow.Work) -> bool: return _far(one, last) < _far(other, last))
+		var work: Flow.Work = open[0]
+		found.erase(work)
 		if game.flow.take(work, Balance.HAULER_NUMBER + who.get_index()):
 			_works.append(work)
 			last = work.pallet
 	return not _works.is_empty()
+
+
+## Steht im Wareneingang nichts davor, was er nicht selbst gleich mitnimmt?
+func _is_open_in_front(work: Flow.Work) -> bool:
+	if work.task != Flow.HOLEN:
+		return true
+	var at := work.pallet.global_position
+	return not game.get_tree().get_nodes_in_group("pallets").any(func(pallet: Pallet) -> bool:
+		return pallet.global_position.x > at.x + 0.8 and is_in_row(pallet.global_position, at) and not _works.any(func(mine: Flow.Work) -> bool: return mine.pallet == pallet))
+
+
+## Fährt er gerade in dieser Reihe des Wareneingangs, oder ist er dorthin unterwegs?
+func uses_row(at: Vector3) -> bool:
+	return is_in_row(jack.global_position, at) or _works.any(func(work: Flow.Work) -> bool:
+		return work.task == Flow.HOLEN and is_instance_valid(work.pallet) and is_in_row(work.pallet.global_position, at))
+
+
+## Steht das in der Reihe dieses Platzes, oder gerade davor?
+static func is_in_row(what: Vector3, at: Vector3) -> bool:
+	return absf(what.z - at.z) < 1.4 and what.x < Hall.INBOUND_AREA.end.x + 4.0
 
 
 ## Was frei ist, ohne das, was der Stapler gerade holt.

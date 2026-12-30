@@ -14,6 +14,12 @@ var advice := {}
 var missing := Button.new()
 ## Siehe Supply.basket().
 var basket := {"goods": [], "price": 0, "want": 0}
+## Was fehlt: Ware -> Paletten. Steht als Bild mit Zahl neben dem Knopf, bei nur einer Sorte mit Namen.
+var lacking := {}
+## So viele Sorten zeigt die Zeile, der Rest ist eine Zahl.
+const KINDS := 3
+var _kinds: Array[TextureRect] = []
+var _counts: Array[Label] = []
 var _missing_text: Label
 var _missing_price: Label
 var _missing_sign: Glyph
@@ -29,6 +35,12 @@ var _sign: Glyph
 var _picture: TextureRect
 var _note: Label
 var _pictures: Dictionary
+## Zeichen und Wort, wenn nicht alles Fehlende bestellt werden kann, siehe Supply.basket().
+const CAPS := {&"platz": [&"fach", "Kein Platz"], &"geld": [&"muenze", "Zu wenig Geld"]}
+var _cap_sign: Glyph
+var _cap: Label
+var _missing_cap: Glyph
+var _help_price: Label
 
 
 func _init(game: Game, pictures: Dictionary) -> void:
@@ -50,10 +62,19 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	_brief.add_child(_sign)
 	_picture = TextureRect.new()
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.custom_minimum_size = Vector2(28, 28)
 	_picture.mouse_filter = MOUSE_FILTER_IGNORE
 	_brief.add_child(_picture)
+	_cap_sign = Glyph.new(&"fach", 22, Ui.BAD)
+	_brief.add_child(_cap_sign)
+	_cap = Ui.label(_brief, Ui.BODY, Ui.BAD, Ui.BOLD)
+	for i in KINDS:
+		var picture: TextureRect = _picture.duplicate()
+		_brief.add_child(picture)
+		_kinds.append(picture)
+		_counts.append(Ui.label(_brief, Ui.TITLE, Ui.ACCENT, Ui.BOLD))
 	_note = Ui.label(_brief, Ui.TITLE, Ui.TEXT, Ui.BOLD)
 	_advice = Ui.label(place, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	_advice.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -74,10 +95,13 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	cart.add_child(_missing_sign)
 	_missing_text = Ui.label(cart, Ui.BODY, Ui.ACCENT, Ui.BOLD)
 	_missing_price = Ui.label(cart, Ui.BODY, Ui.TEXT)
+	_missing_cap = Glyph.new(&"fach", 18, Ui.BAD)
+	cart.add_child(_missing_cap)
 	_show_missing()
 	_help = Button.new()
 	_help.focus_mode = FOCUS_NONE
-	_help.custom_minimum_size = Vector2(140, 36)
+	# Breit genug für „Bestellen“ samt Preis, damit der Knopf nie wandert.
+	_help.custom_minimum_size = Vector2(210, 36)
 	_help.size_flags_vertical = SIZE_SHRINK_CENTER
 	Ui.dress(_help, true)
 	_help.mouse_default_cursor_shape = CURSOR_POINTING_HAND
@@ -89,6 +113,7 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	var cap := Ui.key(line, "take_advice")
 	cap.flat = Ui.INK
 	_help_text = Ui.label(line, Ui.BODY, Ui.INK, Ui.BOLD)
+	_help_price = Ui.label(line, Ui.BODY, Ui.INK)
 
 
 func _notification(what: int) -> void:
@@ -123,19 +148,70 @@ func refresh(stock: Dictionary, worded := false) -> void:
 	Ui.tint(_advice, tint)
 	Ui.tint(_note, tint)
 	_sign.color = tint
-	if advice.action == &"order" and basket.want > 0:
-		var now: int = basket.goods.size()
+	var orders: bool = advice.action == &"order" and basket.want > 0
+	if orders:
 		_picture.visible = false
-		_sign.visible = true
-		_sign.id = &"einkaeufer"
-		_note.text = "%s  %s" % [str(now) if now == basket.want else tr("%d von %d") % [now, basket.want], Ui.euro(basket.price)]
-		_sign.tooltip_text = missing.tooltip_text
+		_sign.visible = false
+		# Der Preis steht auf dem Knopf.
+		_note.text = ""
+	_note.visible = _note.text != ""
+	_cap.visible = orders and basket.cap != &""
+	_cap_sign.visible = _cap.visible
+	if _cap.visible:
+		_cap_sign.id = CAPS[basket.cap][0]
+		_cap.text = cap_text(basket)
+	_show_kinds(orders)
+	_help_price.visible = orders and basket.price > 0
+	_help_price.text = Ui.euro(basket.price) if _help_price.visible else ""
 	_show_missing()
 	_help_text.text = advice.button
 	# Behält seinen Platz, damit nichts wandert.
 	_help.modulate.a = 1.0 if advice.action != &"" else 0.0
 	_help.mouse_filter = MOUSE_FILTER_STOP if advice.action != &"" else MOUSE_FILTER_IGNORE
 	_game.marks.point(advice)
+
+
+## Was trotzdem geht, wenn Platz oder Geld nicht für alles reicht.
+static func cap_text(from: Dictionary) -> String:
+	var now: int = from.goods.size()
+	if now == 0:
+		return TranslationServer.translate(CAPS[from.cap][1])
+	return TranslationServer.translate("Platz für %d" if from.cap == &"platz" else "Geld für %d") % now
+
+
+## Was der Knopf bestellt: Bild und Paletten; geht gerade gar nichts, was fehlt. Ein Name steht nur da, wo er hineinpasst.
+func _show_kinds(shown: bool) -> void:
+	var goods := lacking.keys()
+	var amounts := lacking
+	if basket.goods:
+		amounts = {}
+		for good: StringName in basket.goods:
+			amounts[good] = amounts.get(good, 0) + 1
+		goods = amounts.keys()
+	var most := KINDS if goods.size() <= KINDS else KINDS - 1
+	for i in KINDS:
+		var there: bool = shown and i < mini(goods.size(), most)
+		_kinds[i].visible = there
+		_counts[i].visible = there or shown and i == most and goods.size() > most
+		if there:
+			_kinds[i].texture = _pictures.get(goods[i])
+			_counts[i].text = str(amounts[goods[i]])
+		elif _counts[i].visible:
+			_counts[i].text = "+%d" % (goods.size() - most)
+	if shown and goods.size() == 1:
+		var bare := _counts[0].text
+		_counts[0].text = "%s  %s" % [Goods.title(goods[0]), bare]
+		if _brief.get_combined_minimum_size().x > _place.size.x:
+			_counts[0].text = bare
+	# Wird es eng, bleibt vom Grund das Zeichen. Dann lieber eine Ware weniger als eine halbe; auf den Kacheln darunter stehen sie ohnehin.
+	if _place.size.x > 1.0 and _brief.get_combined_minimum_size().x > _place.size.x:
+		_cap.hide()
+	for i in range(KINDS - 1, 0, -1):
+		if _place.size.x > 1.0 and _counts[i].visible and _brief.get_combined_minimum_size().x > _place.size.x:
+			_kinds[i].hide()
+			_counts[i].hide()
+	if shown:
+		_brief.tooltip_text = ", ".join(goods.map(func(good: StringName) -> String: return "%s %d" % [Goods.title(good), amounts[good]]))
 
 
 ## Steht dasselbe schon neben F, reicht das einmal.
@@ -146,7 +222,11 @@ func _show_missing() -> void:
 	missing.visible = needed
 	missing.disabled = now == 0
 	missing.mouse_filter = MOUSE_FILTER_STOP if needed else MOUSE_FILTER_IGNORE
-	_missing_text.text = str(all) if now == all else tr("%d von %d") % [now, all]
+	_missing_text.text = str(now if now > 0 else all)
+	_missing_cap.visible = basket.get("cap", &"") != &""
+	if _missing_cap.visible:
+		_missing_cap.id = CAPS[basket.cap][0]
+		_missing_cap.tooltip_text = CAPS[basket.cap][1]
 	_missing_price.text = Ui.euro(basket.price)
 	Ui.tint(_missing_price, Ui.TEXT if now == all else Ui.BAD)
 

@@ -62,4 +62,6 @@ static func basket(game: Game, supply: Dictionary) -> Dictionary:
 			if supply[good].pallets > turn and goods.size() < room and price + game.delivery_price(good) <= game.money:
 				goods.append(good)
 				price += game.delivery_price(good)
-	return {"goods": goods, "price": price, "want": want}
+	# Warum nicht alles hineinpasst: Der Wareneingang ist voll, oder das Geld reicht nicht.
+	var cap := &"" if goods.size() >= want else &"platz" if goods.size() >= room else &"geld"
+	return {"goods": goods, "price": price, "want": want, "cap": cap}
