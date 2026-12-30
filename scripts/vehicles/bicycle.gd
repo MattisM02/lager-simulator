@@ -3,6 +3,10 @@ extends Vehicle
 ## Lagerfahrrad mit Holzkiste: leicht, schnell, legt sich in die Kurve.
 
 const WHEEL_RADIUS := 0.33
+## Mitte des Vorderrads am Boden, von dort aus der Fuß des Steuerrohrs und seine Richtung.
+const AXLE := Vector3(0, 0, -0.58)
+const HEAD := Vector3(0, 0.7, 0.13)
+const HEAD_AXIS := Vector3(0, 0.35, 0.22)
 
 var pedal_angle := 0.0
 var front: Node3D
@@ -95,7 +99,7 @@ func _build() -> void:
 
 	wheels.append(_spoked_wheel(body, rear))
 	front = Node3D.new()
-	front.position = Vector3(0, 0, -0.58)
+	front.position = AXLE
 	body.add_child(front)
 	wheels.append(_spoked_wheel(front, Vector3(0, WHEEL_RADIUS, 0)))
 	var steering := Geo.new()
@@ -216,7 +220,9 @@ func show_way(step: Dictionary) -> void:
 
 
 func _animate(delta: float) -> void:
-	front.rotation.y = steer
+	# Gelenkt wird um das schräge Steuerrohr, sonst löst sich der Lenker vom Rahmen.
+	var turned := Basis(HEAD_AXIS.normalized(), steer)
+	front.transform = Transform3D(turned, AXLE + HEAD - turned * HEAD)
 	if _arrow.visible:
 		var way := front.global_transform.affine_inverse() * _goal
 		_arrow.rotation.z = atan2(-way.x, -way.z)

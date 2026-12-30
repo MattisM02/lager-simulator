@@ -132,7 +132,7 @@ static func dishwasher() -> Geo:
 		geo.box(mat, Vector3(0.018, 0.42, 0.64), Vector3(x, 1.62, 0.38), Vector3.ZERO, 0.004)
 	for z: float in [0.07, 0.69]:
 		geo.box(mat, Vector3(0.62, 0.42, 0.018), Vector3(0, 1.62, z), Vector3.ZERO, 0.004)
-	geo.hose(mat, 0.012, [Vector3(-0.36, 1.5, 0.1), Vector3(-0.36, 1.48, 0.8), Vector3(0.36, 1.48, 0.8), Vector3(0.36, 1.5, 0.1)], 4)
+	geo.bent(mat, 0.012, [Vector3(-0.36, 1.5, 0.1), Vector3(-0.36, 1.48, 0.8), Vector3(0.36, 1.48, 0.8), Vector3(0.36, 1.5, 0.1)], 0.07)
 	geo.box(RoomParts.dark(), Vector3(0.24, 0.06, 0.006), Vector3(0.14, 0.76, 0.7015), Vector3.ZERO, 0.002)
 	for i in 3:
 		geo.cylinder(Geo.material([Color(0.2, 0.7, 0.3), Color(0.8, 0.8, 0.8), Color(0.8, 0.8, 0.8)][i], 0.4, 0.0, 1.0 if i == 0 else 0.0), 0.009, 0.004, Vector3(0.07 + i * 0.06, 0.76, 0.706), Vector3(90, 0, 0), -1.0, 12)

@@ -225,7 +225,31 @@ func rod(mat: Material, radius: float, from: Vector3, to: Vector3, segments := 1
 			Transform3D(basis * Basis.from_scale(Vector3(radius, from.distance_to(to), radius)), (from + to) / 2.0), basis)
 
 
-## Schlauch oder Kabel in weichem Bogen durch alle Punkte.
+## Gebogenes Rohr: gerade zwischen den Punkten, an den Ecken mit bend Metern Anlauf gerundet. Bleibt innerhalb der Punkte.
+func bent(mat: Material, radius: float, points: Array[Vector3], bend := 0.05, sides := 10) -> Geo:
+	if sharing:
+		return _later(&"bent", [mat, radius, points.duplicate(), bend, sides])
+	const ARC := 5
+	var way: Array[Vector3] = [points[0]]
+	for i in range(1, points.size() - 1):
+		var here := points[i]
+		var from := here.move_toward(points[i - 1], minf(bend, here.distance_to(points[i - 1]) / 2.0))
+		var to := here.move_toward(points[i + 1], minf(bend, here.distance_to(points[i + 1]) / 2.0))
+		for step in ARC + 1:
+			var part := float(step) / ARC
+			way.append(from.lerp(here, part).lerp(here.lerp(to, part), part))
+	way.append(points[-1])
+	for i in way.size() - 1:
+		if way[i].distance_to(way[i + 1]) < 0.0005:
+			continue
+		# Leichte Überlappung schließt den Spalt an der Außenseite der Biegung.
+		var over := (way[i + 1] - way[i]).normalized() * radius * 0.2
+		rod(mat, radius, way[i] - over * float(i > 0), way[i + 1] + over * float(i < way.size() - 2), sides)
+	return self
+
+
+## Schlauch oder Kabel in weichem Bogen durch alle Punkte. Der Bogen schießt an Ecken über die Punkte hinaus: Für steife
+## Gestelle ist bent da.
 func hose(mat: Material, radius: float, points: Array[Vector3], steps := 5, sides := 7) -> Geo:
 	if sharing:
 		return _later(&"hose", [mat, radius, points.duplicate(), steps, sides])

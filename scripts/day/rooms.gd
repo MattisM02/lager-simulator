@@ -255,7 +255,7 @@ func _time_clock() -> void:
 	var walls := _geo
 	_geo = Geo.new()
 	_box(Geo.paint(Color(0.16, 0.2, 0.25)), Vector3(0.42, 0.52, 0.2), x, 1.3, wall + 0.1, 0.0, 0.03)
-	_box(Geo.paint(Color(1.0, 0.7, 0.1)), Vector3(0.43, 0.06, 0.205), x, 1.53, wall + 0.1, 0.0, 0.01)
+	_box(Geo.paint(Color(1.0, 0.7, 0.1)), Vector3(0.43, 0.06, 0.205), x, 1.532, wall + 0.1, 0.0, 0.01)
 	_box(Geo.material(Color(0.3, 0.9, 0.5), 0.4, 0.0, 1.6), Vector3(0.24, 0.1, 0.006), x, 1.4, wall + 0.202)
 	_box(_dark, Vector3(0.18, 0.02, 0.05), x, 1.21, wall + 0.2)
 	_box(_steel, Vector3(0.24, 0.015, 0.1), x, 1.12, wall + 0.22, 0.0, 0.004)

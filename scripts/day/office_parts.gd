@@ -146,8 +146,8 @@ static func cantilever(color: Color) -> Geo:
 	var fabric := RoomParts.cloth(color)
 	for side: float in [-1.0, 1.0]:
 		var x := side * 0.24
-		geo.hose(tube, 0.012, [Vector3(x, 0.9, -0.25), Vector3(x, 0.5, -0.2), Vector3(x, 0.455, -0.1), Vector3(x, 0.45, 0.17), Vector3(x, 0.4, 0.235), Vector3(x, 0.06, 0.225), Vector3(x, 0.013, 0.16), Vector3(x, 0.012, -0.24)], 4)
-		geo.hose(tube, 0.01, [Vector3(x, 0.45, 0.12), Vector3(x * 1.12, 0.6, 0.13), Vector3(x * 1.12, 0.665, 0.08), Vector3(x * 1.12, 0.67, -0.12), Vector3(x, 0.66, -0.225)], 4)
+		geo.bent(tube, 0.012, [Vector3(x, 0.9, -0.25), Vector3(x, 0.5, -0.2), Vector3(x, 0.455, -0.1), Vector3(x, 0.45, 0.17), Vector3(x, 0.4, 0.235), Vector3(x, 0.06, 0.225), Vector3(x, 0.013, 0.16), Vector3(x, 0.012, -0.24)], 0.05)
+		geo.bent(tube, 0.01, [Vector3(x, 0.45, 0.12), Vector3(x * 1.12, 0.6, 0.13), Vector3(x * 1.12, 0.665, 0.08), Vector3(x * 1.12, 0.67, -0.12), Vector3(x, 0.66, -0.225)], 0.04)
 		geo.box(RoomParts.dark(), Vector3(0.036, 0.018, 0.2), Vector3(x * 1.12, 0.68, 0.0), Vector3.ZERO, 0.007)
 	geo.rod(tube, 0.012, Vector3(-0.24, 0.012, -0.24), Vector3(0.24, 0.012, -0.24), 8)
 	RoomParts.loft(geo, fabric, [[0.455, 0.2, 0.2], [0.462, 0.225, 0.222], [0.49, 0.225, 0.222], [0.503, 0.2, 0.198], [0.504, 0.001, 0.001]], Transform3D.IDENTITY, 24, 5.0)
@@ -502,13 +502,18 @@ static func extinguisher() -> Geo:
 ## Bank mit Lattensitz an der Wand.
 static func slat_bench(length: float) -> Geo:
 	var geo := Geo.new()
+	var iron := RoomParts.dark()
 	for x: float in [-length / 2 + 0.2, length / 2 - 0.2]:
-		geo.hose(RoomParts.dark(), 0.016, [Vector3(x, 0.02, 0.06), Vector3(x, 0.42, 0.08), Vector3(x, 0.43, 0.42), Vector3(x, 0.02, 0.44)], 4)
-		geo.rod(RoomParts.dark(), 0.014, Vector3(x, 0.42, 0.08), Vector3(x, 0.84, 0.02), 10)
+		# Vorderbein, Träger unter den Latten und Lehnenstütze sind ein Rohr, das Hinterbein stößt von unten an den Träger.
+		geo.bent(iron, 0.016, [Vector3(x, 0.004, 0.45), Vector3(x, 0.425, 0.43), Vector3(x, 0.425, 0.086), Vector3(x, 0.86, 0.024)], 0.05)
+		geo.rod(iron, 0.016, Vector3(x, 0.004, 0.06), Vector3(x, 0.425, 0.13), 10)
+		for foot: float in [0.45, 0.06]:
+			geo.cylinder(iron, 0.026, 0.01, Vector3(x, 0.005, foot))
+	geo.rod(iron, 0.011, Vector3(-length / 2 + 0.2, 0.17, 0.088), Vector3(length / 2 - 0.2, 0.17, 0.088), 8)
 	for i in 4:
-		geo.box(pale_wood(), Vector3(length, 0.028, 0.085), Vector3(0, 0.455, 0.105 + i * 0.1), Vector3.ZERO, 0.008)
+		geo.box(pale_wood(), Vector3(length, 0.028, 0.085), Vector3(0, 0.455, 0.15 + i * 0.094), Vector3.ZERO, 0.008)
 	for i in 2:
-		geo.box(pale_wood(), Vector3(length, 0.09, 0.024), Vector3(0, 0.66 + i * 0.125, 0.06 - i * 0.018), Vector3(-8, 0, 0), 0.008)
+		geo.box(pale_wood(), Vector3(length, 0.09, 0.024), Vector3(0, 0.66 + i * 0.125, 0.081 - i * 0.018), Vector3(-8, 0, 0), 0.008)
 	return geo
 
 
