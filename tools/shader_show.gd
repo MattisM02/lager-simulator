@@ -17,6 +17,16 @@ const VIEWS := {
 	"decke": [Vector3(0, 1.7, 30), Vector3(-10, 9.0, 5)],
 	"ware": [Vector3(11.8, 1.6, 7.5), Vector3(13.1, 0.8, 5.0)],
 	"hof": [Vector3(-62, 1.8, 16), Vector3(-40, 2.0, 10)],
+	"laster": [Vector3(-55, 1.7, 14), Vector3(-51.5, 1.5, 9)],
+	"kuehl": [Vector3(-8, 1.7, -21), Vector3(-30, 1.6, -36)],
+}
+## Nah heran an das nächste Ding einer Gruppe: Abstand des Auges und Ziel, beides vom Ding aus, dann die Klasse.
+const CLOSE := {
+	"palette": ["pallets", Vector3(1.3, 1.5, 1.9), Vector3(0, 0.75, 0)],
+	"regal": ["racks", Vector3(2.2, 1.6, 2.8), Vector3(0, 1.2, 0)],
+	"stapler": ["vehicles", Vector3(2.0, 1.6, 2.6), Vector3(0, 0.8, 0), &"Forklift"],
+	"ameise": ["vehicles", Vector3(1.4, 1.3, 1.8), Vector3(0, 0.6, 0), &"TwinJack"],
+	"auto": ["cars", Vector3(3.0, 1.6, 3.4), Vector3(0, 0.6, 0)],
 }
 const NOON := 720.0
 const DENSE := 2.0
@@ -71,7 +81,7 @@ func _scenes() -> void:
 		await _split()
 		return
 	for title: String in _views:
-		_eye.look_at_from_position(VIEWS[title][0], VIEWS[title][1])
+		_look(title)
 		var costs := {"alt": [], "neu": []}
 		if _single:
 			for group: String in GROUPS:
@@ -173,7 +183,7 @@ func _split() -> void:
 		"halbe Punkte": func(off: bool) -> void: root.scaling_3d_scale = 0.7 * DENSE if off else DENSE,
 	}
 	for title: String in _views:
-		_eye.look_at_from_position(VIEWS[title][0], VIEWS[title][1])
+		_look(title)
 		root.scaling_3d_scale = DENSE
 		await _wait(1.0)
 		print("GPU %s, alles: %.2f ms, %d Zeichenaufrufe" % [title, _quick(await _gpu(60)), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
@@ -221,3 +231,20 @@ func _gpu(frames: int) -> Array:
 		await process_frame
 		values.append(RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()))
 	return values
+
+
+func _look(title: String) -> void:
+	if title in VIEWS:
+		_eye.look_at_from_position(VIEWS[title][0], VIEWS[title][1])
+		return
+	var view: Array = CLOSE[title]
+	var things := get_nodes_in_group(view[0])
+	if view.size() > 3:
+		things = things.filter(func(thing: Node) -> bool: return thing.get_script() and thing.get_script().get_global_name() == view[3])
+	if things.is_empty():
+		print("Nichts in der Gruppe " + view[0])
+		return
+	things.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.length_squared() < b.global_position.length_squared())
+	var at: Vector3 = things[0].global_position
+	print("%s: %s bei %s" % [title, things[0].name, at])
+	_eye.look_at_from_position(at + view[1], at + view[2])
