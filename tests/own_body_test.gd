@@ -89,9 +89,30 @@ func test_hands_stay_on_the_crate_when_looking_down() -> void:
 			if pitch == 0.0:
 				level = off
 			print("    Hände an der Kiste, %s, Blick %.2f: %.3f m" % [outfit.get("body", "Spielfigur"), pitch, off])
-			check(off < level + 0.02, "%s, Blick %.2f: Hände %.2f m von der Kiste, geradeaus %.2f m" % [outfit.get("body", "Spielfigur"), pitch, off, level])
+			check(off < minf(level + 0.02, 0.11), "%s, Blick %.2f: Hände %.2f m von der Kiste, geradeaus %.2f m" % [outfit.get("body", "Spielfigur"), pitch, off, level])
 		_player.carry([] as Array[StringName])
 		await physics_frames(10)
+
+
+## Der Kaffeebecher bleibt weg, solange beide Hände am Steuer oder an der Ware sind.
+func test_mug_is_put_away_at_the_wheel() -> void:
+	await _start()
+	_wear(Matze.LOOK.duplicate())
+	var mug := _player._avatar._mug
+	_player.global_position = FREE
+	await physics_frames(5)
+	check(mug != null and mug.visible, "zu Fuß kein Becher")
+	for title: String in ["Ameise", "Hand-Ameise"]:
+		_place(_vehicle(title))
+		_player.enter(_vehicle(title))
+		await physics_frames(5)
+		check(not mug.visible, "%s: Becher in der Hand am Griff" % title)
+		_player.leave()
+		await physics_frames(5)
+		check(mug.visible, "%s: Becher nach dem Absteigen weg" % title)
+	_player.carry([&"aepfel"] as Array[StringName])
+	await physics_frames(5)
+	check(not mug.visible, "Becher in der Hand an der Kiste")
 
 
 ## Umsehen in einem Zug: Das Auge wandert dabei, aber nie mit einem Ruck.

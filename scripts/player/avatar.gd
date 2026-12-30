@@ -11,6 +11,8 @@ const RUN_FROM := 2.4
 const GRIP_UP := 0.08
 ## So weit steht der Körper aus den eigenen Augen zurück, wenn er Packungen seitlich hält: geradeaus, und mehr je Radiant nach unten.
 const HUG := Vector2(0.08, 0.08)
+## Die Arme der Frauen sind kürzer: So viel näher stehen sie an der Kiste.
+const NEARER := 0.06
 ## Dasselbe im Quersitz: in Fahrtrichtung, und beim Umsehen gegen den Blick, mehr je Radiant nach unten.
 const ASIDE := Vector3(0.03, 0.045, 0.5)
 ## [ab Stufe von „Leichte Schuhe“, Farbe]
@@ -88,6 +90,8 @@ var has_break := false
 const SIP_EVERY := 8.0
 const SIP_TIME := 2.4
 var _cup: Node3D
+## Der Becher, den jemand immer dabeihat.
+var _mug: Node3D
 var _cup_hands: Array[Node3D] = []
 var _sip := randf() * SIP_EVERY
 ## Körper und Helm, an denen man Ausrüstung und Rang sieht.
@@ -338,6 +342,8 @@ func _add_gear(item: StringName) -> void:
 	holder.bone_name = bone
 	skeleton.add_child(holder)
 	var piece := geo.instance(holder, "Gear")
+	if item == &"becher":
+		_mug = holder
 	# Die Frauen sind kleiner, ihr Kopf sitzt tiefer und weiter hinten.
 	var shift := Vector3(0, -0.073, -0.064) if woman and bone == "Bip01 Head" else Vector3.ZERO
 	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * place.translated(shift)
@@ -696,6 +702,9 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_rig.palms_inward = vehicle == null
 	if _cup:
 		_cup.hide()
+	if _mug:
+		# Am Steuer und mit Ware braucht man beide Hände.
+		_mug.visible = vehicle == null and not carrying
 	var led := vehicle as HandJack
 	_rig.on_floor = vehicle == null or led != null
 	_rig.low = maxf(low, stoop if not first_person else 0.0) if vehicle == null else 0.0
@@ -776,7 +785,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	# Mit Packungen im Arm bleibt er näher dran, sonst reichen die Hände nicht hin.
 	if first_person and carrying and not hugs:
 		# Eine Kiste hält er vor sich: Der Kopf beugt sich darüber, siehe Player._past_neck.
-		_model.position.z = HUG.x
+		_model.position.z = HUG.x - (NEARER if _rig.smaller > 0.0 else 0.0)
 	elif first_person and carrying:
 		_model.position.z = HUG.x + HUG.y * maxf(0.0, -pitch)
 	# Lehnt sich das Auge zurück, geht der Körper halb mit; weiter reichen die Arme nicht.
