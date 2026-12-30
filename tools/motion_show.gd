@@ -134,7 +134,7 @@ func _film_hall(folder: String, paths: PackedStringArray, motions: Array, person
 	var number := 0
 	for motion: String in motions:
 		# Seite, schräg vorn, hinten: wo die Kamera steht und wie die Figuren zueinander stehen
-		for view: Array in [[Vector3(6.2, 1.3, 0), Vector3(0, 0, -1.7)], [Vector3(3.6, 1.5, -5.2), Vector3(-1.3, 0, 0.9)], [Vector3(0.6, 1.9, 6.4), Vector3(1.4, 0, 0)]]:
+		for view: Array in [[Vector3(6.2, 1.3, 0), Vector3(0, 0, -1.7)], [Vector3(3.6, 1.5, -5.2), Vector3(-1.6, 0, -1.1)], [Vector3(0.6, 1.9, 6.4), Vector3(1.4, 0, 0)]]:
 			var ahead := Vector3.ZERO
 			var starts: Array = all.map(func(take: Dictionary) -> Vector3: return (take[motion][0][0] as Transform3D).origin * Vector3(1, 0, 1))
 			for i in (all[-1][motion] as Array).size():

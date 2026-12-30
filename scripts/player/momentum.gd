@@ -9,7 +9,7 @@ const FOLLOWS := 28.0
 const LEANS := [0.02, 0.09, 0.26]
 ## Losrennen und Bremsen: Rumpf (rad), Hüfte vor oder zurück (m) und in die Knie (m) bei vollem Einsatz
 const START := Vector3(0.24, 0.07, 0.05)
-const BRAKE := Vector3(-0.2, -0.1, 0.09)
+const BRAKE := Vector3(-0.3, -0.17, 0.1)
 ## Beschleunigung (m/s²), die als voller Einsatz gilt, und wie schnell (1/s) er kommt und vergeht
 const FULL := 14.0
 const COMES := 18.0
@@ -63,7 +63,8 @@ func follow(at: Vector3, goes: float, spin: float, gear: float, loose: bool, ste
 	var most := START if effort > 0.0 else BRAKE
 	var runs: float = lerpf(LEANS[0], LEANS[1], gear) if gear < 1.0 else lerpf(LEANS[1], LEANS[2], gear - 1.0)
 	var moves := smoothstep(0.0, 1.0, speed)
-	lean = Vector2(runs * moves + most.x * absf(effort), -_bank * (1.0 - BANK_HIPS))
+	# Wer bremst, richtet sich sofort auf.
+	lean = Vector2(runs * moves * (1.0 - maxf(-effort, 0.0)) + most.x * absf(effort), -_bank * (1.0 - BANK_HIPS))
 	hips = Vector3(HIP_HIGH * _bank * BANK_HIPS, -most.z * absf(effort), most.y * absf(effort))
 
 
