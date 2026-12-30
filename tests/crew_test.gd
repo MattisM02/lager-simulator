@@ -1780,6 +1780,8 @@ func test_picker_waits_for_a_taken_stop_and_drives_on_once_it_is_free() -> void:
 		if more != source:
 			more.fill([])
 	var held := _hold_all(picker, other, source)
+	# Hier geht es um das Warten, nicht um den Weg dorthin.
+	picking._comes_close = true
 	picker.drop_duty()
 	for i in 60 * 20:
 		other.picking.claim.assign(held)
@@ -1800,6 +1802,39 @@ func test_picker_waits_for_a_taken_stop_and_drives_on_once_it_is_free() -> void:
 		if is_instance_valid(picking.pallet) and picking.pallet.crates.size() == 2:
 			break
 	check(rode and picking.pallet.crates.size() == 2 and Picking.replanned.is_empty(), "Fährt nicht weiter: %s" % [Picking.replanned])
+
+
+## Kein Halteplatz frei, und er steht noch weit weg am Stapel: Er wartet bei der Ware, nicht dort, wo der Nächste hinwill.
+func test_picker_waits_for_a_stop_near_the_goods() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var picker := both[0]
+	var other := both[1]
+	var picking := picker.picking
+	var source := picking._source(&"zitronen")
+	for more in picking._sources(&"zitronen"):
+		if more != source:
+			more.fill([])
+	var held := _hold_all(picker, other, source)
+	picker.drop_duty()
+	var stood := 0.0
+	var near := false
+	for i in 60 * 60:
+		other.picking.claim.assign(held)
+		await _look(1)
+		if not is_instance_valid(picking.pallet) or picker.jack.load_pallet != picking.pallet:
+			continue
+		near = picker.jack.position.distance_to(source.global_position) < Balance.CREW_WALKS_FAR
+		if near:
+			break
+		stood += float(picker.duty == null) / 60.0
+	check(near, "Er steht noch bei %s, die Ware liegt bei %s" % [picker.jack.position, source.global_position])
+	check(stood < 5.0, "Er steht %.0f s mit der Leerpalette weit weg von der Ware" % stood)
+	var next := _game.crew.free_floor(source.global_position, 3.0, true).origin
+	check(next.distance_to(picking.waits_at) > 2.8, "Der Nächste stellt sich dazu: %s und %s" % [next, picking.waits_at])
+	for place: Vector3 in [next, picking.waits_at]:
+		check(not Crew._is_where_haulers_turn(place), "Er wartet, wo die BT wenden: %s" % place)
 
 
 func test_picker_who_cannot_reach_his_jack_packs_on_foot() -> void:

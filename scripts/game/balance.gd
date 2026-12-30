@@ -823,7 +823,7 @@ const CREW_TRIES := 4
 ## Kommt man zu Fuß nicht aneinander vorbei: so nah (m) zählt der Kollege, und so weit bleibt der neue Weg von ihm weg.
 ## lets_pass = so lange (s) lässt man ihn vorbei, wenn man zur Seite getreten ist.
 ## tries = so oft versucht man einen anderen Weg zum Gerät, bis man an eine andere Seite geht.
-const CREW_MEETS := {"near": 1.3, "apart": 0.65, "tries": 2, "lets_pass": 2.5}
+const CREW_MEETS := {"near": 1.3, "apart": 0.65, "lets_pass": 2.5}
 ## Vorfahrt: Wer die höhere Zahl hat, fährt zuerst (bt = sitzt auf einem BT, loaded = hat Ware auf der Gabel); bei Gleichstand
 ## die niedrigere Nummer im Team. sees = so viele Sekunden vor einem BT machen die anderen seine Spur frei, 0 = gar nicht; mindestens
 ## least Meter. near = so viel (m) vom eigenen Weg schauen sie dafür voraus, spare = so viele Sekunden vor ihm muss man vorbei sein, um noch zu gehen.

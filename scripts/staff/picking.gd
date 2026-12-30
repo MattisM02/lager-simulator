@@ -41,6 +41,8 @@ var _shuns: Array[Vector3] = []
 var _queued := 0.0
 var _walks_meanwhile := false
 var _comes_close := false
+## Dort wartet er mit dem Gerät auf einen Halteplatz. Kein anderer stellt sich dazu.
+var waits_at := Vector3.INF
 ## So lange (s) wartet er schon auf einen Platz.
 var waits := 0.0
 
@@ -289,11 +291,14 @@ func _pick(there: int) -> Duty:
 	if walks and _walks_meanwhile and not _comes_close and (jack.position.distance_to(source.global_position) > Balance.CREW_WALKS_FAR or Crew.is_before_a_rack(game, jack.position)):
 		# Nicht quer durch die Halle tragen, und mit dem Gerät niemandem den Halteplatz nehmen: einmal je Ware
 		# stellt er es in der Nähe ab, ein paar Meter vor dem Regal.
-		_comes_close = true
-		return Duty.new(&"heran", order).mount(jack).drive(game.crew.free_floor(source.global_position, 3.0, true).origin)
+		return _come_close(source)
 	if stop.is_empty() and not walks:
+		if not _comes_close and jack.position.distance_to(source.global_position) > Balance.CREW_WALKS_FAR:
+			# Gewartet wird bei der Ware. Am Stapel stünde er dem Nächsten im Weg und hätte die Fahrt noch vor sich.
+			return _come_close(source)
 		stuck = Duty.NO_SPACE
 		return null
+	waits_at = Vector3.INF
 	claim.assign(stop.get("stands", []))
 	for other in game.crew.members():
 		# Wer noch weit weg ist, sucht sich nachher einen anderen Platz.
@@ -317,6 +322,12 @@ func _pick(there: int) -> Duty:
 			# Nach jedem Gang sieht er nach, ob der Platz inzwischen frei ist.
 			break
 	return duty
+
+
+func _come_close(source: Pallet) -> Duty:
+	_comes_close = true
+	waits_at = game.crew.free_floor(source.global_position, 3.0, true).origin
+	return Duty.new(&"heran", order).mount(jack).drive(waits_at)
 
 
 ## Wo das Gerät hält, damit seine Palette neben der Ware steht und man dazwischen Platz hat: {at, look}.

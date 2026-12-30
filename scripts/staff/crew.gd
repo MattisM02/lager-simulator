@@ -660,6 +660,8 @@ func free_floor(from: Vector3, least := 0.0, off_racks := false) -> Transform3D:
 				continue
 			if _around.blocks.any(func(block: Surroundings.Block) -> bool: return block.gap(Surroundings.flat(at)) < 0.8):
 				continue
+			if off_racks and (_is_where_haulers_turn(at) or _members.any(func(member: CrewMember) -> bool: return member.picking != null and member.picking.waits_at.distance_to(at) < 2.9)):
+				continue
 			if off_racks and is_before_a_rack(_game, at):
 				continue
 			nearest = far
@@ -678,6 +680,10 @@ func _is_before_a_stack(at: Vector3) -> bool:
 	return _game.hall.empty_stacks().any(func(stack: Transform3D) -> bool:
 		var there := (stack.affine_inverse() * at).abs()
 		return there.x < 1.6 and there.z < 9.0)
+
+
+static func _is_where_haulers_turn(at: Vector3) -> bool:
+	return [Areas.TURNING, Areas.STAGING, Areas.SHIPPING].any(func(area: Rect2) -> bool: return area.grow(1.0).has_point(Vector2(at.x, at.z)))
 
 
 static func _is_on_a_lane(at: Vector3) -> bool:
