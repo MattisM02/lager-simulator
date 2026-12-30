@@ -49,6 +49,12 @@ uniform bool tailored = false;
 /** Wie stark die Weste in Falten hängt, und wie deutlich man die Fäden sieht. */
 uniform float drape = 4.0;
 uniform float threads = 0.34;
+/** Wie tief die Knickfalten an den Gelenken sind (m), und wie viel von den gemalten Falten dazwischen bleibt. */
+uniform float creases = 0.006;
+uniform float leftover = 0.2;
+/** Scheinwerfer des Fahrzeugs, das man selbst fährt: Ort und Stärke, Richtung. Siehe Vehicle._shine() */
+global uniform vec4 head_beam;
+global uniform vec3 head_beam_way;
 // Kopf: Poren, Röte, fettiger Glanz auf Stirn und Nase, feuchte Augen.
 uniform bool face = false;
 /** Wie stark Poren und feine Fältchen die Haut aufrauen. */
@@ -207,6 +213,10 @@ void fragment() {
 		// Das Bild hat ein grobes Korn wie Filz. Nähte und Kanten bleiben scharf, der Grund wird glatt.
 		vec3 even = texture(colors, UV, 2.5).rgb;
 		color = mix(even, color, smoothstep(0.05, 0.13, length(color - even)));
+		// Hemd und Hose: Die gemalten hellen und dunklen Flecken weichen, die Falten kommen aus cloth_creases().
+		vec3 calm = textureLod(colors, UV, 5.0).rgb;
+		float cloth_blue = smoothstep(1.5, 2.2, calm.b / max(calm.r, 0.004)) * step(calm.g, calm.b) * (1.0 - smoothstep(0.1, 0.2, length(color - calm)));
+		color = mix(color, calm, cloth_blue * 0.85);
 	}
 	float high = max(color.r, max(color.g, color.b));
 	float low = min(color.r, min(color.g, color.b));
@@ -290,12 +300,19 @@ void fragment() {
 	}
 	vec3 weave = vec3(0.0, 0.0, 0.5);
 	float near = 0.0;
+	vec2 joint = vec2(0.0);
 	ROUGHNESS = rough;
 	NORMAL_MAP = texture(bumps, UV).rgb;
 	if (fabric) {
 		// In den Falten sammelt sich Schatten, auf den Kanten ist der Stoff heller gescheuert.
 		if (tailored) {
 			NORMAL_MAP = texture(bumps, UV, 2.0).rgb;
+			if (blue > 0.0) {
+				// Nähte bleiben, die weichen Beulen nur dort, wo sich der Stoff staut.
+				joint = cloth_creases(rest, arm(rest) - wrist, raise > 0.0);
+				vec2 broad = textureLod(bumps, UV, 4.5).rg;
+				NORMAL_MAP.rg -= (broad - 0.5) * (1.0 - mix(leftover, 0.5, joint.y)) * blue;
+			}
 		}
 		vec2 slope = NORMAL_MAP.rg * 2.0 - 1.0;
 		float fold = smoothstep(0.02, 0.55, length(slope));
@@ -306,15 +323,15 @@ void fragment() {
 		// Neigung aus der Höhe der Nachbarpixel; von weitem verschwinden die Falten.
 		float seen = 1.0 - smoothstep(0.006, 0.018, length(fwidth(rest)));
 		if (seen > 0.0 && cloth_only > 0.0) {
-			float height = wrinkle(rest, along);
+			float height = tailored ? joint.x * blue : wrinkle(rest, along);
 			vec3 right = dFdx(VERTEX);
 			vec3 down = dFdy(VERTEX);
 			vec3 a = cross(down, NORMAL);
 			vec3 b = cross(NORMAL, right);
 			float det = dot(right, a);
-			vec3 lean = sign(det) * (dFdx(height) * a + dFdy(height) * b) * folds * (tailored ? 0.6 : 1.0) * seen * cloth_only;
+			vec3 lean = sign(det) * (dFdx(height) * a + dFdy(height) * b) * (tailored ? creases : folds) * seen * cloth_only;
 			NORMAL = normalize(max(abs(det), 1e-9) * NORMAL - lean);
-			color *= 1.0 + (tailored ? 0.07 : 0.16) * height * seen * cloth_only;
+			color *= 1.0 + (tailored ? 0.4 * smoothstep(-0.45, -1.0, height) * -1.0 : 0.16 * height) * seen * cloth_only;
 		}
 		if (tailored) {
 			near = cloth_seen(UV, 1.5) * cloth_only;
@@ -337,6 +354,11 @@ void fragment() {
 				float beads = 0.5 + 0.5 * cos(cell.x * TAU) * cos(cell.y * TAU);
 				float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 				color = mix(color, vec3(0.5, 0.515, 0.52) * (0.35 + 0.75 * high) * mix(0.62, 1.2, facing * facing) * mix(1.0, 0.8 + 0.4 * beads, near), tape);
+				if (head_beam.w > 0.0) {
+					vec3 spot = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+					vec3 out_of = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+					EMISSION += vec3(0.9, 0.95, 1.0) * high * tape * cloth_retro(spot, out_of, CAMERA_POSITION_WORLD, head_beam, head_beam_way);
+				}
 			}
 		}
 		float hand = smoothstep(-0.045, -0.035, along - wrist) * step(0.42, abs(rest.x));
@@ -574,7 +596,7 @@ void fragment() {
 		vec3 upper = mix(shoes.rgb * (0.75 + 1.2 * high), vec3(0.92), stripe);
 		color = mix(color, mix(upper, sole, base), shoe);
 		gold_here = shoes_gold ? max(gold_here, shoe * (1.0 - base) * (1.0 - stripe)) : gold_here;
-		EMISSION = sole * sole_glow * base * shoe;
+		EMISSION += sole * sole_glow * base * shoe;
 		ROUGHNESS = mix(rough, 0.45, shoe);
 	}
 	if (harness > 0) {

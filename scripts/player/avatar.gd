@@ -362,7 +362,8 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 			HairStyles.build(look.hairdo, geo, look.hair, on_skin, item == &"haar_unten")
 		_ when WearParts.BONES.has(item):
 			bone = WearParts.BONES[item]
-			WearParts.build(item, geo, look.get("hat_color", Color.WHITE), on_skin, _ear(lower) if item == &"einzelhoerer" else Vector3.ZERO)
+			WearParts.build(item, geo, look.get("hat_color", Color.WHITE), on_skin, _ear(lower) if item == &"einzelhoerer" else Vector3.ZERO,
+					Vector3(1.0 if woman else 0.0, outfit.get("girth", 0.0), outfit.get("bulk", 0.0)))
 		_:
 			push_error("Unbekannte Ausrüstung: %s" % item)
 			return null

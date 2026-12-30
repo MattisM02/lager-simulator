@@ -52,3 +52,46 @@ vec3 cloth_gold(vec3 normal, vec3 view, mat4 to_view, vec3 weave, float seen) {
 	shine += vec3(0.5, 0.29, 0.06) * pow(clamp(way.x * 0.8 + way.z * 0.35 + high * 0.2, 0.0, 1.0), 4.0) * thread;
 	return shine * mix(0.55, 1.0, facing);
 }
+
+/** Fächer aus Knickfalten: Sie treffen sich innen im Gelenk und laufen nach außen auseinander.
+ *  along = Weg längs des Glieds ab dem Gelenk (m), round = Winkel ab der Innenseite, reach = wie weit sie außen herum reichen.
+ *  Höhe 0 bis 1: runde Wülste, dazwischen schmale Täler */
+float cloth_fan(float along, float round, float tight, float spread, float reach) {
+	float turn = abs(round);
+	float at = along / (tight + spread * turn) + 0.28 * sin(round * 2.3 + along * 31.0);
+	float fade = exp(-pow(at / 2.3, 2.0)) * smoothstep(reach, reach * 0.45, turn);
+	float wave = sin(at * PI);
+	return (sqrt(wave * wave + 0.006) - 1.0) * fade;
+}
+
+/** Wo sich Hemd und Hose stauen: Ellenbeuge, Achsel, Kniekehle und über dem Schuh. x = Höhe der Falten, y = Nähe zu einem Gelenk.
+ *  at = Ruhepose, along = Weg längs des Arms bis zum Handgelenk, slim = kleine Körper, deren Glieder weiter hinten sitzen */
+vec2 cloth_creases(vec3 at, float along, bool slim) {
+	vec2 found = vec2(0.0);
+	if (abs(at.x) > 0.2 && at.z > 0.88) {
+		vec2 off = vec2(at.y, dot(vec2(abs(at.x), at.z), vec2(0.730, 0.683))) - (slim ? vec2(0.042, 1.14) : vec2(0.004, 1.122));
+		found.x = cloth_fan(along + 0.27, atan(off.y, -off.x), 0.017, 0.012, 2.6);
+		found.x += 0.8 * cloth_fan(along + 0.475, atan(off.x, -off.y), 0.016, 0.016, 2.0);
+		found.y = max(exp(-pow((along + 0.27) / 0.075, 2.0)), exp(-pow((along + 0.48) / 0.07, 2.0)));
+	} else if (at.z < 0.72 && abs(at.x) < 0.3) {
+		vec2 off = vec2(abs(at.x) - 0.106, at.y - (slim ? 0.045 : -0.005));
+		found.x = cloth_fan(at.z - 0.5, atan(off.x, off.y), 0.021, 0.013, 2.5);
+		// Über dem Schuh sackt das Hosenbein in schrägen Ringen zusammen, vorn am tiefsten.
+		// Jeder Wulst läuft nur ein Stück herum und verliert sich, sonst sieht es aus wie Rillen.
+		float around = atan(off.x, -off.y) * sign(at.x);
+		float sag = at.z - 0.15 + 0.016 * sin(around * 1.6 + 0.6) + 0.006 * sin(around * 3.7);
+		found.x += cloth_fan(sag, around, 0.036, 0.003, 4.5) * smoothstep(-0.5, 0.5, sin(around * 1.9 + at.z * 74.0));
+		found.y = max(exp(-pow((at.z - 0.5) / 0.09, 2.0)), exp(-pow((at.z - 0.16) / 0.07, 2.0)));
+	}
+	return found;
+}
+
+/** Reflexband im Scheinwerfer: Es wirft das Licht dorthin zurück, wo es herkommt. beam = Ort der Lampe, w = Stärke; ahead = Richtung.
+ *  Nur für das Fahrzeug, das man selbst fährt: Die Augen sind dicht an der Lampe, was man sieht, sieht auch sie. */
+float cloth_retro(vec3 spot, vec3 normal, vec3 eye, vec4 beam, vec3 ahead) {
+	vec3 way = spot - beam.xyz;
+	float far = length(way);
+	way /= max(far, 0.01);
+	float lit = smoothstep(0.86, 0.96, dot(way, ahead)) * smoothstep(17.0, 9.0, far);
+	return beam.w * lit * smoothstep(0.15, 0.5, dot(normal, -way)) * smoothstep(0.7, 0.98, dot(way, normalize(spot - eye)));
+}

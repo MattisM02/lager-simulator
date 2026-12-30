@@ -6,7 +6,8 @@ extends SceneTree
 ##   godot --headless --path . -s res://tools/fit_vests.gd -- [m107] [m108] [f101]
 
 const FOLDER := "res://assets/characters/worker/"
-const PICTURE := {"m107": "m107", "m108": "m108", "f101": "f101"}
+## Körper und wie hell die Fläche der Weste im Bild mindestens ist, dunkler ist der Rand
+const PEOPLE := {"m107": 0.82, "m108": 0.92, "f101": 0.92}
 ## So dick bleibt der Rand, und so weit reicht das Anlegen in die Fläche hinein, in Metern.
 const RIM := 0.004
 const REACH := 0.08
@@ -15,7 +16,7 @@ const MOST := 0.02
 ## So weit gleicht der Rand seine Nachbarn an, sonst wird er zackig.
 const SMOOTH := 0.025
 ## Bögen an Armloch und Hals: so weit reicht das Glätten.
-const ROUND := 0.03
+const ROUND := 0.045
 ## Taille: Höhe, halbe Breite des Bereichs, Einzug an der Seite und vorn als Anteil
 const WAIST := [1.1, 0.12, 0.075, 0.05]
 const ARMS := ["UpperArm", "Forearm", "Hand", "Finger"]
@@ -25,7 +26,7 @@ enum {OTHER, RIM_SIDE, FACE}
 
 func _init() -> void:
 	var wanted := OS.get_cmdline_user_args()
-	for person: String in PICTURE:
+	for person: String in PEOPLE:
 		if wanted.is_empty() or person in wanted:
 			_fit(person)
 	quit()
@@ -161,7 +162,7 @@ func _fit(person: String) -> void:
 
 ## Was jedes Dreieck ist, verrät seine Farbe im Bild: leuchtend orange oder grau die Fläche, dunkelorange der Rand.
 func _kinds(arrays: Array, person: String, raise: float) -> PackedByteArray:
-	var picture := Image.load_from_file(FOLDER + "%s_body_color.jpg" % PICTURE[person])
+	var picture := Image.load_from_file(FOLDER + "%s_body_color.jpg" % person)
 	var size := picture.get_size()
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var at: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
@@ -180,8 +181,8 @@ func _kinds(arrays: Array, person: String, raise: float) -> PackedByteArray:
 				seen.append(picture.get_pixel(mini(int(spot.x * size.x), size.x - 1), mini(int(spot.y * size.y), size.y - 1)))
 			seen.sort_custom(func(one: Color, two: Color) -> bool: return one.v < two.v)
 			var color := seen[1].lerp(seen[2], 0.5)
-			if color.s > 0.55 and color.r > color.g * 1.4 and color.g >= color.b:
-				kind = RIM_SIDE if color.v < 0.82 else FACE
+			if color.s > 0.55 and color.r >= color.g and color.g >= color.b:
+				kind = RIM_SIDE if color.v < PEOPLE[person] else FACE
 			elif color.s < 0.3 and color.v > 0.55 and middle.z + raise < 1.3:
 				kind = FACE
 		result.append(kind)

@@ -97,7 +97,11 @@ var _bend := 0.0
 var _heft := Vector2(-1, 0)
 ## Fährt gerade von selbst: steer(delta) nennt Gas, Lenkung und Bremse. Siehe Summon.
 var pilot: Summon
+## So hell leuchten Reflexbänder im eigenen Scheinwerfer auf.
+const RETRO_DAY := 1.2
+const RETRO_NIGHT := 3.5
 var _beam: SpotLight3D
+var _shining := false
 ## Schein der Rückleuchten: rot, beim Bremsen heller, beim Zurücksetzen weiß.
 var _tail: SpotLight3D
 var _tail_look: StandardMaterial3D
@@ -815,6 +819,24 @@ func _is_on() -> bool:
 	return driver != null or pilot != null
 
 
+## Reflexbänder leuchten im Scheinwerfer des Fahrzeugs auf, das man selbst fährt, siehe cloth_retro() in cloth.gdshaderinc.
+func _shine() -> void:
+	var mine := driver != null and _beam.visible
+	if mine:
+		var at := _beam.global_position
+		RenderingServer.global_shader_parameter_set(&"head_beam", Vector4(at.x, at.y, at.z, RETRO_NIGHT if Site.value("night") else RETRO_DAY))
+		RenderingServer.global_shader_parameter_set(&"head_beam_way", -_beam.global_basis.z)
+	elif _shining:
+		RenderingServer.global_shader_parameter_set(&"head_beam", Vector4.ZERO)
+	_shining = mine
+
+
+func _exit_tree() -> void:
+	if _shining:
+		_shining = false
+		RenderingServer.global_shader_parameter_set(&"head_beam", Vector4.ZERO)
+
+
 func _light_tail() -> void:
 	_tail.visible = _is_on()
 	_tail_look.emission_energy_multiplier = 0.8 if not _is_on() else 5.0 if _brakes else 1.6
@@ -826,6 +848,7 @@ func _light_tail() -> void:
 func _process(_delta: float) -> void:
 	if _beam:
 		_beam.visible = _is_on()
+		_shine()
 	if _tail:
 		_light_tail()
 

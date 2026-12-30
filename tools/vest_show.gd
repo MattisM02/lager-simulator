@@ -2,6 +2,9 @@ extends SceneTree
 ## Weste und Arbeitskleidung im Licht des Spiels, zum Vergleich vorher und nachher:
 ##   godot --path . --audio-driver Dummy --screen 1 --resolution 640x640 -s res://tools/vest_show.gd -- <Ordner> [halle] [draussen] [bewegung] [fps] [nur=<Nummer>]
 ## halle.jpg, draussen.jpg: je Person eine Zeile mit Brust, Schulter, Saum und Rücken aus 0,7 m, ganz aus 2 m und aus 8 m.
+## gelenke.jpg: je Person Ellenbeuge, Achsel, Knie, Knöchel, gebückt von der Seite und im Scheinwerfer aus 6 m.
+## gruppe.jpg: alle Personen nebeneinander aus 2 und aus 8 m.
+## film: Gehen und Bücken der gewählten Personen nebeneinander als Bilder film_000.jpg, 30 je Sekunde; Fenster 1280x720.
 ## bewegung.jpg: Gehen in vier Phasen, Bücken in vier Tiefen, Tragen, je von vorn, von der Seite und von hinten.
 
 const SHOT := 640
@@ -58,6 +61,12 @@ func _run() -> void:
 			(await _still(chosen, place)).save_jpg(args[0].path_join(place + ".jpg"), 0.92)
 	if "bewegung" in args:
 		(await _moving(chosen[0])).save_jpg(args[0].path_join("bewegung.jpg"), 0.92)
+	if "gelenke" in args:
+		(await _joints(chosen)).save_jpg(args[0].path_join("gelenke.jpg"), 0.92)
+	if "gruppe" in args:
+		(await _group()).save_jpg(args[0].path_join("gruppe.jpg"), 0.92)
+	if "film" in args:
+		await _film(chosen, args[0])
 	if "fps" in args:
 		await _measure(chosen[0])
 	quit()
@@ -98,6 +107,92 @@ func _still(people: Array[Dictionary], place: String) -> Image:
 			sheet.blit_rect(await _shot(avatar), Rect2i(0, 0, SHOT, SHOT), Vector2i(k, i) * SHOT)
 		avatar.queue_free()
 	return sheet
+
+
+func _joints(people: Array[Dictionary]) -> Image:
+	var turn := deg_to_rad(PLACES.halle[1])
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, turn)
+	var at := _floor_at("halle")
+	var sheet := Image.create(6 * SHOT, people.size() * SHOT, false, Image.FORMAT_RGB8)
+	var lamp := SpotLight3D.new()
+	lamp.light_color = Color(1.0, 0.95, 0.85)
+	lamp.light_energy = 0.5
+	lamp.spot_range = 17.0
+	lamp.spot_angle = 30.0
+	lamp.spot_attenuation = 0.35
+	root.add_child(lamp)
+	for i in people.size():
+		var avatar := _make(people[i], at, turn)
+		var shots := [[1.1, 1.12, 1.2, 0.95, 40.0], [0.5, 1.35, 1.3, 0.75, 40.0], [0.4, 0.55, 0.8, 0.9, 44.0], [0.5, 0.2, 0.55, 0.8, 40.0], [1.3, 0.8, 1.1, 2.2, 44.0], [0.2, 1.0, 1.6, 6.0, 20.0]]
+		for k in shots.size():
+			avatar.stoop = 0.7 if k == 4 else 0.0
+			await _settle(avatar, 40)
+			var way := ahead.rotated(Vector3.UP, shots[k][0])
+			_camera.fov = shots[k][4]
+			_camera.look_at_from_position(at + way * shots[k][3] + Vector3.UP * shots[k][2], at + Vector3.UP * shots[k][1])
+			lamp.visible = k == 5
+			lamp.look_at_from_position(at + way * 6.0 + Vector3.UP * 0.8, at + Vector3.UP * 0.9)
+			RenderingServer.global_shader_parameter_set(&"head_beam", Vector4(lamp.position.x, lamp.position.y, lamp.position.z, Vehicle.RETRO_DAY if k == 5 else 0.0))
+			RenderingServer.global_shader_parameter_set(&"head_beam_way", -lamp.global_basis.z)
+			sheet.blit_rect(await _shot(avatar), Rect2i(0, 0, SHOT, SHOT), Vector2i(k, i) * SHOT)
+		avatar.queue_free()
+	lamp.queue_free()
+	RenderingServer.global_shader_parameter_set(&"head_beam", Vector4.ZERO)
+	return sheet
+
+
+func _group() -> Image:
+	var turn := deg_to_rad(PLACES.halle[1])
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, turn)
+	var aside := Vector3.RIGHT.rotated(Vector3.UP, turn)
+	var from := _floor_at("halle")
+	var row: Array[Avatar] = []
+	for i in PEOPLE.size():
+		row.append(_make(PEOPLE[i], from + aside * (i - (PEOPLE.size() - 1) / 2.0) * 0.8, turn))
+	var size := root.size
+	var sheet := Image.create(size.x, size.y * 2, false, Image.FORMAT_RGB8)
+	for k in 2:
+		var far: float = [2.0, 8.0][k]
+		_camera.fov = [70.0, 30.0][k]
+		_camera.look_at_from_position(from + ahead * far + Vector3.UP * 1.55, from + Vector3.UP * [1.05, 0.95][k])
+		for avatar in row:
+			await _settle(avatar, 6)
+		await RenderingServer.frame_post_draw
+		var shot := root.get_texture().get_image()
+		shot.convert(Image.FORMAT_RGB8)
+		sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, size), Vector2i(0, k * size.y))
+	for avatar in row:
+		avatar.queue_free()
+	return sheet
+
+
+func _film(people: Array[Dictionary], folder: String) -> void:
+	var turn := deg_to_rad(PLACES.halle[1])
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, turn)
+	var aside := Vector3.RIGHT.rotated(Vector3.UP, turn)
+	var at := _floor_at("halle")
+	var row: Array[Avatar] = []
+	for i in people.size():
+		row.append(_make(people[i], at + aside * (i - (people.size() - 1) / 2.0) * 0.95, turn))
+	_camera.fov = 42.0
+	for avatar in row:
+		await _settle(avatar, 20)
+	# 4 s gehen, 1 s stehen, 3 s bücken und aufrichten, je zwei Schritte der Bewegung je Bild
+	for frame in 240:
+		var time := frame / 30.0
+		var walks := time < 4.0
+		for step in 2:
+			for avatar in row:
+				avatar.stoop = sin(clampf((time - 4.8) / 2.8, 0.0, 1.0) * PI)
+				avatar.position += ahead * WALK / 60.0 if walks else Vector3.ZERO
+				avatar.update(null, WALK if walks else 0.0, false, 0.0, false)
+			await process_frame
+		var middle := at + ahead * WALK * minf(time, 4.0)
+		_camera.look_at_from_position(middle + ahead.rotated(Vector3.UP, 0.75) * 2.7 + Vector3.UP * 1.45, middle + Vector3.UP * 0.92)
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_jpg(folder.path_join("film_%03d.jpg" % frame), 0.9)
+	for avatar in row:
+		avatar.queue_free()
 
 
 func _moving(person: Dictionary) -> Image:
