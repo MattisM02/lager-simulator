@@ -168,7 +168,8 @@ func _animate(delta: float) -> void:
 		_aside = _aside.move_toward(_step_aside() if driver else Vector3.ZERO, Walk.pace * delta)
 		seat = _spot + _aside
 		_pace(last, delta)
-	var close := led and _spot.distance_to(_goal()) < Walk.close
+	# Wer schon hält, lässt nicht gleich los, wenn die Deichsel in der Kurve etwas vorauseilt.
+	var close := led and _spot.distance_to(_goal()) < Walk.close * (2.0 if hands else 1.0)
 	_walker.position = _middle(_spot)
 	_walker.disabled = not close
 	# Wer sich umdreht, lässt so lange los: Sonst verdreht es den Arm.

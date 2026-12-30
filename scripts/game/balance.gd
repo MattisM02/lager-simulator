@@ -879,6 +879,12 @@ const CREW_CLIMB := 0.6
 ## vor einem Hindernis bis zum nächsten Weg, tries = so viele Wege, bis man aufgibt,
 ## wedged = so lange probiert er zu drehen, bevor er sich Platz verschafft, jam = nach so vielen Sekunden Stillstand lassen sich Kollegen gegenseitig durch.
 const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12, "jam": 15.0, "wedged": 0.4}
+## Wie weich das Personal fährt. steers/steers_up: Lenktempo (Bogenmaß je s) und wie schnell es anläuft, walks_round: dasselbe an
+## der Deichsel, wo die Person mitgeht. spins/spins_up: Drehen am Platz. slows: Bremsen vor Kurven und Zielen (m/s²), jerk: wie
+## schnell sich Gas und Bremse ändern (m/s³), eases: Zeit, in der es ein neues Tempo sucht (s). corner: Tempo in einer rechten
+## Ecke (m/s), feeler: So weit vor der Achse folgt der Stapler dem Weg (m).
+const CREW_STEERING := {"steers": 3.0, "steers_up": 18.0, "walks_round": 1.8, "spins": 1.5, "spins_up": 4.0, "slows": 2.2, "jerk": 14.0,
+		"eases": 0.14, "corner": 1.4, "feeler": 1.2}
 ## So viel später als der Vordermann geht jeder nach der Ansage oder zur Pause los (Sekunden).
 const CREW_STAGGER := 0.3
 ## Näher als so viele Meter sieht man das Team auch von draußen, etwa durch die Glastür.
