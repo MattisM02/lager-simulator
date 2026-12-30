@@ -244,6 +244,10 @@ msgstr "Drive %d m without a bump"
 msgid "Stufe %d"
 msgstr "Tier %d"
 
+msgctxt "Lager"
+msgid "Stufe %d"
+msgstr "Level %d"
+
 msgid "Alle Stufen geschafft"
 msgstr "All tiers reached"
 
@@ -691,3 +695,21 @@ msgstr "Space for %d"
 
 msgid "Geld für %d"
 msgstr "Money for %d"
+
+msgid "%s gibt es ab morgen"
+msgstr "%s available from tomorrow"
+
+msgid "Neu ab morgen"
+msgstr "New from tomorrow"
+
+msgid "ab morgen"
+msgstr "from tomorrow"
+
+msgid "ab Lagerstufe %d"
+msgstr "from level %d"
+
+msgid "Lagerstufe %d → %d"
+msgstr "Warehouse level %d → %d"
+
+msgid "Heute +%d %% Erlös"
+msgstr "+%d%% revenue today"

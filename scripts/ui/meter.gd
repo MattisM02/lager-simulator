@@ -2,6 +2,8 @@ class_name Meter
 extends Control
 ## Schmaler Fortschrittsbalken. Gleitet zum neuen Wert, statt zu springen.
 
+const GLIDE := 0.35
+
 var color := Ui.ACCENT:
 	set(value):
 		color = value
@@ -51,7 +53,7 @@ func _glide(stops: Array) -> void:
 	for i in stops.size():
 		if i > 0:
 			_tween.tween_property(self, "shown", 0.0, 0.0)
-		_tween.tween_property(self, "shown", stops[i], 0.35)
+		_tween.tween_property(self, "shown", stops[i], GLIDE)
 
 
 func _draw() -> void:

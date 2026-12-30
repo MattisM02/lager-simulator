@@ -339,7 +339,7 @@ func refresh() -> void:
 		_milestones.refresh(progress)
 	if _bonuses.visible or warm:
 		_bonuses.refresh(progress)
-	var now := [Words.is_english(), _game.money, progress.level, progress.owned.hash(), progress.site, progress.stars, progress.stars_ahead(), progress.idle_income()]
+	var now := [Words.is_english(), _game.money, progress.level, progress.due_levels(), progress.news.hash(), progress.owned.hash(), progress.site, progress.stars, progress.stars_ahead(), progress.idle_income()]
 	if now == _shown:
 		return
 	_shown = now
@@ -351,7 +351,7 @@ func refresh() -> void:
 
 
 func _knows_move() -> bool:
-	return _game.progress.level >= MOVE_FROM or _game.progress.site > 0
+	return _game.progress.reached_level() >= MOVE_FROM or _game.progress.site > 0
 
 
 ## Die Rückfrage nimmt den Platz der Karten ein; das Fenster bleibt so groß, wie es ist.

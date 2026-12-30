@@ -239,7 +239,7 @@ func _build(good: StringName) -> void:
 		var lock := Glyph.new(&"schloss", 18 * _zoom(), Ui.MUTED)
 		lock.position = Vector2(12, (PlanBar.TILE.y - 18) / 2) * _zoom()
 		more.add_child(lock)
-		more.show_sub(tr("ab Stufe %d") % Goods.level_of(_folded[0]))
+		more.show_sub(Ui.from_level(tr("ab Stufe %d"), Goods.level_of(_folded[0])))
 		return
 	var tile := _bar.new_tile(good, _zoom())
 	_tiles[good] = tile

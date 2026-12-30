@@ -76,6 +76,8 @@ class Spot extends Button:
 			draw_style_box(Ui.box(Color(Ui.ACCENT, 0.25 if there else 0.06), 3, 0, Color(Ui.ACCENT, 0.8 if there else 0.35)), seat)
 			_glyph(look.part_sign, Rect2(seat.get_center() - Vector2(8, 8), Vector2(16, 16)), Ui.ACCENT if there else Ui.MUTED)
 			room = seat.position.y
+		if state.fresh:
+			Ui.spark(self, Vector2(13, 13))
 		var y := (room - tall) / 2
 		_glyph(look.sign, Rect2(size.x / 2 - 12, y + 1, 24, 24), ink)
 		y += 26
@@ -172,13 +174,14 @@ static func states_of(progress: Progress) -> Dictionary:
 			if count < step - 1:
 				state.open = false
 				state.before = AREAS.keys()[step - 2]
+		state.fresh = progress.news.has(zone) and state.open and state.count < state.most
 		result[id] = state
 	return result
 
 
 ## Warum es noch nicht geht: Stufe oder Bereich davor.
 static func why(state: Dictionary) -> String:
-	return TranslationServer.translate(AREAS[state.before].name if AREAS.has(state.before) else state.before) if state.before else TranslationServer.translate("Stufe %d") % state.level
+	return TranslationServer.translate(AREAS[state.before].name if AREAS.has(state.before) else state.before) if state.before else Ui.from_level(TranslationServer.translate("Stufe %d", &"Lager"), state.level)
 
 
 func refresh(states: Dictionary, money: int) -> void:

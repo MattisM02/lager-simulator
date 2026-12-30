@@ -17,7 +17,7 @@ const ROOF := 3.4
 const CUT := Hall.CUT
 ## Wandachsen von West nach Ost. Der Flur liegt direkt an der Hallenwand, rechts davon liegen die Räume.
 const WEST := 24.42
-const HALLWAY_WIDTH := 5.0
+const HALLWAY_WIDTH := 4.25
 const HALLWAY_WEST := WEST
 const HALLWAY_EAST := HALLWAY_WEST + HALLWAY_WIDTH
 const EAST := 42.0
@@ -25,6 +25,8 @@ const NORTH := 16.9
 const SOUTH := 54.9
 ## Mitte des Flurs, dort läuft man.
 const HALLWAY := (HALLWAY_WEST + HALLWAY_EAST) / 2
+## Halbe Breite des Fensters an der Stirnseite des Flurs; daneben bleibt Platz für das Schild.
+const HALLWAY_WINDOW := HALLWAY_WIDTH * 0.26
 ## Räume von Nord nach Süd: Umkleide Herren, Umkleide Damen, Toilette, Vorrat, Küche mit Ausgabe, Kantine.
 const MEN_SOUTH := 27.2
 const WOMEN_SOUTH := 34.8
@@ -109,11 +111,11 @@ const TABLES_Z: Array[float] = [49.3, 51.4, 53.5]
 const CANTEEN_TABLES: Array[Vector3] = [Vector3(TABLES_X[0], FLOOR, TABLES_Z[1]), Vector3(TABLES_X[1], FLOOR, TABLES_Z[1]), Vector3(TABLES_X[0], FLOOR, TABLES_Z[2]),
 		Vector3(TABLES_X[1], FLOOR, TABLES_Z[0])]
 ## Weg des Personals von dort ins Lager.
-const CREW_WAY: Array[Vector3] = [Vector3(34.45, FLOOR, 50.35), Vector3(30.4, FLOOR, 50.5), Vector3(HALLWAY + 0.4, FLOOR, 50.2), Vector3(HALLWAY, FLOOR, HALL_DOOR + 0.8),
+const CREW_WAY: Array[Vector3] = [Vector3(34.45, FLOOR, 50.35), Vector3(HALLWAY_EAST + 1.0, FLOOR, 50.5), Vector3(HALLWAY + 0.4, FLOOR, 50.2), Vector3(HALLWAY, FLOOR, HALL_DOOR + 0.8),
 		Vector3(WEST + 0.8, FLOOR, HALL_DOOR), HALL_SPOT]
 
 ## Wo das Team am Morgen losläuft: verteilt im Flur, der Letzte steht noch an der Pinnwand.
-const CREW_START: Array[Vector3] = [Vector3(26.6, FLOOR, 28.5), Vector3(27.4, FLOOR, 33.5), Vector3(26.9, FLOOR, 39.5), Vector3(28.2, FLOOR, 45.8)]
+const CREW_START: Array[Vector3] = [Vector3(HALLWAY - 0.3, FLOOR, 28.5), Vector3(HALLWAY + 0.5, FLOOR, 33.5), Vector3(HALLWAY, FLOOR, 39.5), Vector3(HALLWAY_EAST - 1.2, FLOOR, 45.8)]
 
 static var _glass: StandardMaterial3D
 
@@ -558,7 +560,7 @@ func _build_shell() -> void:
 	var windows_east := [[18.4, 20.6, high, lintel], [22.4, 24.6, high, lintel], [29.4, 31.6, high, lintel], [35.9, 37.1, high, lintel],
 			[43.7, 45.7, sill, lintel], [48.0, 50.4, sill, lintel], [51.6, 54.0, sill, lintel]]
 	# Das Nordende des Flurs hat ein Fenster, davor steht eine Bank.
-	var windows_north := [[HALLWAY - 1.3, HALLWAY + 1.3, sill, lintel + 0.2]]
+	var windows_north := [[HALLWAY - HALLWAY_WINDOW, HALLWAY + HALLWAY_WINDOW, sill, lintel + 0.2]]
 	var opening := [HALL_DOOR - Hall.EAST_OPENING.x / 2, HALL_DOOR + Hall.EAST_OPENING.x / 2, 0.0, Hall.EAST_OPENING.y]
 	var hallway_west := [opening, _door_hole(STORE_DOOR), [PORCH.position.y + 0.3, SOUTH - 0.1, FLOOR, FLOOR + 2.5]]
 	var hallway_east := [_door_hole(MEN_DOOR), _door_hole(WOMEN_DOOR), _door_hole(TOILET_DOOR), _door_hole(LARDER_DOOR), _door_hole(KITCHEN_DOOR),
@@ -677,7 +679,7 @@ func _build_floors() -> void:
 		_solid(size, at)
 	# Laufspur: In der Mitte ist der Belag stumpf und dunkel getreten.
 	var worn := Rooms.stain(Color(0.1, 0.09, 0.08), 0.5)
-	for spot: Array in [[HALLWAY, 51.0, 2.0, 6.5], [HALLWAY, 43.0, 1.9, 11.0], [HALLWAY, 33.0, 1.9, 11.0], [HALLWAY - 0.6, 25.5, 2.2, 6.0], [25.4, HALL_DOOR, 2.2, 2.6],
+	for spot: Array in [[HALLWAY, 51.0, 2.0, 6.5], [HALLWAY, 43.0, 1.9, 11.0], [HALLWAY, 33.0, 1.9, 11.0], [HALLWAY - 0.6, 25.5, 2.2, 6.0], [WEST + 1.0, HALL_DOOR, 2.2, 2.6],
 			[HALLWAY_EAST, CANTEEN_DOOR, 4.0, 1.7], [HALLWAY_EAST, MEN_DOOR, 3.4, 1.3], [23.4, FRONT_DOOR, 5.0, 1.5]]:
 		geo.sheet(worn, Vector2(spot[2], spot[3]), Vector3(spot[0], FLOOR + 0.004, spot[1]), Vector3(-90, 0, 0))
 	geo.box(Geo.material(Color(0.6, 0.62, 0.64), 0.35, 0.8), Vector3(0.16, 0.008, 2.0), Vector3(HALLWAY_EAST, FLOOR + 0.002, CANTEEN_DOOR))

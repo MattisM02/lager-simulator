@@ -36,8 +36,6 @@ instance uniform vec4 coat : source_color = vec4(0.5, 0.5, 0.52, 1.0);
 /** Tempo der Räder: gerollte Strecke in m. */
 instance uniform float roll = 0.0;
 instance uniform float brake = 0.0;
-/** Blinker links, rechts. */
-instance uniform vec2 blink = vec2(0.0);
 instance uniform float lights = 0.0;
 instance uniform float dirt = 0.4;
 /** Eigener Wagen von innen: Scheiben und Dach entfallen. */
@@ -90,8 +88,6 @@ void fragment() {
 	float gloss = 1.0;
 	vec3 glow = vec3(0.0);
 	vec3 grime_look = vec3(0.21, 0.18, 0.14);
-	float side = sign(at.x);
-	float turn = side < 0.0 ? blink.x : blink.y;
 	float speck = texture(stains, at.zy * 0.42 + at.x * 0.3).r;
 	float fine = texture(stains, at.zy * 2.1 + at.x).r;
 	float grime = dirt * clamp(1.25 - at.y * 1.5 + (speck - 0.5) * 0.9, 0.0, 1.0);
@@ -188,7 +184,6 @@ void fragment() {
 						// Der Blinker ist aus nur eine helle Kammer mit gelber Birne.
 						float amber = inside(outward - lamp.y - 0.015);
 						look = mix(look, vec3(0.34, 0.29, 0.24) * (0.8 + 0.2 * sin(at.y * 300.0) * (1.0 - smoothstep(0.003, 0.008, fwidth(at.y)))), amber * 0.8);
-						glow += vec3(1.0, 0.36, 0.02) * amber * turn * 5.0;
 					} else {
 						// Unten Rückfahrlicht und Blinker, oben Schluss- und Bremslicht mit feinen Rippen
 						float part = (at.y - lamp.z) / high;
@@ -198,7 +193,6 @@ void fragment() {
 						look = mix(mix(vec3(0.42, 0.17, 0.02), vec3(0.5, 0.5, 0.52), inner), vec3(0.34, 0.008, 0.01), red) * ribs;
 						float core = smoothstep(0.0, 0.03, cover) * ribs;
 						glow += vec3(1.0, 0.025, 0.012) * red * core * (lights * 0.9 + brake * 6.0);
-						glow += vec3(1.0, 0.34, 0.02) * (1.0 - red) * (1.0 - inner) * core * turn * 5.0;
 					}
 					look *= 1.0 - 0.8 * line(cover, 0.006);
 					color = mix(color, look, inside(cover + 0.01));
@@ -279,32 +273,10 @@ void fragment() {
 		rough = 0.38;
 		gloss = 0.5;
 		grime = dirt * clamp(1.5 - at.y * 0.75 + (speck - 0.5), 0.0, 1.0);
-	} else if (stuff == 4) {
-		// Heu: Halme längs, dunkle Lücken
-		float straw = texture(stains, vec2(at.z * 0.9 + at.x * 3.0, at.y * 9.0 + at.x * 5.0)).r;
-		color = mix(vec3(0.2, 0.13, 0.035), vec3(0.62, 0.47, 0.2), smoothstep(0.2, 0.75, straw));
-		rough = 1.0;
-		gloss = 0.0;
-		grime = 0.0;
-	} else if (stuff == 5) {
-		// Bretter
-		float board = fract(at.y * 5.5);
-		color = vec3(0.3, 0.19, 0.1) * (0.65 + 0.6 * texture(stains, vec2(at.z * 0.25 + at.x * 0.25, floor(at.y * 5.5) * 0.37)).r) * mix(0.35, 1.0, step(0.05, board));
-		rough = 0.9;
-		gloss = 0.0;
 	} else if (stuff == 12) {
 		color = vec3(0.6, 0.62, 0.64);
 		glow = vec3(1.0, 0.9, 0.7) * lights * mix(6.0, 0.22, smoothstep(0.02, 0.12, haze.g));
 		rough = 0.1;
-	} else if (stuff == 13) {
-		vec2 check = step(0.5, fract(vec2(at.x + at.z, at.y) * 13.0));
-		color = mix(vec3(0.3, 0.05, 0.035), vec3(0.42, 0.38, 0.32), (check.x + check.y) * 0.4);
-		rough = 0.95;
-		gloss = 0.0;
-	} else if (stuff == 14) {
-		color = vec3(0.5, 0.27, 0.17);
-		rough = 0.6;
-		gloss = 0.2;
 	} else if (stuff == 6) {
 		// Reifen: Flanke matt, Lauffläche mit Rillen
 		float rim_away = length(at.yz - UV2);
@@ -332,7 +304,6 @@ void fragment() {
 		rough = 0.12;
 	} else if (stuff == 10) {
 		color = vec3(0.45, 0.18, 0.02);
-		glow = vec3(1.0, 0.34, 0.02) * turn * 5.0;
 		rough = 0.12;
 	} else if (stuff == 11) {
 		// Spiegelglas

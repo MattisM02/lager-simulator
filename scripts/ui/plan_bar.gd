@@ -227,7 +227,7 @@ class Tile extends Button:
 		_level = level
 		if _kind:
 			_kind.hide()
-		show_sub(tr("ab Stufe %d") % level if Goods.shelved else tr("Gang 1"))
+		show_sub(Ui.from_level(tr("ab Stufe %d"), level) if Goods.shelved else tr("Gang 1"))
 		_lock = Glyph.new(&"schloss", 16 * zoom, Ui.MUTED)
 		_lock.size = Vector2(16, 16) * zoom
 		_lock.position = Vector2(13, (TILE.y - 16) / 2) * zoom
@@ -276,7 +276,7 @@ class Tile extends Button:
 		if what == NOTIFICATION_TRANSLATION_CHANGED and _title:
 			_tell()
 			if _level > 0:
-				show_sub(tr("ab Stufe %d") % _level if Goods.shelved else tr("Gang 1"))
+				show_sub(Ui.from_level(tr("ab Stufe %d"), _level) if Goods.shelved else tr("Gang 1"))
 			elif price > 0:
 				show_sub(Ui.euro(price))
 

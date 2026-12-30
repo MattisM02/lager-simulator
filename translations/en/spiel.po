@@ -469,9 +469,6 @@ msgstr "Load 5 orders"
 msgid "Kaufe 5 Ausbauten"
 msgstr "Buy 5 upgrades"
 
-msgid "Erreiche Lagerstufe 5"
-msgstr "Reach warehouse level 5"
-
 msgid "Stelle 2 Leute ein"
 msgstr "Hire 2 people"
 
@@ -796,9 +793,6 @@ msgstr "Store"
 
 msgid "leer"
 msgstr "empty"
-
-msgid "%s   ·   ab Lagerstufe %d"
-msgstr "%s   ·   from level %d"
 
 msgid "%s   ·   voll ausgebaut"
 msgstr "%s   ·   fully upgraded"

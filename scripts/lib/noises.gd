@@ -109,7 +109,7 @@ const SHOTS := {
 	&"punch_clock": {"volume": -6.0, "reach": 18.0, "pitch": 0.2, "sway": 0.5},
 	&"coffee": {"volume": -12.0, "reach": 15.0, "pitch": 0.2, "sway": 0.5},
 	&"car_door": {"volume": -2.0, "reach": 45.0, "pitch": 0.5, "sway": 1.0},
-	&"car_start": {"volume": -9.0, "reach": 50.0, "pitch": 0.2, "sway": 0.5},
+	&"car_start": {"volume": -5.0, "reach": 50.0, "pitch": 0.2, "sway": 0.5},
 	&"keys": {"volume": -14.0, "reach": 10.0, "pitch": 0.8, "sway": 1.5},
 	&"stair": {"volume": -9.0, "reach": 25.0, "pitch": 0.9, "sway": 2.0},
 	# Bruch, Pfützen und Aufräumen
@@ -216,11 +216,6 @@ const LOOPS := {
 	&"bustle": {"volume": -30.0},
 	&"meeting": {"volume": -14.0, "reach": 16.0},
 	&"jack_drive": {"volume": -21.0, "reach": 22.0},
-	# Im Auto, rings um den Hörer
-	&"car_inside": {"volume": -12.0},
-	&"rain_car": {"volume": -14.0},
-	&"wipers": {"volume": -21.0},
-	&"blinker": {"volume": -12.0},
 }
 ## Bis so viele Meter klingt auch Lautes ganz trocken, ab ECHO_FULL hallt es mit dem vollen Anteil aus der Tabelle.
 const ECHO_FROM := 8.0

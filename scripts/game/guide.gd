@@ -102,7 +102,7 @@ static func _next_step(game: Game) -> Dictionary:
 	var player := game.player
 	if player.vehicle is Bicycle and game.parcels and game.parcels.is_running():
 		return game.parcels.way()
-	# Morgens und abends führt der Tag: Umziehen, Stempeln, nach Hause.
+	# Morgens und abends führt der Tag: Umziehen, Stempeln, zum Auto.
 	var today := game.day.way()
 	if today or not game.day.is_working():
 		return today
