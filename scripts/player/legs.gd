@@ -14,8 +14,8 @@ const STEP_TURN := 0.35
 const OFF_MOST := 0.14
 const TURN_MOST := 0.6
 ## An der Deichsel dreht man sich im Gehen um: Da bleibt der Fuß stehen, bis der andere trägt.
-const LED_OFF := 0.4
-const LED_TURN := 1.3
+const LED_OFF := 0.24
+const LED_TURN := 1.0
 ## Damit ein Fuß stehen bleiben kann, sinkt die Hüfte höchstens so weit (m), im Gehen und im Stehen.
 const DROP_WALK := 0.04
 const DROP_STAND := 0.03
