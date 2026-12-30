@@ -680,6 +680,9 @@ func _wall_between(spot: Vector3) -> bool:
 ## Weiter, wo man aufgehört hat. Steht dort inzwischen etwas, bleibt es beim gewohnten Anfang.
 func resume(at: Vector3, yaw: float, pitch: float, seat: Vehicle) -> void:
 	if seat:
+		if seat.walks:
+			# An der Deichsel geht man selbst. Sonst liefe man erst vom Hallentor zum Gerät.
+			global_position = at
 		enter(seat)
 		_eye = seat.eye_height
 		_climbed = 1.0

@@ -485,3 +485,35 @@ func test_handjack_and_all_others_keep_what_the_hint_promises() -> void:
 		_player.leave()
 		vehicle.global_position = FREE + Vector3(0, 0, 30)
 	check(counted >= 8, "Nur %d zählten" % counted)
+
+
+## Wer mit der Hand-Ameise aufgehört hat, steht nach dem Laden an der Deichsel und fährt gleich weiter.
+func test_handjack_goes_on_after_loading() -> void:
+	await _start()
+	_place()
+	await physics_frames(60)
+	Input.action_press("move_forward")
+	await physics_frames(60)
+	Input.action_release("move_forward")
+	await physics_frames(30)
+	var save: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
+	var at := _jack.global_position
+	_game.free()
+	await physics_frames(3)
+	var scene: Game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	scene._saved = save
+	(scene.get_node("Player") as Player).capture_mouse = false
+	get_tree().root.add_child(scene)
+	_game = scene
+	_player = scene.player
+	await physics_frames(30)
+	_jack = _player.vehicle as HandJack
+	check(_jack != null, "Nach dem Laden führt man die Hand-Ameise nicht mehr")
+	if _jack:
+		check(_jack.global_position.distance_to(at) < 0.1, "Sie steht woanders: %.2v statt %.2v" % [_jack.global_position, at])
+		check(_jack._joined, "Nach einer halben Sekunde noch nicht an der Deichsel, sondern bei %.1v" % _player.global_position)
+		Input.action_press("move_forward")
+		await physics_frames(60)
+		Input.action_release("move_forward")
+		check(_jack.global_position.distance_to(at) > 0.5, "Sie fährt nicht los: %.2f m" % _jack.global_position.distance_to(at))
+	scene.queue_free()

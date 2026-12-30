@@ -15,7 +15,7 @@ const LONG := 0.96
 ## Neigung aus der Senkrechten (rad): losgelassen, in beiden Händen und hinter sich hergezogen.
 const UPRIGHT := deg_to_rad(7.0)
 const HELD := deg_to_rad(61.0)
-const PULLED := deg_to_rad(71.0)
+const PULLED := deg_to_rad(76.0)
 ## Griffstange eines Bügels: Halbmesser und Mitte neben der Deichsel.
 const LOOSE := 0.25
 const TUBE := 0.0155

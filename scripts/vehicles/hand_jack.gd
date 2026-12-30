@@ -360,8 +360,9 @@ func _face(delta: float) -> void:
 			goal = clampf(angle_difference(steer + (PI if _to_fork else 0.0), way), -Walk.twists, Walk.twists) * (0.4 if _to_fork else 1.0)
 		elif not _to_fork:
 			goal = clampf(angle_difference(steer, walker_turn), -Walk.twists, Walk.twists)
-	elif absf(speed) > 0.2:
-		_to_fork = speed < 0.0
+	elif near or absf(speed) > 0.2:
+		# Ganz nah am Gerät steht die Deichsel steil. Dann schaut man zu ihr hin, statt hinter dem Rücken auf Schulterhöhe zu greifen.
+		_to_fork = near or speed < 0.0
 	walker_turn = rotate_toward(walker_turn, steer + (PI if _to_fork else 0.0) + goal, delta * Walk.turn)
 	var twist := angle_difference(steer, walker_turn)
 	if not driver or _to_fork:
