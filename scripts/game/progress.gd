@@ -304,6 +304,7 @@ func effect(id: StringName, at: int) -> String:
 		&"sprint": return tr("+%d %% beim Rennen") % _percent(Balance.SPRINT_STEP * at)
 		&"ausdauer": return tr("%d s rennen") % roundi(Balance.BREATH * (1.0 + Balance.BREATH_STEP * at))
 		&"rutschen": return tr("+%d %% Rutschweite") % _percent(Balance.SLIDE_STEP * at)
+		&"vierergriff": return tr("bis zu %d Obstkisten je Griff") % _crates(at) if at else tr("eine Obstkiste je Griff")
 		&"griff": return tr("+%s m Reichweite") % Words.decimal(Balance.ARM_STEP * at)
 		&"ansporn": return tr("Ansporn hält %d s") % roundi(Balance.BOOST + Balance.BOOST_STEP * at)
 		&"serie": return tr("Serie hält %d s") % roundi(Balance.STREAK_TIME + Balance.STREAK_LONGER * at)
@@ -375,6 +376,15 @@ func slide_factor() -> float:
 ## So viel schneller folgen die Griffe aufeinander.
 func laden_factor() -> float:
 	return 1.0 + Balance.LADEN_STEP * count(&"tragen")
+
+
+## So viele Obstkisten nimmt man auf einmal.
+func fruit_grip() -> int:
+	return _crates(count(&"vierergriff"))
+
+
+func _crates(at: int) -> int:
+	return Balance.UPGRADES[&"vierergriff"].crates if at else 1
 
 
 func longer_arm() -> float:

@@ -33,15 +33,11 @@ static func form(good: StringName) -> String:
 	return Packs.case_of(good).hull if Goods.is_pack(good) else "obst"
 
 
-## Die erste passende Zeile aus Balance.HOLDS, dazu layer: in welcher Lage Obstkisten man anfasst.
+## Die erste passende Zeile aus Balance.HOLDS.
 static func of(goods: Array[StringName]) -> Dictionary:
 	var pose := _row(goods).duplicate()
-	pose.layer = 0
 	if goods and not Goods.is_pack(goods[0]):
-		var high := (goods.size() + 1) / 2 * Goods.CRATE_SIZE.y
-		var usual: float = pose.height
-		pose.height = clampf(Balance.HOLD_TOP - high, Balance.HOLD_LOWEST, usual)
-		pose.layer = clampi(roundi((usual - pose.height) / Goods.CRATE_SIZE.y), 0, (goods.size() - 1) / 2)
+		pose.height = minf(Balance.HOLD_TOP - ceilf(float(goods.size()) / _beside(goods)) * Goods.CRATE_SIZE.y, pose.height)
 	return pose
 
 
@@ -58,14 +54,23 @@ static func _row(goods: Array[StringName]) -> Dictionary:
 	return Balance.HOLDS[-1]
 
 
-## Obstkisten zwei hintereinander, dann die nächste Lage; Regalware griffweise übereinander.
+## So viele Obstkisten stehen im Arm nebeneinander: bis zu zwei übereinander, darüber zwei je Lage.
+static func _beside(goods: Array[StringName]) -> int:
+	return 1 if goods.size() <= 2 else 2
+
+
+## Eine oder zwei Obstkisten quer übereinander, mehr zwei je Lage, die dritte mittig darauf; Regalware griffweise übereinander.
 static func places(goods: Array[StringName], pose: Dictionary) -> Array[Transform3D]:
 	var result: Array[Transform3D] = []
 	if goods.is_empty():
 		return result
 	if not Goods.is_pack(goods[0]):
 		for i in goods.size():
-			result.append(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, i / 2 * Goods.CRATE_SIZE.y, -pose.gap - Goods.CRATE_SIZE.x / 2 - i % 2 * (Goods.CRATE_SIZE.x + 0.01))))
+			if _beside(goods) == 1:
+				result.append(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, i * Goods.CRATE_SIZE.y, -pose.gap - Goods.CRATE_SIZE.x / 2)))
+			else:
+				var aside := 0.0 if i == 2 and goods.size() == 3 else (i % 2 - 0.5) * Goods.CRATE_SIZE.x
+				result.append(Transform3D(Basis.IDENTITY, Vector3(aside, i / 2 * Goods.CRATE_SIZE.y, -pose.gap - Goods.CRATE_SIZE.z / 2)))
 		return result
 	var y := 0.0
 	var deep := 0.0
@@ -85,8 +90,8 @@ static func box(goods: Array[StringName], pose: Dictionary) -> AABB:
 	if goods.is_empty():
 		return AABB()
 	if not Goods.is_pack(goods[0]):
-		var crate := Vector3(Goods.CRATE_SIZE.z, Goods.CRATE_SIZE.y, Goods.CRATE_SIZE.x)
-		return AABB(Vector3(-crate.x / 2, pose.layer * crate.y, -pose.gap - crate.z), crate)
+		var size := Vector3(Goods.CRATE_SIZE.z, Goods.CRATE_SIZE.y, Goods.CRATE_SIZE.x) if _beside(goods) == 1 else Goods.CRATE_SIZE * Vector3(2, 1, 1)
+		return AABB(Vector3(-size.x / 2, 0, -pose.gap - size.z), size)
 	var y := 0.0
 	var deep := 0.0
 	var lowest := Vector3.ZERO

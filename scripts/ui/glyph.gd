@@ -182,6 +182,10 @@ func _shape() -> void:
 			_ring(0.5, 0.42, 0.19, PI, TAU)
 			_stroke([0.2, 0.42, 0.8, 0.42, 0.8, 0.86, 0.2, 0.86], true)
 			_stroke([0.2, 0.64, 0.8, 0.64])
+		&"vierergriff":
+			for x: float in [0.1, 0.54]:
+				for y: float in [0.14, 0.54]:
+					_stroke([x, y, x + 0.36, y, x + 0.36, y + 0.32, x, y + 0.32], true)
 		&"auftraege":
 			_dot(0.36, 0.34, 0.13, color)
 			_ring(0.36, 0.86, 0.24, PI, TAU)

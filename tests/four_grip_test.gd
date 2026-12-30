@@ -1,0 +1,197 @@
+extends TestCase
+## Vierergriff: Mit dem Ausbau nimmt ein Druck bis zu vier Obstkisten, alles andere bleibt bei einer Einheit.
+
+var _game: Game
+var _player: Player
+
+
+func _start(owned := {&"tragen": 1, &"vierergriff": 1}) -> void:
+	_game = add_scene("res://scenes/main.tscn")
+	_player = _game.player
+	_game.weather._left = INF
+	await physics_frames(3)
+	for group: String in ["vehicles", "pallets", "stores", "lying"]:
+		for node in get_tree().get_nodes_in_group(group):
+			node.free()
+	_game.orders.clear()
+	_game.progress.owned = owned
+	_game.progress.changed.emit()
+	_player.global_position = Vector3(4, 0, 9)
+	_player.rig.yaw = 0.0
+	_player.rig.pitch = -0.4
+
+
+func _many(good: StringName, count: int) -> Array[StringName]:
+	var crates: Array[StringName] = []
+	crates.resize(count)
+	crates.fill(good)
+	return crates
+
+
+func _supply(good: StringName, count: int) -> Pallet:
+	return _game._add_pallet(_many(good, count), Transform3D(Basis.IDENTITY, Vector3(4, 0, 6.9)))
+
+
+func _lying() -> Array:
+	return get_tree().get_nodes_in_group("lying").filter(func(node: Node) -> bool: return not node.is_queued_for_deletion())
+
+
+func test_needs_the_harness_first() -> void:
+	await _start({})
+	var progress := _game.progress
+	check(_player.fruit_grip == 1 and not progress.missing(&"vierergriff").is_empty(), "Ohne Tragegurt zu haben")
+	progress.owned = {&"tragen": 1}
+	check(progress.missing(&"vierergriff").is_empty(), "Mit Tragegurt nicht zu haben")
+	check(Balance.UPGRADES[&"vierergriff"].max == 1, "Mehr als eine Stufe")
+
+
+func test_takes_and_puts_back_up_to_four() -> void:
+	await _start()
+	for count: int in [20, 3, 1]:
+		var pallet := _supply(&"aepfel", count)
+		var many := mini(count, 4)
+		await physics_frames(3)
+		check(_player.prompt().begins_with("E  4× Äpfel nehmen") == (many == 4), _player.prompt())
+		_player.interact()
+		check(_player.carried == _many(&"aepfel", many) and _player._carry_nodes.size() == many, "Von %d: %s" % [count, _player.carried])
+		if is_instance_valid(pallet) and not pallet.is_queued_for_deletion():
+			check(pallet.crates.size() == count - many, "Auf der Palette: %d" % pallet.crates.size())
+			await physics_frames(20)
+			_player.interact()
+			check(_player.carried.is_empty() and pallet.crates.size() == count, "Von %d: nicht alles zurück" % count)
+			await physics_frames(60)
+			pallet.free()
+		_player.carry([])
+
+
+func test_other_goods_stay_one_unit() -> void:
+	await _start()
+	var pallet := _supply(&"mehl", 20)
+	await physics_frames(3)
+	_player.interact()
+	check(_player.carried == _many(&"mehl", Goods.unit(&"mehl")), "%s" % [_player.carried])
+	check(pallet.crates.size() == 20 - Goods.unit(&"mehl"), "Auf der Palette: %d" % pallet.crates.size())
+
+
+func test_fills_the_layer_and_keeps_the_rest() -> void:
+	await _start()
+	var pallet := _supply(&"aepfel", 6)
+	await physics_frames(3)
+	_player.carry(_many(&"aepfel", 4))
+	_player.interact()
+	check(pallet.crates.size() == 8 and _player.carried.size() == 2 and _player._carry_nodes.size() == 2, "Lage: %d, Hand: %d" % [pallet.crates.size(), _player.carried.size()])
+	await physics_frames(30)
+	_player.interact()
+	check(pallet.crates.size() == 10 and _player.carried.is_empty(), "Rest nicht abgesetzt")
+
+
+func test_full_pallet_takes_only_what_fits() -> void:
+	await _start()
+	var pallet := _supply(&"aepfel", Pallet.MAX_CRATES - 1)
+	await physics_frames(3)
+	_player.carry(_many(&"aepfel", 4))
+	_player.interact()
+	check(pallet.is_full() and _player.carried.size() == 3, "Voll: %d, Hand: %d" % [pallet.crates.size(), _player.carried.size()])
+	await physics_frames(30)
+	_player.interact()
+	check(pallet.crates.size() == Pallet.MAX_CRATES and _player.carried.size() == 3, "Auf eine volle Palette")
+
+
+func test_wrong_kind_stays_in_the_hand() -> void:
+	await _start()
+	var pallet := _supply(&"aepfel", 8)
+	await physics_frames(3)
+	_player.carry(_many(&"zitronen", 4))
+	await physics_frames(3)
+	_player.interact()
+	check(_player.carried == _many(&"zitronen", 4) and pallet.crates.size() == 8, "Zitronen auf Äpfeln")
+
+
+func test_takes_only_what_the_order_needs() -> void:
+	await _start()
+	var pallet := _supply(&"aepfel", 20)
+	_player.crate_hint = func(_pallet: Pallet, _puts: bool, _seen := &"") -> Dictionary: return {"text": "", "tone": 1, "back": false, "left": 2}
+	await physics_frames(3)
+	_player.interact()
+	check(_player.carried.size() == 2 and pallet.crates.size() == 18, "Gebraucht zwei, genommen %d" % _player.carried.size())
+
+
+## Von einer gemischten Palette kommt nur die gemeinte Sorte, das andere bleibt vollzählig.
+func test_takes_one_kind_from_a_mixed_pallet() -> void:
+	await _start()
+	var pallet := _supply(&"aepfel", 3)
+	pallet.crates.append_array([&"zitronen", &"aepfel", &"zitronen"])
+	pallet._refresh()
+	for seen: int in [-1, 0]:
+		_player._take_fruit(pallet, &"aepfel", 3, seen)
+		check(_player.carried == _many(&"aepfel", 3) and pallet.crates.count(&"aepfel") == 1 and pallet.crates.count(&"zitronen") == 2, "%s bleibt" % [pallet.crates])
+		_player.carry([])
+		pallet.crates.append_array(_many(&"aepfel", 3))
+		pallet._refresh()
+
+
+func test_put_down_and_pick_up_together() -> void:
+	await _start()
+	for many: int in [1, 2, 3, 4]:
+		_player.carry(_many(&"aepfel", many))
+		await physics_frames(20)
+		_player.put_down()
+		check(_player.carried.is_empty() and _lying().size() == many, "%d abgestellt: %d" % [many, _lying().size()])
+		await physics_frames(120)
+		for crate: LooseCrate in _lying():
+			check(crate.frame().basis.y.angle_to(Vector3.UP) < 0.2, "%d: umgekippt" % many)
+		if _lying().is_empty():
+			continue
+		_player._pick_up(_lying()[0])
+		check(_player.carried.size() == many and _lying().is_empty(), "%d aufgehoben, %d liegen" % [_player.carried.size(), _lying().size()])
+		await physics_frames(2)
+
+
+func test_leaves_other_kinds_and_broken_on_the_floor() -> void:
+	await _start()
+	for i in 3:
+		LooseCrate.drop(_game, [&"aepfel", &"zitronen", &"aepfel"][i], Transform3D(Basis.IDENTITY, Vector3(3.4 + i * 0.6, 0, 7.6)))
+	(_lying()[2] as LooseCrate).broken = true
+	_player._pick_up(_lying()[0])
+	check(_player.carried == _many(&"aepfel", 1) and _lying().size() == 2, "%s" % [_player.carried])
+
+
+func test_throws_every_crate() -> void:
+	await _start()
+	_player.carry(_many(&"aepfel", 4))
+	await physics_frames(20)
+	_player.throw_crate(0.5)
+	check(_player.carried.is_empty() and _lying().size() == 4, "Es fliegen %d" % _lying().size())
+	check(_lying().all(func(crate: LooseCrate) -> bool: return crate.flying and crate.count == 1), "Nicht geworfen")
+	await physics_frames(200)
+	check(_lying().size() == 4, "Verloren: %d" % _lying().size())
+
+
+func test_crate_weight_counts() -> void:
+	await _start()
+	check(Throwing.speed(1.0, Goods.unit_kilo(&"aepfel", 4)) < Throwing.speed(1.0, Goods.unit_kilo(&"aepfel", 1)), "Vier fliegen so weit wie eine")
+
+
+## Vier in der Hand überstehen Speichern und Laden. Ein alter Stand ohne den Ausbau behält eine, der Rest ist nicht weg.
+func test_saves_keep_every_crate() -> void:
+	for owned: Dictionary in [{&"tragen": 1, &"vierergriff": 1}, {&"tragen": 1}]:
+		await _start(owned)
+		_supply(&"aepfel", 5)
+		_player.carry(_many(&"aepfel", 4))
+		var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
+		for node in get_tree().get_nodes_in_group("pallets"):
+			node.free()
+		_game.from_save(data)
+		await physics_frames(3)
+		var held := 4 if owned.has(&"vierergriff") else 1
+		var stored := 0
+		for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+			stored += pallet.crates.count(&"aepfel")
+		check(_player.carried == _many(&"aepfel", held) and stored + held + _lying().size() == 9, "Hand %d, Palette %d" % [_player.carried.size(), stored])
+		_game.free()
+
+
+## Das Personal trägt weiter eine Kiste.
+func test_crew_still_carries_one() -> void:
+	await _start()
+	check(Goods.unit(&"aepfel") == 1 and Goods.units(_many(&"aepfel", 4)).size() == 4, "Goods.unit gilt auch für das Personal")

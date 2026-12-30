@@ -1086,6 +1086,7 @@ func _apply_upgrades() -> void:
 	player.slide_factor = progress.slide_factor()
 	player.laden_factor = progress.laden_factor()
 	player.longer_arm = progress.longer_arm()
+	player.fruit_grip = progress.fruit_grip()
 	player.equip(progress.count(&"schuhe"), progress.count(&"tragen"), progress.level)
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		_tune(vehicle)
@@ -2665,7 +2666,7 @@ func _celebrate(level: int) -> void:
 
 
 ## Was die nächste Kiste für den eigenen Auftrag bedeutet: {text, tone, back}.
-## tone: 1 gebraucht, 0 egal, -1 falsch. left: so viele fehlen noch. back: Man nähme sie von der eigenen Palette zurück.
+## tone: 1 gebraucht, 0 egal, -1 falsch. left: so viele fehlen noch oder sind zu viel. back: Man nähme sie von der eigenen Palette zurück.
 ## seen: die angesehene Ware, wenn man genau die nähme.
 func crate_hint(pallet: Pallet, puts: bool, seen := &"") -> Dictionary:
 	var work := Guide.own_work(self)
@@ -2684,9 +2685,9 @@ func crate_hint(pallet: Pallet, puts: bool, seen := &"") -> Dictionary:
 			for wrong: StringName in contents:
 				var extra: int = contents[wrong] - order.lines.get(wrong, 0)
 				if extra > 0 and wrong != good:
-					return {"text": "zu viel" if order.lines.has(wrong) else "nicht bestellt", "tone": 1, "back": true, "good": wrong}
-		# Ein Umkarton bringt mehrere Packungen auf einmal.
-		var then := there + (player.carried.size() if puts else 0)
+					return {"text": "zu viel" if order.lines.has(wrong) else "nicht bestellt", "tone": 1, "back": true, "good": wrong, "left": extra}
+		# Ein Griff bringt oft mehrere auf einmal.
+		var then := there + (player.put_count(pallet) if puts else 0)
 		var over := then > wanted
 		var text := Goods.share_text(good, then, wanted)
 		if puts and wanted > 0 and not over and _comes_early(work, good):
@@ -2698,6 +2699,8 @@ func crate_hint(pallet: Pallet, puts: bool, seen := &"") -> Dictionary:
 		var hint_here := {"text": text, "tone": (-1 if puts else 1) if over else int(puts), "back": not puts, "own": true}
 		if order.is_stacked():
 			hint_here["lines"] = order.lines
+		elif over and not puts:
+			hint_here["left"] = then - wanted
 		return hint_here
 	if puts:
 		# Fremde Ware auf einer Vorratspalette wäre ein Durcheinander.
@@ -2748,13 +2751,14 @@ func is_spare(good: StringName) -> bool:
 	return work.have.get(good, 0) > (work.order as Order).lines.get(good, 0)
 
 
-## In älteren Ständen hatte man mehr in der Hand. Ein Umkarton oder eine Kiste bleibt, der Rest kommt zurück zu seiner
+## In älteren Ständen hatte man mehr in der Hand. Ein Umkarton oder ein Griff Kisten bleibt, der Rest kommt zurück zu seiner
 ## Ware; wo kein Platz ist, steht er neben einem am Boden.
 func _carry_one(crates: Array, hurt: Dictionary) -> void:
 	var rest: Array[StringName] = []
 	rest.assign(crates)
+	player.fruit_grip = progress.fruit_grip()
 	var kept: Array[StringName] = []
-	while rest and (kept.is_empty() or rest[-1] == kept[0] and kept.size() < Goods.unit(kept[0])):
+	while rest and (kept.is_empty() or rest[-1] == kept[0] and kept.size() < player.unit_of(kept[0])):
 		kept.append(rest.pop_back())
 	player.carry(kept)
 	if kept and hurt.get(kept[0], 0) > 0:

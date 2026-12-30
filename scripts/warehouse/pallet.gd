@@ -478,16 +478,28 @@ func crate_seen(from: Vector3, gaze: Vector3, reach: float) -> int:
 	return best
 
 
+## Nimmt many Obstkisten derselben Ware und nennt, wo sie standen: zuerst die an Stelle seen, sonst von oben. Was darüber
+## steht, rutscht nach.
+func take_crates(good: StringName, many: int, seen := -1) -> Array[Transform3D]:
+	var from: Array[Transform3D] = []
+	for n in many:
+		var i := seen if n == 0 and seen >= 0 else crates.rfind(good)
+		from.append(global_transform * _place_of(i))
+		if n == 0 and seen >= 0:
+			_lift(i)
+		else:
+			crates.remove_at(i)
+	_refresh()
+	return from
+
+
 ## Nimmt genau diese Obstkiste heraus. Was in ihrer Säule darüber stand, rutscht nach; die letzte Kiste füllt die Lücke oben.
-func take_seen(i: int) -> StringName:
-	var good := crates[i]
+func _lift(i: int) -> void:
 	while i + LAYER < crates.size():
 		crates[i] = crates[i + LAYER]
 		i += LAYER
 	crates[i] = crates[-1]
 	crates.pop_back()
-	_refresh()
-	return good
 
 
 ## worst null: Alles kippt. Sonst: Gibt der Block nach, fällt er mit allem, was auf ihm steht. Ist er nur überladen, bleibt er selbst eingedrückt stehen.

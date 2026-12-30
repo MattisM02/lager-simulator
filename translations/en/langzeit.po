@@ -274,6 +274,15 @@ msgstr "Fast forklift"
 msgid "Schnelles Rad"
 msgstr "Fast bike"
 
+msgid "Vierergriff"
+msgstr "Four-crate grip"
+
+msgid "bis zu %d Obstkisten je Griff"
+msgstr "up to %d fruit crates at once"
+
+msgid "eine Obstkiste je Griff"
+msgstr "one fruit crate at a time"
+
 msgid "Flinke Hände"
 msgstr "Quick hands"
 
