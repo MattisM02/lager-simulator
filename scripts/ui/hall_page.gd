@@ -181,7 +181,7 @@ static func states_of(progress: Progress) -> Dictionary:
 
 ## Warum es noch nicht geht: Stufe oder Bereich davor.
 static func why(state: Dictionary) -> String:
-	return TranslationServer.translate(AREAS[state.before].name if AREAS.has(state.before) else state.before) if state.before else Ui.from_level(TranslationServer.translate("Stufe %d"), state.level)
+	return TranslationServer.translate(AREAS[state.before].name if AREAS.has(state.before) else state.before) if state.before else Ui.from_level(TranslationServer.translate("Stufe %d", &"Lager"), state.level)
 
 
 func refresh(states: Dictionary, money: int) -> void:

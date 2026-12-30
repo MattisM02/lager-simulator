@@ -244,6 +244,10 @@ msgstr "Drive %d m without a bump"
 msgid "Stufe %d"
 msgstr "Tier %d"
 
+msgctxt "Lager"
+msgid "Stufe %d"
+msgstr "Level %d"
+
 msgid "Alle Stufen geschafft"
 msgstr "All tiers reached"
 

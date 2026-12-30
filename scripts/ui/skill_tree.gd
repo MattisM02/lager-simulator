@@ -307,7 +307,7 @@ func refresh(progress: Progress, money: int, best := &"") -> void:
 		elif not progress.is_unlocked(id):
 			knot.state = Knot.State.LOCKED
 			if progress.level < progress.needed(id):
-				knot.below.text = Ui.from_level(tr("Stufe %d"), progress.needed(id))
+				knot.below.text = Ui.from_level(tr("Stufe %d", &"Lager"), progress.needed(id))
 		else:
 			knot.state = Knot.State.OPEN if money >= progress.price(id) else Knot.State.DEAR
 			knot.below.text = Ui.euro(progress.price(id))
