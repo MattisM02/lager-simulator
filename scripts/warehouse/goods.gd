@@ -569,9 +569,8 @@ static func far_load_mesh(good: StringName, first: int) -> ArrayMesh:
 
 ## Baut beim Laden, was sonst mitten im Spiel entstünde, sobald jemand von einer vollen Palette nimmt.
 static func warm_up() -> void:
+	# Auch, was noch gesperrt ist: Es käme sonst mitten im Spiel dazu.
 	for good: StringName in FRUITS:
-		if good not in listed():
-			continue
 		load_mesh(good)
 		for first in range(SINGLE, 4):
 			far_load_mesh(good, first)

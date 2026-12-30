@@ -20,7 +20,7 @@ func test_each_ware_has_one_material_and_stays_small() -> void:
 		# Gezeichnet wird im Spiel nur der Umkarton, voll oder angebrochen. Die einzelne Packung braucht bloß das Malwerkzeug.
 		for count: int in [Stack.grip(id), 1]:
 			var case := Packs.case_mesh(id, count).surface_get_array_index_len(0) / 3
-			check(case <= 300, "%s: Umkarton mit %d Packungen hat %d Dreiecke" % [id, count, case])
+			check(case <= (1100 if PackModels.look_of(id).form == "lose" else 300), "%s: Umkarton mit %d Packungen hat %d Dreiecke" % [id, count, case])
 
 
 func test_wine_cartons_are_all_alike() -> void:

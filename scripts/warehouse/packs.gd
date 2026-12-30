@@ -28,7 +28,7 @@ static var CATALOG := _gather()
 ## Aus welcher Verpackung welche Umverpackung wird, wenn im Katalog nichts anderes steht.
 const HULLS := {
 	"karton": "karton", "regalkarton": "karton", "weinkarton": "karton", "tablett": "tray", "folie": "folie", "sechser": "folie",
-	"kasten": "kasten", "sack": "sack",
+	"kasten": "kasten", "sack": "sack", "lose": "lose",
 }
 
 static var _cases := {}

@@ -220,3 +220,55 @@ msgstr "Pears"
 #: scripts/goods/obst.gd
 msgid "Rotkohl"
 msgstr "Red cabbage"
+
+#: scripts/goods/kuehlware.gd
+msgid "Räucherlachs"
+msgstr "Smoked salmon"
+
+#: scripts/goods/kuehlware.gd
+msgid "Hähnchen"
+msgstr "Chicken"
+
+#: scripts/goods/kuehlware.gd
+msgid "Naturjoghurt"
+msgstr "Plain yoghurt"
+
+#: scripts/goods/kuehlware.gd
+msgid "Eiswürfel"
+msgstr "Ice cubes"
+
+#: scripts/goods/milch_eier.gd
+msgid "Landmilch"
+msgstr "Farm milk"
+
+#: scripts/goods/bier_wein.gd
+msgid "Bierfass"
+msgstr "Beer keg"
+
+#: scripts/goods/glaeser.gd
+msgid "Krautsalat"
+msgstr "Coleslaw"
+
+#: scripts/goods/putzen.gd
+msgid "Bodenreiniger"
+msgstr "Floor cleaner"
+
+#: scripts/goods/tierbedarf.gd
+msgid "Meisenknödel"
+msgstr "Suet balls"
+
+#: scripts/goods/aktion.gd
+msgid "Kakteen"
+msgstr "Cacti"
+
+#: scripts/goods/aktion.gd
+msgid "Wandfarbe"
+msgstr "Wall paint"
+
+#: scripts/goods/aktion.gd
+msgid "Gartenzwerge"
+msgstr "Garden gnomes"
+
+#: scripts/goods/aktion.gd
+msgid "Gießkannen"
+msgstr "Watering cans"

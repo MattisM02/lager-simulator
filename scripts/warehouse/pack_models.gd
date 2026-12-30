@@ -3,8 +3,9 @@ extends RefCounted
 ## Baut die Handelsverpackungen aus Packs: wenige Bauformen, ein Shader, je Ware ein Bild mit ihren Aufdrucken und Ansichten.
 ## Eintrag „look“ einer Ware, danach tools/pack_prints.gd laufen lassen:
 ##   form   karton, regalkarton (vorn ausgeschnitten), tablett, folie, sechser (bedruckte Folie um Runde),
-##          weinkarton, kasten, sack
-##   item   was darin steckt: dose, glas, flasche, rolle, block, beutel, flakon, eier, becher (auch Eimer), kanister
+##          weinkarton, kasten, sack, lose (ohne Umkarton, jedes Stück ein Körper)
+##   item   was darin steckt: dose, glas, flasche, rolle, block, beutel, flakon, eier, becher, kanister,
+##          eimer, fass, kanne, kaktus, zwerg, styropor, kiste, giesskanne (mit form lose: ohne Umkarton)
 ##   grid   Stück nebeneinander, übereinander, hintereinander
 ##   board  Farbe von Pappe oder Kasten; paper, accent Farben des Aufdrucks; tint Inhalt; cap Deckel
 ##   low    Höhe des Ausschnitts bzw. des Randes als Anteil der Höhe
@@ -196,11 +197,17 @@ func build(id: StringName, size: Vector3, crushed := false) -> ArrayMesh:
 		"weinkarton": _wine_box(size)
 		"kasten": _bottle_crate(size)
 		"sack": _sack(size)
+		"lose": _items(size, Vector3.ZERO, PAPER)
 		"umkarton": _case(size, BOARD, SOFT)
 		"umtray": _case(size, FILM, SOFT * 1.5)
 		"umfolie": _case(size, FILM, SOFT * 3.0)
 		"umkasten": _case(size, PAPER, SOFT * 1.5)
 		"umsack": _case(size, FILM, 0.045)
+		"umlose":
+			if _look.plain:
+				_case(size, PAPER, 0.0)
+			else:
+				_loose(size)
 	_fit(size)
 	if crushed:
 		_geo.bend(_crush.bind(size))
@@ -228,6 +235,48 @@ func _case(size: Vector3, stuff: float, soft: float) -> void:
 	if _look.form in ["umfolie", "umsack"]:
 		color = _look.get("paper", color)
 	_body(size, Vector3(0, size.y / 2, 0), {"v": "vorn", "h": "vorn", "l": "seite", "r": "seite", "o": "oben"}, color, stuff, 0.0 if _look.plain else soft, "", 5 if _crushed else 0)
+
+
+## Ware ohne Umkarton: Eimer, Fässer, Kannen stehen so da, wie sie sind. Die drei Fotos liegen von vorn, von der Seite und von oben
+## auf den echten Körpern, deshalb brauchen sie kein eigenes Bild.
+func _loose(size: Vector3) -> void:
+	var pack: Vector3 = Packs.CATALOG[_good].size
+	_look.grid = Vector3i((size / pack).round())
+	_items(size, Vector3.ZERO, PAPER)
+	if not _shows("vorn"):
+		return
+	var part := _part()
+	var points := part.points.duplicate()
+	var normals := part.normals.duplicate()
+	var colors := part.colors.duplicate()
+	var order := part.indices.duplicate()
+	part.points.clear()
+	part.normals.clear()
+	part.uvs.clear()
+	part.colors.clear()
+	part.indices.clear()
+	# Ecke im selben Foto -> neue Nummer. Gemeinsame Ecken bleiben es, sonst verzieht sich die vereinfachte Fassung.
+	var known := {}
+	for i in range(0, order.size(), 3):
+		# Jedes Dreieck gehört ganz zu einem Foto, sonst zöge es Streifen quer durch das Bild.
+		var out := normals[order[i]] + normals[order[i + 1]] + normals[order[i + 2]]
+		for k in 3:
+			var at := points[order[i + k]]
+			var region := "oben" if out.y > maxf(absf(out.x), absf(out.z)) else "seite" if absf(out.x) > absf(out.z) else "vorn"
+			var key := [order[i + k], region, signf(out.x) if region == "seite" else signf(out.z)]
+			if known.has(key):
+				part.indices.append(known[key])
+				continue
+			var spot := Vector2(0.5 + at.x / size.x, 1.0 - at.y / size.y)
+			if region == "oben":
+				spot.y = 0.5 + at.z / size.z
+			elif region == "seite":
+				spot.x = 0.5 - signf(out.x) * at.z / size.z
+			elif out.z < 0.0:
+				spot.x = 0.5 - at.x / size.x
+			known[key] = part.points.size()
+			part.indices.append(part.points.size())
+			_point(at, normals[order[i + k]], _uv(region, spot), Color(1, 1, 1, colors[order[i + k]].a))
 
 
 ## Schaden an der vorderen oberen Ecke, je nach Stoff: Pappe knickt und reißt faserig auf, Folie dehnt sich weiter
@@ -493,6 +542,50 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 			_body(Vector3(cell.x * 0.12, h * 0.1, cell.z * 0.5), foot + Vector3(-cell.x * 0.18, h * 0.92, 0), {}, cap, PAPER, 0.003, "u")
 			_lathe(foot + Vector3(cell.x * 0.26, h * 0.85, 0), [[r * 0.24, 0.0, r * 0.24, h * 0.13, cap, PAPER], [r * 0.24, h * 0.13, 0.0, h * 0.13, cap, PAPER]], 10)
 			from = 0.0
+		"eimer":
+			rings = [[r * 0.8, 0.0, r * 0.93, h * 0.84, tint, PAPER, "label"], [r * 0.99, h * 0.84, r * 0.99, h * 0.92, cap, PAPER], [r * 0.99, h * 0.92, r * 0.9, h * 0.96, cap, PAPER], [r * 0.9, h * 0.96, 0.0, h * 0.94, cap, PAPER], [r * 0.12, h * 0.94, r * 0.1, h, cap, PAPER], [r * 0.1, h, 0.0, h, cap, PAPER]]
+		"fass":
+			rings = [[r * 0.86, 0.0, r * 0.9, h * 0.1, tint, PAPER], [r * 0.99, h * 0.1, r * 0.99, h * 0.18, tint, PAPER], [r * 0.93, h * 0.18, r * 0.93, h * 0.76, tint, PAPER, "label"], [r * 0.99, h * 0.76, r * 0.99, h * 0.84, tint, PAPER], [r * 0.9, h * 0.84, r * 0.86, h, tint, PAPER], [r * 0.86, h, r * 0.8, h * 0.93, tint * 0.7, PAPER], [r * 0.8, h * 0.93, 0.0, h * 0.95, tint * 0.85, PAPER]]
+		"kanne":
+			rings = [[r * 0.9, 0.0, r * 0.98, h * 0.06, tint, PAPER], [r * 0.98, h * 0.06, r * 0.98, h * 0.58, tint, PAPER, "label"], [r * 0.98, h * 0.58, r * 0.56, h * 0.76, tint, PAPER], [r * 0.56, h * 0.76, r * 0.6, h * 0.86, tint, PAPER], [r * 0.72, h * 0.86, r * 0.72, h * 0.94, cap, PAPER], [r * 0.72, h * 0.94, r * 0.3, h, cap, PAPER], [r * 0.3, h, 0.0, h, cap, PAPER]]
+		"kaktus":
+			rings = [[r * 0.6, 0.0, r * 0.76, h * 0.3, tint, PAPER, "label"], [r * 0.86, h * 0.3, r * 0.86, h * 0.38, tint, PAPER], [r * 0.86, h * 0.38, r * 0.4, h * 0.38, Color(0.16, 0.1, 0.06), PAPER], [r * 0.4, h * 0.38, r * 0.66, h * 0.52, paper, PAPER], [r * 0.66, h * 0.52, r * 0.62, h * 0.74, paper, PAPER], [r * 0.62, h * 0.74, r * 0.3, h * 0.88, paper, PAPER], [r * 0.24, h * 0.86, r * 0.3, h * 0.94, cap, PAPER], [r * 0.3, h * 0.94, 0.0, h, cap, PAPER]]
+		"zwerg":
+			var skin := Color(0.86, 0.6, 0.45)
+			rings = [[r * 0.8, 0.0, r * 0.84, h * 0.1, Color(0.2, 0.12, 0.07), PAPER], [r * 0.8, h * 0.1, r * 0.62, h * 0.4, tint, PAPER, "label"], [r * 0.7, h * 0.4, r * 0.66, h * 0.5, WHITE, PAPER], [r * 0.56, h * 0.5, r * 0.5, h * 0.6, skin, PAPER], [r * 0.66, h * 0.6, r * 0.5, h * 0.7, cap, PAPER], [r * 0.5, h * 0.7, r * 0.16, h * 0.92, cap, PAPER], [r * 0.16, h * 0.92, 0.0, h, cap, PAPER]]
+			_body(Vector3.ONE * r * 0.24, foot + Vector3(0, h * 0.54, r * 0.56), {}, skin * 0.92, PAPER, r * 0.1)
+			_body(Vector3(r * 0.7, h * 0.2, r * 0.3), foot + Vector3(0, h * 0.4, r * 0.56), {}, WHITE, PAPER, r * 0.12)
+		"styropor":
+			_body(Vector3(cell.x * 0.95, h * 0.78, cell.z * 0.94), foot + Vector3(0, h * 0.39, 0), {"v": "label", "h": "label", "l": "side", "r": "side"}, tint, PAPER, h * 0.05, below)
+			_body(Vector3(cell.x * 0.995, h * 0.24, cell.z * 0.995), foot + Vector3(0, h * 0.88, 0), {"o": "top"}, tint, PAPER, h * 0.06)
+		"kiste":
+			var dark := tint * 0.55
+			for side: float in [-1.0, 1.0]:
+				# Aufkleber an den Längsseiten
+				var wide := cell.x * 0.24
+				var out := side * (cell.z * 0.46 + 0.001)
+				_quad([foot + Vector3(-wide * side, h * 0.12, out), foot + Vector3(-wide * side, h * 0.66, out), foot + Vector3(wide * side, h * 0.66, out), foot + Vector3(wide * side, h * 0.12, out)] as Array[Vector3], "label", tint, PAPER)
+			_note_panel("label", Vector2(cell.x * 0.48, h * 0.54))
+			_body(Vector3(cell.x * 0.94, h * 0.9, cell.z * 0.92), foot + Vector3(0, h * 0.45, 0), {}, tint, PAPER, 0.004, below + "o")
+			for side: float in [-1.0, 1.0]:
+				_body(Vector3(cell.x, h * 0.1, cell.z * 0.07), foot + Vector3(0, h * 0.95, side * cell.z * 0.465), {}, tint, PAPER, 0.0)
+				_body(Vector3(cell.x * 0.05, h * 0.1, cell.z * 0.86), foot + Vector3(side * cell.x * 0.475, h * 0.95, 0), {}, tint, PAPER, 0.0)
+				_body(Vector3(cell.x * 0.3, h * 0.08, 0.004), foot + Vector3(0, h * 0.78, side * cell.z * 0.462), {}, dark, PAPER, 0.0)
+				for rib: float in [-0.4, 0.4]:
+					_body(Vector3(cell.x * 0.03, h * 0.9, cell.z * 0.02), foot + Vector3(rib * cell.x, h * 0.45, side * cell.z * 0.468), {}, tint, PAPER, 0.0)
+			# Die Ware unter Folie, knapp unter dem Rand
+			_quad([foot + Vector3(-cell.x * 0.45, h * 0.88, cell.z * 0.43), foot + Vector3(-cell.x * 0.45, h * 0.88, -cell.z * 0.43), foot + Vector3(cell.x * 0.45, h * 0.88, -cell.z * 0.43), foot + Vector3(cell.x * 0.45, h * 0.88, cell.z * 0.43)] as Array[Vector3], "", dark, FILM)
+			for i in 8:
+				# Verpackte Stücke in zwei Reihen
+				_body(Vector3(cell.x * 0.2, h * 0.2, cell.z * 0.38), foot + Vector3((i % 4 - 1.5) * cell.x * 0.22, h * 0.86, (i / 4 - 0.5) * cell.z * 0.42), {}, paper, FILM, h * 0.07, "u")
+		"giesskanne":
+			_lathe(foot + Vector3(-cell.x * 0.08, 0, 0), [[r * 0.72, 0.0, r * 0.62, h * 0.62, tint, PAPER, "label"], [r * 0.62, h * 0.62, r * 0.4, h * 0.7, tint, PAPER], [r * 0.4, h * 0.7, 0.0, h * 0.66, tint * 0.4, PAPER]])
+			# Tülle und Henkel
+			_body(Vector3(r * 0.16, h * 0.62, r * 0.16), foot + Vector3(cell.x * 0.285, h * 0.45, 0), {}, tint, PAPER, 0.0, "", 0, func(at: Vector3, half: Vector3) -> Vector3: return at + Vector3(at.y * 0.7, 0, 0))
+			_body(Vector3(r * 0.36, h * 0.1, r * 0.36), foot + Vector3(cell.x * 0.44, h * 0.78, 0), {}, cap, PAPER, r * 0.05)
+			_body(Vector3(r * 0.9, h * 0.07, r * 0.14), foot + Vector3(-cell.x * 0.1, h * 0.965, 0), {}, tint, PAPER, 0.0)
+			for side: float in [-1.0, 1.0]:
+				_body(Vector3(r * 0.1, h * 0.34, r * 0.14), foot + Vector3(-cell.x * 0.1 + side * r * 0.4, h * 0.79, 0), {}, tint, PAPER, 0.0)
 		"eier":
 			var top := not hide.contains("o")
 			var tall := h * (0.8 if top else 0.99)
@@ -505,7 +598,7 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 	if hide.contains("o") and _look.item != "rolle":
 		# Unter der nächsten Lage sieht man nur den Mantel.
 		rings = rings.filter(func(ring: Array) -> bool: return ring[2] > 0.0)
-	_lathe(foot, rings, 10 if _look.item in ["flasche", "rolle"] else 12)
+	_lathe(foot, rings, 10 if _look.item in ["flasche", "rolle"] else 18 if _look.item in ["fass", "kanne"] else 12)
 
 
 ## Oben zusammengedrückt und unten voll.
