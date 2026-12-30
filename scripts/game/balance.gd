@@ -494,6 +494,11 @@ const WRIST_LITTLE := deg_to_rad(30.0)
 ## Ab hier weicht die Hand schon am Griff aus: rollt um das Rohr und liegt schräger darauf, höchstens so weit.
 const WRIST_FREE := Vector2(0.35, 0.15)
 const WRIST_ROLL := Vector2(1.3, 0.5)
+## So schnell (Bogenmaß je Sekunde) drehen sich Ellbogen, Unterarm und Handgelenk höchstens, und so weit ein Unterarm insgesamt.
+const ARM_TURNS := 6.0
+const ARM_TWISTS := 3.6
+## So schnell greift eine Hand zu und lässt los (Anteil je Sekunde).
+const HAND_REACHES := 4.0
 ## So stark (m) zieht es den Ellbogen nach unten außen, weg vom Körper, statt in Verlängerung der Hand.
 const ELBOW_OUT := 0.1
 ## So viel Abstand hält er vom Oberkörper: 1 = berührt ihn.
