@@ -42,6 +42,7 @@ func step(next: Transform3D, delta: float) -> bool:
 				if not _shove(pallet, hit, delta):
 					free = false
 					stuck = hit
+					stuck.yaw = pallet.global_rotation.y
 					break
 				hit = Shoving.overlap(box.rect, Shoving.rect_of(pallet))
 				if hit.is_empty():

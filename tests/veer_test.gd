@@ -37,6 +37,40 @@ func test_veer_head_on_stands_still() -> void:
 		await _put_away(vehicle)
 
 
+## Zwischen den Pfosten leerer Regale hakt es am leichtesten.
+func test_veer_comes_free_at_the_rack_posts() -> void:
+	await _start()
+	for i in 3:
+		_game.add_rack(Vector3((i - 1) * Rack.LENGTH, 0, -5.0), 0.0)
+	for kind: GDScript in [HandJack, PalletJack, TwinJack]:
+		for angle: float in [15.0, 30.0]:
+			var vehicle := await _board(kind, Vector3(2.5, 0, -5.0 - Rack.DEPTH / 2.0 - 2.0), PI / 2 + deg_to_rad(angle))
+			Input.action_press("move_forward")
+			await physics_frames(300)
+			check(absf(vehicle.speed) < 0.15, "%s %.0f° hakt gar nicht ein" % [vehicle.title, angle])
+			check(absf(angle_difference(vehicle.global_rotation.y, PI / 2 + deg_to_rad(angle))) < 0.05, "%s dreht sich am Regal ohne Lenken" % vehicle.title)
+			var from := vehicle.global_position
+			Input.action_press("move_right")
+			var frames := 0
+			while vehicle.global_position.distance_to(from) < 1.0 and frames < 300:
+				await physics_frames(1)
+				frames += 1
+				_check_solid(vehicle)
+			Input.action_release("move_right")
+			Input.action_release("move_forward")
+			check(frames <= 130, "%s %.0f° am Regal: 1 m erst nach %.1f s" % [vehicle.title, angle, frames / 60.0])
+			await _put_away(vehicle)
+
+
+## Kein Kasten steckt mehr als 2 cm in etwas Festem.
+func _check_solid(vehicle: Vehicle) -> void:
+	for shape in vehicle._shapes:
+		if not shape.disabled:
+			var core := BoxShape3D.new()
+			core.size = (shape.shape as BoxShape3D).size - Vector3(0.04, 0.1, 0.04)
+			check(not vehicle._overlaps(core, shape.global_transform), "%s ragt in das Regal" % vehicle.title)
+
+
 ## Im echten Obstgang und aus mehreren leicht versetzten Plätzen: An einem einzigen gelingt es leicht zufällig.
 func test_veer_hand_jack_turns_in_the_fruit_aisle() -> void:
 	await _turn_from(HandJack, [Vector2(-14.0, 0.25), Vector2(-13.6, 0.25), Vector2(-13.2, 0.25)])

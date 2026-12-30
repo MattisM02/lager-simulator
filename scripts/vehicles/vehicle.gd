@@ -1016,7 +1016,7 @@ func _veer(at: Vector3, turn: float, way: float, delta: float) -> bool:
 	var pace := 0.0
 	if absf(turn) > Veer.steer:
 		pace = Veer.turn * turn * way
-	elif absf(side) > Veer.outside * _half_wide():
+	elif absf(side) > Veer.outside * _half_wide() and not _is_square_on():
 		pace = Veer.turn * Veer.ease * signf(side) * way
 	if pace == 0.0:
 		return false
@@ -1045,6 +1045,12 @@ func _veer_off_solid(pace: float, turn: float, throttle: float, delta: float) ->
 			if _veer(Vector3(at.x, global_position.y, at.z), turn, way, delta):
 				return
 	_veer(_far_corner(turn, way), turn, way, delta)
+
+
+## Steht gerade vor der Palette, an der es hängt.
+func _is_square_on() -> bool:
+	var askew := wrapf(global_rotation.y - contact.stuck.get("yaw", 0.0), -PI / 4.0, PI / 4.0)
+	return absf(askew) < Balance.VEER.square
 
 
 ## Die Ecke am nachlaufenden Ende, auf der Seite, von der man weglenkt.

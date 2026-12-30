@@ -213,7 +213,8 @@ const PUSH_LOOK := 2.6
 ## Ohne Lenken nur, wenn die Berührung so weit außen liegt (Anteil der halben Breite); mitten davor bleibt es stehen.
 ## give: So weit (m) darf es dabei je Schritt zurückweichen. steer: ab diesem Lenkausschlag gilt es als gewollt.
 ## held: Langsamer als das (m/s) gilt es an Regal und Wand als festgefahren; dort hilft es nur beim Lenken.
-const VEER := {"turn": 1.4, "ease": 0.6, "outside": 0.55, "give": 0.03, "steer": 0.2, "held": 0.3}
+## square: Steht es so gerade davor (rad), dreht es sich ohne Lenken auch bei einer Berührung außen nicht.
+const VEER := {"turn": 1.4, "ease": 0.6, "outside": 0.55, "give": 0.03, "steer": 0.2, "held": 0.3, "square": 0.07}
 ## Um lose Paletten macht das Personal einen Bogen: So viel weiter darf der Umweg sein.
 const PALLET_DETOUR := 6.0
 
