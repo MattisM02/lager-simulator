@@ -657,8 +657,8 @@ func _on_the_way(skeleton: Skeleton3D, side: String, from: Vector3, to: Vector3,
 func _calm_arm(skeleton: Skeleton3D, side: String) -> void:
 	var i := 0 if side == "L" else 1
 	var before := _arm_was[i]
-	# Hält sie fest, geht der Griff vor: Dann darf der Arm nach und nach schneller mit.
-	_firm[i] = move_toward(_firm[i], 1.0, _arm_step * 3.0) if _weights[i] >= 1.0 else 0.0
+	# Hält sie fast fest, geht der Griff vor: Dann darf der Arm nach und nach schneller mit.
+	_firm[i] = move_toward(_firm[i], 1.0, _arm_step * 6.0) if _weights[i] >= 0.7 else 0.0
 	var most: float = Balance.ARM_SWEEPS * _arm_step * lerpf(1.0, Balance.ARM_HOLDS, _firm[i])
 	var now: Array[Quaternion] = []
 	for part in ARM:

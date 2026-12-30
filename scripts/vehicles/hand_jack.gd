@@ -274,7 +274,12 @@ func _follow(brake: bool, delta: float) -> void:
 	elif wish == Vector3.ZERO and _still > Pose.waits and _to_fork and not driver.rig.is_in_eyes():
 		# Wer steht, tritt an den Griff heran. Beim nächsten Losgehen macht man so den ersten Schritt vor dem Gerät.
 		at = Drawbar.place(joint, steer, move_toward(Drawbar.length(joint, at), minf(Pose.stands, Drawbar.length(joint, at)), Pose.steps_in * delta))
-	var stands := _clear_of_walls(global_transform * at)
+	# Der Körper geht neben der Deichsel. Stößt er an, weicht man auf seiner Seite aus, sonst geriete der Pfosten zwischen ihn und den Weg.
+	var beside := Vector3.ZERO if _pushes else global_basis * _aside
+	var stands := global_transform * at
+	if _out_of(stands, Layers.SOLID | Layers.LOOSE | Layers.STAFF).length() > 0.0:
+		stands = _clear_of_walls(stands + beside) - beside
+	stands = _clear_of_walls(stands)
 	_hemmed = stands.distance_to(global_transform * at) > 0.01
 	_stand = Vector3(stands.x, global_position.y, stands.z)
 	var went := (_stand - before) / delta
@@ -401,9 +406,10 @@ func _animate(delta: float) -> void:
 		if staffed and not _to_fork:
 			beside.x -= (Walk.pull as Vector3).x
 		beside = Basis(Vector3.UP, steer) * beside
-		if driver:
-			beside *= _room_beside(beside)
-		_aside = _aside.move_toward(beside, float(Pose.sidles) * delta)
+		var room := _room_beside(beside) if driver else 1.0
+		beside *= room
+		# Wo es eng wird, rückt man zügig an die Deichsel heran.
+		_aside = _aside.move_toward(beside, float(Pose.sidles) * (2.0 if room < 1.0 else 1.0) * delta)
 		_lifted = move_toward(_lifted, 1.0 if _swaps or _strains else 0.0, 3.0 * delta)
 		_aside += _step_aside(_spot + _aside)
 		# Zieht eine Hand hinter dem Rücken, reicht sie weiter, als wenn beide vor dem Bauch greifen.
@@ -551,9 +557,15 @@ func _blockers() -> int:
 
 
 ## Wie viel vom Schritt neben die Deichsel (0 bis 1) hier Platz hat.
+## Man sieht voraus: Passt der Weg an einem Pfosten vorbei, der Körper daneben aber nicht, rückt man vorher heran.
 func _room_beside(beside: Vector3) -> float:
+	var ahead := global_basis.inverse() * _walk.normalized() * float(Pose.foresees) if _walk.length() > 0.2 else Vector3.ZERO
+	if _out_of(to_global(_spot + ahead), _blockers()).length() > 0.02:
+		ahead = Vector3.ZERO
 	for part: float in [1.0, 0.75, 0.5, 0.25]:
-		if _out_of(to_global(_spot + beside * part), _blockers()).length() < 0.02:
+		# Der freie Arm steht etwas weiter ab als der Körper.
+		var place := _spot + beside * part + beside.normalized() * 0.06
+		if _out_of(to_global(place), _blockers()).length() < 0.02 and (not ahead or _out_of(to_global(place + ahead), _blockers()).length() < 0.02):
 			return part
 	return 0.0
 
