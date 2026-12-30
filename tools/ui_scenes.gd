@@ -143,7 +143,7 @@ func _large() -> void:
 	_game.progress.changed.emit()
 	await _wait(3.0)
 	_hud._open_sheet()
-	await _wait(0.8)
+	await _wait(3.0)
 	await _shot("k_waren")
 	_hud._sheet.close()
 	_player.rig.toggle_plan()

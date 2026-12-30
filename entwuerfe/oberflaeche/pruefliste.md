@@ -24,7 +24,10 @@ Stand 30.12.2026, aus den Bildern jeder Ansicht. ✔ = behoben.
 6. ✔ Ausbauten: „oder“ verdeckt Namen (7). Offen: „0 / 8“ neben „1 eingestellt“ (4).
 7. ✔ Bestellansicht: Gesperrtes füllt mehr als die Hälfte; „11 von 28 311 €“ neben „11“ und „17“ (1).
 8. Auftragszeile: Paletten und Kisten für alle, Lohn nur für eine Palette (4).
-9. Boni und Meilensteine: Meldungen verdecken Text (7).
+9. ✔ Boni und Meilensteine: Meldungen verdecken Text (7).
+10. ✔ Bestellansicht, Personal und Sammlung unten halb leer, Schrift klein (2).
+11. ✔ Größe „Groß“ bei 1280×720: halbe Ware neben dem Bestellknopf (2).
+12. Tagesende, Meeting, Karte über den Tag noch nicht angesehen.
 
 ## Quellen
 [1] NN/g, 10 Usability Heuristics Applied to Video Games: https://www.nngroup.com/articles/usability-heuristics-applied-video-games/
