@@ -331,9 +331,8 @@ func work(delta: float) -> void:
 	_far_shadow.update()
 	# In der Besprechung steht jeder in seiner Haltung da, ohne Becher vor dem Gesicht.
 	_avatar.has_break = is_resting() and not _in_meeting
-	# Wer sich auf der Stelle dreht, setzt dabei die Füße um.
-	var strides := maxf(_speed, absf(gait.spin()) * 0.22)
-	_avatar.update(null, minf(strides / scale.x, 5.0), grip.uses_hands() or errand.reaches(), _head_turn(delta) if _in_meeting else 0.0, false)
+	_avatar.steps_in_place = true
+	_avatar.update(null, minf(_speed / scale.x, 5.0), grip.uses_hands() or errand.reaches(), _head_turn(delta) if _in_meeting else 0.0, false)
 
 
 ## Auf dem Fahrzeug: Sie sitzt oder steht, wo es sie hinträgt.

@@ -30,6 +30,11 @@ const HANGING := [Vector3(0.43, -0.5, 0.75), Vector3(0.37, -0.75, 0.55), Vector3
 const GREETING := [Vector3(-0.17, 1.4, 0.42), Vector3(-0.08, 1.0, 0.05), Vector3(0.1, 0.0, 1.0), Vector3(-0.6, -1.0, -0.1), -0.3]
 
 ## Hüfte im Raum der Figur oder INF, wenn die Aufnahme gilt.
+## Ein kleiner Schritt auf der Stelle dauert so lange (s); so weit (m, rad) darf ein Fuß vorher zurückbleiben.
+const STRIDE := 0.2
+const STEP_OFF := 0.1
+const STEP_TURN := 0.35
+
 var hip := Vector3.INF
 var lean := 0.0
 var _to_grips := 0.0
@@ -43,6 +48,14 @@ var feet: Array[Node3D] = []
 var palms_inward := false
 ## Zu Fuß unterwegs, nicht auf einem Fahrzeug.
 var on_floor := true
+## Beim Drehen und Rücken auf der Stelle bleiben die Füße stehen und setzen abwechselnd um.
+var plants := false
+var _planted := 0.0
+## Je Fuß: wo er in der Halle steht, woher er kommt und wie weit der Schritt ist (1 = steht).
+var _soles: Array[Transform3D] = [Transform3D(), Transform3D()]
+var _lifts: Array[Transform3D] = [Transform3D(), Transform3D()]
+var _strides: Array[float] = [1.0, 1.0]
+var _facing := 0.0
 var look := 0.0
 ## Neigung des Oberkörpers: x nach vorn, y zur Seite. Der Kopf gleicht sie halb aus.
 var sway := Vector2.ZERO
@@ -134,6 +147,8 @@ func _process_modification_with_delta(delta: float) -> void:
 		leap.apply(self, skeleton, _weights, smoothstep(0.0, 1.0, low))
 	if low > 0.0:
 		_squat(skeleton, smoothstep(0.0, 1.0, low))
+	if plants or _planted > 0.0:
+		_plant(skeleton, delta)
 	var soft := 1.0 - exp(-9.0 * delta)
 	_look = lerpf(_look, look if absf(look) > 0.05 else _toward_watcher(to_skeleton), soft if absf(look) > 0.05 else soft * 0.35)
 	_sway = _sway.lerp(sway, soft)
@@ -217,6 +232,41 @@ func _squat(skeleton: Skeleton3D, amount: float) -> void:
 		_reach(skeleton, "Bip01 %s Thigh" % name, "Bip01 %s Calf" % name, foot, to, Vector3(out * 0.35, 0.4, 1.0))
 		sole.basis = Basis(Vector3.RIGHT, -0.7 * flat * amount) * sole.basis
 		skeleton.set_bone_global_pose(foot, Transform3D(sole.basis, skeleton.get_bone_global_pose(foot).origin))
+
+
+## Hält jeden Fuß in der Halle fest, bis er zu weit vom Körper weg ist; dann macht er einen kleinen Schritt, nie beide zugleich.
+func _plant(skeleton: Skeleton3D, delta: float) -> void:
+	var world := skeleton.get_global_transform_interpolated()
+	var yaw := world.basis.get_euler().y
+	if _planted == 0.0:
+		_facing = yaw
+	var spin := clampf(angle_difference(_facing, yaw) / maxf(delta, 0.001), -5.0, 5.0)
+	_facing = yaw
+	var fresh := _planted == 0.0
+	_planted = move_toward(_planted, 1.0 if plants else 0.0, delta * 6.0)
+	for i in 2:
+		var name := "L" if i == 0 else "R"
+		var foot := skeleton.find_bone("Bip01 %s Foot" % name)
+		var rest := skeleton.get_bone_global_pose(foot)
+		var home := world * rest
+		if fresh:
+			_soles[i] = home
+			_strides[i] = 1.0
+		if _strides[i] < 1.0:
+			_strides[i] = minf(_strides[i] + delta / STRIDE, 1.0)
+			# Er setzt den Fuß schon dorthin, wohin er sich gerade dreht.
+			var ahead := world * Transform3D(Basis(Vector3.UP, spin * STRIDE * 0.6), Vector3.ZERO) * rest
+			_soles[i] = _lifts[i].interpolate_with(ahead, smoothstep(0.0, 1.0, _strides[i]))
+			_soles[i].origin.y += sin(_strides[i] * PI) * 0.05
+		elif _strides[1 - i] >= 1.0:
+			var off := Vector2(home.origin.x - _soles[i].origin.x, home.origin.z - _soles[i].origin.z).length()
+			if off > STEP_OFF or absf(angle_difference(_soles[i].basis.get_euler().y, home.basis.get_euler().y)) > STEP_TURN:
+				_lifts[i] = _soles[i]
+				_strides[i] = 0.0
+		var pose := rest.interpolate_with(world.affine_inverse() * _soles[i], smoothstep(0.0, 1.0, _planted))
+		var out := 1.0 if i == 0 else -1.0
+		_reach(skeleton, "Bip01 %s Thigh" % name, "Bip01 %s Calf" % name, foot, pose.origin, Vector3(out * 0.12, 0.0, 1.0))
+		skeleton.set_bone_global_pose(foot, Transform3D(pose.basis.orthonormalized(), skeleton.get_bone_global_pose(foot).origin))
 
 
 ## Gewicht auf ein Bein: Die Hüfte wandert darüber und kippt, die Füße bleiben stehen, der freie etwas vor und außen.
