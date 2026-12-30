@@ -12,6 +12,9 @@ var next_day := 0
 
 var _game: Game
 var _pause := 0.0
+## Ruht die Uhr über Nacht, siehe _rests, und der Tag beim letzten Blick (0 = noch keiner).
+var _night := false
+var _today := 0
 
 
 func _init(game: Game) -> void:
@@ -121,11 +124,23 @@ func _run(now: Job, delta: float) -> void:
 			or _game.orders.any(func(order: Order) -> bool: return order.job == now and order.seconds >= 0.0)
 	# Fehlt die Ware für die nächste Palette, kann man nichts dafür.
 	var nothing := now.due and not _game.orders.any(func(order: Order) -> bool: return order.job == now)
-	if not now.begun or now.is_whole() or nothing:
+	if not now.begun or now.is_whole() or nothing or _rests():
 		return
 	now.left = maxf(now.left - delta, 0.0)
 	if now.left == 0.0:
 		_end(now, 0)
+
+
+## Er dauert länger als ein Arbeitstag. Von Feierabend bis zum ersten Handgriff am nächsten Morgen ruht die Uhr;
+## wer Überstunden macht und weiterpackt, bei dem läuft sie weiter.
+func _rests() -> bool:
+	var player := _game.player
+	if player.vehicle or not player.carried.is_empty():
+		_night = false
+	elif _game.day.is_over() or _today > 0 and _game.day.number != _today:
+		_night = true
+	_today = _game.day.number
+	return _night
 
 
 ## Der Auftrag ist abgeschlossen: Zählt er?
@@ -151,4 +166,5 @@ func to_save() -> Dictionary:
 
 
 func from_save(data: Dictionary) -> void:
+	_night = true
 	next_day = data.get("next_day", 0)

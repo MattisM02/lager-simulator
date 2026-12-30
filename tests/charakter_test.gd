@@ -96,6 +96,26 @@ func test_golden_in_time_gives_one_coin() -> void:
 	check(_game.truck_at(job.lane).loads == Truck.CAPACITY and _game._waiting[job.lane].size() == 1, "%d im Lkw, %d warten" % [_game.truck_at(job.lane).loads, _game._waiting[job.lane].size()])
 
 
+func test_golden_clock_rests_over_night() -> void:
+	await _start(9)
+	var job := _game.golden.call_in()
+	job.begun = true
+	_game.golden.tick(5.0)
+	check(job.left == job.goal - 5.0, "Die Uhr läuft am Tag nicht")
+	_game.day.minutes = Balance.DAY_END + 1.0
+	_game.golden.tick(5.0)
+	check(job.left == job.goal - 5.0, "Die Uhr läuft auf dem Weg zum Ausstempeln")
+	_game.player.carried.append(&"aepfel")
+	_game.golden.tick(5.0)
+	check(job.left == job.goal - 10.0, "Die Uhr ruht, obwohl in Überstunden gepackt wird")
+	_game.player.carried.clear()
+	_game.golden.tick(5.0)
+	_game.day.number += 1
+	_game.day.minutes = Balance.DAY_START
+	_game.golden.tick(5.0)
+	check(job.left == job.goal - 10.0, "Die Uhr läuft morgens vor dem ersten Handgriff")
+
+
 func test_golden_too_late_is_an_ordinary_order() -> void:
 	await _start()
 	var job := _game.golden.call_in()
