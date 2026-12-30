@@ -408,9 +408,11 @@ const SIT_TIME := 1.5
 ## Hüfte über der Sitzfläche, Füße unter dem Tisch, beides wie bei Keni.
 const SIT_HIP := 0.105
 ## So weit vorn auf dem Stuhl, dass die Lehne hinter dem Rücken bleibt
-const SIT_AHEAD := -0.1
+const SIT_AHEAD := -0.02
+## So weit kippt das Becken nach vorn. Ohne das lehnt der Rücken durch die Lehne oder das Gesäß rutscht auf die Vorderkante.
+const SIT_TIP := 0.35
 ## Mund über der Hüfte und vor der Mitte
-const MOUTH := Vector3(0, 0.605, -0.3)
+const MOUTH := Vector3(0, 0.62, -0.38)
 const SIT_FEET: Array[Vector3] = [Vector3(-0.13, 0.01, -0.46), Vector3(0.12, 0.01, -0.36)]
 
 ## Ein Bild auf dem Weg zum Stuhl, darauf oder zurück. false: Sie steht und macht weiter wie sonst.
@@ -442,7 +444,7 @@ func _sits(delta: float) -> bool:
 		if sink > 0.0:
 			_place_feet()
 			var low := (Entrance.CHAIR.y + SIT_HIP) / _size
-			_avatar.sit(Vector3(0, lerpf(0.94, low, sink), SIT_AHEAD * sink), _sit_feet, 0.0)
+			_avatar.sit(Vector3(0, lerpf(0.94, low, sink), SIT_AHEAD * sink), _sit_feet, 0.0, Vector3.INF, SIT_TIP * sink)
 		else:
 			_avatar.sit(Vector3.INF, [])
 	if _tray:

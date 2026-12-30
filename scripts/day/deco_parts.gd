@@ -864,9 +864,25 @@ static func fir_tree() -> Geo:
 			if level > 2 and (ring + level) % 4 == 0:
 				RoomParts.loft(geo, Geo.material(balls[(ring + level) % 3], 0.15, 0.3), [[-0.03, 0.002, 0.002], [-0.018, 0.026, 0.026], [0.0, 0.032, 0.032], [0.018, 0.026, 0.026], [0.03, 0.002, 0.002]],
 						Transform3D(Basis.IDENTITY, Vector3(0, low - 0.04, 0) + out * wide), 12)
-	RoomParts.loft(geo, KitchenParts.clear(Color(0.8, 0.86, 0.9, 0.22), 0.15), [[0.22, 0.31, 0.31], [0.5, 0.33, 0.33], [0.8, 0.27, 0.27], [0.98, 0.2, 0.2]], Transform3D.IDENTITY, 14)
+	# Folie: straff und fast klar, zu sehen sind vor allem die schrägen Wickelkanten.
+	var film := KitchenParts.clear(Color(0.8, 0.86, 0.9, 0.07), 0.12)
+	RoomParts.loft(geo, film, [[0.24, 0.29, 0.29], [0.45, 0.3, 0.3], [0.7, 0.25, 0.25], [0.96, 0.18, 0.18]], Transform3D.IDENTITY, 20)
+	var fold := KitchenParts.clear(Color(0.9, 0.94, 0.97, 0.3), 0.15)
+	for turn in 4:
+		var path: Array[Vector3] = []
+		for i in 13:
+			var around := TAU * i / 12.0 + turn * 0.9
+			var high := 0.3 + turn * 0.17 + 0.02 * sin(around)
+			var wide := remap(high, 0.3, 0.96, 0.3, 0.18) + 0.004
+			path.append(Vector3(sin(around) * wide, high, cos(around) * wide))
+		geo.hose(fold, 0.003, path, 2)
+	# Stern mit fünf Zacken, etwas schief
+	var gold := Geo.material(Color(0.62, 0.45, 0.14), 0.35, 0.6)
+	var top := Transform3D(Basis(Vector3.BACK, 0.2), Vector3(0.015, 1.76, 0))
 	for i in 5:
-		geo.box(Geo.material(Color(0.85, 0.6, 0.15), 0.3, 0.5), Vector3(0.035, 0.16, 0.02), Vector3(0.02, 1.72, 0), Vector3(0, 0, i * 36 + 14), 0.004)
+		var spike := top * Transform3D(Basis(Vector3.BACK, TAU * i / 5.0), Vector3.ZERO)
+		RoomParts.loft(geo, gold, [[0.0, 0.036, 0.014], [0.04, 0.026, 0.01], [0.1, 0.001, 0.001]], spike, 4)
+	geo.rod(gold, 0.008, Vector3(0, 1.6, 0), Vector3(0.012, 1.74, 0), 6)
 	return geo
 
 
@@ -938,6 +954,44 @@ static func birdhouse(tone: Color) -> Geo:
 		geo.box(roof, Vector3(0.13, 0.012, 0.17), Vector3(side * 0.042, 0.187, 0.01), Vector3(0, 0, side * -45.0))
 	geo.cylinder(Geo.material(Color(0.02, 0.015, 0.01), 1.0), 0.02, 0.003, Vector3(0, 0.105, 0.061), Vector3(90, 0, 0), -1.0, 18)
 	geo.rod(roof, 0.004, Vector3(0, 0.065, 0.06), Vector3(0, 0.065, 0.1), 6)
+	return geo
+
+
+## Platz für den Hund, der öfter mitkommt: karierte Decke, eine Ecke umgeschlagen, darauf ein Knoten zum Zerren.
+static func dog_blanket() -> Geo:
+	var geo := Geo.new()
+	var plain := RoomParts.cloth(Color(0.33, 0.11, 0.09))
+	var dark := RoomParts.cloth(Color(0.13, 0.1, 0.1))
+	geo.box(plain, Vector3(0.78, 0.016, 0.44), Vector3(0, 0.008, 0), Vector3.ZERO, 0.006)
+	for i in 5:
+		geo.box(dark, Vector3(0.035, 0.003, 0.436), Vector3(-0.3 + i * 0.15, 0.0165, 0))
+	for i in 3:
+		geo.box(dark, Vector3(0.776, 0.003, 0.03), Vector3(0, 0.0172, -0.14 + i * 0.14))
+	geo.box(plain, Vector3(0.24, 0.014, 0.15), Vector3(0.26, 0.026, 0.13), Vector3(0, 24, 3), 0.006)
+	var rope := RoomParts.cloth(Color(0.72, 0.66, 0.52))
+	geo.hose(rope, 0.013, [Vector3(-0.22, 0.032, -0.05), Vector3(-0.12, 0.032, 0.0), Vector3(-0.02, 0.032, -0.02), Vector3(0.05, 0.032, 0.03)], 4)
+	for at: Vector3 in [Vector3(-0.2, 0.036, -0.04), Vector3(0.03, 0.036, 0.02)]:
+		RoomParts.loft(geo, rope, [[-0.018, 0.008, 0.008], [-0.009, 0.022, 0.022], [0.009, 0.022, 0.022], [0.018, 0.008, 0.008]], Transform3D(Basis.IDENTITY, at), 10)
+	return geo
+
+
+## Wassernapf aus Blech, halb voll
+static func dog_bowl() -> Geo:
+	var geo := Geo.new()
+	RoomParts.loft(geo, RoomParts.steel(), [[0.0, 0.1, 0.1], [0.05, 0.078, 0.078], [0.056, 0.076, 0.076], [0.052, 0.07, 0.07], [0.02, 0.062, 0.062]], Transform3D.IDENTITY, 24)
+	geo.cylinder(Geo.material(Color(0.16, 0.2, 0.22), 0.04), 0.068, 0.002, Vector3(0, 0.036, 0), Vector3.ZERO, -1.0, 24)
+	return geo
+
+
+## Leine mit Karabiner an einem Haken. Ursprung: Haken an der Wand
+static func dog_lead() -> Geo:
+	var geo := Geo.new()
+	var strap := RoomParts.cloth(Color(0.12, 0.24, 0.3))
+	geo.rod(RoomParts.steel(), 0.006, Vector3.ZERO, Vector3(0, 0, 0.05), 8)
+	geo.rod(RoomParts.steel(), 0.006, Vector3(0, 0, 0.05), Vector3(0, 0.022, 0.056), 8)
+	geo.hose(strap, 0.006, [Vector3(0, 0.008, 0.03), Vector3(0.05, -0.16, 0.022), Vector3(0.045, -0.48, 0.018), Vector3(0, -0.58, 0.018), Vector3(-0.045, -0.46, 0.018), Vector3(-0.035, -0.15, 0.022), Vector3(0, 0.008, 0.036)], 6)
+	geo.hose(strap, 0.006, [Vector3(0, 0.008, 0.042), Vector3(0.022, -0.2, 0.032), Vector3(0.012, -0.42, 0.03), Vector3(-0.022, -0.2, 0.032), Vector3(0, 0.008, 0.046)], 6)
+	geo.rod(RoomParts.steel(), 0.005, Vector3(0, -0.575, 0.018), Vector3(0, -0.64, 0.018), 8)
 	return geo
 
 

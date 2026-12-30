@@ -5,11 +5,12 @@ extends SceneTree
 
 const EYE := Vector3(35.4, 1.75, 51.0)
 const AT := Vector3(32.7, 0.85, 49.1)
-## Aus der Nähe über die Schulter, für den Abschnitt "essen"
+## Aus der Nähe über die Schulter, beim Essen von der Seite
 const NEAR := [Vector3(34.3, 1.6, 50.75), Vector3(33.0, 0.85, 49.3)]
+const SIDE := [Vector3(34.75, 1.2, 49.45), Vector3(33.0, 0.92, 49.25)]
 ## Sekunden zwischen zwei Bildern und Länge der Abschnitte
 const STEP := 0.5
-const PARTS := {"a_hinsetzen": 3.5, "b_essen": 1.5, "c_aufstehen": 2.5}
+const PARTS := {"a_hinsetzen": 3.0, "b_essen": 2.5, "c_aufstehen": 2.5}
 
 var _game: Game
 
@@ -96,8 +97,9 @@ func _film(folder: String) -> void:
 	# Die vier am ersten Tisch stehen schon neben ihren Stühlen.
 	for i in 4:
 		staff[i].arrive_now()
-	camera.look_at_from_position(NEAR[0], NEAR[1])
 	for part: String in PARTS:
+		var view: Array = SIDE if part == "b_essen" else NEAR
+		camera.look_at_from_position(view[0], view[1])
 		if part == "c_aufstehen":
 			_game.day.minutes = Balance.DAY_LUNCH.y + 1.0
 		for shot in int(PARTS[part] / STEP):
@@ -105,5 +107,5 @@ func _film(folder: String) -> void:
 				await process_frame
 			await RenderingServer.frame_post_draw
 			var image := root.get_texture().get_image()
-			image.resize(640, 360, Image.INTERPOLATE_LANCZOS)
+			image.resize(960, 540, Image.INTERPOLATE_LANCZOS)
 			image.save_jpg(folder.path_join("%s_%02d.jpg" % [part, shot]), 0.85)

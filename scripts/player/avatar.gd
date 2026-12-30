@@ -86,6 +86,7 @@ var _greet := 0.0
 var _hip := Vector3.INF
 var _feet: Array[Node3D] = []
 var _lean := 0.0
+var _tip := 0.0
 ## Kaffeepause: beide Hände um den Becher, alle paar Sekunden ein Schluck.
 var has_break := false
 const SIP_EVERY := 8.0
@@ -481,12 +482,13 @@ func is_greeting() -> bool:
 
 
 ## Setzt sich hin und bleibt sitzen. hip im Raum der Figur, feet links und rechts, lean unter 0 heißt zurückgelehnt.
-## elbow: Dort liegt der linke Ellbogen auf.
-func sit(hip: Vector3, feet: Array[Node3D], lean := 0.0, elbow := Vector3.INF) -> void:
+## elbow: Dort liegt der linke Ellbogen auf. tip: So weit kippt das Becken nach vorn, damit es bis an die Lehne passt.
+func sit(hip: Vector3, feet: Array[Node3D], lean := 0.0, elbow := Vector3.INF, tip := 0.0) -> void:
 	_rig.elbow = elbow
 	_hip = hip
 	_feet = feet
 	_lean = lean
+	_tip = tip
 
 
 ## Führt die Zigarette zum Mund.
@@ -721,6 +723,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	var pace := 1.0
 	_rig.hip = Vector3.INF
 	_rig.lean = 0.0
+	_rig.tip = 0.0
 	_rig.feet = []
 	_rig.hands = []
 	_rig.palms_inward = vehicle == null
@@ -747,6 +750,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_rig.hip = _hip
 		_rig.feet = _feet
 		_rig.lean = _lean
+		_rig.tip = _tip
 		_rig.on_floor = false
 	else:
 		if carrying:

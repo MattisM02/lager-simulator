@@ -23,6 +23,7 @@ func decorate(title: StringName) -> void:
 		&"Kitchen": _kitchen()
 		&"Office": _office()
 		&"Larder": _larder()
+		&"Porch": _porch()
 		&"Store": _store()
 		&"Men": _men()
 		&"Women": _women()
@@ -316,6 +317,28 @@ func _kitchen() -> void:
 	var north := room.position.y
 	_by._put(DecoParts.braid.bind(13, Color(0.5, 0.29, 0.14), 0.042), 36.65, north, 0.0, 1.86)
 	_by._put(DecoParts.braid.bind(11, Color(0.86, 0.82, 0.74), 0.03), 36.9, north, 0.0, 1.86)
+
+
+func _porch() -> void:
+	# An der Südwand wartet öfter ein Hund, neben dem Weg von Tür zu Tür.
+	var south := Entrance.PORCH.end.y - 0.105
+	_by._put(DecoParts.dog_blanket, 21.78, south - 0.26, 183.0)
+	_by._put(DecoParts.dog_bowl, 21.24, south - 0.2, 0.0)
+	_puddle(21.27, south - 0.33, Vector2(0.2, 0.15))
+	_by._put(DecoParts.dog_lead, 21.5, south, 180.0, 1.35)
+	_paws(Vector2(23.5, 53.35), Vector2(22.15, south - 0.52), 10)
+	_by._put(DecoParts.newspaper, 21.65, Entrance.PORCH.position.y + 0.37, 14.0, 0.47)
+
+
+## Pfotenabdrücke, versetzt links und rechts: ein Ballen, drei Zehen.
+func _paws(from: Vector2, to: Vector2, steps: int) -> void:
+	var way := (to - from).normalized()
+	for i in steps:
+		var at := from.lerp(to, float(i) / (steps - 1)) + way.orthogonal() * (0.05 if i % 2 else -0.05)
+		for toe in 4:
+			var off := Vector2.ZERO if toe == 0 else way.rotated((toe - 2) * 0.6) * 0.036
+			_by._geo.sheet(Rooms.stain(Color(0.09, 0.07, 0.05), 0.6), Vector2.ONE * (0.05 if toe == 0 else 0.026),
+					Vector3(at.x + off.x, _by._floor + FLOOR_LIFT + 0.0002, at.y + off.y), Vector3(-90, 0, 0))
 
 
 func _larder() -> void:

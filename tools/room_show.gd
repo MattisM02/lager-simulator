@@ -71,6 +71,7 @@ const VIEWS := {
 	"darunter_haus": [Vector3(19.0, 1.65, 40.4), Vector3(16.4, 1.35, 41.0), 60.0],
 	"lagerraum_tanne": [Vector3(19.2, 1.65, 50.6), Vector3(16.6, 0.8, 48.9), 70.0],
 	"vorrat_glaeser": [Vector3(33.6, 1.6, 40.0), Vector3(34.6, 1.1, 42.7), 75.0],
+	"vorraum_hund": [Vector3(21.9, 1.6, 52.9), Vector3(21.0, 0.3, 54.7), 65.0],
 	"podest_tuer": [Vector3(17.0, 1.65, 53.6), Vector3(19.3, 1.1, 53.5), 85.0],
 	"raeder": [Vector3(14.0, -1.4, 58.2), Vector3(17.8, -2.5, 56.2), 75.0],
 	"streugut": [Vector3(12.6, -1.4, 56.2), Vector3(9.4, -2.6, 53.0), 75.0],
