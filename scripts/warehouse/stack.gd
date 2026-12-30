@@ -142,6 +142,9 @@ static func warm() -> void:
 	if _shapes.size() < Packs.CATALOG.size():
 		for good: StringName in Packs.CATALOG:
 			shape(good)
+		# Auch die Listen, die er dabei braucht.
+		Goods.all()
+		Goods.packs_at(1)
 
 
 ## Form eines vollen Griffs: {cells: Packungen nach rechts, oben und hinten, tile: belegte Felder, turned}.
@@ -154,7 +157,7 @@ static func shape(good: StringName) -> Dictionary:
 		var own := Packs.case_of(good)
 		var best := {"cells": Vector3i.ONE, "tile": Vector2i(1, 2), "turned": false}
 		var most := 0.0
-		for tile: Vector2i in [Vector2i(1, 1)] if good in Packs.SMALL else TILES:
+		for tile: Vector2i in [Vector2i(1, 1)] if pack.has("small") else TILES:
 			for turned: bool in [false, true] if own.turned == null else [own.turned]:
 				var lie := Vector2(tile) * FIELD
 				if turned:

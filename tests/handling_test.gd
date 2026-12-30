@@ -502,6 +502,9 @@ func test_handling_thrown_wine_breaks_and_gets_cleaned_up() -> void:
 	Breakage.last = []
 	var throws := 0
 	while Breakage.last.is_empty() and throws < 25:
+		# Trifft der Wurf eine heile Packung vom Wurf davor, brechen zu Recht zwei.
+		for whole in _lying():
+			whole.free()
 		_player.global_position = FREE
 		_player.carry([&"rotwein"] as Array[StringName])
 		await _throw(false, 55)
