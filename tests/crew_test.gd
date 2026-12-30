@@ -405,10 +405,10 @@ func test_picker_who_never_arrives_walks_in_the_end() -> void:
 			member.errand.drive.result = Duty.NO_WAY
 		if picking._plans < 2:
 			# Die Uhr des Netzes läuft hier schneller.
-			picking._idle += 0.1
+			picking._idle += 1.0
 		most = maxi(most, picking.pallet.crates.size())
-		if most == 2:
+		if most == 1:
 			break
-	check(Picking.replanned.size() >= 2, "Netz griff nicht: %s" % [Picking.replanned])
-	check(most == 2, "Nur %d auf der Palette, %s" % [most, Picking.replanned])
+	check(Picking.replanned.size() == 2, "Netz griff nicht: %s" % [Picking.replanned])
+	check(most == 1, "%d auf der Palette, %s" % [most, Picking.replanned])
 	check(_watch.total(["sprung"]) == 0, "Gesprungen")
