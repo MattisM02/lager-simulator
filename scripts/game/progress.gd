@@ -137,6 +137,8 @@ var practice := {}
 var pace := 0.0
 ## So viele Sekunden braucht der Spieler zuletzt für eine eigene Palette. 0 = noch keine gepackt.
 var pallet_time := 0.0
+## Und so viel Aufwand (Order.effort) hatten diese Paletten im Schnitt.
+var pallet_effort := 0.0
 var streak := 0
 var streak_left := 0.0
 ## Index des laufenden Ziels.
@@ -638,6 +640,7 @@ func note_time(crates: int, seconds: float) -> void:
 		pace = now
 	if seconds > 0.0:
 		pallet_time = lerpf(pallet_time, seconds, Balance.PALLET_TIME_LEARNS) if pallet_time > 0.0 else seconds
+		pallet_effort = lerpf(pallet_effort, crates, Balance.PALLET_TIME_LEARNS) if pallet_effort > 0.0 else float(crates)
 
 
 ## Vor dem Auszahlen: verlängert die Serie, damit ihr Zuschlag schon für diesen Auftrag gilt.
@@ -708,6 +711,7 @@ func move() -> void:
 	# Ohne die Ausbauten wäre die alte Bestzeit nicht zu schlagen.
 	pace = 0.0
 	pallet_time = 0.0
+	pallet_effort = 0.0
 	owned.clear()
 	for item in luggage(stars):
 		owned[item.id] = item.count
@@ -888,7 +892,7 @@ func _is_tier_due(id: StringName) -> bool:
 
 func to_save() -> Dictionary:
 	return {"pack": Repack.NOW, "zones": true, "level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
-		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "pallet_time": pallet_time, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "star_earned": star_earned, "learned": learned.duplicate(), "variety": variety.to_save()}
+		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "pallet_time": pallet_time, "pallet_effort": pallet_effort, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "star_earned": star_earned, "learned": learned.duplicate(), "variety": variety.to_save()}
 
 
 func from_save(data: Dictionary) -> void:
@@ -905,6 +909,7 @@ func from_save(data: Dictionary) -> void:
 	stars = data.get("stars", 0)
 	pace = data.get("pace", 0.0)
 	pallet_time = data.get("pallet_time", 0.0)
+	pallet_effort = data.get("pallet_effort", 0.0)
 	skill.assign(data.get("skill", []))
 	sold = data.get("sold", {}).duplicate()
 	practice = data.get("practice", {}).duplicate()

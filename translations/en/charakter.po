@@ -1,0 +1,356 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Goldener Auftrag"
+msgstr "Golden order"
+
+msgid "%d Paletten an WA %d"
+msgstr "%d pallets at WA %d"
+
+msgid "Goldener Auftrag geschafft"
+msgstr "Golden order done"
+
+msgid "Eine Münze für die Fundkiste"
+msgstr "One coin for the lucky dip"
+
+msgid "Goldene Zeit vorbei, der Auftrag zählt trotzdem"
+msgstr "Golden time is up, the order still counts"
+
+msgid "GOLD · %s"
+msgstr "GOLD · %s"
+
+msgid "Fundkiste"
+msgstr "Lucky dip"
+
+msgid "Alles gefunden"
+msgstr "Everything found"
+
+msgid "Münzen gibt es für goldene Aufträge"
+msgstr "Golden orders earn coins"
+
+msgid "Münze einwerfen"
+msgstr "Insert coin"
+
+msgid "%s %%"
+msgstr "%s%%"
+
+msgid "Spind"
+msgstr "Locker"
+
+msgid "E  Spind"
+msgstr "E  Locker"
+
+msgid "Nichts"
+msgstr "Nothing"
+
+msgid "Noch nicht gefunden"
+msgstr "Not found yet"
+
+msgid "Karton"
+msgstr "Cardboard"
+
+msgid "Holz"
+msgstr "Wood"
+
+msgid "Kupfer"
+msgstr "Copper"
+
+msgid "Kopf"
+msgstr "Head"
+
+msgid "Gesicht"
+msgstr "Face"
+
+msgid "Weste"
+msgstr "Vest"
+
+msgid "Rücken"
+msgstr "Back"
+
+msgid "Gürtel"
+msgstr "Belt"
+
+msgid "Hände"
+msgstr "Hands"
+
+msgid "Schuhe"
+msgstr "Shoes"
+
+msgid "Rote Strickmütze"
+msgstr "Red knit cap"
+
+msgid "Blaue Kappe"
+msgstr "Blue cap"
+
+msgid "Rote Handschuhe"
+msgstr "Red gloves"
+
+msgid "Limettenweste"
+msgstr "Lime vest"
+
+msgid "Schutzbrille"
+msgstr "Safety glasses"
+
+msgid "Petrolweste"
+msgstr "Teal vest"
+
+msgid "Schlüsselbund"
+msgstr "Bunch of keys"
+
+msgid "Grüne Schuhe"
+msgstr "Green shoes"
+
+msgid "Schiebermütze"
+msgstr "Flat cap"
+
+msgid "Große Kopfhörer"
+msgstr "Big headphones"
+
+msgid "Paketkopf"
+msgstr "Parcel head"
+
+msgid "Obstkiste zum Umhängen"
+msgstr "Fruit crate backpack"
+
+msgid "Klebebandkrone"
+msgstr "Packing tape crown"
+
+msgid "GOLDAUFTRAG"
+msgstr "GOLDEN ORDER"
+
+msgid "Teile"
+msgstr "Items"
+
+msgid "Körper"
+msgstr "Body"
+
+msgid "Haut"
+msgstr "Skin"
+
+msgid "Haarfarbe"
+msgstr "Hair colour"
+
+msgid "Bart"
+msgstr "Beard"
+
+msgid "Alter"
+msgstr "Age"
+
+msgid "Sommersprossen"
+msgstr "Freckles"
+
+msgid "Mund"
+msgstr "Mouth"
+
+msgid "Brauen"
+msgstr "Brows"
+
+msgid "Nase"
+msgstr "Nose"
+
+msgid "Nasenbreite"
+msgstr "Nose width"
+
+msgid "Kiefer"
+msgstr "Jaw"
+
+msgid "Kinn"
+msgstr "Chin"
+
+msgid "Wangen"
+msgstr "Cheeks"
+
+msgid "Ohren"
+msgstr "Ears"
+
+msgid "Statur"
+msgstr "Build"
+
+msgid "Schlank"
+msgstr "Slim"
+
+msgid "Kräftig"
+msgstr "Sturdy"
+
+msgid "Zierlich"
+msgstr "Petite"
+
+msgid "Bauch"
+msgstr "Belly"
+
+msgid "Schultern und Arme"
+msgstr "Shoulders and arms"
+
+msgid "Helm"
+msgstr "Helmet"
+
+msgid "Arbeitshose"
+msgstr "Work trousers"
+
+msgid "Würfeln"
+msgstr "Random"
+
+msgid "Blaue Weste"
+msgstr "Blue vest"
+
+msgid "Gelbe Schuhe"
+msgstr "Yellow shoes"
+
+msgid "Bleistift am Ohr"
+msgstr "Pencil behind the ear"
+
+msgid "Gelbe Handschuhe"
+msgstr "Yellow gloves"
+
+msgid "Sonnenbrille"
+msgstr "Sunglasses"
+
+msgid "Helm mit Stirnlampe"
+msgstr "Helmet with headlamp"
+
+msgid "Klebebandabroller"
+msgstr "Tape dispenser"
+
+msgid "Helm mit Rundumleuchte"
+msgstr "Helmet with beacon"
+
+msgid "Pylonenhut"
+msgstr "Traffic cone hat"
+
+msgid "Kartonflügel"
+msgstr "Cardboard wings"
+
+msgid "Goldene Handschuhe"
+msgstr "Golden gloves"
+
+msgid "Goldene Sackkarre"
+msgstr "Golden hand truck"
+
+msgid "FUNDKISTE"
+msgstr "LUCKY DIP"
+
+msgid "Pflaster auf der Nase"
+msgstr "Plaster on the nose"
+
+msgid "Zollstock"
+msgstr "Folding rule"
+
+msgid "Weiße Schuhe"
+msgstr "White shoes"
+
+msgid "Grüne Handschuhe"
+msgstr "Green gloves"
+
+msgid "Pinke Weste"
+msgstr "Pink vest"
+
+msgid "Trinkflasche"
+msgstr "Water bottle"
+
+msgid "Turm aus Kleberollen"
+msgstr "Tower of tape rolls"
+
+msgid "Palette auf dem Rücken"
+msgstr "Pallet on the back"
+
+msgid "Obstschale auf dem Kopf"
+msgstr "Fruit bowl hat"
+
+msgid "Helm mit Propeller"
+msgstr "Helmet with propeller"
+
+msgid "Goldene Weste"
+msgstr "Golden vest"
+
+msgid "Frisur"
+msgstr "Hairstyle"
+
+msgid "Kurz"
+msgstr "Short"
+
+msgid "Rasiert"
+msgstr "Shaved"
+
+msgid "Locken"
+msgstr "Curls"
+
+msgid "Kinnlang"
+msgstr "Bob"
+
+msgid "Zopf"
+msgstr "Ponytail"
+
+msgid "Dutt"
+msgstr "Bun"
+
+msgid "Irokese"
+msgstr "Mohawk"
+
+msgid "Tolle"
+msgstr "Quiff"
+
+msgid "Augen"
+msgstr "Eyes"
+
+msgid "Schnurrbart"
+msgstr "Moustache"
+
+msgid "Keiner"
+msgstr "None"
+
+msgid "Lippen"
+msgstr "Lips"
+
+msgid "Gesichtslänge"
+msgstr "Face length"
+
+msgid "Gesichtsbreite"
+msgstr "Face width"
+
+msgid "Helm tragen"
+msgstr "Wear helmet"
+
+msgid "Ja"
+msgstr "Yes"
+
+msgid "Nein"
+msgstr "No"
+
+msgid "Buschig"
+msgstr "Bushy"
+
+msgid "Rote Nase"
+msgstr "Red nose"
+
+msgid "Sternenbrille"
+msgstr "Star glasses"
+
+msgid "Zylinder aus Pappe"
+msgstr "Cardboard top hat"
+
+msgid "Feuerlöscher zum Umhängen"
+msgstr "Fire extinguisher backpack"
+
+msgid "Helm mit Quietscheente"
+msgstr "Helmet with rubber duck"
+
+msgid "Regal auf dem Rücken"
+msgstr "Rack on your back"
+
+msgid "Goldene Schuhe"
+msgstr "Golden shoes"
+
+msgid "Ohr"
+msgstr "Ear"
+
+msgid "Einzelhörer"
+msgstr "Solo earpiece"
+
+msgid "Form"
+msgstr "Shape"
+
+msgid "Noch mal öffnen"
+msgstr "Open another"

@@ -157,26 +157,8 @@ const RIDE_TOPS := 0.3
 const RIDE_AFTER := 0.4
 const ROUGH_BUMP := 0.35
 
-# --- Ducken, Rutschen und Abspringen (Crouching, Vehicle.roll_out) ---
+# --- Abspringen (Vehicle.roll_out); Ducken und Rutschen stehen bei „Zu Fuß“ ---
 
-## Höhe der Kapsel (m), Augen so viel tiefer im Ducken und im Rutschen, Anteil am Gehtempo, Dauer hinunter und hinauf (s).
-const CROUCH_HEIGHT := 1.15
-const CROUCH_EYE := 0.7
-const SLIDE_EYE := 0.95
-const CROUCH_PACE := 0.5
-const CROUCH_TIME := 0.18
-## Rutschen ab diesem Tempo (m/s), so schnell geht es los, so stark bremst der Boden (m/s²); darunter ist Schluss.
-## Rund 3,5 m in 0,9 s: ein Schwung, aber nicht schneller als weiterrennen.
-const SLIDE_FROM := 5.2
-const SLIDE_PACE := 6.9
-const SLIDE_DRAG := 5.5
-const SLIDE_END := 2.0
-## In einer Lache bremst er nur so viel davon, höchstens so lange (s). Danach so lange kein neues Rutschen (s).
-const SLIDE_WET := 0.3
-const SLIDE_LONGEST := 2.5
-const SLIDE_PAUSE := 0.9
-## So stark lenkt man dabei nach (1/s).
-const SLIDE_STEER := 0.5
 ## Abspringen in Fahrt: So weit (m) rollt die Ameise bei vollem Tempo höchstens noch, langsamer im Quadrat weniger.
 const ROLL_MOST := 2.0
 ## Der eigene Schwung dabei: Anteil vom Tempo, höchstens so viel (m/s).
@@ -235,7 +217,7 @@ const JOB_SIZES: Array[Dictionary] = [
 	{"level": 9, "sizes": {3: 3, 4: 3, 5: 2, 6: 2}},
 ]
 ## So viel mehr zahlt jede Palette, je mehr der Auftrag hat; bezahlt wird alles auf einmal, wenn die letzte dasteht.
-const JOB_BONUS: Array[float] = [0.0, 0.0, 0.1, 0.15, 0.2, 0.25, 0.3]
+const JOB_BONUS: Array[float] = [0.0, 0.0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4]
 ## So viele Paletten verträgt eine Bahn, bereitgestellte und erwartete zusammen; darüber wird der nächste Auftrag kleiner.
 const LANE_ROOM := 8
 ## Sind alle Paletten da, aber nicht alle einwandfrei, kann man so viele Sekunden noch eine zurückholen.
@@ -375,7 +357,16 @@ const CLEAN_FACTOR := 1.2
 # --- Zu Fuß ---
 
 const WALK_SPEED := 4.5
+## Anlaufen und Bremsen am Boden (m/s²). In der Luft lenkt man mit AIR_CONTROL, ohne Taste bremst AIR_STOP; Schwung bleibt.
+const WALK_ACCELERATION := 60.0
+const AIR_CONTROL := 18.0
+const AIR_STOP := 6.0
+## Mit Ware in der Hand läuft man träger an: am Boden, in der Luft (m/s²).
+const LADEN_ACCELERATION := Vector2(35.0, 8.0)
 const JUMP_VELOCITY := 4.2
+## So lange (s) springt man noch, nachdem der Boden weg ist, und so früh vor dem Landen zählt die Taste schon.
+const JUMP_LATE := 0.12
+const JUMP_EARLY := 0.15
 ## Mit Ware springt man flacher: so viel weniger je Kiste, höchstens JUMP_LOADED.
 const JUMP_PER_CRATE := 0.05
 const JUMP_LOADED := 0.25
@@ -415,6 +406,32 @@ const STOOP_EASE := 7.0
 const SPRINT := 1.4
 const BREATH := 6.0
 const RECOVER := 5.0
+## Ducken: Höhe der Kapsel (m), Augen so viel tiefer im Ducken und im Rutschen, Anteil am Gehtempo, Dauer hinunter und hinauf (s).
+const CROUCH_HEIGHT := 1.15
+const CROUCH_EYE := 0.7
+const SLIDE_EYE := 0.95
+const CROUCH_PACE := 0.5
+const CROUCH_TIME := 0.18
+## So schnell folgen die Augen (1/s): sonst, und mit ruhigem Bild.
+const EYE_EASE := Vector2(14.0, 8.0)
+## Rutschen: Wer rennt und duckt, kommt mit SLIDE_RISE (m/s²) auf sein Renntempo mal SLIDE_PUSH, aber nie über SLIDE_MOST (m/s),
+## das Höchsttempo des Fahrrads mit allen Ausbauten. Rennt man selbst schneller, bleibt es beim Renntempo.
+## Den Schubs gibt es erst nach so viel Zeit am Boden wieder (SLIDE_FRESH, s). Davor rutscht man auch, nur ohne Gewinn.
+const SLIDE_PUSH := 1.1
+const SLIDE_RISE := 60.0
+const SLIDE_MOST := 8.7
+const SLIDE_FRESH := 1.5
+## So stark bremst der Boden (m/s²), darunter (m/s) ist Schluss. Rund 4 m in 0,9 s.
+const SLIDE_DRAG := 5.5
+const SLIDE_END := 2.0
+## In einer Lache bremst er nur so viel davon, höchstens so lange (s).
+const SLIDE_WET := 0.3
+const SLIDE_LONGEST := 2.5
+## So stark lenkt man dabei (rad/s), und so lange dauert der Wechsel in die Haltung (s).
+const SLIDE_STEER := 1.4
+const SLIDE_TIME := 0.15
+## So lange (s) gilt ein Druck auf Ducken noch, wenn man erst danach losrennt.
+const SLIDE_EARLY := 0.3
 
 # --- Fahrzeuge: Preis, Höchsttempo vor und zurück, Beschleunigung, Bremse; dazu wie stark sie ohne Gas
 # ausrollen (coasting, klein = weit), wie weit und wie schnell sie einschlagen (Grad, Grad je Sekunde)
@@ -1022,6 +1039,39 @@ const DRIVE_LET := 2.0
 const DRIVE_KIND := 0.01
 ## So lange vorher schlägt der Wegweiser den Auftrag vor: etwa so lange, wie man zum Packen braucht.
 const WINDOW_LEAD := 60.0
+
+# --- Goldener Auftrag und Automat (Golden, Wardrobe, Wearables) ---
+
+## Der erste kommt nach so vielen selbst verladenen Paletten, danach liegen so viele Tage dazwischen (von, bis).
+const GOLDEN_AFTER := 8
+const GOLDEN_PAUSE := Vector2i(2, 3)
+## Zu diesem Teil der Schicht kommt er (von, bis).
+const GOLDEN_WHEN := Vector2(0.05, 0.35)
+## So viele Paletten mehr als der größte gewöhnliche Auftrag der Lagerstufe, höchstens LANE_ROOM.
+const GOLDEN_MORE := 2
+## Länger als so viele Sekunden (gut anderthalb Schichten) soll keiner dauern: Wer langsamer packt, bekommt weniger Paletten,
+## aber nie unter GOLDEN_LEAST. Reicht es auch dafür nicht, kommt noch keiner.
+const GOLDEN_LONGEST := 960.0
+const GOLDEN_LEAST := 3
+## Zuschlag auf den Grundlohn jeder Palette, solange die gute Zeit läuft; ohne Serie, Ansporn und seltene Kunden gerechnet.
+const GOLDEN_PAY := 0.5
+## Gute Zeit je Palette: das eigene gemerkte Tempo, aber nur in diesen Grenzen, dazu der Weg zur nächsten. Ohne gemerktes Tempo gilt z.
+const GOLDEN_PACE := Vector3(60.0, 280.0, 150.0)
+const GOLDEN_WAY := 40.0
+## Zugabe auf das gemerkte Tempo: Einlagern und Umwege zählt es nicht mit. Im Langlauf brauchte der normale Bot 160 bis 180 s je Palette bei Tempo 100 bis 125.
+const GOLDEN_SPARE := 1.25
+const GOLDEN_COINS := 1
+## Chance je Stufe: Karton, Holz, Kupfer, Silber, Gold. Was man schon hat, kommt nicht mehr.
+const WEAR_CHANCES: Array[float] = [0.48, 0.27, 0.15, 0.075, 0.025]
+## Fundkiste: So lange kommt die Kiste und geht auf, so lange läuft das Band.
+const DRAW_CRATE_TIME := 1.9
+const DRAW_TIME := 7.0
+## Karten bis zur gezogenen. Mehr heißt schneller.
+const DRAW_CARDS := 44
+## Bremskurve: 1 läuft gleichmäßig, je größer, desto länger kriecht das Band am Ende.
+const DRAW_BRAKE := 3.0
+## Beim ruhigen Bild steht das Band gleich, so lange bis zum Ergebnis.
+const DRAW_SHORT := 0.6
 
 # --- Regen ---
 

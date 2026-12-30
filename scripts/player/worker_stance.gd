@@ -123,7 +123,7 @@ func _rest(side: int) -> Array:
 
 
 func update(delta: float, wanted: bool) -> void:
-	weight = move_toward(weight, 1.0 if wanted else 0.0, delta * (1.3 if wanted else 3.5))
+	weight = move_toward(weight, 1.0 if wanted else 0.0, delta * (1.3 if wanted else 2.4))
 	_swap_in -= delta
 	if _swap_in < 0.0:
 		_swap_in = randf_range(SWAP_EVERY.x, SWAP_EVERY.y)

@@ -245,3 +245,11 @@ day_lean={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+head_beam={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+head_beam_way={
+"type": "vec3",
+"value": Vector3(0, 0, -1)
+}
