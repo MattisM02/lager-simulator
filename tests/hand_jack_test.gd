@@ -162,13 +162,13 @@ func test_handjack_wrists_stay_natural() -> void:
 		_player.rig.yaw = yaw
 		await physics_frames(70)
 		var most := Vector3.ZERO
-		if shot[1]:
-			_jack._tight = 1.6
 		for key: String in ["move_left", "move_right"]:
 			Input.action_press(key)
 			for i in 60:
-				if shot[1] and i == 20 and key == "move_right":
-					_jack._tight = 0.4
+				if shot[1] and i % 20 == 0:
+					# So dicht, wie man beim Ziehen und beim Schieben herankommt
+					var joint := _jack.to_global(HandJackModel.JOINT) * Vector3(1, 0, 1)
+					_jack._stand = joint + (_jack._stand - joint).normalized() * (Balance.HAND_WALK.reach.x if _jack._pushes else Balance.HAND_WALK.beside)
 				await physics_frames(1)
 				for side in 2:
 					if _jack.hands.size() == 2 and _jack.hands[side]:

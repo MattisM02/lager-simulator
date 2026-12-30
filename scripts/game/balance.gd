@@ -434,11 +434,13 @@ const HAND_JACK := {"price": 500, "forward": 1.6, "reverse": 1.1, "acceleration"
 ## (rad/s). look: Ab diesem Kosinus des Blicks dreht sich der Körper um, mit turn rad/s. body: Platz, den man dabei braucht.
 ## reach: kürzester und längster Abstand der Person vom Gelenk (m); dazwischen bewegt sie sich frei, darüber zieht sie, darunter
 ## schiebt sie. nimble: So viel flotter als das Gerät setzt sie an. guide: Wie kräftig die Gabel beim Schieben dorthin lenkt, wohin
-## man geht, beside: So dicht kommt man mit steiler Deichsel vor dem Gerät vorbei (m). sideways: Hängt das Gerät
+## man geht, swaps: Ab diesem Winkel zur Deichsel zieht die andere Hand (rad), twists: So weit dreht sich der Körper höchstens aus
+## ihr heraus, hip: So viel weiter
+## neben ihr geht man dicht am Gerät (m), low: Steiler steht sie beim Ziehen nie (rad). beside: So dicht kommt man mit steiler Deichsel vor dem Gerät vorbei (m). sideways: Hängt das Gerät
 ## und will man wenigstens so weit zur Seite (0 bis 1), geht man um den Griff herum statt gegen den Zug an. begins und stays: ab welchem Kosinus zur Deichsel man schiebt und bis zu welchem zur Gabel es dabei bleibt. round: wie schnell man dafür um die Deichsel herumgeht, straight: Bis zu diesem Winkel (Bogenmaß) hilft das Andocken.
 ## figure: So viel Platz braucht die Figur ringsum (Halbmesser, m); aside: höchstens so weit rückt sie dafür zur Seite (m).
 const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.36), "pace": 2.8, "near_time": 1.5, "near_steer": 0.5, "near_room": 0.7, "grab": 0.3, "near_tilt": 0.8, "figure": 0.35, "aside": 0.45, "close": 0.45, "tilt": 3.5, "look": 0.25,
-	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36), "reach": Vector2(1.18, 1.46), "nimble": 1.6, "guide": 1.8, "round": 1.1, "straight": 0.35, "beside": 0.8, "sideways": 0.25, "begins": 0.6, "stays": 0.1}
+	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36), "reach": Vector2(1.18, 1.46), "nimble": 1.6, "guide": 1.8, "round": 1.1, "straight": 0.35, "swaps": 0.12, "twists": 0.4, "hip": 0.08, "low": 1.22, "beside": 0.8, "sideways": 0.25, "begins": 0.6, "stays": 0.1}
 ## Rennen mit der Hand-Ameise: so viel schneller als Gehen, ohne Ausbau und nach jeder Stufe.
 const HAND_RUN: Array[float] = [1.2, 1.28, 1.37, 1.45]
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,

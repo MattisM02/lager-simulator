@@ -17,11 +17,13 @@ const UPRIGHT := deg_to_rad(7.0)
 const HELD := deg_to_rad(61.0)
 const PULLED := deg_to_rad(71.0)
 ## Griffstange eines Bügels: Halbmesser und Mitte neben der Deichsel.
+const LOOSE := 0.25
 const TUBE := 0.0155
 const GRIP := 0.118
 
 ## [bei −x, bei +x]
 var grips: Array[HandGrip] = []
+var _rests: Array[Basis] = []
 var fork := Node3D.new()
 ## Das Vorderteil
 var _head := Node3D.new()
@@ -40,6 +42,15 @@ func point(swing: float, tilt: float, wish := 0.0) -> void:
 	_head.rotation.y = swing
 	_lean.rotation.x = -tilt
 	_switch.rotation.x = wish * Balance.THUMB_TURN
+
+
+## Beim Ziehen liegt der Bügel locker und schräg in der Hand: Sie dreht sich mit dem Körper und nach außen, statt das
+## Handgelenk zu knicken. pulls 0 bis 1, turn: So weit ist der Körper aus der Deichsel gedreht.
+func loosen(pulls: float, turn: float) -> void:
+	var up := _lean.basis.inverse() * Vector3.UP
+	for i in grips.size():
+		grips[i].basis = Basis(up, pulls * (turn + LOOSE * (1 - i * 2))) * _rests[i]
+		grips[i].slant = lerpf(0.3, -0.45, pulls)
 
 
 ## Wo die Mitte zwischen den Griffen dabei liegt, im Raum des Modells.
@@ -162,3 +173,4 @@ func _build_tiller(yellow: Material, dark: Material, steel: Material) -> void:
 		_switch.add_child(thumb)
 		# In der Hand liegt die Deichsel flach: Ihr +z zeigt dann nach oben.
 		grips.append(HandGrip.create(_lean, Vector3(side * GRIP, LONG, 0), Vector3(-side, 0, 0), Vector3(0, 0.55, 0.85), TUBE, thumb))
+		_rests.append(grips[-1].basis)

@@ -33,6 +33,9 @@ var _drawn := 0.0
 var _pushes := false
 ## Hat sie die Deichsel schon in der Hand? Vorher geht sie das letzte Stück hin.
 var _joined := false
+## In der Kurve übernimmt die linke Hand, sonst verdrehte sich der rechte Arm hinter dem Rücken.
+var _left_pulls := false
+var _loosened := 0.0
 ## So viel schneller ist man, wenn man rennt; der Ausbau erhöht es.
 var run_factor: float = Balance.HAND_RUN[0]
 
@@ -78,7 +81,7 @@ func _lean_goal() -> float:
 	if driver:
 		# Die Deichsel neigt sich so weit, wie die Hand weg ist.
 		var hand := Drawbar.length(HandJackModel.JOINT, _spot) + (Walk.push as Vector3).z if _to_fork else Drawbar.length(HandJackModel.JOINT, _spot) + (Walk.pull as Vector3).z
-		return clampf(asin(clampf((hand + HandJackModel.PIVOT.z) / HandJackModel.LONG, 0.1, 1.0)), HandJackModel.UPRIGHT, HandJackModel.PULLED)
+		return clampf(asin(clampf((hand + HandJackModel.PIVOT.z) / HandJackModel.LONG, 0.1, 1.0)), HandJackModel.UPRIGHT if _to_fork else Walk.low, HandJackModel.PULLED)
 	return lerpf(HandJackModel.HELD if _to_fork else HandJackModel.PULLED, Balance.CREW_DRAWBAR_NEAR if staffed else Walk.near_tilt, nearness)
 
 
@@ -289,7 +292,7 @@ func _animate(delta: float) -> void:
 		else:
 			_spot = _spot.move_toward(_goal(), maxf(Balance.CREW_AT_THE_DRAWBAR - absf(speed) * 0.5, 0.8) * delta if staffed else maxf(Walk.pace * delta, _spot.distance_to(_goal()) * 0.12))
 		# Gezogen geht man neben der Deichsel, der Arm hängt nach hinten.
-		var beside := Basis(Vector3.UP, steer) * Vector3(0.0 if _to_fork else (Walk.pull as Vector3).x, 0, 0) if driver else Vector3.ZERO
+		var beside := Basis(Vector3.UP, steer) * Vector3(0.0 if _to_fork else _beside() * (-1.0 if _left_pulls else 1.0), 0, 0) if driver else Vector3.ZERO
 		_aside = _aside.move_toward(beside, delta)
 		if driver:
 			_aside += _step_aside(_spot + _aside)
@@ -300,14 +303,23 @@ func _animate(delta: float) -> void:
 	_walker.disabled = not close
 	# Wer sich umdreht, lässt so lange los: Sonst verdreht es den Arm.
 	var faces: bool = absf(angle_difference(walker_turn, steer + (PI if _to_fork else 0.0))) < (Walk.grab if staffed or _to_fork else 1.2)
+	# Zum Schieben greift man erst, wenn Platz zum Bügel ist.
+	if driver and _to_fork and (_loosened > 0.2 or Drawbar.length(HandJackModel.JOINT, _spot) < (Walk.reach as Vector2).x - 0.1):
+		faces = false
 	hands.assign(_held() if close and faces else [])
 	_tilt_now = move_toward(_tilt_now, _lean_goal() if close else HandJackModel.UPRIGHT, delta * Walk.tilt)
 	model.point(steer, _tilt_now, wish)
 
 
-## Gezogen wird mit einer Hand, die andere schwingt frei; [links, rechts].
+## Je näher man am Gerät geht, desto weiter neben der Deichsel: Der Griff liegt dann an der Hüfte statt hinter dem Rücken.
+func _beside() -> float:
+	return (Walk.pull as Vector3).x - Walk.hip * smoothstep((Walk.reach as Vector2).y, (Walk.reach as Vector2).x, Drawbar.length(HandJackModel.JOINT, _spot))
+
+
+## Gezogen wird mit einer Hand, die andere schwingt frei; [links, rechts]. Es ist die auf der Seite der Deichsel.
 func _held() -> Array[Node3D]:
-	var result: Array[Node3D] = [null, model.grips[1]]
+	var result: Array[Node3D] = [null, null]
+	result[0 if _left_pulls else 1] = model.grips[0 if _left_pulls else 1]
 	if _to_fork:
 		result.assign([model.grips[1], model.grips[0]])
 	return result
@@ -327,12 +339,19 @@ func _face(delta: float) -> void:
 			_to_fork = _pushes
 			way = angle_difference(global_rotation.y, atan2(-_walk.x, -_walk.z))
 		if not is_nan(way):
-			goal = clampf(angle_difference(steer + (PI if _to_fork else 0.0), way), -0.9, 0.9) * (0.5 if _to_fork else 1.0)
+			goal = clampf(angle_difference(steer + (PI if _to_fork else 0.0), way), -Walk.twists, Walk.twists) * (0.75 if _to_fork else 1.0)
 		elif not _to_fork:
-			goal = clampf(angle_difference(steer, walker_turn), -0.9, 0.9)
+			goal = clampf(angle_difference(steer, walker_turn), -Walk.twists, Walk.twists)
 	elif absf(speed) > 0.2:
 		_to_fork = speed < 0.0
 	walker_turn = rotate_toward(walker_turn, steer + (PI if _to_fork else 0.0) + goal, delta * Walk.turn)
+	var twist := angle_difference(steer, walker_turn)
+	if not driver or _to_fork:
+		_left_pulls = false
+	elif absf(twist) > Walk.swaps:
+		_left_pulls = twist > 0.0
+	_loosened = move_toward(_loosened, 0.0 if not driver or _to_fork else 1.0, delta * 6.0)
+	model.loosen(_loosened, clampf(twist, -Walk.twists, Walk.twists))
 
 
 ## So weit rückt man vom Platz an der Deichsel weg, um nicht in Wand, Regal oder Palette zu stehen. Das Fahrzeug merkt davon nichts.
