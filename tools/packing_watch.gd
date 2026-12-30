@@ -64,6 +64,8 @@ var _progress := {}
 var _clocks := {}
 var _nets_seen := 0
 var _stalls := 0
+## Davon ohne vorhandene Ware, aber mit Netz, kein_weg oder mehrfachem Umkehren: kein Fehler, wird nur genannt.
+var _odd_waits := 0
 var _still := {}
 ## Je Person die laufende Aufgabe, ihr Schritt und die Sekunden je Sache, die noch nicht geschafft ist.
 var _tasks := {}
@@ -173,7 +175,7 @@ func close(title: String, with_player: bool) -> bool:
 		_faults.append("am Ende hängt noch %s" % stuck)
 	if _notes.size() > MOST:
 		_faults.append("%d Auffälligkeiten, erlaubt sind %d" % [_notes.size(), MOST])
-	print("STOCKT %d Zeilen" % _stalls)
+	print("STOCKT %d Zeilen, davon %d ohne Ware mit Netz, kein_weg oder mehrfachem Umkehren" % [_stalls, _odd_waits])
 	print("AUFFÄLLIG %d-mal: %s" % [_notes.size(), ", ".join(_notes) if _notes else "nichts"])
 	if _packed == 0:
 		_faults.append("nichts gepackt")
@@ -481,7 +483,10 @@ func _check_picking() -> void:
 		var clock: Dictionary = _clocks.get(member, {})
 		_stalls += 1
 		_say("STOCKT %s seit %d s, fehlt %s; %s" % [member.nickname, idle, picking.goods.slice(count, count + 1), _of_clock(clock)])
-		if clock and clock.there and not clock.failed and (clock.nets > 0 or clock.lost or clock.turns > 1):
+		var odd: bool = clock and (clock.nets > 0 or clock.lost or clock.turns > 1)
+		if odd and not clock.there:
+			_odd_waits += 1
+		if odd and clock.there and not clock.failed:
 			clock.failed = true
 			_faults.append("#%d stockt bei %d von %d, obwohl die Ware da ist (%s)" % [picking.order.number, count, picking.goods.size(), _of_clock(clock)])
 		_tell(member)
