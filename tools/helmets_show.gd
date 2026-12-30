@@ -137,7 +137,7 @@ func _film() -> void:
 	far = minf(far - 12.0, 18.0)
 	# Auf der freien Seite: Gegenüber steht die Wand.
 	var side := -way.cross(Vector3.UP)
-	_camera.fov = 46.0
+	_camera.fov = 42.0
 	var run := Balance.WALK_SPEED * Balance.SPRINT
 	# [Tempo, Ziel auf der Strecke von 0 bis 1]
 	var legs := [[Balance.WALK_SPEED, 1.0], [run, 0.0], [Balance.WALK_SPEED, 1.0], [run, 0.0]]
@@ -175,7 +175,7 @@ func _film() -> void:
 ## Stellt die Kamera schräg vor die Figur, die in Richtung travel unterwegs ist.
 func _aim(travel: Vector3, side: Vector3) -> void:
 	var feet := _avatar.global_position
-	_camera.look_at_from_position(feet + travel * 3.2 + side * 2.8 + Vector3.UP * 1.6, feet - travel * 1.0 + Vector3.UP * 1.45)
+	_camera.look_at_from_position(feet + travel * 1.8 + side * 3.9 + Vector3.UP * 1.6, feet - travel * 1.4 + Vector3.UP * 1.5)
 
 
 ## GPU-Zeit je Bild mit vollem Vorrat an Blasen rund um die Figur, abwechselnd je zehn Bilder gezeigt und versteckt.

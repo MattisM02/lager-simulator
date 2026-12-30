@@ -15,7 +15,7 @@ const RISE := Vector2(0.1, 0.28)
 ## Zur Kamera hin wird jede durchsichtig (Shader), näher als das verschwindet sie: Keine hängt einem vor dem Gesicht.
 const NEAR := 0.45
 ## So lange wächst eine Blase aus dem Ring, je Meter Halbmesser (s): Die großen brauchen länger.
-const GROW := 6.0
+const GROW := 3.5
 ## So lange dauert das Platzen (s), und so viel Abstand halten die leisen Geräusche dazu (s).
 const POP := 0.09
 const POP_GAP := 0.18
@@ -62,11 +62,9 @@ func _ready() -> void:
 	add_to_group(GROUP)
 	top_level = true
 	global_transform = Transform3D.IDENTITY
-	var ball := SphereMesh.new()
-	ball.radius = 1.0
-	ball.height = 2.0
-	ball.radial_segments = 14
-	ball.rings = 7
+	# Eine Scheibe, die sich zur Kamera dreht; die Kugel rechnet der Shader. Rund bei jeder Größe, zwei Dreiecke je Blase.
+	var ball := QuadMesh.new()
+	ball.size = Vector2(2.0, 2.0)
 	var look := ShaderMaterial.new()
 	look.shader = load(LOOK)
 	ball.material = look
@@ -103,7 +101,7 @@ func blow(owner: int, at: Vector3, drift: Vector3) -> bool:
 	bubble.speed = drift * randf_range(0.55, 0.8) + Vector3(randf_range(-0.15, 0.15), bubble.rise, randf_range(-0.15, 0.15))
 	bubble.life = randf_range(LIFE.x, LIFE.y)
 	# Gemischt: viele kleine, ab und zu eine große.
-	bubble.size = lerpf(SIZE.x, SIZE.y, pow(randf(), 1.6))
+	bubble.size = lerpf(SIZE.x, SIZE.y, pow(randf(), 1.25))
 	bubble.phase = randf()
 	_bubbles.append(bubble)
 	blown += 1
