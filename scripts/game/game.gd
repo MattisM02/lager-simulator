@@ -464,7 +464,7 @@ func _process(delta: float) -> void:
 	($EveningSun as Light3D).light_specular = lerpf(0.3, 0.0,
 			smoothstep(Hall.WEST - 6.0, Hall.WEST + 2.0, player.rig.camera.global_position.x))
 	_display_timer -= delta
-	if _display_timer <= 0.0:
+	if _display_timer <= 0.0 and not flow.just_scanned and _staff_time > 0.0:
 		_display_timer = 0.25
 		_sort_orders()
 		get_tree().set_group("vehicles", "pause_note", pause_note())
@@ -503,7 +503,8 @@ func _run_shift(delta: float) -> void:
 	progress.tick(delta)
 	_staff_time += delta
 	flow.tick(delta, not day.is_before_work())
-	if _staff_time >= 0.25:
+	# Nicht im selben Bild wie der Blick des Materialflusses durch die Halle: Beides zusammen kostet bei voller Halle über 10 ms.
+	if _staff_time >= 0.25 and not flow.just_scanned:
 		_let_staff_work(_staff_time)
 		_time_own_work()
 		_staff_time = 0.0
@@ -1258,9 +1259,7 @@ func _show_needs() -> void:
 ## Alle Staplerfahrer des Personals; stower ist der erste.
 func stowers() -> Array[Stower]:
 	var result: Array[Stower] = []
-	for node in get_children():
-		if node is Stower:
-			result.append(node)
+	result.assign(get_tree().get_nodes_in_group("stowers"))
 	return result
 
 
@@ -1361,17 +1360,22 @@ func _restock(there: Dictionary) -> void:
 	var short := {}
 	var asked := 0
 	var urgent: Array[StringName] = []
+	var asked_for := {}
+	for order in orders:
+		for good: StringName in order.lines:
+			asked_for[good] = asked_for.get(good, 0) + int(order.lines[good])
+	var booked := {}
+	for good: StringName in _reserved.values():
+		booked[good] = booked.get(good, 0) + 1
 	for good in Goods.listed():
-		var wanted := 0
-		for order in orders:
-			wanted += order.lines.get(good, 0)
+		var wanted: int = asked_for.get(good, 0)
 		# Regalware gibt es zu viel verschiedene, um alles vorzuhalten: nur, was schon da ist oder jemand will.
 		if wanted == 0 and Goods.is_pack(good) and not there.has(good):
 			continue
 		asked += 1
 		if wanted > there.get(good, 0) + crates_coming(good):
 			urgent.append(good)
-		wanted += Goods.per_pallet(good) / 2 - there.get(good, 0) - Goods.per_pallet(good) * _reserved.values().count(good)
+		wanted += Goods.per_pallet(good) / 2 - there.get(good, 0) - Goods.per_pallet(good) * booked.get(good, 0)
 		if wanted > 0:
 			short[good] = float(wanted) / Goods.per_pallet(good)
 	# Jede Ware höchstens ihren Anteil am Wareneingang: Sonst stehen dort drei Sorten, und alle Aufträge warten auf die vierte.

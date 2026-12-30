@@ -80,6 +80,7 @@ func _init(game: Game, which := 0) -> void:
 
 func _ready() -> void:
 	add_child(_grid)
+	add_to_group("stowers")
 	_all.append(self)
 
 

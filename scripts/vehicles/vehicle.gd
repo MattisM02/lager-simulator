@@ -186,7 +186,9 @@ func _ready() -> void:
 	add_child(fork)
 	if worn < 0:
 		worn = int(Wear.is_medium(Vector2(position.x, position.z), hash(title)))
+	Geo.sharing = true
 	Wear.build(worn == 1, _build)
+	Geo.sharing = false
 	Geo.far_twins(self, FAR_LOOK)
 	LoadRoom.trace(self, false)
 	Geo.join_shadows(self)
