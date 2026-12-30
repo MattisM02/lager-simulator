@@ -301,6 +301,9 @@ static func _threshold(room: StringName, inward: float) -> Vector3:
 static func _zone(at: Vector3) -> StringName:
 	if Office.covers(at):
 		return &"buero"
+	# Mitten in der Öffnung zum Lagerraum steht man in der Wandstärke, die zu keinem Raum zählt.
+	if at.x > Hall.EAST and at.x < WEST + 0.05 and absf(at.z - STORE_DOOR) < DOOR_WIDTH / 2:
+		return &"lagerraum"
 	if not covers(at):
 		return &"lager" if at.x < WEST and at.x > Hall.WEST and at.z > Hall.NORTH and at.z < Hall.MAX_SOUTH + 0.2 and at.y > FLOOR - 0.5 else &"draussen"
 	if at.x < Hall.EAST + 0.1 and at.z < Hall.MAX_SOUTH + 0.2:
