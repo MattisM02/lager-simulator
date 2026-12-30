@@ -43,7 +43,7 @@ func refresh(wanted: bool) -> void:
 	var grips := Stack.grips_of(left)
 	_next.visible = not grips.is_empty()
 	_next.show_packs(grips.slice(0, 3).map(func(grip: Array) -> Dictionary:
-		return {"picture": _pictures.get(grip[0]), "count": grip[1], "fragile": Breakage.can_break(grip[0])}))
+		return {"picture": _pictures.get(grip[0]), "fragile": Breakage.can_break(grip[0])}))
 
 
 ## Knarzt es schon, steht die Plakette auf „kippt“.

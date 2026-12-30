@@ -302,14 +302,22 @@ func test_crew_packs_an_order_crate_by_crate() -> void:
 	_watch = CrewWatch.new(_game)
 	_game.orders[0].lines = {&"zitronen": 8} as Dictionary[StringName, int]
 	var order: Order = null
+	var put: Array[float] = []
+	var there := 0
 	for i in 60 * 120:
 		await _look(1)
+		if member.picking and is_instance_valid(member.picking.pallet) and member.picking.pallet.crates.size() > there:
+			there = member.picking.pallet.crates.size()
+			put.append(i / 60.0)
 		order = member.order if member.order else order
 		if _game.crew.finished > 0:
 			break
 	check(_game.crew.finished > 0, "Nicht fertig")
+	var gaps := range(1, put.size()).map(func(k: int) -> float: return put[k] - put[k - 1])
+	gaps.sort()
+	check(gaps.size() == 7 and absf(gaps[3] - Balance.CREW_CRATE) < 0.25, "Takt je Kiste: %s" % [gaps])
 	check(_watch.carried == order.crates() if order else false, "%d Kisten getragen" % _watch.carried)
-	for kind: String in BODIES + ["kiste_neu", "kiste_weg", "kiste_springt", "wagen_fest"]:
+	for kind: String in BODIES + ["kiste_neu", "kiste_weg", "kiste_springt", "wagen_fest", "drehung"]:
 		check(_watch.total([kind]) == 0, "%s: %s" % [kind, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == kind).slice(0, 3)])
 
 

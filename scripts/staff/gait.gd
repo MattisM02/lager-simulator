@@ -13,6 +13,8 @@ const TURNS: Array[float] = [0.0, -0.35, 0.35, -0.75, 0.75, -1.25, 1.25, -1.9, 1
 ## Ist er so lange kaum vorangekommen, braucht er einen anderen Weg.
 const PATIENCE := 1.6
 
+## So viel flotter dreht sie sich gerade als gewöhnlich.
+var brisk := 1.0
 var who: Node3D
 var yaw := 0.0
 var speed := 0.0
@@ -262,8 +264,9 @@ func _turn(delta: float, faces: Vector3, off: float) -> void:
 		goal = atan2(-_choice.x, -_choice.y)
 	elif faces.is_finite() and Surroundings.flat(faces - who.position).length() > 0.05:
 		goal = atan2(who.position.x - faces.x, who.position.z - faces.z)
-	var wanted := clampf(angle_difference(yaw, goal) * 6.0, -Balance.CREW_TURN, Balance.CREW_TURN)
-	_spin = move_toward(_spin, wanted, 22.0 * delta)
+	var most := minf(Balance.CREW_TURN * brisk, Balance.CREW_TURN_MOST)
+	var wanted := clampf(angle_difference(yaw, goal) * 6.0 * brisk, -most, most)
+	_spin = move_toward(_spin, wanted, 22.0 * brisk * delta)
 	yaw = wrapf(yaw + _spin * delta, -PI, PI)
 
 
