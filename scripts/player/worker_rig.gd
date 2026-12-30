@@ -290,7 +290,7 @@ func _rest_hand(skeleton: Skeleton3D, side: String, goal: Array, weight: float) 
 	var small := Vector3(0, -smaller, 0)
 	var at := carried * ((goal[0] as Vector3) + small)
 	# Erst ganz in die Haltung, dann von der Aufnahme dorthin überblenden: So wandern Ellbogen und Unterarm mit, ohne zu springen.
-	var arm := ["UpperArm", "Forearm", "Hand"].map(func(part: String) -> int: return skeleton.find_bone("Bip01 %s %s" % [side, part]))
+	var arm := ["Bip01 %s UpperArm", "Bip01 %s Forearm", "Bip01 %s Hand"].map(func(bone: String) -> int: return skeleton.find_bone(bone % side))
 	var hung := arm.map(func(bone: int) -> Quaternion: return skeleton.get_bone_pose_rotation(bone))
 	_reach(skeleton, "Bip01 %s UpperArm" % side, "Bip01 %s Forearm" % side, hand, at, carried.basis * (goal[3] as Vector3))
 	var fingers := (carried.basis * (goal[1] as Vector3)).normalized()
