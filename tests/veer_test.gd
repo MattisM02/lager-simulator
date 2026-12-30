@@ -116,6 +116,9 @@ func _turn_around(kind: GDScript, spot: Vector2) -> float:
 	var still := 0
 	var frames := 0
 	while absf(turned) < PI and frames < 60 * 20:
+		if vehicle.walks:
+			# Beim Ziehen schaut man voraus in die Kurve.
+			_player.rig.yaw = vehicle.global_rotation.y + (0.0 if back else 0.6)
 		for action: String in ["move_forward", "move_left", "move_back", "move_right"]:
 			if (action in ["move_back", "move_right"]) == back:
 				Input.action_press(action)
@@ -174,6 +177,8 @@ func _board(kind: GDScript, at: Vector3, yaw: float) -> Vehicle:
 	await physics_frames(3)
 	_player.global_position = vehicle.to_global(Vector3(0.9, 0, 0))
 	_player.enter(vehicle)
+	if vehicle.walks:
+		_player.rig.yaw = vehicle.global_rotation.y
 	vehicle.grab(Pallet.create(&"aepfel", 28))
 	await physics_frames(5)
 	return vehicle

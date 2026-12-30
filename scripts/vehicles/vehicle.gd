@@ -229,6 +229,8 @@ func _physics_process(delta: float) -> void:
 		if Assist.docks():
 			turn = Docking.steer(self, throttle, turn)
 		lift = Input.get_axis("fork_down", "fork_up") if near else 0.0
+		if walks:
+			throttle = push_or_pull()
 		_freeing.watch(self, throttle, delta)
 	elif pilot:
 		var will := pilot.steer(delta)
@@ -333,7 +335,11 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var rate := steer_speed * (Balance.STEER_BACK if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
 	_turn_wheel(turn * limit, rate, delta)
 
-	var yaw_step := speed * tan(steer) / wheelbase * delta
+	_roll(speed * tan(steer) / wheelbase * delta, throttle, turn, brake, old_speed, delta)
+
+
+## Bewegt das Fahrzeug ein Bild weiter, so weit es geht. old_speed: Tempo davor.
+func _roll(yaw_step: float, throttle: float, turn: float, brake: bool, old_speed: float, delta: float) -> void:
 	if absf(speed) > 0.001 and not contact.step(_after(yaw_step, delta), delta):
 		# Die Palette gibt nicht nach. Geradeaus geht es vielleicht trotzdem.
 		if yaw_step == 0.0 or not contact.step(_after(0.0, delta), delta):
@@ -383,6 +389,11 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var slide := clampf(absf(speed) / 3.0, 0.0, 1.0) if hard and absf(speed) > 0.8 else clampf(absf(lateral) / grip * 4.0 - 3.3, 0.0, 0.6)
 	_leave_marks(slide)
 	slip = slide
+
+
+## Wie stark jemand zu Fuß zieht (über 0) oder schiebt.
+func push_or_pull() -> float:
+	return 0.0
 
 
 ## Ohne Fahrer rollt es aus, bei vollem Tempo höchstens Balance.ROLL_MOST weit, auch mit schnellerem Antrieb.
