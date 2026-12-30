@@ -121,7 +121,7 @@ static var _head := "m107"
 static var _style := &""
 
 ## Zur Tolle gehören tiefe Geheimratsecken und Koteletten bis zur Mitte des Ohrs.
-const QUIFF_LINE: Array[Vector2] = [Vector2(0.0, 0.24), Vector2(0.25, 0.26), Vector2(0.5, 0.32), Vector2(0.72, 0.26), Vector2(0.9, 0.08), Vector2(1.04, -0.12),
+const QUIFF_LINE: Array[Vector2] = [Vector2(0.0, 0.33), Vector2(0.25, 0.36), Vector2(0.5, 0.42), Vector2(0.74, 0.34), Vector2(0.94, 0.12), Vector2(1.06, -0.12),
 		Vector2(1.12, -0.52), Vector2(1.32, -0.6), Vector2(1.43, -0.2), Vector2(1.62, -0.18), Vector2(1.78, -0.42), Vector2(2.0, -0.68), Vector2(2.4, -0.88), Vector2(3.15, -0.94)]
 
 
@@ -309,7 +309,7 @@ static func _first_hairs(fine: HairCards, skin: Callable, dice: RandomNumberGene
 
 
 ## Tolle: vorn hoch und in einer Rolle nach hinten, die Seiten glatt nach hinten gekämmt, im Nacken laufen beide zusammen.
-const QUIFF := 0.036
+const QUIFF := 0.027
 ## So viele Punkte liegen vor dem Helmrand, der Rest darunter.
 const QUIFF_SIDE := 14
 ## Bis zu diesem Winkel gehört der Ansatz zur Tolle, dahinter zur Seite.
@@ -426,7 +426,7 @@ static func _quiff_edge(fine: HairCards, skin: Callable, dice: RandomNumberGener
 ## Eine Strähne an der Seite: von der Schläfe über das Ohr nach hinten. high: 0 knapp über dem Ohr, 1 unter der Tolle.
 static func _swept_path(skin: Callable, half: float, high: float, deep: float, off: float) -> Array:
 	var start := lerpf(1.05, QUIFF_WIDE - 0.1, high) + deep
-	var top := lerpf(-0.1, 0.85, high)
+	var top := lerpf(-0.1, 0.97, high)
 	var begin := maxf(hairline(start) + 0.01, lerpf(-0.02, 0.34, high))
 	var last := 2.95
 	# Erst suchen, wo sie hinten unter den Helmrand sinkt, dann gleichmäßig verteilen

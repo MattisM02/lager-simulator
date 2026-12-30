@@ -205,6 +205,9 @@ func _build() -> void:
 		if outfit.hairdo in HairStyles.ON_SCALP:
 			_head_look.set_shader_parameter("colors", load(FOLDER + outfit.head + "_head_scalp.jpg"))
 			_head_look.set_shader_parameter("on_scalp", true)
+			# Das gemalte Haar der festen Figuren entfällt, sonst hängt es als Fransen auf der Stirn.
+			_head_look.set_shader_parameter("hairline", 0.0)
+			_head_look.set_shader_parameter("cropped", 0.0)
 			_head_look.set_shader_parameter("hair_line", HairStyles.hairline_row(outfit.head, outfit.hairdo))
 	_style = WalkStyle.new(outfit, _own)
 	_player.play("worker/idle")
