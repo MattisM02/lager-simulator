@@ -16,6 +16,10 @@ const JUMP_VELOCITY := Balance.JUMP_VELOCITY
 const MOUSE_SENSITIVITY := 0.0022
 const MAX_PITCH := CameraRig.MAX_PITCH
 const BACK_REACH := 0.4
+## So weit bleibt das Auge am Steuer vor dem eigenen Hals: geradeaus, beim Umsehen und senkrecht nach unten.
+const NECK_GAP := Vector3(0.07, 0.14, 0.34)
+## So weit hebt man auf dem Rad beim Umsehen den Kopf.
+const OVER_BARS := 0.16
 const EYE_HEIGHT := 1.65
 const HANDS_HEIGHT := 0.95
 const HANDS_LOWEST := 0.3
@@ -101,6 +105,8 @@ var _climbed := 1.0
 ## Fahrtrichtung, zu der der Blick zuletzt gegangen ist.
 var _travel := 0.0
 var _reach := 0.0
+## Wie weit der Kopf beim Umsehen aus seiner Lage gereckt ist, im Raum des Sitzes.
+var _craned := Vector3.ZERO
 var _stride := 0.0
 var _carry_nodes: Array[MeshInstance3D] = []
 ## Wo jede davon in den Händen sitzt.
@@ -233,7 +239,29 @@ func _process(delta: float) -> void:
 		# Quer sitzend beugt man sich dorthin, wohin man schaut.
 		ahead = ahead.rotated(Vector3.UP, rig.yaw)
 	_turn_view()
-	rig.follow(_climb(here.origin + Vector3.UP * (_eye - _give()) + ahead * _reach + _over_shoulder(here.basis) + _past_load(here, delta), delta), vehicle, exclude, delta)
+	var eye := here.origin + Vector3.UP * (_eye - _give()) + ahead * _reach
+	var over := _over_shoulder(here.basis)
+	# Im Raum des Sitzes geglättet, damit das Auge nicht ruckt, wenn die Maus stehen bleibt.
+	_craned = _craned.lerp(here.basis.inverse() * (over + _past_neck(eye + over, here.basis)), 1.0 - exp(-12.0 * delta))
+	rig.follow(_climb(eye + here.basis * _craned + _past_load(here, delta), delta), vehicle, exclude, delta)
+
+
+## Wer sich am Steuer umsieht oder mit einer Kiste vor dem Bauch nach unten schaut, beugt den Kopf vor: Sonst blickt er in den eigenen Kragen.
+## Quer sitzend weicht stattdessen der Körper aus, siehe Avatar.
+func _past_neck(eye: Vector3, basis_now: Basis) -> Vector3:
+	var push := Vector3.ZERO
+	var holds := vehicle == null and carried and not Goods.is_pack(carried[0])
+	if (holds or vehicle and vehicle.seat_turn == 0.0) and rig.is_first_person():
+		var gaze := -Vector3.BACK.rotated(Vector3.UP, rig.yaw)
+		var aside := absf(wrapf(rig.yaw, -PI, PI)) if vehicle else 0.0
+		var gap := lerpf(NECK_GAP.x, NECK_GAP.y, maxf(smoothstep(0.1, 0.35, aside), smoothstep(0.3, 0.8, -rig.pitch)))
+		# Senkrecht nach unten reicht der Blick weiter zurück als bis zu den Füßen.
+		gap = lerpf(gap, NECK_GAP.z, smoothstep(0.5, 1.4, -rig.pitch))
+		push = gaze * clampf(gap - (eye - _avatar.neck()).dot(basis_now * gaze), 0.0, NECK_GAP.z)
+		if vehicle is Bicycle:
+			# Auf dem Rad halten die Hände den Körper weit vorn: Da reckt man sich zusätzlich über die eigene Schulter.
+			push.y = OVER_BARS * smoothstep(0.1, 0.8, aside)
+	return basis_now * push
 
 
 ## Über die Trittstufen auf den Sitz.
@@ -336,7 +364,8 @@ func _physics_process(delta: float) -> void:
 		global_transform = vehicle.body.global_transform * Transform3D(Basis.IDENTITY, vehicle.seat)
 		var turn := vehicle.seat_turn + vehicle.walker_turn
 		_avatar.rotation = Vector3(0, turn, 0)
-		_avatar.update(vehicle, 0.0, false, rig.yaw - turn, rig.is_first_person())
+		_avatar.update(vehicle, 0.0, false, rig.yaw - turn, rig.is_first_person(),
+				rig.pitch if vehicle.seat_turn != 0.0 and rig.is_first_person() else 0.0)
 		return
 
 	if not is_on_floor():

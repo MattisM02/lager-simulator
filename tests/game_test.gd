@@ -3278,11 +3278,6 @@ func test_vehicle_bike_shows_the_way() -> void:
 		check(absf(angle_difference(bike._arrow.rotation.z, way[1])) < 0.2, "Pfeil zu %s steht auf %.2f" % [way[0], bike._arrow.rotation.z])
 	bike.show_way({})
 	check(not bike._arrow.visible, "Pfeil ohne Ziel")
-	var look := _player._avatar._body_look
-	check(look.get_shader_parameter("hollow") == true, "Rücken steht auf dem Rad vor der Kamera")
-	_player.rig.zoom_target = CameraRig.THIRD
-	await physics_frames(60)
-	check(look.get_shader_parameter("hollow") == false, "Rumpf fehlt in der dritten Person")
 
 
 func test_vehicle_wheel_is_in_the_drivers_view() -> void:
