@@ -1271,6 +1271,8 @@ func _make_way(chance: int) -> String:
 			pallet.add_crate(begun[0])
 	else:
 		pallet.put_piece(Stack.new().place(begun[0], begun[1]))
+	# Von Hand begonnen, auch wenn erst eine Sorte darauf liegt.
+	pallet.begun = 0.0
 	# Mal steht noch ein Stapler bereit, mal nicht, mal ist jedes Fach belegt, mal fehlt das Geld zum Bauen.
 	var jack: Vehicle = _group("vehicles").filter(func(each: Vehicle) -> bool: return each.load_pallet == pallet)[0]
 	if rng.randf() < 0.6:

@@ -12,7 +12,30 @@ const STANDS := 60
 ## Alle so viele Sekunden der Stand.
 const EVERY := 20
 
+## Zählt jeden Skriptfehler, auch solche, nach denen das Spiel scheinbar weiterläuft.
+class ScriptErrors extends Logger:
+	var _mutex := Mutex.new()
+	var _seen := {}
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != ERROR_TYPE_SCRIPT:
+			return
+		var text := "%s:%d %s" % [file.get_file(), line, rationale if rationale else code]
+		_mutex.lock()
+		_seen[text] = _seen.get(text, 0) + 1
+		_mutex.unlock()
+
+	## Je Stelle, wie oft.
+	func seen() -> Dictionary:
+		_mutex.lock()
+		var result := _seen.duplicate()
+		_mutex.unlock()
+		return result
+
+
 var game: Game
+var _errors: ScriptErrors
 var _second := 0
 var _faults: Array[String] = []
 var _staged := 0
@@ -38,8 +61,10 @@ var _own_earned := 0
 var _brought := 0
 
 
-func _init(watched: Game) -> void:
+## errors: hört schon zu, bevor das Spiel lädt.
+func _init(watched: Game, errors: ScriptErrors) -> void:
 	game = watched
+	_errors = errors
 
 
 ## busy: Einkäufer da, viermal „Mehr Kunden“, Geld genug: der Wareneingang ist immer voll.
@@ -114,6 +139,9 @@ func close(title: String, with_player: bool) -> bool:
 		if _lost[good] != 0:
 			_faults.append("Bestand %s %+d" % [good, _lost[good]])
 	print("== %s: Personal packt %d Einheiten, %d Paletten verladen, %+d €, davon bringt der Spieler %d und verdient selbst %+d €, Netz griff %d-mal, beim BT %d-mal" % [title, _packed, _staged, _earned, _brought, _own_earned, _nets, _hauls])
+	var errors := _errors.seen()
+	for text: String in errors:
+		_faults.append("%d-mal Skriptfehler %s" % [errors[text], text])
 	print("BESTANDEN" if _faults.is_empty() else "NICHT BESTANDEN: " + "; ".join(_faults))
 	return _faults.is_empty()
 

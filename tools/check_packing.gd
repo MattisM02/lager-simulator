@@ -13,6 +13,8 @@ const RESTS := 45
 
 
 func _run() -> void:
+	var errors := PackingWatch.ScriptErrors.new()
+	OS.add_logger(errors)
 	await process_frame
 	var values := {"saat": "3", "sekunden": "930", "packer": "2", "spieler": "0", "voll": "0"}
 	for arg in OS.get_cmdline_user_args():
@@ -29,7 +31,7 @@ func _run() -> void:
 	_hud = _game.get_node("Hud")
 	for i in 30:
 		await physics_frame
-	var watch := PackingWatch.new(_game)
+	var watch := PackingWatch.new(_game, errors)
 	watch.open(int(values.saat), int(values.packer), values.voll != "0")
 	var plays: bool = values.spieler != "0"
 	_game.crew._grid.scan(Hall.room_rect())
