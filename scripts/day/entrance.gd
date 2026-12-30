@@ -817,8 +817,8 @@ func _build_doors() -> void:
 		var turn := Vector3(0, door.rotation_degrees.y, 0)
 		var middle := door.position + door.basis * Vector3(0, 0, (front_side + back_side) / 2)
 		for side: float in [-1.0, 1.0]:
-			frames.box(dark, Vector3(0.05, DOOR_HEIGHT - 0.011, deep), middle + door.basis * Vector3(side * (door.width / 2 + 0.014), (DOOR_HEIGHT - 0.011) / 2, 0), turn)
-		frames.box(dark, Vector3(door.width + 0.078, 0.05, deep), middle + Vector3.UP * (DOOR_HEIGHT + 0.014), turn)
+			frames.box(dark, Vector3(0.07, DOOR_HEIGHT - 0.011, deep), middle + door.basis * Vector3(side * (door.width / 2 + 0.024), (DOOR_HEIGHT - 0.011) / 2, 0), turn)
+		frames.box(dark, Vector3(door.width + 0.118, 0.07, deep), middle + Vector3.UP * (DOOR_HEIGHT + 0.024), turn)
 	var node := frames.instance(self, "DoorFrames")
 	node.layers = Layers.INDOOR | Layers.OUTDOOR
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
