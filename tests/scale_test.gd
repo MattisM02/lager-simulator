@@ -119,6 +119,26 @@ func test_scale_news_wait_until_the_window_is_closed() -> void:
 	check(shown.call() + notices._waiting == ["Dringend", "Zu teuer", "Neues 2", "Neues 3", "Neues 4"], "Nach dem Schließen: %s, dann %s" % [shown.call(), notices._waiting])
 
 
+## Echter Ablauf: Der Arbeitstag geht zu Ende, während man im Laden stöbert.
+func test_scale_the_end_of_the_day_shows_over_the_shop() -> void:
+	await _start()
+	var notices := _hud._notices
+	var day := _game.day
+	day.running = true
+	day.phase = Day.Phase.WORK
+	day.minutes = Balance.DAY_END - 30.0
+	day._said_end = false
+	_hud._shop.open()
+	await _frames(10)
+	notices._pressed = -10000
+	check(notices.hold and not day.is_over(), "Laden zu oder Tag schon vorbei")
+	day.minutes = Balance.DAY_END
+	await _frames(20)
+	var seen_now := notices.toasts().filter(func(toast: Control) -> bool: return toast.is_visible_in_tree() and toast.modulate.a > 0.5 and "Feierabend" in toast.get_meta(&"text"))
+	check(seen_now.size() == 1, "Feierabend nicht zu sehen: %s" % [notices.toasts().map(func(toast: Control) -> String: return toast.get_meta(&"text"))])
+	check(_hud._shop.is_open and notices.get_index() > _hud._shop.get_index(), "Meldung liegt unter dem Laden")
+
+
 func clean_up() -> void:
 	Settings.close()
 	get_window().size = Vector2i(1280, 720)

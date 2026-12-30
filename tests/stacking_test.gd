@@ -290,6 +290,29 @@ func test_whole_grips_are_taken_turned_set_and_taken_back() -> void:
 		_player.carry(hand)
 
 
+## Zielen mit Mauswegen in Bildpunkten: erst daneben, dann auf die Palette, dann absetzen.
+## Ohne Bildschirm lässt sich die Maus nicht fangen, deshalb gehen die Wege gleich an look().
+func test_a_case_is_aimed_with_the_mouse_and_set_down() -> void:
+	await _start()
+	var pallet := _shelf_order({&"mehl": 36})
+	_player.carry([&"mehl"] as Array[StringName])
+	var side := pallet.global_position + Vector3(1.3, 0, 0.3)
+	_stand_at(side, pallet.global_position + Vector3(0.2, 0.2, 0.3))
+	var goal := _player.get_look_angles()
+	_stand_at(side, side + Vector3(4, 1.6, 0))
+	await physics_frames(3)
+	check(not _player.stacker.visible, "Vorschau, obwohl man wegschaut")
+	for i in 60:
+		var off := _player.get_look_angles() - goal
+		_player.look((Vector2(wrapf(off.y, -PI, PI), off.x) / Player.MOUSE_SENSITIVITY).limit_length(120.0))
+		await physics_frames(1)
+	check(_player.get_look_angles().distance_to(goal) < 0.02, "Blick kommt nicht an: %s statt %s" % [_player.get_look_angles(), goal])
+	check(_player.stacker.visible and _player.stacker.pallet == pallet, "Keine Vorschau auf der Palette")
+	_key(KEY_E)
+	await physics_frames(2)
+	check(pallet.crates.size() == 1 and _player.carried.is_empty(), "%d darauf, %d in der Hand" % [pallet.crates.size(), _player.carried.size()])
+
+
 func test_packs_can_be_put_on_the_floor_and_picked_up() -> void:
 	await _start()
 	_shelf_order({&"mehl": 36, &"penne": 24})
