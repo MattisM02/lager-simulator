@@ -318,6 +318,11 @@ func test_looks_keep_only_what_differs() -> void:
 		var look := Looks.random(rng)
 		check(Looks.checked(look) == look, "Gewürfeltes ist ungültig: %s" % [look])
 	# Rasiert gibt es nur auf Köpfen ohne eigene volle Frisur, auch bei alten Ständen.
+	# Alte Stände: Eine Frisur, die nicht mehr passt, weicht der ähnlichsten statt zu verschwinden.
+	check(Looks.checked({&"body": 2, &"head": 2, &"hairdo": 2}) == {&"body": 2, &"head": 2, &"hairdo": 3}, "Aus Locken wird kein Bob")
+	check(Looks.checked({&"body": 2, &"hairdo": 3}) == {&"body": 2, &"hairdo": 4}, "Aus dem Bob wird kein Zopf")
+	check(Looks.checked({&"body": 2, &"hairdo": 2}) == {&"body": 2, &"hairdo": 4}, "Aus Locken wird auf dem blonden Kopf kein Zopf")
+	check(Looks.checked({&"head": 2, &"hairdo": 6, &"hair": 3}) == {&"head": 2, &"hair": 3}, "Statt Irokese nicht das eigene Haar in der gewählten Farbe")
 	check(Looks.checked({&"head": 2, &"hairdo": 2}) == {&"head": 2}, "Locken auf einem Kopf mit vollem Haar")
 	check(Looks.change({&"head": 1, &"hairdo": 1}, &"body", 2) == {&"body": 2}, "Rasiert überlebt den Wechsel auf einen Kopf mit vollem Haar")
 

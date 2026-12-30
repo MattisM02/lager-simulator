@@ -40,7 +40,7 @@ const HEADS := {false: ["m107", "m102", "m105", "m108", "m101"], true: ["f101", 
 ## Köpfe mit einem Zopf im Netz, und wo er anfängt.
 const TAILS := {"f170": 0.125, "sf003": 0.128}
 ## Köpfe mit eigener voller Frisur im Netz: Darunter ist kein Schädel, rasiert geht hier nicht.
-const FULL_HAIR: Array[String] = ["m105", "f101", "sf004"]
+const FULL_HAIR: Array[String] = ["m105", "f101", "sf003", "sf004"]
 const STEPS := 8
 
 
@@ -85,9 +85,18 @@ static func change(look: Dictionary, id: StringName, to: int) -> Dictionary:
 		result.erase(&"head")
 	if result.get(id) == standard(id):
 		result.erase(id)
-	if id == &"body" and not fits(result):
+	return _fitted(result) if id == &"body" else result
+
+
+## Passt die Frisur nicht auf den Kopf, kommt die ähnlichste, die passt; sonst das eigene Haar des Kopfes.
+static func _fitted(look: Dictionary) -> Dictionary:
+	if fits(look):
+		return look
+	var result := look.duplicate()
+	result[&"hairdo"] = HairStyles.LIST.find({&"locken": &"bob", &"bob": &"zopf"}.get(HairStyles.LIST[look[&"hairdo"]], &"") if is_small(look) else &"")
+	if result[&"hairdo"] == 0:
 		result.erase(&"hairdo")
-	return result
+	return _fitted(result)
 
 
 ## Passt die Frisur auf diesen Kopf?
@@ -107,9 +116,7 @@ static func checked(data: Dictionary) -> Dictionary:
 	for id: Variant in data:
 		if id is StringName and all().has(id) and data[id] is int and id != &"body":
 			result = change(result, id, data[id])
-	if not fits(result):
-		result.erase(&"hairdo")
-	return result
+	return _fitted(result)
 
 
 static func random(rng: RandomNumberGenerator) -> Dictionary:
@@ -120,8 +127,7 @@ static func random(rng: RandomNumberGenerator) -> Dictionary:
 	for id: StringName in [&"nose", &"nose_wide", &"jaw", &"chin", &"cheeks", &"ears", &"lips", &"long", &"wide", &"smile", &"brows", &"bulk"]:
 		result = change(result, id, roundi(clampf(rng.randfn(count(id, result) / 2.0 - 0.5, 1.6), 0.0, STEPS)))
 	result = change(result, &"hairdo", rng.randi_range(0, HairStyles.LIST.size() - 1))
-	if not fits(result):
-		result.erase(&"hairdo")
+	result = _fitted(result)
 	result = change(result, &"eyes", rng.randi_range(0, count(&"eyes", result) - 1))
 	result = change(result, &"bare", 1)
 	for id: StringName in [&"age", &"girth"]:
