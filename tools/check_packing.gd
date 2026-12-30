@@ -7,7 +7,9 @@ extends "res://tools/play_first_order.gd"
 ## Der BT-Fahrer darf nie klemmen (NETZ BT) und nie müßig sein, solange etwas zu fahren ist (MUESSIG). Ein einzelner ist bei vier
 ## Packern ein gewollter Engpass. Ab bt=2 muss er mithalten: Nichts Gepacktes liegt länger als zwei Minuten, fast alles geht hinaus.
 ## BESTAND: Ware verschwand oder entstand. HAENGT: steht mitten in der Arbeit still. DRAUSSEN: außerhalb der Halle.
-## KOMMT NICHT VORAN: 60 s an derselben Sache, auch über mehrere Versuche und mit Schritten dazwischen.
+## KOMMT NICHT VORAN: sitzt an derselben Sache fest, auch über mehrere Versuche. HAENGT, MUESSIG und das hier haben zwei Stufen:
+## ab 60 s AUFFÄLLIG, das wird am Ende gezählt; ab 180 s oder mit mehr als sechs Auffälligkeiten fällt der Lauf durch.
+## Hängt am Ende noch jemand auffällig fest, läuft es bis zu 180 s weiter. Löst es sich nicht, fällt es durch.
 ## STECKT IM REGAL: steht 10 s zu Fuß in der Grundfläche eines Regals.
 ## spieler=1: Jemand geht und fährt dazwischen, packt eigene Aufträge, verlädt sie und bestellt nach (Bot aus play_first_order.gd). Sonst steht
 ## die Figur still am Startplatz. Dann bestellt niemand nach und der Eilauftrag bleibt dem Spieler: Fehlt Ware, darf ein Packer frei sein.
@@ -41,7 +43,12 @@ func _run() -> void:
 	_game.crew._grid.scan(Hall.room_rect())
 	var since := 0
 	var place := Vector3.ZERO
-	for i in int(values.sekunden):
+	var last := int(values.sekunden)
+	var i := -1
+	while i + 1 < last or i + 1 < last + PackingWatch.STUCK and not watch.held().is_empty():
+		i += 1
+		if i == last:
+			print("%4d s  VERLÄNGERT, noch auffällig: %s" % [i, ", ".join(watch.held())])
 		watch.second(i)
 		if plays:
 			_order_goods()
