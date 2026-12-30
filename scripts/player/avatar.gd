@@ -154,7 +154,7 @@ func _build() -> void:
 		if not _posed.has("whole"):
 			var whole := ArrayMesh.new()
 			for part: String in ["body", "head", "helmet"]:
-				_add_posed(whole, _part_mesh("m107", part), AABB(), 0.0, INF)
+				_add_posed(whole, _part_mesh("m107", part), AABB(), 0.0, INF, part == "body" and _fits("m107"))
 			_posed["whole"] = whole
 		mesh.mesh = _posed["whole"]
 		mesh.skin = _part_mesh("m107", "body").get_meta("skin")
@@ -392,7 +392,8 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 			HairStyles.build(look.hairdo, geo, look.hair, on_skin, item == &"haar_unten")
 		_ when WearParts.BONES.has(item):
 			bone = WearParts.BONES[item]
-			WearParts.build(item, geo, look.get("hat_color", Color.WHITE), on_skin, _ear(lower) if item == &"einzelhoerer" else Vector3.ZERO)
+			WearParts.build(item, geo, look.get("hat_color", Color.WHITE), on_skin, _ear(lower) if item == &"einzelhoerer" else Vector3.ZERO,
+					Vector3(1.0 if woman else 0.0, outfit.get("girth", 0.0), outfit.get("bulk", 0.0)))
 		_:
 			push_error("Unbekannte Ausrüstung: %s" % item)
 			return null
@@ -783,13 +784,13 @@ static func _pull_in(arrays: Array, cut: float) -> void:
 ## Dasselbe Netz, jeder Punkt kennt zusätzlich seine Lage in der Ruhepose. without: Dreiecke, die ganz darin liegen, fallen weg.
 ## cut: Ein Zopf hinter dieser Tiefe wird in den Kopf gezogen (0 = bleibt). Er hat eigene Knochen, darum hier und nicht im Shader.
 ## tuck: Beim Kopf verschwindet der Brustlatz unter dem Shirt, sonst tritt Haut hindurch (Zuschlag auf die Höhe, INF = nicht).
-static func _with_rest_pose(source: Mesh, without := AABB(), cut := 0.0, tuck := INF) -> ArrayMesh:
+static func _with_rest_pose(source: Mesh, without := AABB(), cut := 0.0, tuck := INF, fit := false) -> ArrayMesh:
 	var result := ArrayMesh.new()
-	_add_posed(result, source, without, cut, tuck)
+	_add_posed(result, source, without, cut, tuck, fit)
 	return result
 
 
-static func _add_posed(result: ArrayMesh, source: Mesh, without: AABB, cut: float, tuck: float) -> void:
+static func _add_posed(result: ArrayMesh, source: Mesh, without: AABB, cut: float, tuck: float, fit := false) -> void:
 	var arrays := source.surface_get_arrays(0)
 	if cut > 0.0:
 		_pull_in(arrays, cut)
@@ -799,12 +800,17 @@ static func _add_posed(result: ArrayMesh, source: Mesh, without: AABB, cut: floa
 			bib[k].y += 0.025 * smoothstep(1.482, 1.468, bib[k].z + tuck) * smoothstep(0.02, -0.015, bib[k].y)
 		arrays[Mesh.ARRAY_VERTEX] = bib
 	arrays[Mesh.ARRAY_CUSTOM0] = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).to_byte_array().to_float32_array()
+	# Anliegende Weste aus tools/fit_vests.gd; CUSTOM0 behält die alte Lage, an ihr hängen die Höhen im Shader.
+	if fit:
+		arrays[Mesh.ARRAY_VERTEX] = source.get_meta("fit")
+		arrays[Mesh.ARRAY_NORMAL] = source.get_meta("fit_turn")
 	# Fernstufen aus tools/refine_people.gd
 	var lods: Dictionary = source.get_meta("lods", {}).duplicate()
 	if without.has_volume():
-		arrays[Mesh.ARRAY_INDEX] = _outside(arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_INDEX], without)
+		var at_rest: PackedVector3Array = source.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		arrays[Mesh.ARRAY_INDEX] = _outside(at_rest, arrays[Mesh.ARRAY_INDEX], without)
 		for error: float in lods:
-			lods[error] = _outside(arrays[Mesh.ARRAY_VERTEX], lods[error], without)
+			lods[error] = _outside(at_rest, lods[error], without)
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods,
 			Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	result.set_meta("lods", lods)
@@ -864,9 +870,9 @@ func _wear(person: String, part: String, look: String) -> void:
 	# Über einem Bauch stünden die Bändel der Weste in der Luft.
 	var loose: bool = part == "body" and person == "m107" and outfit.get("girth", 0.0) > 0.05
 	var cut: float = outfit.get("cut", 0.0) if part == "head" else 0.0
-	var key := person + part + ("untied" if loose else "") + ("cut" if cut > 0.0 else "")
+	var key := person + part + ("untied" if loose else "") + ("cut" if cut > 0.0 else "") + ("fit" if part == "body" and _fits(person) else "")
 	if not _posed.has(key):
-		_posed[key] = _with_rest_pose(source, TIES if loose else AABB(), cut, (_raise(person)) if part == "head" else INF)
+		_posed[key] = _with_rest_pose(source, TIES if loose else AABB(), cut, (_raise(person)) if part == "head" else INF, part == "body" and _fits(person))
 	piece.mesh = _posed[key]
 	if part == "head" and outfit.get("shape", {}):
 		piece.mesh = HeadShape.apply(piece.mesh, outfit.shape)
@@ -889,6 +895,11 @@ static func _part_mesh(person: String, part: String) -> Mesh:
 	return load(FOLDER + "parts/%s_%s.res" % [person, part])
 
 
+## Trägt diese Person die anliegende Weste? Trikot und Karohemd bleiben, wie sie sind.
+func _fits(person: String) -> bool:
+	return not outfit.has("jersey") and not outfit.has("plaid") and _part_mesh(person, "body").has_meta("fit")
+
+
 func _material(look: String, part: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = load("res://assets/shaders/worker.gdshader")
@@ -901,6 +912,7 @@ func _material(look: String, part: String) -> ShaderMaterial:
 	material.set_shader_parameter("flush", outfit.get("flush", 0.22))
 	material.set_shader_parameter("beard", outfit.get("beard", 0.0) if part == "head" else 0.0)
 	if body:
+		material.set_shader_parameter("tailored", _fits(outfit.get("body", "m107")))
 		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 		material.set_shader_parameter("wrist", WRIST[look[0]])
 		material.set_shader_parameter("bare_skin", HAND_SKIN.get(outfit.get("head", ""), Color(0, 0, 0, 0)) if look != "m107" else Color(0, 0, 0, 0))

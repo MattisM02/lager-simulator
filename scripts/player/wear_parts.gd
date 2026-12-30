@@ -48,36 +48,36 @@ static func _gold(rough: float) -> ShaderMaterial:
 	return _golds[rough]
 
 
-static func build(item: StringName, geo: Geo, tint: Color, skin: Callable, ear := Vector3.ZERO) -> void:
+static func build(item: StringName, geo: Geo, tint: Color, skin: Callable, ear := Vector3.ZERO, body := Vector3.ZERO) -> void:
 	match item:
 		&"kopfhoerer": _headphones(geo, tint)
 		&"paketkopf": _box_head(geo)
 		&"klebebandkrone": _tape_crown(geo)
-		&"obstkiste": _fruit_box(geo)
+		&"obstkiste": _fruit_box(geo, body)
 		&"strickmuetze": _beanie(geo, tint)
 		&"schirmkappe": _cap(geo, tint)
 		&"pflaster": _plaster(geo, skin)
 		&"zollstock": _ruler(geo)
 		&"trinkflasche": _bottle(geo)
-		&"rollenturm": _roll_tower(geo)
-		&"kleinpalette": _small_pallet(geo)
+		&"rollenturm": _roll_tower(geo, body)
+		&"kleinpalette": _small_pallet(geo, body)
 		&"obstschale": _fruit_bowl(geo)
 		&"propeller": _propeller(geo)
 		&"rote_nase": _red_nose(geo, skin)
 		&"einzelhoerer": _ear_bud(geo, ear, skin)
 		&"sternbrille": _star_glasses(geo)
 		&"zylinder": _top_hat(geo)
-		&"feuerloescher": _extinguisher(geo)
+		&"feuerloescher": _extinguisher(geo, body)
 		&"quietscheente": _duck(geo)
-		&"kleinregal": _small_rack(geo)
+		&"kleinregal": _small_rack(geo, body)
 		&"bleistift": _pencil(geo)
 		&"sonnenbrille": _shades(geo)
 		&"stirnlampe": _headlamp(geo)
 		&"rundumleuchte": _beacon(geo)
 		&"pylonhut": _cone(geo)
 		&"abroller": _dispenser(geo)
-		&"kartonfluegel": _wings(geo)
-		&"sackkarre": _hand_truck(geo)
+		&"kartonfluegel": _wings(geo, body)
+		&"sackkarre": _hand_truck(geo, body)
 
 
 static func _headphones(geo: Geo, tint: Color) -> void:
@@ -175,7 +175,7 @@ static func _tape_crown(geo: Geo) -> void:
 
 
 ## Kleine Obstkiste an zwei Riemen auf dem Rücken, obenauf Äpfel.
-static func _fruit_box(geo: Geo) -> void:
+static func _fruit_box(geo: Geo, body: Vector3) -> void:
 	var wood := Geo.textured("wood", Color(0.86, 0.66, 0.42), 3.0)
 	var strap := Geo.material(Color(0.10, 0.075, 0.05), 0.8)
 	var size := Vector3(0.30, 0.2, 0.17)
@@ -194,18 +194,30 @@ static func _fruit_box(geo: Geo) -> void:
 			var at := middle + Vector3((x - 2) * 0.054, size.y / 2 - 0.018 + odd * 0.012, (z - 1) * 0.05)
 			geo.sphere(reds[(x * 2 + z) % 3], 0.029, at, Vector3(1, 0.92, 1), 14)
 			geo.rod(strap, 0.0012, at + Vector3(0, 0.022, 0), at + Vector3(0.004 * odd, 0.036, 0.002), 4)
-	_straps(geo, strap)
+	_straps(geo, strap, body)
 
 
-## Riemen über die Schultern nach vorn und unter den Armen zurück
-static func _straps(geo: Geo, strap: Material) -> void:
+## Riemen über die Schultern nach vorn und unter den Armen zurück. Sie liegen auf der Weste, gemessen an der Form aus tools/fit_vests.gd.
+## body: x = 1 für kleine Körper, y = Bauchumfang, z = weite Kleidung, beide in Metern wie in worker.gdshader.
+const STRAP_WAY: Array[Vector3] = [Vector3(0.095, 1.29, -0.176), Vector3(0.1, 1.4, -0.153), Vector3(0.105, 1.465, -0.133), Vector3(0.108, 1.515, -0.1),
+		Vector3(0.108, 1.543, -0.04), Vector3(0.108, 1.535, -0.004), Vector3(0.108, 1.487, 0.055), Vector3(0.108, 1.4, 0.104), Vector3(0.112, 1.35, 0.119),
+		Vector3(0.116, 1.28, 0.128), Vector3(0.124, 1.2, 0.124), Vector3(0.142, 1.15, 0.112), Vector3(0.169, 1.122, 0.06), Vector3(0.18, 1.118, 0.0),
+		Vector3(0.168, 1.118, -0.06), Vector3(0.142, 1.122, -0.105), Vector3(0.12, 1.13, -0.176)]
+const STRAP_WAY_SLIM: Array[Vector3] = [Vector3(0.095, 1.29, -0.176), Vector3(0.1, 1.4, -0.161), Vector3(0.105, 1.465, -0.156), Vector3(0.108, 1.518, -0.115),
+		Vector3(0.108, 1.525, -0.07), Vector3(0.108, 1.492, -0.01), Vector3(0.108, 1.455, 0.027), Vector3(0.108, 1.4, 0.055), Vector3(0.112, 1.35, 0.079),
+		Vector3(0.116, 1.28, 0.077), Vector3(0.124, 1.2, 0.068), Vector3(0.138, 1.15, 0.056), Vector3(0.158, 1.12, 0.025), Vector3(0.164, 1.115, -0.02),
+		Vector3(0.154, 1.115, -0.06), Vector3(0.133, 1.118, -0.1), Vector3(0.12, 1.13, -0.176)]
+
+
+static func _straps(geo: Geo, strap: Material, body: Vector3) -> void:
 	for side: float in [-1.0, 1.0]:
-		var way: Array[Vector3] = [Vector3(0.095, 1.29, -0.176), Vector3(0.105, 1.42, -0.135), Vector3(0.108, 1.478, -0.04), Vector3(0.108, 1.452, 0.055), Vector3(0.112, 1.35, 0.128),
-				Vector3(0.128, 1.22, 0.135), Vector3(0.166, 1.13, 0.06), Vector3(0.168, 1.11, -0.05), Vector3(0.12, 1.13, -0.176)]
 		var line: Array[Vector3] = []
-		for at in way:
-			line.append(at * Vector3(side, 1, 1))
-		geo.hose(strap, 0.011, line, 5, 8)
+		for at in STRAP_WAY_SLIM if body.x > 0.0 else STRAP_WAY:
+			# Wie der Stoff im Shader nach außen rückt
+			var belly := body.y * exp(-pow((at.y - 1.06) / 0.17, 2.0)) * lerpf(1.0, 0.45, smoothstep(0.05, -0.08, at.z))
+			var out := Vector3(at.x, 0, at.z + 0.02).normalized() * belly + Vector3(at.x, 1.3 * maxf(at.y - 1.3, 0.0), at.z + 0.02).normalized() * body.z
+			line.append((at + out) * Vector3(side, 1, 1))
+		geo.hose(strap, 0.011, line, 3, 8)
 
 
 ## Zimmermannsbleistift hinter dem linken Ohr.
@@ -293,7 +305,7 @@ static func _dispenser(geo: Geo) -> void:
 
 
 ## Zwei Flügel aus Wellpappe in drei Lagen, mit Klebeband am Rücken befestigt.
-static func _wings(geo: Geo) -> void:
+static func _wings(geo: Geo, body: Vector3) -> void:
 	var tones: Array[Material] = [Geo.material(Color(0.42, 0.28, 0.15), 1.0), Geo.material(Color(0.52, 0.36, 0.2), 0.95), Geo.material(Color(0.62, 0.45, 0.27), 0.95)]
 	var strap := Geo.material(Color(0.10, 0.075, 0.05), 0.8)
 	geo.box(tones[1], Vector3(0.17, 0.24, 0.012), Vector3(0, 1.28, -0.178), Vector3.ZERO, 0.003)
@@ -310,11 +322,11 @@ static func _wings(geo: Geo) -> void:
 				var middle := root + way * far * 0.55 + Vector3(0, 0, -0.007 * layer - 0.0015 * i)
 				geo.box(tones[layer], Vector3(0.062, far, 0.004), middle, Vector3(0, 0, rad_to_deg(-atan2(way.x, way.y))), 0.0015)
 				geo.cylinder(tones[layer], 0.031, 0.004, middle + way * far * 0.5, Vector3(90, 0, 0), -1.0, 20)
-	_straps(geo, strap)
+	_straps(geo, strap, body)
 
 
 ## Kleine goldene Sackkarre, hochkant auf dem Rücken, unten ein Paket auf der Schaufel.
-static func _hand_truck(geo: Geo) -> void:
+static func _hand_truck(geo: Geo, body: Vector3) -> void:
 	var gold := _gold(0.2)
 	var dark := Geo.material(Color(0.05, 0.055, 0.06), 0.7)
 	var card := Geo.material(Color(0.52, 0.36, 0.2), 0.95)
@@ -332,7 +344,7 @@ static func _hand_truck(geo: Geo) -> void:
 	geo.box(gold, Vector3(0.18, 0.006, 0.125), Vector3(0, 1.012, BACK - 0.066), Vector3.ZERO, 0.002)
 	geo.box(card, Vector3(0.155, 0.13, 0.105), Vector3(0, 1.081, BACK - 0.07), Vector3.ZERO, 0.002)
 	geo.box(Geo.material(Color(0.72, 0.58, 0.36), 0.35), Vector3(0.026, 0.1315, 0.1065), Vector3(0, 1.081, BACK - 0.07))
-	_straps(geo, strap)
+	_straps(geo, strap, body)
 
 
 ## Gebogene Fläche: spot(quer 0–1, hoch 0–1) gibt den Punkt, die Außenseite liegt links von quer nach hoch. back dreht sie um.
@@ -445,7 +457,7 @@ static func _bottle(geo: Geo) -> void:
 
 
 ## Fünf Klebebandrollen übereinander auf dem Rücken.
-static func _roll_tower(geo: Geo) -> void:
+static func _roll_tower(geo: Geo, body: Vector3) -> void:
 	var tapes: Array[Color] = [Color(0.62, 0.44, 0.22), Color(0.75, 0.07, 0.05), Color(0.85, 0.82, 0.74), Color(0.85, 0.6, 0.04), Color(0.1, 0.35, 0.6)]
 	var strap := Geo.material(Color(0.10, 0.075, 0.05), 0.8)
 	for i in tapes.size():
@@ -456,11 +468,11 @@ static func _roll_tower(geo: Geo) -> void:
 	geo.cylinder(Geo.material(Color(0.08, 0.06, 0.045), 1.0), 0.034, 0.3515, Vector3(0, 1.231, -0.262), Vector3.ZERO, -1.0, 28)
 	geo.box(Geo.material(Color(0.3, 0.2, 0.11), 0.9), Vector3(0.15, 0.36, 0.01), Vector3(0, 1.23, -0.18), Vector3.ZERO, 0.003)
 	geo.box(Geo.material(Color(0.3, 0.2, 0.11), 0.9), Vector3(0.15, 0.01, 0.165), Vector3(0, 1.052, -0.258), Vector3.ZERO, 0.003)
-	_straps(geo, strap)
+	_straps(geo, strap, body)
 
 
 ## Eine Holzpalette im Kleinen, hochkant.
-static func _small_pallet(geo: Geo) -> void:
+static func _small_pallet(geo: Geo, body: Vector3) -> void:
 	var wood := Geo.textured("wood", Color(0.95, 0.78, 0.55), 2.2)
 	var strap := Geo.material(Color(0.10, 0.075, 0.05), 0.8)
 	var steel := Geo.material(Color(0.4, 0.4, 0.42), 0.4, 0.8)
@@ -475,7 +487,7 @@ static func _small_pallet(geo: Geo) -> void:
 			geo.box(wood, Vector3(0.052, 0.054, 0.049), Vector3(x, MIDDLE + y, -0.211), Vector3.ZERO, 0.0015)
 			for off: float in [-0.012, 0.012]:
 				geo.cylinder(steel, 0.0024, 0.0015, Vector3(x + off, MIDDLE + y + off, -0.2541), Vector3(90, 0, 0), -1.0, 10)
-	_straps(geo, strap)
+	_straps(geo, strap, body)
 
 
 ## Holzschale mit Obst, sitzt wie ein Hut.
@@ -744,7 +756,7 @@ static func _top_hat(geo: Geo) -> void:
 
 
 ## Roter Behälter mit Griff, Schlauch und Druckanzeige.
-static func _extinguisher(geo: Geo) -> void:
+static func _extinguisher(geo: Geo, body: Vector3) -> void:
 	var red := Geo.material(Color(0.72, 0.03, 0.025), 0.22)
 	var dark := Geo.material(Color(0.03, 0.03, 0.035), 0.55)
 	var steel := Geo.material(Color(0.62, 0.63, 0.65), 0.3, 0.85)
@@ -761,7 +773,7 @@ static func _extinguisher(geo: Geo) -> void:
 			at + Vector3(-0.088, -0.07, -0.012)] as Array[Vector3], 6, 10)
 	geo.cylinder(dark, 0.017, 0.06, at + Vector3(-0.088, -0.095, -0.012), Vector3.ZERO, 0.01, 20)
 	geo.box(dark, Vector3(0.12, 0.3, 0.012), Vector3(0, 1.2, -0.182), Vector3.ZERO, 0.003)
-	_straps(geo, dark)
+	_straps(geo, dark, body)
 
 
 ## Eine gelbe Ente aus Gummi, oben auf dem Helm.
@@ -782,7 +794,7 @@ static func _duck(geo: Geo) -> void:
 
 
 ## Blaue Ständer, orange Balken und auf jedem Boden ein paar Kartons, wie draußen in der Halle.
-static func _small_rack(geo: Geo) -> void:
+static func _small_rack(geo: Geo, body: Vector3) -> void:
 	var blue := Geo.material(Color(0.03, 0.13, 0.42), 0.4, 0.2)
 	var orange := Geo.material(Color(0.9, 0.28, 0.02), 0.4, 0.2)
 	var card := Geo.material(Color(0.52, 0.36, 0.2), 0.9)
@@ -804,4 +816,4 @@ static func _small_rack(geo: Geo) -> void:
 			var at := Vector3((i - 1) * 0.096, high + 0.012 + size.y / 2, -0.26)
 			geo.box(card, size, at, Vector3(0, (i * 5 + level * 3) % 7 - 3.0, 0), 0.002)
 			geo.box(tape, Vector3(0.016, size.y + 0.0012, 0.0965), at, Vector3(0, (i * 5 + level * 3) % 7 - 3.0, 0), 0.001)
-	_straps(geo, Geo.material(Color(0.10, 0.075, 0.05), 0.8))
+	_straps(geo, Geo.material(Color(0.10, 0.075, 0.05), 0.8), body)
