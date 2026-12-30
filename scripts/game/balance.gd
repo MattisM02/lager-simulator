@@ -831,8 +831,6 @@ const CREW_MEETS := {"near": 1.3, "apart": 0.65, "tries": 2, "lets_pass": 2.5}
 const CREW_RIGHT_OF_WAY := {"bt": 4.0, "loaded": 2.0, "sees": 3.0, "least": 6.0, "near": 2.5, "spare": 1.0, "waits": 8.0, "rest": 6.0}
 ## Kommt man der Ware so viele Sekunden nicht näher, gibt man sie frei und plant neu.
 const CREW_GIVES_UP := 20.0
-## Ist neben der Ware kein Platz zum Stehen, wartet man so lange (s), bis der Kollege fertig ist.
-const CREW_WAITS_BESIDE := 6.0
 ## Sekunden für hinlangen, anheben, absetzen, loslassen, nach Grip.Phase.
 const CREW_GRIP: Array[float] = [1.0, 0.45, 0.55, 0.6, 0.25]
 ## So lange (s) braucht das Personal je Obstkiste, wenn die Palette daneben steht. Danach richten sich Handgriffe und Drehen.

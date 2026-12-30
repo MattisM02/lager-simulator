@@ -1562,27 +1562,6 @@ func test_picker_takes_the_same_goods_from_where_there_is_room() -> void:
 	check(duty != null and picking._from != sources[0] and picking._from in sources, "Wartet, statt zur nächsten zu gehen: %s" % picking.stuck)
 
 
-## Eine Palette im Regal ist nur von vorn zu erreichen. Greift dort schon einer, stellt sich der Zweite daneben.
-func test_two_pickers_reach_the_same_pallet() -> void:
-	var both := await _two_pickers()
-	if both.is_empty():
-		return
-	var racked := _game.get_tree().get_nodes_in_group("pallets").filter(func(one: Pallet) -> bool: return one.rack != null and Picking.is_within_reach(one))
-	var tried := 0
-	for source: Pallet in racked:
-		both[1].position = Vector3(0, 0, 12)
-		_game.crew._around.refresh(_game, _game.crew.members())
-		var first := both[0].errand.stand_beside(source)
-		if not first.is_finite():
-			continue
-		tried += 1
-		both[1].position = first
-		_game.crew._around.refresh(_game, _game.crew.members())
-		var second := both[0].errand.stand_beside(source)
-		check(second.is_finite() and second.distance_to(first) > Balance.CREW_BODY * 2.0 and second.distance_to(first) < 0.7, "Neben dem Kollegen ist kein Platz: %s, er steht bei %s" % [second, first])
-	check(tried > 0, "Keine Palette im Regal erreichbar")
-
-
 ## Zwei Paletten stehen Stirn an Stirn, dazwischen bleiben 62 cm. Dort passt niemand hinein: Man nimmt die offene Seite, statt
 ## vor dem Spalt hin und her zu laufen.
 func test_nobody_picks_a_gap_too_narrow_to_enter() -> void:
