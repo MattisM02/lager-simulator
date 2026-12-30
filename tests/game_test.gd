@@ -492,6 +492,15 @@ func test_the_card_counts_cases() -> void:
 	await physics_frames(3)
 	var text := texts_of(hud._orders)
 	check(("3× Mehl" in text or "0/3 Mehl" in text) and "20 Packungen" in text and "6 Packungen" in text, "Karte: %s" % text)
+	# Kommt das Bild einer Ware erst später, zeigt die Karte es trotzdem.
+	var pictures: Dictionary = hud._orders._pictures
+	var picture := PlaceholderTexture2D.new()
+	pictures.erase(&"mehl")
+	hud._orders._shown = []
+	hud._refresh()
+	pictures[&"mehl"] = picture
+	hud._refresh()
+	check((hud._orders.cards()[0]._cells[0].get_child(0) as TextureRect).texture == picture, "Die Karte bleibt ohne Bild")
 
 
 ## Der Hinweis beim Abstellen sagt, wie viele Umkartons danach darauf stehen, und warnt, wenn der Umkarton zu viel bringt.
