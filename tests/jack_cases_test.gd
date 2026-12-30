@@ -92,6 +92,16 @@ func test_handjack_case_hits_a_wall() -> void:
 		await _wait(0.4))
 
 
+## Mit der Gabel gegen eine Wand schieben: Man bleibt stehen und zappelt nicht.
+func test_handjack_case_pushes_against_a_wall() -> void:
+	await _each("Gegen die Wand schieben", func() -> void:
+		_wall(Vector3(0, 0, 2.3), Vector3(6, 2.5, 0.2))
+		await _go(0.0, 0.9, false, false)
+		await _go(PI, 2.4, false, false)
+		await _go(PI + 0.9, 1.2)
+		await _wait(0.4))
+
+
 ## Am Regalpfosten hängen bleiben und wieder loskommen.
 func test_handjack_case_hits_a_shelf() -> void:
 	await _each("Regal", func() -> void:
@@ -187,7 +197,7 @@ func _loaded(crates: int) -> void:
 		pallet = _pallet(crates, Vector3(0, 0, _jack.load_z), 0.0)
 		await _wait(0.2)
 		await _lift(0.5)
-		check(_jack.load_pallet == pallet, "Nicht aufgenommen")
+		check(_jack.load_pallet == pallet, "%s: nicht aufgenommen, Palette bei %s, Gabel %.2f, %s" % [_case, _jack.to_local(pallet.global_position), _jack.fork_height, _jack.load_z])
 	await _go(0.0, 1.6, false, false)
 	await _go(1.2, 1.2, false, false)
 	await _go(PI + 1.0, 1.2)
@@ -217,14 +227,16 @@ func _each(name: String, way: Callable, from := Transform3D(Basis.IDENTITY, FREE
 		_jack.load_pallet = null
 		_jack.speed = 0.0
 		_jack.steer = 0.0
+		_jack.fork_height = 0.0
 		_jack.global_transform = from
+		_jack.rest_on_ground()
 		player.rig.zoom = 0.2
 		player.rig.zoom_target = 0.2
 		player.rig.yaw = from.basis.get_euler().y
 		player.global_position = from * Vector3(0.1, 0, -1.7)
 		player.enter(_jack)
 		await physics_frames(70)
-		_found = {"free": 0, "count": 0, "slides": 0.0, "body": 0.0, "body_at": "", "head": 0.0, "head_at": "", "bar": 0.0, "load": 0.0, "swings": 0, "trembles": 0.0, "lost": 0.0, "floats": 0.0}
+		_found = {"free": 0, "count": 0, "slides": 0.0, "body": 0.0, "body_at": "", "legs": 0.0, "legs_at": "", "head": 0.0, "head_at": "", "bar": 0.0, "load": 0.0, "swings": 0, "trembles": 0.0, "lost": 0.0, "floats": 0.0}
 		_was = {}
 		_watch = MotionWatch.new(_skeleton)
 		_watch.legs = _rig.legs
@@ -273,7 +285,8 @@ func _hold_still() -> void:
 
 func _wall(at: Vector3, size: Vector3) -> void:
 	var wall := StaticBody3D.new()
-	wall.collision_layer = Layers.WORLD
+	# Diese Schicht hält alles auf außer der Kamera. Sonst rückte sie der Person auf den Leib.
+	wall.collision_layer = Layers.VEHICLE
 	Geo.collider(wall, size, Vector3(0, size.y / 2.0, 0))
 	_put(wall, at)
 
@@ -320,7 +333,7 @@ func _look() -> void:
 		_note("slides", _skeleton.get_global_transform_interpolated() * tube.origin, _jack.hands[i].get_global_transform_interpolated().origin)
 		if i in _was:
 			var sh := _skeleton.get_bone_global_pose(_skeleton.find_bone("Bip01 %s UpperArm" % ("L" if i == 0 else "R"))).origin
-			_worst("slides", absf(far - _was[i]), "i%d arm %.2f gap %.2f left %s both %s lo %.2f gx %s" % [i, sh.distance_to(tube.origin), _jack._arm, _jack._left_pulls, _jack._both, _jack._loosened, tube.origin])
+			_worst("slides", absf(far - _was[i]), "i%d arm %.2f gap %.2f left %s both %s lo %.2f gx %s kam %s %.2f" % [i, sh.distance_to(tube.origin), _jack._arm, _jack._left_pulls, _jack._both, _jack._loosened, tube.origin, _close_up, _game.player.rig.distance])
 		_was[i] = far
 	var state := get_tree().root.world_3d.direct_space_state
 	var to_jack := _jack.global_transform.affine_inverse()
@@ -335,9 +348,10 @@ func _look() -> void:
 		query.exclude = [_jack.get_rid(), _game.player.get_rid()]
 		var points := state.collide_shape(query, 4)
 		for k in range(0, points.size(), 2):
-			if points[k].distance_to(points[k + 1]) > _found.body and (points[k + 1] - points[k]).normalized().y < 0.8:
-				_found.body = points[k].distance_to(points[k + 1])
-				_found.body_at = bone
+			var part := "legs" if "Calf" in bone or "Foot" in bone else "body"
+			if points[k].distance_to(points[k + 1]) > _found[part] and (points[k + 1] - points[k]).normalized().y < 0.8:
+				_found[part] = points[k].distance_to(points[k + 1])
+				_found[part + "_at"] = bone
 		# Rollkopf: unten rund, vorn der Bügel
 		var near := to_head * at
 		var deep: float = minf(minf(HandJackModel.ROUND - 0.03 - absf(near.x), near.z + HandJackModel.BOW), minf(HandJackModel.ROUND - near.z, 0.5 - near.y)) + BODY[bone]
@@ -354,13 +368,13 @@ func _look() -> void:
 	for what: Array in [["steer", _jack.steer], ["tilt", _jack._tilt_now], ["turn", _jack.walker_turn]]:
 		var key: String = what[0]
 		if key in _was:
+			# [äußerster Wert, Richtung]: Erst ein halbes Grad zurück ist ein sichtbarer Wechsel.
 			var step: float = angle_difference(_was[key][0], what[1])
-			if absf(step) * _rate > 0.15:
-				if signf(step) == -_was[key][1]:
+			if signf(step) == _was[key][1] or absf(step) > 0.009:
+				if step != 0.0 and signf(step) == -_was[key][1]:
 					_found.swings += 1
-					_worst("trembles", _found.swings, key + " " + str(step))
-				_was[key][1] = signf(step)
-			_was[key][0] = what[1]
+					_worst("trembles", _found.swings, key)
+				_was[key] = [what[1], signf(step)]
 		else:
 			_was[key] = [what[1], 0.0]
 
@@ -387,6 +401,7 @@ func _judge() -> void:
 	check(_found.slides < 0.01, "%s: Hand rutscht um %.1f mm" % [_case, _found.slides * 1000])
 	check(_watch.slip(0.5) < 10.0, "%s: Füße gleiten mit %.1f cm/s" % [_case, _watch.slip(0.5)])
 	check(_found.body < 0.02, "%s: %s steckt %.1f cm in der Umgebung" % [_case, _found.body_at, _found.body * 100])
+	check(_found.legs < 0.02, "%s: %s steckt %.1f cm in der Umgebung" % [_case, _found.legs_at, _found.legs * 100])
 	check(_found.head < 0.02, "%s: %s steckt %.1f cm im Gerät" % [_case, _found.head_at, _found.head * 100])
 	check(_found.bar < 0.86, "%s: Griff steckt im Körper, %.0f cm" % [_case, 100 - _found.bar * 100])
 	check(_found.floats < 0.03, "%s: Füße %.1f cm neben dem Boden" % [_case, _found.floats * 100])

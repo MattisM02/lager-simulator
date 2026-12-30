@@ -97,6 +97,8 @@ var _arms_now := {}
 var _arm_step := 0.0
 ## Lage von Ober-, Unterarm und Hand im vorigen Bild, [links, rechts].
 var _arm_was: Array[Array] = [[], []]
+## Wie lange jede Hand schon fest hält, 0 bis 1.
+var _firm: Array[float] = [0.0, 0.0]
 ## [Handflächenrichtung, Fingerrichtung, Krümmung] je Hand im Raum des Skeletts; leer = wie es der Arm vorgibt.
 var _rests: Array[Array] = [[], []]
 var _look := 0.0
@@ -337,7 +339,11 @@ func _rest_hand(skeleton: Skeleton3D, side: String, goal: Array, weight: float) 
 	if kept.age >= REST_EVERY or kept.goal != goal:
 		kept.age = 0
 		kept.goal = goal
+		var spun: Variant = _arms_now.get(side + "spin")
 		_find_rest(skeleton, side, goal, arm[2])
+		# Das gilt nur für die Deichsel. Eine ruhende Hand wird überblendet, statt sich im nächsten Bild zurückzudrehen.
+		if spun == null:
+			_arms_now.erase(side + "spin")
 		for part in 3:
 			kept.turns[part] = skeleton.get_bone_pose_rotation(arm[part])
 	# Von der Aufnahme dorthin überblenden: So wandern Ellbogen und Unterarm mit, ohne zu springen.
@@ -648,6 +654,9 @@ func _on_the_way(skeleton: Skeleton3D, side: String, from: Vector3, to: Vector3,
 func _calm_arm(skeleton: Skeleton3D, side: String) -> void:
 	var i := 0 if side == "L" else 1
 	var before := _arm_was[i]
+	# Hält sie fest, geht der Griff vor: Dann darf der Arm nach und nach schneller mit.
+	_firm[i] = move_toward(_firm[i], 1.0, _arm_step * 3.0) if _weights[i] >= 1.0 else 0.0
+	var most: float = Balance.ARM_SWEEPS * _arm_step * lerpf(1.0, Balance.ARM_HOLDS, _firm[i])
 	var now: Array[Quaternion] = []
 	for part in ARM:
 		var bone := skeleton.find_bone("Bip01 %s %s" % [side, part])
@@ -655,8 +664,8 @@ func _calm_arm(skeleton: Skeleton3D, side: String) -> void:
 	for k in now.size():
 		if before:
 			var left: float = before[k].angle_to(now[k])
-			if left > Balance.ARM_SWEEPS * _arm_step:
-				now[k] = before[k].slerp(now[k], Balance.ARM_SWEEPS * _arm_step / left)
+			if left > most:
+				now[k] = before[k].slerp(now[k], most / left)
 		var bone := skeleton.find_bone("Bip01 %s %s" % [side, ARM[k]])
 		var pose := skeleton.get_bone_global_pose(bone)
 		skeleton.set_bone_global_pose(bone, Transform3D(Basis(now[k]).scaled(pose.basis.get_scale()), pose.origin))
