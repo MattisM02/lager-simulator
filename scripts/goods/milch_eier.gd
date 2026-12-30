@@ -8,7 +8,7 @@ const GOODS := {
 	&"eier": {"title": "Eier", "size": Vector3(0.5, 0.21, 0.3), "weight": 11.3, "bears": 2.0, "buy": 2.4, "sell": 5.2, "spill": [&"milch", 2.0, false],
 		"look": {"form": "tablett", "item": "eier", "grid": Vector3i(2, 3, 3), "low": 0.2, "board": PackModels.KRAFT, "paper": Color(0.94, 0.88, 0.5), "accent": Color(0.6, 0.28, 0.1), "tint": Color(0.46, 0.47, 0.45), "motif": "ei", "brand": "Gackerliese", "note": "18 × 10 Stück"}},
 	&"kondensmilch": {"title": "Kondensmilch", "size": Vector3(0.27, 0.085, 0.2), "weight": 4.8, "bears": 110.0, "buy": 1.32, "level": 11, "spill": [&"milch", 2.0, false],
-		"look": {"form": "tablett", "item": "dose", "grid": Vector3i(4, 1, 3), "low": 0.3, "board": Color(0.2, 0.42, 0.72), "paper": Color(0.97, 0.95, 0.88), "accent": Color(0.16, 0.36, 0.66), "motif": "kuh", "brand": "Kuhnigunde", "note": "12 × 340 g"}},
+		"look": {"form": "tablett", "item": "dose", "grid": Vector3i(4, 1, 3), "low": 0.3, "board": Color(0.2, 0.42, 0.72), "paper": Color(0.97, 0.95, 0.88), "accent": Color(0.72, 0.3, 0.2), "motif": "kuh", "brand": "Kuhnigunde", "note": "12 × 340 g"}},
 	&"hafermilch": {"title": "Haferdrink", "size": Vector3(0.2, 0.24, 0.3), "weight": 6.4, "bears": 70.0, "buy": 1.5, "level": 16, "spill": [&"milch", 5.0, false],
 		"look": {"form": "folie", "item": "block", "grid": Vector3i(2, 1, 3), "paper": Color(0.86, 0.92, 0.9), "accent": Color(0.1, 0.36, 0.42), "motif": "aehre", "brand": "Halmhelene", "note": "6 × 1 l"}},
 	&"landmilch": {"title": "Landmilch", "size": Vector3(0.2, 0.28, 0.2), "weight": 7.4, "bears": 60.0, "buy": 1.6, "cool": 2, "spill": [&"milch", 6.0, false],

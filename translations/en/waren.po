@@ -304,3 +304,35 @@ msgstr "Flower pots"
 #: scripts/goods/aktion.gd
 msgid "Schokohasen"
 msgstr "Choc bunnies"
+
+#: scripts/goods/getraenke.gd
+msgid "Wasserspender"
+msgstr "Water jugs"
+
+#: scripts/goods/brot.gd
+msgid "Baguettes"
+msgstr "Baguettes"
+
+#: scripts/goods/tierbedarf.gd
+msgid "Kratzbäume"
+msgstr "Cat trees"
+
+#: scripts/goods/hygiene.gd
+msgid "Badeenten"
+msgstr "Rubber ducks"
+
+#: scripts/goods/papier.gd
+msgid "Buntpapier"
+msgstr "Gift wrap"
+
+#: scripts/goods/putzen.gd
+msgid "Pömpel"
+msgstr "Plungers"
+
+#: scripts/goods/kaffee_tee.gd
+msgid "Teekannen"
+msgstr "Teapots"
+
+#: scripts/goods/aktion.gd
+msgid "Tannenbäume"
+msgstr "Mini fir trees"

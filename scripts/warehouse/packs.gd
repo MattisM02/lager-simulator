@@ -16,6 +16,14 @@ class_name Packs
 ##   look   Aussehen, siehe PackModels
 ## Die Höhe geht so auf, dass eine sortenreine Palette 1,8 bis 2 m hoch wird. tests/wares_test.gd prüft jeden Eintrag.
 ## Nach neuen Waren: tools/pack_prints.gd malt die fehlenden Bilder nach assets/goods/, geladen werden sie erst bei Bedarf.
+## Regeln für jede neue Ware:
+##   - Marke frei erfunden. Farbe, Form und Name dürfen zusammen an keine echte Marke erinnern, auch nicht im Scherz:
+##     kein goldener Hase mit rotem Band, keine violette Schokolade, keine Spaghetti in Blau, kein schwarz-grüner Energydrink,
+##     kein Toilettenpapier mit Schaf. Auch die Farbe des Umkartons (board) zählt. Fällt einem zu einer Packung sofort
+##     eine echte ein, bekommt sie eine andere Farbe und eine andere Haltung.
+##   - look.accent ist die Farbe auf Auftragskarte und Wegweiser. In einer Abteilung muss sie sich klar unterscheiden (wares_test).
+##   - Die Kennung bleibt für immer, sie steht in Spielständen. Umbenannt werden nur title und brand.
+##   - Eine Welle darf den Gewinn je Auftrag um höchstens einen Prozentpunkt heben (tools/goods_worth.gd).
 
 const FOLDER := "res://scripts/goods/%s.gd"
 ## Die Abteilungen in der Reihenfolge, in der ihre Ware überall steht.
