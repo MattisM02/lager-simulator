@@ -10,5 +10,5 @@ const GOODS := {
 	&"zwieback": {"title": "Zwieback", "size": Vector3(0.4, 0.21, 0.2), "weight": 2.6, "bears": 12.0, "buy": 0.97, "level": 18, "trait": &"empfindlich",
 		"look": {"form": "folie", "item": "block", "grid": Vector3i(4, 1, 2), "paper": Color(0.55, 0.72, 0.48), "accent": Color(0.5, 0.2, 0.48), "motif": "brot", "brand": "Krümelkasimir", "note": "8 × 225 g"}},
 	&"baguettes": {"title": "Baguettes", "size": Vector3(0.2, 0.42, 0.15), "weight": 0.9, "bears": 6.0, "buy": 1.0, "level": 6,
-		"look": {"form": "lose", "item": "baguette", "grid": Vector3i(1, 1, 1), "paper": Color(0.95, 0.9, 0.8), "accent": Color(0.2, 0.42, 0.4), "tint": Color(0.95, 0.9, 0.8), "cap": Color(0.82, 0.55, 0.26), "motif": "aehre", "brand": "Krustian", "note": "5 Stück"}},
+		"look": {"form": "lose", "inside": Color(0.96, 0.88, 0.68), "item": "baguette", "grid": Vector3i(1, 1, 1), "paper": Color(0.95, 0.9, 0.8), "accent": Color(0.2, 0.42, 0.4), "tint": Color(0.95, 0.9, 0.8), "cap": Color(0.82, 0.55, 0.26), "motif": "aehre", "brand": "Krustian", "note": "5 Stück"}},
 }

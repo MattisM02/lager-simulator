@@ -148,8 +148,9 @@ static func material(id := &"") -> ShaderMaterial:
 		result.shader = load("res://assets/shaders/pack.gdshader")
 		result.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 		var look := look_of(good)
-		if look.has("inside"):
-			result.set_shader_parameter("inside", look.inside)
+		# Lose Ware ist kein Karton: Ohne eigene Angabe zeigt ein Riss ihre dunklere Farbe.
+		if look.has("inside") or look.form == "lose":
+			result.set_shader_parameter("inside", look.get("inside", look.tint * 0.65))
 		if has_print(good):
 			result.set_shader_parameter("prints", painting[good] if painting.has(good) else _picture(good))
 		_materials[good] = result

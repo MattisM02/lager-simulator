@@ -8,7 +8,7 @@ const GOODS := {
 	&"shampoo": {"title": "Shampoo", "size": Vector3(0.28, 0.2, 0.16), "weight": 4.9, "bears": 25.0, "buy": 1.4, "sell": 3.2, "spill": [&"wasser", 3.0, false],
 		"look": {"form": "tablett", "item": "flakon", "grid": Vector3i(5, 1, 3), "low": 0.24, "board": PackModels.WHITE, "paper": Color(0.98, 0.95, 0.96), "accent": Color(0.75, 0.2, 0.45), "tint": Color(0.86, 0.45, 0.62), "cap": Color(0.96, 0.9, 0.92), "motif": "blume", "brand": "Lockenlotte", "note": "15 × 300 ml"}},
 	&"zahnpasta": {"title": "Zahnpasta", "size": Vector3(0.22, 0.15, 0.19), "weight": 2.2, "bears": 30.0, "buy": 1.2, "sell": 2.8, "small": true,
-		"look": {"form": "karton", "board": Color(0.94, 0.96, 0.97), "accent": Color(0.08, 0.6, 0.62), "motif": "kristall", "brand": "Beißblank", "note": "24 × 75 ml"}},
+		"look": {"form": "karton", "board": Color(0.94, 0.96, 0.97), "accent": Color(0.08, 0.6, 0.62), "motif": "zahn", "brand": "Beißblank", "note": "24 × 75 ml"}},
 	&"seife": {"title": "Handseife", "size": Vector3(0.2, 0.09, 0.15), "weight": 3.6, "bears": 70.0, "buy": 1.32, "level": 15, "small": true,
 		"look": {"form": "karton", "board": Color(0.84, 0.92, 0.86), "accent": Color(0.14, 0.5, 0.42), "motif": "seife", "brand": "Schaumschläger", "note": "36 × 100 g", "layout": "rahmen"}},
 	&"wattestaebchen": {"title": "Wattestäbchen", "size": Vector3(0.27, 0.12, 0.2), "weight": 1.0, "bears": 15.0, "buy": 1.06, "level": 22,

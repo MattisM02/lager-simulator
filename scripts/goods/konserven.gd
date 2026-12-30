@@ -8,7 +8,7 @@ const GOODS := {
 	&"mais": {"title": "Mais", "size": Vector3(0.3, 0.22, 0.225), "weight": 9.6, "bears": 120.0, "buy": 1.3, "sell": 2.9,
 		"look": {"form": "tablett", "item": "dose", "grid": Vector3i(4, 2, 3), "low": 0.2, "board": PackModels.KRAFT, "paper": Color(0.18, 0.34, 0.56), "accent": Color(0.99, 0.82, 0.18), "motif": "mais", "brand": "Dosenfroh", "note": "24 × 300 g"}},
 	&"erbsen": {"title": "Erbsen", "size": Vector3(0.3, 0.125, 0.2), "weight": 5.5, "bears": 110.0, "buy": 0.9, "sell": 2.2, "small": true,
-		"look": {"form": "tablett", "item": "dose", "grid": Vector3i(3, 1, 2), "low": 0.3, "board": PackModels.WHITE, "paper": Color(0.6, 0.76, 0.3), "accent": Color(0.93, 0.42, 0.1), "motif": "erbsen", "brand": "Dosenfroh", "note": "6 × 800 g"}},
+		"look": {"form": "tablett", "item": "dose", "grid": Vector3i(3, 1, 2), "low": 0.3, "board": PackModels.WHITE, "paper": Color(0.6, 0.76, 0.3), "accent": Color(0.93, 0.42, 0.1), "motif": "schote", "brand": "Dosenfroh", "note": "6 × 800 g"}},
 	&"ravioli": {"title": "Ravioli", "size": Vector3(0.3, 0.25, 0.2), "weight": 10.9, "bears": 110.0, "buy": 1.5, "sell": 3.3,
 		"look": {"form": "tablett", "item": "dose", "grid": Vector3i(3, 2, 2), "low": 0.18, "board": PackModels.KRAFT, "paper": Color(0.93, 0.62, 0.12), "accent": Color(0.7, 0.08, 0.06), "motif": "ravioli", "brand": "Kellenkuno", "note": "12 × 800 g"}},
 	&"thunfisch": {"title": "Thunfisch", "size": Vector3(0.34, 0.13, 0.255), "weight": 7.2, "bears": 100.0, "buy": 2.0, "sell": 4.3,

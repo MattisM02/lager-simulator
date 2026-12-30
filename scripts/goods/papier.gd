@@ -14,5 +14,5 @@ const GOODS := {
 	&"servietten": {"title": "Servietten", "size": Vector3(0.4, 0.15, 0.15), "weight": 2.9, "bears": 40.0, "buy": 1.14, "level": 20,
 		"look": {"form": "folie", "item": "block", "grid": Vector3i(3, 2, 1), "paper": Color(0.62, 0.12, 0.2), "accent": Color(0.98, 0.9, 0.8), "motif": "serviette", "brand": "Tafelfein", "note": "6 × 100 Stück"}},
 	&"geschenkpapier": {"title": "Buntpapier", "size": Vector3(0.2, 0.44, 0.2), "weight": 1.6, "bears": 16.0, "buy": 1.0, "level": 10,
-		"look": {"form": "lose", "item": "rollen", "grid": Vector3i(1, 1, 1), "paper": Color(0.97, 0.95, 0.9), "accent": Color(0.95, 0.72, 0.2), "tint": Color(0.2, 0.5, 0.46), "cap": Color(0.76, 0.22, 0.34), "motif": "stern", "brand": "Tafelfein", "note": "7 Rollen"}},
+		"look": {"form": "lose", "inside": Color(0.9, 0.87, 0.8), "item": "rollen", "grid": Vector3i(1, 1, 1), "paper": Color(0.97, 0.95, 0.9), "accent": Color(0.95, 0.72, 0.2), "tint": Color(0.2, 0.5, 0.46), "cap": Color(0.76, 0.22, 0.34), "motif": "stern", "brand": "Tafelfein", "note": "7 Rollen"}},
 }

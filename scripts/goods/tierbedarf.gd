@@ -16,5 +16,5 @@ const GOODS := {
 	&"meisenknoedel": {"title": "Meisenknödel", "size": Vector3(0.2, 0.21, 0.2), "weight": 2.6, "bears": 30.0, "buy": 1.06, "level": 13,
 		"look": {"form": "lose", "item": "eimer", "grid": Vector3i(1, 1, 1), "paper": Color(0.96, 0.86, 0.5), "accent": Color(0.26, 0.4, 0.16), "tint": Color(0.3, 0.5, 0.24), "cap": Color(0.2, 0.36, 0.16), "motif": "vogel", "brand": "Piepmatz", "note": "30 Stück"}},
 	&"kratzbaeume": {"title": "Kratzbäume", "size": Vector3(0.3, 0.46, 0.3), "weight": 3.0, "bears": 14.0, "buy": 1.5, "level": 15, "trait": &"sperrig",
-		"look": {"form": "lose", "item": "kratzbaum", "grid": Vector3i(1, 1, 1), "paper": Color(0.92, 0.9, 0.86), "accent": Color(0.86, 0.36, 0.26), "tint": Color(0.5, 0.62, 0.66), "cap": Color(0.82, 0.7, 0.48), "motif": "pfote", "brand": "Schnurrbertha", "note": "1 Stück"}},
+		"look": {"form": "lose", "inside": Color(0.7, 0.55, 0.36), "item": "kratzbaum", "grid": Vector3i(1, 1, 1), "paper": Color(0.92, 0.9, 0.86), "accent": Color(0.86, 0.36, 0.26), "tint": Color(0.5, 0.62, 0.66), "cap": Color(0.82, 0.7, 0.48), "motif": "pfote", "brand": "Schnurrbertha", "note": "1 Stück"}},
 }

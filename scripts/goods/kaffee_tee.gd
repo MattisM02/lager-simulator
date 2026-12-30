@@ -14,5 +14,5 @@ const GOODS := {
 	&"kakaopulver": {"title": "Kakaopulver", "size": Vector3(0.4, 0.18, 0.2), "weight": 4.9, "bears": 45.0, "buy": 2.2, "level": 10,
 		"look": {"form": "tablett", "item": "dose", "grid": Vector3i(4, 1, 2), "low": 0.2, "board": PackModels.KRAFT, "paper": Color(0.55, 0.78, 0.72), "accent": Color(0.42, 0.2, 0.08), "tint": Color(0.55, 0.78, 0.72), "motif": "tasse", "brand": "Schokofant", "note": "8 × 500 g"}},
 	&"teekannen": {"title": "Teekannen", "size": Vector3(0.2, 0.2, 0.2), "weight": 0.9, "bears": 6.0, "buy": 1.3, "level": 14, "trait": &"empfindlich",
-		"look": {"form": "lose", "item": "teekanne", "grid": Vector3i(1, 1, 1), "paper": Color(0.95, 0.93, 0.88), "accent": Color(0.18, 0.36, 0.46), "tint": Color(0.32, 0.56, 0.62), "cap": Color(0.93, 0.9, 0.82), "motif": "tasse", "brand": "Kannenkauz", "note": "1 Stück"}},
+		"look": {"form": "lose", "inside": Color(0.92, 0.9, 0.86), "item": "teekanne", "grid": Vector3i(1, 1, 1), "paper": Color(0.95, 0.93, 0.88), "accent": Color(0.18, 0.36, 0.46), "tint": Color(0.32, 0.56, 0.62), "cap": Color(0.93, 0.9, 0.82), "motif": "tasse", "brand": "Kannenkauz", "note": "1 Stück"}},
 }

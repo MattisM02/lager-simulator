@@ -42,5 +42,5 @@ const GOODS := {
 	&"schokohasen": {"title": "Schokohasen", "size": Vector3(0.13333, 0.2, 0.15), "weight": 0.4, "bears": 4.0, "buy": 1.14, "level": 18, "trait": &"empfindlich",
 		"look": {"form": "lose", "inside": Color(0.4, 0.22, 0.12), "item": "hase", "grid": Vector3i(1, 1, 1), "paper": Color(0.9, 0.97, 0.93), "accent": Color(0.4, 0.78, 0.62), "tint": Color(0.36, 0.76, 0.6), "cap": Color(0.97, 0.97, 0.94), "motif": "hase", "brand": "Naschnudel", "note": "200 g"}},
 	&"weihnachtsbaeume": {"title": "Tannenbäume", "size": Vector3(0.2, 0.44, 0.2), "weight": 2.2, "bears": 10.0, "buy": 1.2, "level": 12, "trait": &"empfindlich",
-		"look": {"form": "lose", "item": "tanne", "grid": Vector3i(1, 1, 1), "paper": Color(0.95, 0.94, 0.9), "accent": Color(0.74, 0.18, 0.16), "tint": Color(0.13, 0.4, 0.24), "cap": Color(0.96, 0.78, 0.24), "motif": "stern", "brand": "Wurzelwilma", "note": "1 Stück"}},
+		"look": {"form": "lose", "inside": Color(0.3, 0.2, 0.1), "item": "tanne", "grid": Vector3i(1, 1, 1), "paper": Color(0.95, 0.94, 0.9), "accent": Color(0.74, 0.18, 0.16), "tint": Color(0.13, 0.4, 0.24), "cap": Color(0.96, 0.78, 0.24), "motif": "stern", "brand": "Wurzelwilma", "note": "1 Stück"}},
 }

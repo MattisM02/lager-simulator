@@ -22,7 +22,7 @@ const GOODS := {
 	&"raeucherlachs": {"title": "Räucherlachs", "size": Vector3(0.4, 0.15, 0.3), "weight": 5.0, "bears": 25.0, "buy": 2.0, "cool": 2,
 		"look": {"form": "lose", "item": "styropor", "grid": Vector3i(1, 1, 1), "paper": Color(0.96, 0.97, 0.98), "accent": Color(0.93, 0.46, 0.36), "tint": Color(0.94, 0.95, 0.96), "cap": Color(0.94, 0.95, 0.96), "motif": "fisch", "brand": "Fjordfrieda", "note": "10 × 500 g"}},
 	&"haehnchen": {"title": "Hähnchen", "size": Vector3(0.4, 0.14, 0.3), "weight": 8.4, "bears": 80.0, "buy": 1.5, "cool": 1,
-		"look": {"form": "lose", "item": "kiste", "grid": Vector3i(1, 1, 1), "paper": Color(0.95, 0.8, 0.66), "accent": Color(0.5, 0.48, 0.12), "tint": Color(0.72, 0.09, 0.07), "cap": Color(0.72, 0.09, 0.07), "motif": "vogel", "brand": "Gackerhof", "note": "8 × 1 kg"}},
+		"look": {"form": "lose", "item": "kiste", "grid": Vector3i(1, 1, 1), "paper": Color(0.95, 0.8, 0.66), "accent": Color(0.5, 0.48, 0.12), "tint": Color(0.72, 0.09, 0.07), "cap": Color(0.72, 0.09, 0.07), "motif": "huhn", "brand": "Gackerhof", "note": "8 × 1 kg"}},
 	&"naturjoghurt": {"title": "Naturjoghurt", "size": Vector3(0.2, 0.21, 0.2), "weight": 5.2, "bears": 40.0, "buy": 1.3, "cool": 1, "spill": [&"milch", 3.0, false],
 		"look": {"form": "lose", "inside": Color(0.95, 0.94, 0.88), "item": "eimer", "grid": Vector3i(1, 1, 1), "paper": Color(0.95, 0.96, 0.97), "accent": Color(0.36, 0.62, 0.86), "tint": Color(0.95, 0.96, 0.97), "cap": Color(0.2, 0.5, 0.8), "motif": "kuh", "brand": "Cremelda", "note": "5 kg"}},
 	&"eiswuerfel": {"title": "Eiswürfel", "size": Vector3(0.4, 0.12, 0.3), "weight": 4.0, "bears": 30.0, "buy": 0.8, "cool": 3, "slip": 0.4,

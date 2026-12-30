@@ -18,5 +18,5 @@ const GOODS := {
 	&"bonbons": {"title": "Bonbons", "size": Vector3(0.3, 0.14, 0.2), "weight": 5.4, "bears": 50.0, "buy": 1.41, "level": 17,
 		"look": {"form": "regalkarton", "item": "beutel", "grid": Vector3i(3, 1, 3), "low": 0.42, "board": Color(0.24, 0.66, 0.72), "paper": Color(0.98, 0.94, 0.86), "accent": Color(0.32, 0.3, 0.7), "motif": "bonbon", "brand": "Lutschibald", "note": "18 × 300 g", "layout": "ecke"}},
 	&"erdnuesse": {"title": "Erdnüsse", "size": Vector3(0.27, 0.13, 0.2), "weight": 4.6, "bears": 70.0, "buy": 1.58, "level": 24,
-		"look": {"form": "tablett", "item": "dose", "grid": Vector3i(4, 1, 3), "low": 0.26, "board": Color(0.2, 0.38, 0.22), "paper": Color(0.28, 0.46, 0.26), "accent": Color(0.72, 0.88, 0.5), "tint": Color(0.28, 0.46, 0.26), "motif": "nuss", "brand": "Knabberkalle", "note": "12 × 200 g"}},
+		"look": {"form": "tablett", "item": "dose", "grid": Vector3i(4, 1, 3), "low": 0.26, "board": Color(0.2, 0.38, 0.22), "paper": Color(0.28, 0.46, 0.26), "accent": Color(0.72, 0.88, 0.5), "tint": Color(0.28, 0.46, 0.26), "motif": "erdnuss", "brand": "Knabberkalle", "note": "12 × 200 g"}},
 }
