@@ -800,6 +800,10 @@ func test_every_good_can_be_ordered() -> void:
 	var bar := sheet._bar
 	check(bar.get_viewport_rect().encloses(bar.get_global_rect()), "Leiste ragt aus dem Bild: %s" % bar.get_global_rect())
 	check(bar._goods.size() < PlanBar.MOST * PlanBar.Shelf.ROWS, "In der Leiste stehen %d Waren" % bar._goods.size())
+	# Von den gesperrten stehen nur die nächsten da, eine Kachel klappt den Rest auf.
+	check(Goods.locked().size() > GoodsSheet.SOON_LINES * sheet._columns and sheet._spots.size() <= Goods.listed().size() + GoodsSheet.SOON_LINES * sheet._columns
+			and sheet._spots.has(GoodsSheet.FOLD), "Eine Wand aus Gesperrtem: %d" % sheet._spots.size())
+	sheet._unfold()
 	check(sheet._spots.size() == Goods.listed().size() + Goods.locked().size(), "Nur %d Waren in der Ansicht" % sheet._spots.size())
 	var window := sheet._scroll.get_global_rect()
 	check(sheet.get_viewport_rect().encloses(sheet._window.get_global_rect()), "Fenster ragt hinaus: %s" % sheet._window.get_global_rect())

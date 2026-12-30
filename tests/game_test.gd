@@ -2160,7 +2160,7 @@ func test_plan_help_button_solves_the_problem() -> void:
 	order.lines = {&"nektarinen": 900}
 	await _frames(20)
 	check(row.advice.action == &"order" and row._help_text.text == "Bestellen", "Kein Bestellknopf: %s" % row.advice)
-	check(row._kinds[0].is_visible_in_tree() and row.lacking.has(&"nektarinen") and "€" in row._note.text and not row._picture.is_visible_in_tree() and not row._advice.visible, "Rat steht nicht als Bild da: %s" % row._note.text)
+	check(row._kinds[0].is_visible_in_tree() and row.lacking.has(&"nektarinen") and "€" in row._help_price.text and row._cap.is_visible_in_tree() == (row.basket.cap != &"") and not row._picture.is_visible_in_tree() and not row._advice.visible, "Rat steht nicht als Bild da: %s" % row._note.text)
 	_tap(KEY_F1)
 	await _frames(20)
 	check(row._advice.is_visible_in_tree() and not row._brief.visible, "F1 zeigt den Rat nicht als Satz")

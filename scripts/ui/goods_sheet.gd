@@ -14,7 +14,17 @@ const LINE := PlanBar.TILE.y + GAP
 const HEAD := 28.0
 const WAYS := {"ui_left": Vector2i.LEFT, "ui_right": Vector2i.RIGHT, "ui_up": Vector2i.UP, "ui_down": Vector2i.DOWN}
 
+## Von den gesperrten Waren stehen nur die der nächsten Stufen da und höchstens so viele Reihen; der Rest liegt hinter einer Kachel.
+const SOON_LEVELS := 2
+const SOON_LINES := 2
+## Steht in _spots für diese Kachel.
+const FOLD := &"_weitere"
+
 var is_open := false
+var _unfolded := false
+var _folded: Array = []
+var _cap: Label
+var _cap_sign: Glyph
 var field: SearchField
 var _game: Game
 var _bar: PlanBar
@@ -67,6 +77,9 @@ func _init(game: Game, bar: PlanBar) -> void:
 		_glide.jump(0)
 		refresh())
 	Ui.spring(head)
+	_cap_sign = Glyph.new(&"fach", 22, Ui.BAD)
+	head.add_child(_cap_sign)
+	_cap = Ui.label(head, Ui.BODY, Ui.BAD, Ui.BOLD)
 	_missing.focus_mode = FOCUS_NONE
 	_missing.custom_minimum_size = Vector2(290, 38)
 	_missing.mouse_default_cursor_shape = CURSOR_POINTING_HAND
@@ -120,6 +133,7 @@ func open() -> void:
 	is_open = true
 	visible = true
 	field.text = ""
+	_unfolded = false
 	_bar.refresh()
 	_made_for = []
 	_fit()
@@ -161,7 +175,13 @@ func refresh() -> void:
 	_missing.modulate.a = 1.0 if basket.want > 0 else 0.0
 	_missing.mouse_filter = MOUSE_FILTER_STOP if basket.want > 0 else MOUSE_FILTER_IGNORE
 	_missing.disabled = now == 0
-	_missing_text.text = tr("Fehlendes bestellen") if now == basket.want else tr("%d von %d") % [now, basket.want]
+	_missing_text.text = "Fehlendes bestellen"
+	_cap.visible = basket.cap != &""
+	_cap_sign.visible = _cap.visible
+	if _cap.visible:
+		_cap_sign.id = ReportRow.CAPS[basket.cap][0]
+		# Was trotzdem geht, steht dabei.
+		_cap.text = ReportRow.CAPS[basket.cap][1] if now == 0 else (tr("Platz für %d") if basket.cap == &"platz" else tr("Geld für %d")) % now
 	_missing_price.text = Ui.euro(basket.price)
 	for good: StringName in _tiles:
 		if _bar.supply.has(good):
@@ -191,6 +211,13 @@ func _process(_delta: float) -> void:
 
 
 func _build(good: StringName) -> void:
+	if good == FOLD:
+		var more := PlanBar.Tile.new(tr("+%d weitere") % _folded.size(), null, _unfold)
+		_tiles[good] = more
+		_board.add_child(more)
+		more.size = PlanBar.TILE
+		more.show_sub(tr("ab Stufe %d") % Goods.level_of(_folded[0]))
+		return
 	var tile := _bar.new_tile(good)
 	_tiles[good] = tile
 	_board.add_child(tile)
@@ -200,6 +227,32 @@ func _build(good: StringName) -> void:
 		_bar.show_good(tile, good, false, "")
 	else:
 		tile.close(Goods.level_of(good))
+
+
+func _unfold() -> void:
+	var first: StringName = _folded[0]
+	_unfolded = true
+	_arrange()
+	_chosen = first if Pad.active else _first()
+	refresh()
+
+
+## Waren der nächsten Stufen; der Rest kommt nach _folded.
+func _soon(goods: Array) -> Array:
+	_folded = []
+	if _unfolded:
+		return goods
+	var levels := []
+	for good: StringName in goods:
+		if not Goods.level_of(good) in levels:
+			levels.append(Goods.level_of(good))
+	var near := goods.filter(func(good: StringName) -> bool: return levels.find(Goods.level_of(good)) < SOON_LEVELS)
+	# Die letzte Kachel der letzten Reihe gehört dem Rest.
+	near = near.slice(0, SOON_LINES * _columns - 1)
+	if goods.size() - near.size() <= 1:
+		return goods
+	_folded = goods.slice(near.size())
+	return near + [FOLD]
 
 
 func _now() -> Array:
@@ -226,7 +279,7 @@ func _arrange() -> void:
 			var label := Ui.caption(_board, NAMES[group])
 			label.position = Vector2(0, y)
 			_heads.append(label)
-			y = _lay(groups[group], y + HEAD) + 8.0
+			y = _lay(_soon(groups[group]) if group == LATER else groups[group], y + HEAD) + 8.0
 	_none.visible = _spots.is_empty()
 	_board.custom_minimum_size = Vector2(wide, y)
 	for good: StringName in _tiles.keys():
@@ -275,13 +328,14 @@ static func find(text: String, goods: Array) -> Array[StringName]:
 	return result
 
 
-func _can_order(good: StringName) -> bool:
-	return _bar.supply.has(good)
+## Was das Steuerkreuz erreicht: Bestellbares und die Kachel für den Rest.
+func _can_reach(good: StringName) -> bool:
+	return good == FOLD or _bar.supply.has(good)
 
 
 func _first() -> StringName:
 	for good in _spots:
-		if _can_order(good):
+		if _can_reach(good):
 			return good
 	return &""
 
@@ -291,7 +345,7 @@ func step(way: Vector2i) -> void:
 	if not _spots.has(_chosen):
 		_chosen = _first()
 		return
-	var goods := _spots.keys().filter(_can_order)
+	var goods := _spots.keys().filter(_can_reach)
 	if way.x:
 		_chosen = goods[clampi(goods.find(_chosen) + way.x, 0, goods.size() - 1)]
 	else:
@@ -319,7 +373,9 @@ func take_key(event: InputEvent) -> bool:
 			step(WAYS[action])
 			return true
 	if event.is_action_pressed("ui_accept") and not (event is InputEventKey and event.keycode == KEY_SPACE):
-		if _can_order(_chosen):
+		if _chosen == FOLD:
+			_unfold()
+		elif _bar.supply.has(_chosen):
 			_bar.order(_chosen)
 			refresh()
 		return true

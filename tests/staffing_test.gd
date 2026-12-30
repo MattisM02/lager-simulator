@@ -192,9 +192,9 @@ func test_talking_to_someone_changes_the_job() -> void:
 	check(asked == [&"stapler"] and hud._shop.is_open, "R führt nicht zur Personalseite: %s" % [asked])
 	# Dort steht der Aufpreis an der Zeile, sobald man sie heraushebt.
 	var page: StaffPage = hud._shop._staff
-	page.take(&"personal")
+	page.take(0)
 	check(page._rows.has(&"fahrer_stapler") and page._rows[&"fahrer_stapler"].plus.text.contains(Ui.euro(due)), "Die Personalseite zeigt den Aufpreis nicht")
-	page.take(&"personal")
+	page.take(0)
 	hud._shop.close()
 	await physics_frames(3)
 	# Dort bezahlt, gilt nur noch die neue Rolle. Zurück und wieder hin kostet nichts mehr.

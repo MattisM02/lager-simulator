@@ -158,6 +158,17 @@ func dismiss(post: StringName) -> bool:
 	return true
 
 
+## Entlässt genau diese Person.
+func dismiss_person(index: int) -> bool:
+	_sync()
+	if index < 0 or index >= _people.size():
+		return false
+	# Ganz hinten ist sie die zuletzt Eingestellte ihrer Rolle.
+	_people.append(_people.pop_at(index))
+	_states.append(_states.pop_at(index))
+	return dismiss(_people[-1].post)
+
+
 ## Einer wechselt die Rolle: der Letzte, der in from ist.
 func move(from: StringName, to: StringName) -> bool:
 	for index in range(_people.size() - 1, -1, -1):

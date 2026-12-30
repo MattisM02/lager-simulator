@@ -127,6 +127,8 @@ func _large() -> void:
 		_hud._shop._show_page(pages.find(page))
 		await _wait(0.6)
 		await _shot("k_laden_" + page)
+		if page == "personal":
+			await _people()
 	_hud.toggle_shop()
 	_player.rig.toggle_plan()
 	_hud._help_full = true
@@ -135,6 +137,22 @@ func _large() -> void:
 	_hud._help_full = false
 	_player.rig.toggle_plan()
 	await _wait(1.0)
+
+
+## Einzeln wählen: mit dem Steuerkreuz auf einem Kopf, dann herausgehoben mit den Preisen fürs Umteilen.
+func _people() -> void:
+	var staff: StaffPage = _hud._shop._staff
+	staff.choose_role(&"kommissionierer")
+	while staff._posts[staff.chosen].count == 0:
+		staff.step(Vector2.DOWN)
+	for i in 3:
+		staff.step(Vector2.LEFT)
+	await _wait(0.3)
+	await _shot("k_personal_rahmen")
+	staff.press()
+	staff.step(Vector2.DOWN)
+	await _wait(0.3)
+	await _shot("k_personal_umteilen")
 
 
 ## Die große Auftragskarte: alles fehlt, nur eine Ware fehlt, halb gepackt.
