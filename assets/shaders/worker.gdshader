@@ -31,7 +31,7 @@ uniform int harness = 0;
 uniform int rank = 0;
 // So viel kleiner sind die Frauen; damit gelten für alle dieselben Höhen.
 uniform float raise = 0.0;
-// Aus den eigenen Augen über dem Lenker: Rumpf und Hals fehlen, Arme und Beine bleiben.
+// Aus den eigenen Augen am Steuer: Rumpf und Hals fehlen, Arme und Beine bleiben.
 uniform bool hollow = false;
 // Der Helm hängt noch im Spind.
 uniform bool stowed = false;
