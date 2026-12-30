@@ -55,10 +55,10 @@ func _run() -> void:
 			await _wait(0.7 if _film else 0.42)
 			if part == 1:
 				await _shoot("tag_leuchtet")
-	progress.add(&"earned", 0 if "minus" in args else 1840)
-	progress.add(&"shipped", 0 if "minus" in args else 6)
-	progress.add(&"own", 0 if "minus" in args else 4)
-	progress.add(&"crates", 0 if "minus" in args else 132)
+	progress.stats[&"earned"] += 0 if "minus" in args else 1840
+	progress.stats[&"shipped"] += 0 if "minus" in args else 6
+	progress.stats[&"own"] += 0 if "minus" in args else 4
+	progress.stats[&"crates"] += 0 if "minus" in args else 132
 	await _wait(1.6)
 	await _shoot("tag")
 	if not _film and not calm:

@@ -42,6 +42,7 @@ var _caption: Label
 var _signs: HBoxContainer
 var _button: Button
 var _button_text: Label
+var _cap: KeyCap
 
 
 func _init(result: Dictionary) -> void:
@@ -347,7 +348,7 @@ func _build_button() -> void:
 	var row := Ui.row(_button, 9)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.set_anchors_preset(PRESET_FULL_RECT)
-	Ui.key(row, "skip_way")
+	_cap = Ui.key(row, "skip_way")
 	_button_text = Ui.label(row, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	for part: Control in row.get_children():
 		part.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -358,6 +359,8 @@ func _build_button() -> void:
 
 func _dress_button() -> void:
 	Ui.dress(_button, is_done)
+	if is_done:
+		_cap.flat = Ui.INK
 	_button_text.text = "Nächster Tag" if is_done else "Überspringen"
 	Ui.tint(_button_text, Ui.INK if is_done else Ui.TEXT)
 

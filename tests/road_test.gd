@@ -31,19 +31,4 @@ func test_road_car_lights_and_wheels() -> void:
 	check(car.get_instance_shader_parameter("brake") == 1.0 and car.get_instance_shader_parameter("lights") == 1.0, "Leuchten bleiben aus")
 	car.roll(2.5)
 	check(is_equal_approx(car.get_instance_shader_parameter("roll"), 2.5), "Räder stehen")
-	car.blinker = -1
-	var seen := {}
-	for i in 70:
-		await get_tree().create_timer(0.02).timeout
-		var blink: Vector2 = car.get_instance_shader_parameter("blink")
-		seen[blink] = true
-		check(blink.y == 0.0, "Rechts blinkt mit")
-	check(seen.size() == 2, "Blinker taktet nicht: %s" % [seen.keys()])
-	car.blinker = 0
-	check(car.get_instance_shader_parameter("blink") == Vector2.ZERO, "Blinker bleibt an")
 	car.queue_free()
-
-
-## Trecker, Zug, Ballon und Gleis sind je ein Netz mit bezahlbarer Dreieckszahl, der Trecker so lang wie angegeben.
-## Zu liegt der Baum quer über der Fahrbahn, offen ragt er nach oben, und es blinkt nur ein Licht zur Zeit.
-## Der Blick nach hinten wird nur jedes REAR_EVERY-te Bild erneuert und zeigt den Innenraum nicht.

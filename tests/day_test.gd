@@ -980,6 +980,8 @@ func test_bet_is_free_and_never_blocks() -> void:
 	var before := _game.money
 	_day._go_home()
 	check(results[-1].bet.won and _game.money == before + roundi(1000 * Balance.BET_WIN), "Gewonnen: %s" % results[-1].bet)
+	# Dieselbe Schicht noch einmal, diesmal platzt die Wette.
+	_day.phase = Day.Phase.WORK
 	_day.bet.taken = true
 	_day.upset(&"heil")
 	check(not _day.bet.broken, "Umkippen zählt nicht bei dieser Wette")
