@@ -10,7 +10,7 @@ const Model := preload("res://tools/curve_model.gd")
 const STUCK := 60 * 30
 const MAIN_WAY := Vector3(0, 0, 7)
 ## Nach so vielen Bildern an einem Auftrag räumt er seine Palette leer und fängt neu an.
-const GIVE_UP := 60 * 300
+const GIVE_UP := 60 * 420
 
 var _means_of: Dictionary
 ## So viel länger als der Bot braucht ein Mensch, siehe gold=.
@@ -182,7 +182,7 @@ func _run() -> void:
 	# Der Bot packt schneller als ein Mensch: Um so viel mehr läuft die Uhr, während er arbeitet. Verhältnis aus curve_model.
 	_slower = float(_means_of.order) / float(Model.PLAYERS[&"bot"].order) - 1.0 if until_gold >= 0 else 0.0
 	var gold_rest := 0
-	while _clock < hours * 3600.0 * 60.0 and not (until_gold < 0 and _gold_over):
+	while _clock < hours * 3600.0 * 60.0 and not (_slower > 0.0 and _gold_over):
 		_clock += 1
 		if _game.progress.pallet_time != pace:
 			pace = _game.progress.pallet_time

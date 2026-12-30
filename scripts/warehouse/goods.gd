@@ -10,6 +10,8 @@ const CATALOG := {
 	&"nektarinen": {"name": "Nektarinen", "color": Color(0.95, 0.4, 0.07), "ripe": Color(0.72, 0.13, 0.05), "mark": Color(1.0, 0.5, 0.08), "buy": 1.4, "sell": 3.3, "store": &"boden"},
 	&"zitronen": {"name": "Zitronen", "color": Color(0.92, 0.72, 0.06), "ripe": Color(0.8, 0.76, 0.16), "mark": Color(1.0, 0.9, 0.12), "buy": 1.2, "sell": 2.9, "store": &"boden"},
 }
+## Alles Obst: das Grundsortiment und was mit der Stufe dazukommt (scripts/goods/obst.gd).
+static var FRUITS: Dictionary = CATALOG.merged(preload("res://scripts/goods/obst.gd").GOODS)
 const CRATE_SIZE := Vector3(0.39, 0.24, 0.59)
 const PLASTIC := Color(0.21, 0.215, 0.225)
 
@@ -39,15 +41,23 @@ static var kept: Array[StringName] = []
 static var unsold: Array[StringName] = []
 static var _all := {}
 static var _levels := {}
+## Schwierige Ware -> Eigenschaft, Kühlware -> Ausbaustufe der Kühle
+static var _traits := {}
+static var _cools := {}
+## Das letzte Ergebnis von listed() und wofür es galt: Danach fragen Anzeigen in jedem Bild.
+static var _listed: Array[StringName] = []
+static var _listed_for := []
+## Ware -> [Namen, alles Übrige], zum Suchen vereinfacht
+static var _index := {}
 
 
 ## Der ganze Katalog, auch was erst später dazukommt: Ware -> {name, color, mark, buy, sell, store}.
 static func all() -> Dictionary:
 	if _all.is_empty():
-		_all = CATALOG.duplicate()
+		_all = FRUITS.duplicate()
 		for good: StringName in Packs.CATALOG:
 			var pack: Dictionary = Packs.CATALOG[good]
-			var tint: Color = PackModels.LOOKS.get(good, PackModels.PLAIN).accent
+			var tint: Color = PackModels.look_of(good).accent
 			# Eine volle Palette kostet so viel wie eine Obstpalette mit diesem Kistenpreis.
 			var part := float(Pallet.MAX_CRATES) / per_pallet(good)
 			_all[good] = {"name": pack.title, "color": tint, "mark": tint, "buy": pack.buy * part, "sell": pack.sell * part * (Balance.COOL_PAY if is_cool(good) else 1.0) * float(Balance.GOOD_TRAITS.get(trait_of(good), {"pay": 1.0}).pay), "store": pack.get("store", &"regal")}
@@ -56,19 +66,22 @@ static func all() -> Dictionary:
 
 ## Was es auf dieser Lagerstufe zu kaufen gibt und Kunden bestellen: alles Obst und ein Teil der Regalware.
 static func listed() -> Array[StringName]:
-	var result: Array[StringName] = []
-	result.assign(CATALOG.keys())
-	if not only_fruit:
-		result.append_array(Packs.listing().filter(func(good: StringName) -> bool: return shelved and level_of(good) <= level or good in kept))
-		result.append_array(cool_goods(cool))
-	return result
+	var now := [only_fruit, shelved, level, cool, kept.hash()]
+	if now != _listed_for:
+		_listed.assign(FRUITS.keys().filter(func(good: StringName) -> bool: return FRUITS[good].get("level", 0) <= level or good in kept))
+		if not only_fruit:
+			_listed.append_array(Packs.listing().filter(func(good: StringName) -> bool: return shelved and level_of(good) <= level or good in kept))
+			_listed.append_array(cool_goods(cool))
+		_listed_for = now
+	return _listed.duplicate()
 
 
 ## Ab welcher Lagerstufe es diese Ware gibt.
 static func level_of(good: StringName) -> int:
 	if _levels.is_empty():
-		for i in Balance.GOODS_LEVELS.size():
-			for each: StringName in Balance.GOODS_LEVELS[i]:
+		var rows := Packs.levels()
+		for i in rows.size():
+			for each: StringName in rows[i]:
 				_levels[each] = i + 1
 	return _levels.get(good, Balance.ZONES[&"kuehle"].level if is_cool(good) else 1)
 
@@ -83,22 +96,40 @@ static func locked() -> Array[StringName]:
 
 ## Warum sie schwerer zu packen ist (Balance.GOOD_TRAITS), leer bei einfacher Ware.
 static func trait_of(good: StringName) -> StringName:
-	for id: StringName in Balance.GOOD_TRAITS:
-		if good in Balance.GOOD_TRAITS[id].goods:
-			return id
-	return &""
+	if _traits.is_empty():
+		var found := {}
+		for id: StringName in Balance.GOOD_TRAITS:
+			for each: StringName in Balance.GOOD_TRAITS[id].goods:
+				found[each] = id
+		for each: StringName in Packs.CATALOG:
+			if Packs.CATALOG[each].has("trait"):
+				found[each] = Packs.CATALOG[each].trait
+		_traits = found
+	return _traits.get(good, &"")
 
 
 ## Kühlware bis zu dieser Ausbaustufe der Kühle.
 static func cool_goods(stage: int) -> Array[StringName]:
+	is_cool(&"")
 	var result: Array[StringName] = []
-	for row in Balance.COOL_GOODS.slice(0, stage):
-		result.append_array(row)
+	for at in range(1, stage + 1):
+		for good: StringName in _cools:
+			if _cools[good] == at:
+				result.append(good)
 	return result
 
 
 static func is_cool(good: StringName) -> bool:
-	return Balance.COOL_GOODS.any(func(row: Array) -> bool: return good in row)
+	if _cools.is_empty():
+		var found := {}
+		for i in Balance.COOL_GOODS.size():
+			for each: StringName in Balance.COOL_GOODS[i]:
+				found[each] = i + 1
+		for each: StringName in Packs.CATALOG:
+			if Packs.CATALOG[each].has("cool"):
+				found[each] = Packs.CATALOG[each].cool
+		_cools = found
+	return _cools.has(good)
 
 
 ## Regalware bis einschließlich dieser Lagerstufe.
@@ -137,6 +168,59 @@ static func buy(good: StringName) -> float:
 
 static func sell(good: StringName) -> float:
 	return all()[good].sell
+
+
+## Waren zu einem Suchtext, das Passendste zuerst: Anfang des Namens, Anfang eines Wortes darin, irgendwo im Namen, dann Marke und
+## Abteilung. Deutsch und Englisch gelten immer beide, Umlaute auch als ae oder a. Ohne Text kommen alle, bei kleinen Tippfehlern das Ähnliche.
+static func search(text: String, among: Array[StringName] = []) -> Array[StringName]:
+	if _index.is_empty():
+		var english := Words.english()
+		for good: StringName in all():
+			var name: String = all()[good].name
+			var more := ""
+			if is_pack(good):
+				var department: String = Packs.title_of(Packs.CATALOG[good].department)
+				more = " ".join([Packs.CATALOG[good].look.brand, department, english.get(department, "")])
+			_index[good] = [" " + _plain(name) + " " + _plain(english.get(name, "")), " " + _plain(more)]
+	var wanted := _fold(text.strip_edges())
+	var ranks: Array[Array] = [[], [], [], []]
+	for good: StringName in among if among else all().keys():
+		var names: String = _index[good][0]
+		if names.begins_with(" " + wanted):
+			ranks[0].append(good)
+		elif names.contains(" " + wanted):
+			ranks[1].append(good)
+		elif names.contains(wanted):
+			ranks[2].append(good)
+		elif String(_index[good][1]).contains(" " + wanted):
+			ranks[3].append(good)
+	var result: Array[StringName] = []
+	for rank in ranks:
+		result.append_array(rank)
+	if result.is_empty() and wanted:
+		# Nichts passt: vielleicht vertippt, je nach Länge ein oder zwei Zeichen.
+		for good: StringName in among if among else all().keys():
+			if Array(String(_index[good][0]).split(" ", false)).any(func(word: String) -> bool: return SkillSearch._match(wanted, word) > 0.0):
+				result.append(good)
+	return result
+
+
+## Umlaute und Eszett als Zeichennummern, sonst hielte tools/words.gd sie für Spieltext.
+const _UMLAUTS := {0xe4: "ae", 0xf6: "oe", 0xfc: "ue", 0xdf: "ss"}
+
+
+## Klein geschrieben, Umlaute ausgeschrieben oder ohne ihre Punkte.
+static func _fold(text: String, dots := true) -> String:
+	var result := text.to_lower()
+	for sign: int in _UMLAUTS:
+		var letters: String = _UMLAUTS[sign]
+		result = result.replace(String.chr(sign), letters if dots or sign == 0xdf else letters[0])
+	return result
+
+
+static func _plain(text: String) -> String:
+	var bare := _fold(text, false)
+	return _fold(text) + ("" if bare == text.to_lower() else " " + bare)
 
 
 ## Farbe des Streifens auf den Kisten, auch für Auftragsliste und Wegweiser.
@@ -265,6 +349,8 @@ static func _fill(geo: Geo, good: StringName) -> void:
 			geo.cylinder(fruit, 0.026, 0.37, at, Vector3(90, turn, 0), -1.0, 14)
 			for end: float in [-1.0, 1.0]:
 				geo.sphere(fruit, 0.026, at + Vector3(0, 0, end * 0.185).rotated(Vector3.UP, deg_to_rad(turn)), Vector3(1, 1, 1.7), 14)
+	elif FRUITS[good].has("grid"):
+		_fill_grid(geo, good)
 	else:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(good)
@@ -284,6 +370,35 @@ static func _fill(geo: Geo, good: StringName) -> void:
 					geo.append(stem, _stalk(), Transform3D(turned, at + turned.y * size * 0.78), turned)
 
 
+## Früchte im Raster, siehe scripts/goods/obst.gd.
+static func _fill_grid(geo: Geo, good: StringName) -> void:
+	var fruit: Dictionary = FRUITS[good]
+	var grid: Vector2i = fruit.grid
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(good)
+	geo.sheet(Geo.material(Color(0.035, 0.025, 0.04), 0.8), Vector2(CRATE_SIZE.x - 0.05, CRATE_SIZE.z - 0.05), Vector3(0, 0.15, 0), Vector3(-90, 0, 0))
+	for x in grid.x:
+		for z in grid.y:
+			var lean := Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.4, 0.4))
+			if fruit.has("long"):
+				# Längs, mal so herum, mal so herum.
+				lean = Vector3(PI / 2 + rng.randf_range(-0.06, 0.06), rng.randf() * TAU if fruit.has("wild") else rng.randf_range(-0.12, 0.12) + PI * ((x + z) % 2), 0)
+			var turned := Basis.from_euler(lean)
+			var size: float = fruit.radius * rng.randf_range(0.93, 1.0)
+			var at := _grid_spot(fruit, x, z) + Vector3(rng.randf_range(-0.004, 0.004), 0, rng.randf_range(-0.004, 0.004))
+			geo.append(_fruit_material(good), _fruit(good), Transform3D(turned.scaled(Vector3.ONE * size), at), turned)
+			if fruit.has("stalk"):
+				var thick: Vector2 = fruit.stalk
+				var top := _skin(good, 0.0, 0.0).y * size
+				geo.append(Geo.material(fruit.stalk_color, 0.9), _stalk(), Transform3D(turned * Basis.from_scale(Vector3(thick.x, thick.y, thick.x)), at + turned.y * (top + 0.004)), turned)
+
+
+## Mitte der Frucht im Raster. Oben bleibt sie unter dem Rand, sonst stünde die nächste Kiste darauf.
+static func _grid_spot(fruit: Dictionary, x: int, z: int) -> Vector3:
+	var grid: Vector2i = fruit.grid
+	return Vector3((x + 0.5) / grid.x * 0.344 - 0.172, 0.234 - fruit.radius * 1.08 - 0.006 * ((x + z) % 2), (z + 0.5) / grid.y * 0.516 - 0.258)
+
+
 ## Eine einzelne Frucht, die herumliegt. Sie sitzt so hoch über ihrem Nullpunkt wie in der Kiste, denn der Werkstoff wird nach unten dunkler.
 const FRUIT_HIGH := 0.2
 static func fruit_mesh(good: StringName) -> ArrayMesh:
@@ -292,6 +407,9 @@ static func fruit_mesh(good: StringName) -> ArrayMesh:
 		var geo := Geo.new()
 		if good == &"gurken":
 			geo.cylinder(_fruit_material(good), 0.026, 0.37, Vector3.UP * FRUIT_HIGH, Vector3(90, 0, 0), -1.0, 14)
+		elif FRUITS[good].has("grid"):
+			var turned := Basis.from_euler(Vector3(PI / 2, 0, 0)) if FRUITS[good].has("long") else Basis.IDENTITY
+			geo.append(_fruit_material(good), _fruit(good), Transform3D(turned.scaled(Vector3.ONE * minf(FRUITS[good].radius, 0.046)), Vector3.UP * FRUIT_HIGH), turned)
 		else:
 			geo.append(_fruit_material(good), _fruit(good), Transform3D(Basis.from_scale(Vector3.ONE * 0.046), Vector3.UP * FRUIT_HIGH), Basis.IDENTITY)
 		_meshes[key] = geo.mesh()
@@ -330,6 +448,8 @@ static func _fruit(good: StringName) -> Array:
 
 ## Punkt auf der Schale: round_at einmal herum, down vom Stiel (0) bis zur Blüte (1).
 static func _skin(good: StringName, round_at: float, down: float) -> Vector3:
+	if FRUITS[good].has("shape"):
+		return _shaped(FRUITS[good], round_at, down)
 	var angle := down * PI
 	var wide := sin(angle)
 	var high := cos(angle)
@@ -344,6 +464,25 @@ static func _skin(good: StringName, round_at: float, down: float) -> Vector3:
 		wide = 0.94 * pow(wide, 1.15)
 		high = high * 1.12 + 0.2 * (exp(-pow(angle / 0.3, 2)) - exp(-pow((PI - angle) / 0.34, 2)))
 	return Vector3(cos(round_at * TAU) * wide, high, sin(round_at * TAU) * wide)
+
+
+## Aus einer Kugel wird Obst: tall = Höhe, dip = Mulde am Stiel, lobes und lobe = Rippen (Anzahl, Tiefe), swirl = Rippen laufen schräg,
+## taper = wird zur Blüte schmaler, neck = schmaler Hals am Stiel, tail = spitze Enden, bend = krumm, lump = Beulen.
+static func _shaped(fruit: Dictionary, round_at: float, down: float) -> Vector3:
+	var shape: Dictionary = fruit.shape
+	var angle := down * PI
+	var wide := sin(angle)
+	var high := cos(angle)
+	wide = pow(wide, 1.0 + float(shape.get("tail", 0.0)))
+	wide *= 1.0 - float(shape.get("taper", 0.0)) * (1.0 - high) / 2.0
+	wide *= 1.0 - float(shape.get("neck", 0.0)) * smoothstep(-0.3, 0.8, high)
+	wide *= 1.0 + float(shape.get("lobe", 0.0)) * cos((round_at + float(shape.get("swirl", 0.0)) * down) * TAU * int(shape.get("lobes", 0)))
+	wide *= 1.0 + float(shape.get("lump", 0.0)) * sin(round_at * TAU * 2.0 + 1.3) * sin(down * 9.0)
+	high -= float(shape.get("dip", 0.0)) * exp(-pow(angle / 0.45, 2))
+	high *= float(shape.get("tall", 1.0)) * float(fruit.get("long", 1.0))
+	var out := Vector3(cos(round_at * TAU) * wide, high, sin(round_at * TAU) * wide)
+	out.x += float(shape.get("bend", 0.0)) * (cos(angle) * cos(angle) - 0.5)
+	return out
 
 
 static func _stalk() -> Array:
@@ -380,7 +519,7 @@ static func worn_plastic(tint: Color) -> StandardMaterial3D:
 ## crate: Lage der Kiste, out: So weit steht der Streifen zusätzlich vor.
 static func _mark(geo: Geo, good: StringName, crate := Transform3D.IDENTITY, out := 0.0) -> void:
 	var turned := crate.basis.get_euler() * 180.0 / PI
-	var color := Geo.material(CATALOG[good].mark, 0.55)
+	var color := Geo.material(FRUITS[good].mark, 0.55)
 	var s := CRATE_SIZE
 	for side: float in [-1.0, 1.0]:
 		geo.sheet(color, Vector2(0.33, 0.04), crate * Vector3(0, 0.148, side * (s.z / 2 + 0.0045 + out)), turned + Vector3(0, 0 if side > 0 else 180, 0))
@@ -416,6 +555,15 @@ static func far_load_mesh(good: StringName, first: int) -> ArrayMesh:
 			if good == &"gurken":
 				for k in 7:
 					geo.cylinder(fruit, 0.026, 0.44, at + Vector3(-0.144 + k * 0.048, 0.186, 0), Vector3(90, 0, 0), -1.0, 4)
+			elif FRUITS[good].has("grid"):
+				var grid: Vector2i = FRUITS[good].grid
+				var r: float = FRUITS[good].radius
+				for x in grid.x:
+					for z in grid.y:
+						if FRUITS[good].has("long"):
+							geo.cylinder(fruit, r * 0.9, r * 1.8 * FRUITS[good].long, at + _grid_spot(FRUITS[good], x, z), Vector3(90, 0, 0), -1.0, 4)
+						else:
+							geo.sphere(fruit, r, at + _grid_spot(FRUITS[good], x, z), Vector3.ONE, 5)
 			else:
 				for x in 4:
 					for z in 6:
@@ -426,7 +574,8 @@ static func far_load_mesh(good: StringName, first: int) -> ArrayMesh:
 
 ## Baut beim Laden, was sonst mitten im Spiel entstünde, sobald jemand von einer vollen Palette nimmt.
 static func warm_up() -> void:
-	for good: StringName in CATALOG:
+	# Auch, was noch gesperrt ist: Es käme sonst mitten im Spiel dazu.
+	for good: StringName in FRUITS:
 		load_mesh(good)
 		for first in range(SINGLE, 4):
 			far_load_mesh(good, first)
@@ -456,10 +605,14 @@ static func _fruit_material(good: StringName, stacked := false) -> ShaderMateria
 	_fruits[key] = result
 	result.set_shader_parameter("stacked", float(stacked))
 	result.shader = load("res://assets/shaders/fruit.gdshader")
-	result.set_shader_parameter("color", CATALOG[good].color)
-	result.set_shader_parameter("ripe", CATALOG[good].ripe)
+	result.set_shader_parameter("color", FRUITS[good].color)
+	result.set_shader_parameter("ripe", FRUITS[good].ripe)
 	result.set_shader_parameter("spots", load("res://assets/textures/floor_stains.jpg"))
-	if good == &"gurken":
+	if FRUITS[good].has("grid"):
+		result.set_shader_parameter("cell", Vector2(0.344, 0.516) / Vector2(FRUITS[good].grid))
+		for what: String in FRUITS[good].get("skin", {}):
+			result.set_shader_parameter(what, FRUITS[good].skin[what])
+	elif good == &"gurken":
 		result.set_shader_parameter("cell", Vector2(0.048, 2.0))
 		result.set_shader_parameter("origin", Vector2(0.168, 1.0))
 		result.set_shader_parameter("bumps", 1.0)

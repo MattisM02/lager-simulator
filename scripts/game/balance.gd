@@ -74,6 +74,8 @@ const CASE_KILO := 24.0
 const CASE_HEAVY := 110.0
 ## So hoch steht Vorrat samt Palette höchstens, damit er unter die nächste Regalebene passt (m).
 const SUPPLY_TOP := 2.0
+## Verkaufspreis von Regalware, wenn ihr Eintrag nur den Einkauf nennt: mal x, plus y.
+const PACK_SELL := Vector2(1.985, 0.37)
 ## So viele Griffe hat ein Auftrag höchstens.
 const MOST_GRIPS := 16
 ## Eine volle, ebene Lage bringt sofort so viel Trinkgeld (€, wächst mit dem Lohn).
@@ -100,7 +102,7 @@ const STACK_STEP := 0.3
 ## Stürzt etwas herunter, ist jede Packung mit dieser Wahrscheinlichkeit eingedrückt.
 const CRUSH_CHANCE := 0.15
 ## Bruch nach Tempo beim Aufprall (m/s), für jede lose Packung, ob gestürzt oder geworfen: Bis x hält sie immer, ab y nie,
-## dazwischen steigt die Gefahr gleichmäßig. Was überhaupt bricht, steht in Packs.BREAKS.
+## dazwischen steigt die Gefahr gleichmäßig. Was überhaupt bricht, steht bei der Ware unter „spill“.
 const BREAK_GLASS := Vector2(2.0, 7.0)
 const BREAK_SOFT := Vector2(4.0, 12.0)
 ## Was heil bleibt, sieht man trotzdem an: ab so viel Tempo (m/s) verbeult, ab so viel aufgerissen. Nur Aussehen, verkauft wird es normal.
@@ -257,6 +259,7 @@ const FRUIT_FIRST := 2
 const SHELF_SHARE := 0.4
 ## Regalware je Lagerstufe, ab 1: Damit fängt das Lager an, danach kommt mit jeder Stufe eine Zeile dazu. Erst Festes,
 ## das alles trägt; Schwieriges (GOOD_TRAITS) später und immer neben etwas Einfachem.
+## Weitere Ware nennt ihre Stufe selbst (scripts/goods/, „level“) und kommt danach.
 const GOODS_LEVELS: Array[Array] = [
 	[&"mehl", &"reis", &"wasser", &"penne", &"milch", &"muesli", &"toastbrot", &"toilettenpapier", &"zucker", &"tomaten"],
 	[&"spaghetti", &"mais", &"spiralnudeln", &"salz"],
@@ -276,6 +279,7 @@ const GOODS_LEVELS: Array[Array] = [
 ]
 ## Was schwerer zu packen ist und darum mehr bringt: so viel mal Verkaufspreis. Schwer macht es der Stapel selbst: Glas
 ## zerspringt beim Sturz, Empfindliches trägt fast nichts, Schweres gehört nach unten, Sperriges lässt wenig Partner zu.
+## Ware mit eigener Stufe nennt ihre Eigenschaft selbst (scripts/goods/, „trait“).
 const GOOD_TRAITS := {
 	&"zerbrechlich": {"pay": 1.25, "goods": [&"marmelade", &"nudelsosse", &"gurkenglas", &"rotwein", &"weisswein", &"rosewein", &"sekt", &"oel", &"essig"]},
 	&"schwer": {"pay": 1.15, "goods": [&"waschpulver", &"wasserkasten", &"bierkasten"]},
@@ -287,6 +291,8 @@ const NEW_GOOD_GRIPS := 2
 const NEW_GOOD_TRIES := 3
 ## So oft fragt ein Auftrag ausdrücklich nach etwas, das noch nie verladen wurde.
 const NEW_GOOD_SHARE := 0.35
+## So viele noch nie verladene Waren sind dafür auf einmal im Rennen, sonst füllt sich das Lager mit lauter angebrochenen Paletten.
+const NEW_GOODS_AT_ONCE := 4
 ## So knifflig ist ein Auftrag mit Regalware ab dieser Lagerstufe: wie viele Sorten, wie viele verschiedene Formen
 ## (Viertel, halbes Viertel, langer Riegel) mindestens, und wie viele gleiche Griffe höchstens.
 const SHELF_STAGES: Array[Dictionary] = [
@@ -544,6 +550,7 @@ const ZONES := {
 ## Kühlware bringt so viel mal Verkaufspreis. Dafür ist der Kühlbereich-Spezialist der teuerste.
 const COOL_PAY := 1.8
 ## Kühlware je Ausbaustufe der Kühle. Sie steht nicht in GOODS_LEVELS: Ohne Kühle gibt es sie nicht.
+## Weitere nennt ihre Ausbaustufe selbst (scripts/goods/, „cool“).
 const COOL_GOODS: Array[Array] = [[&"frischmilch", &"butter", &"kaese"], [&"joghurt", &"tiefkuehlpizza"], [&"eis"]]
 ## Dieser Teil der Regalaufträge ist reine Kühlware, sobald es die Kühle gibt, und so gemischt.
 const COOL_SHARE := 0.3

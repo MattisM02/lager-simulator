@@ -19,6 +19,7 @@ var _notices: Notices
 ## Was die Pause aus dem Bild genommen hat.
 var _put_away: Array[CanvasItem] = []
 var _shop: Shop
+var _sheet: GoodsSheet
 var _pause: PauseMenu
 var _plan: PlanBar
 var _effects: Control
@@ -127,6 +128,12 @@ func _ready() -> void:
 	_shop = Shop.new(_game)
 	_root.add_child(_shop)
 	_shop.closed.connect(_update_menu)
+	_sheet = GoodsSheet.new(_game, _plan)
+	_root.add_child(_sheet)
+	_plan.sheet_wanted.connect(_open_sheet)
+	_sheet.opened.connect(_sounds.play.bind(&"open"))
+	_sheet.closed.connect(_sounds.play.bind(&"close"))
+	_sheet.closed.connect(_update_menu)
 	_plan.report_row().helped.connect(_help_out)
 	_plan.report_row().chain.chosen.connect(_go_to_station)
 	_notices = Notices.new()
@@ -228,6 +235,12 @@ func toggle_shop() -> void:
 		_update_menu()
 
 
+func _open_sheet() -> void:
+	if not _game.player.in_menu:
+		_sheet.open()
+		_update_menu()
+
+
 ## Ein Wechsel im Personal kostet etwas: Die Personalseite geht auf, die Rolle ist gewählt, dort steht der Preis.
 func show_staff(role: StringName) -> void:
 	if not _shop.is_open:
@@ -238,7 +251,7 @@ func show_staff(role: StringName) -> void:
 
 func _input(event: InputEvent) -> void:
 	# Zuerst der Laden: Was in seine Suche getippt wird, darf nichts anderes auslösen.
-	if _shop.is_open and _shop.take_key(event):
+	if _shop.is_open and _shop.take_key(event) or _sheet.is_open and _sheet.take_key(event):
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_sound"):
 		var muted := not AudioServer.is_bus_mute(0)
@@ -311,7 +324,7 @@ func _process(delta: float) -> void:
 		_start()
 	var player := _game.player
 	var planning := player.rig.is_plan()
-	var menu := _shop.is_open or _day.is_open or _day.drive != null or _meeting.is_open or _draw.is_open or _wardrobe.is_open
+	var menu := _shop.is_open or _sheet.is_open or _day.is_open or _day.drive != null or _meeting.is_open or _draw.is_open or _wardrobe.is_open
 	# Vor einem Fenster in der Bildmitte tritt alles andere zurück, auch Feiern warten.
 	_notices.hold = menu
 	# Über dem Ausbaufenster stehen Meldungen unter dessen Reitern.
@@ -362,7 +375,7 @@ func _process(delta: float) -> void:
 	var arriving := player.rig.is_arriving()
 	_status.visible = not menu
 	_orders.visible = not menu and _game.day.is_working()
-	_day.tick(delta, _shop.is_open)
+	_day.tick(delta, _shop.is_open or _sheet.is_open)
 	_meeting.tick(delta)
 	if not menu:
 		_tell_of_sprint(delta)
@@ -416,6 +429,7 @@ func _refresh_panels() -> void:
 	if _plan.visible:
 		_game.player.rig.covered = _plan.get_global_rect().size.y / get_viewport().get_visible_rect().size.y
 	_orders.below = _plan.get_global_rect().size.y + _plan.strip.get_global_rect().size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else 180.0 + _fork_view.size.y + Ui.GAP if _fork_view.visible else OrderCards.BELOW
+	_orders.told = _waypoint.step().get("note", "") == "bestellen"
 	_orders.refresh()
 	_game.marks.full = _help_full
 	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _day.clock.get_global_rect(), _plan.get_global_rect()]
@@ -424,6 +438,8 @@ func _refresh_panels() -> void:
 	_game.marks.messages = _notices.areas()
 	if _shop.visible:
 		_shop.refresh()
+	if _plan.visible:
+		_sheet.refresh()
 
 
 ## Wie viele Ausbauten das Geld gerade hergibt.
@@ -480,7 +496,7 @@ func _back_from_pause() -> void:
 
 
 func _update_menu() -> void:
-	_game.player.in_menu = _shop.is_open or _pause.is_open or _day.is_open or _day.drive != null or _meeting.is_open or _draw.is_open or _wardrobe.is_open
+	_game.player.in_menu = _shop.is_open or _sheet.is_open or _pause.is_open or _day.is_open or _day.drive != null or _meeting.is_open or _draw.is_open or _wardrobe.is_open
 
 
 func _on_paid(amount: int, at: Vector3, by_hand: bool) -> void:

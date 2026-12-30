@@ -16,6 +16,7 @@ var hold := false:
 		if value == hold:
 			return
 		hold = value
+		_thin_out()
 		if _banner:
 			_banner.visible = not hold
 			if hold:
@@ -182,7 +183,14 @@ func _add_toast(text: String) -> void:
 	_wrap(label, _room())
 	_toasts.append(toast)
 	toast.modulate.a = 0.0
+	_thin_out()
 	_run(toast)
+
+
+## Über einem Fenster steht nur die neueste Meldung, sonst verdecken sie, was man liest.
+func _thin_out() -> void:
+	for i in _toasts.size():
+		_toasts[i].visible = not hold or i == _toasts.size() - 1
 
 
 ## Blendet ein, wartet und räumt ab. Kommt dieselbe Meldung noch einmal, beginnt die Zeit von vorn.
@@ -197,6 +205,7 @@ func _run(toast: PanelContainer) -> void:
 	tween.tween_callback(func() -> void:
 		_toasts.erase(toast)
 		toast.queue_free()
+		_thin_out()
 		if not _waiting.is_empty():
 			_add_toast(_waiting.pop_front()))
 

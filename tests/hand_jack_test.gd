@@ -236,6 +236,64 @@ func test_handjack_pushed_stock_is_no_started_order() -> void:
 	check(Guide.next_step(_game).text == "Angefangene Palette aufnehmen", "Angefangene Palette vergessen: %s" % Guide.next_step(_game))
 
 
+## Egal wie das Erste auf die leere Palette kommt: Es ist die eigene, auch abgesetzt und mit nur einer Sorte.
+func test_handjack_every_way_to_begin_a_pallet_counts() -> void:
+	for way: String in ["einzeln", "mehrere", "Umkarton", "geworfen", "vom Steuer"]:
+		await _start()
+		var good := &"penne" if way == "Umkarton" else &"aepfel"
+		var order := _game.orders[0]
+		order.quirks.clear()
+		order.lines = {good: 24}
+		_game.orders.assign([order])
+		var pallet := _empty_pallet()
+		var stock: Array[StringName] = []
+		stock.resize(48)
+		stock.fill(good)
+		_game._add_pallet(stock, Transform3D(Basis.IDENTITY, _jack.global_position + Vector3(-6, 0, 0)))
+		await physics_frames(2)
+		match way:
+			"einzeln", "mehrere":
+				_hold(good, 1 if way == "einzeln" else 3)
+				_player._move_crate(pallet, true)
+			"Umkarton":
+				pallet.put_piece(Stack.new().place(good, Goods.unit(good)))
+				_player.packed.emit(pallet)
+			"geworfen":
+				_game.settle(LooseCrate.drop(_game, good, pallet.next_place()))
+			"vom Steuer":
+				_jack.grab(pallet)
+				_player.enter(_jack)
+				_player._pick_up(LooseCrate.drop(_game, good, Transform3D(Basis.IDENTITY, FREE), Vector3.ZERO, 2))
+				_jack._drop(Transform3D(Basis.IDENTITY, _jack.global_position + Vector3(4, 0, 0)), {})
+		check(pallet.crates.size() > 0 and pallet.begun >= 0.0, "%s: nicht angefangen, %d darauf" % [way, pallet.crates.size()])
+		if _player.vehicle == null:
+			_player.enter(_jack)
+		await physics_frames(5)
+		check(Guide.next_step(_game).text == "Angefangene Palette aufnehmen", "%s: %s" % [way, Guide.next_step(_game)])
+		_game.free()
+
+
+## Auf Lagerware zurückgelegt fängt nichts an, auch nicht mehrere auf einmal.
+func test_handjack_goods_put_back_begin_nothing() -> void:
+	await _start()
+	for many: int in [1, 3]:
+		var stock := _game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, _jack.global_position + Vector3(4, 0, many)))
+		_hold(&"aepfel", many)
+		_player._move_crate(stock, true)
+		check(stock.crates.size() == 4 + many and stock.begun < 0.0, "%d zurück: %d darauf, angefangen %s" % [many, stock.crates.size(), stock.begun])
+
+
+func _empty_pallet() -> Pallet:
+	return _game._add_pallet([] as Array[StringName], Transform3D(Basis.IDENTITY, _jack.global_position + Vector3(4, 0, 0)))
+
+
+func _hold(good: StringName, many: int) -> void:
+	_player.carried.clear()
+	for i in many:
+		_player.carried.append(good)
+	_player._show_carried()
+
+
 ## Was das Personal gepackt oder angefangen hat, ist nie die eigene angefangene Palette. Legt man selbst etwas darauf, schon.
 func test_handjack_pallet_of_the_staff_is_no_started_order() -> void:
 	await _start()
@@ -258,7 +316,8 @@ func test_handjack_saving_keeps_whose_pallet_it_is() -> void:
 	var order := _mixed_order()
 	var theirs := _game.flow.pack(order)
 	order.packed = false
-	var mine := _game._add_pallet([&"aepfel"], Transform3D(Basis.IDENTITY, _jack.global_position + Vector3(4, 0, 0)))
+	var mine := _empty_pallet()
+	mine.add_crate(&"aepfel")
 	_player.packed.emit(mine)
 	check(theirs.by_crew and Guide.left_work(_game).get("pallet") == mine, "Vor dem Speichern falsch")
 	var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))

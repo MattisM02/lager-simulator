@@ -133,6 +133,7 @@ class Next extends PanelContainer:
 			var picture := TextureRect.new()
 			picture.texture = pack.picture
 			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			picture.custom_minimum_size = Vector2(side, BIG)
 			picture.size_flags_horizontal = SIZE_SHRINK_CENTER

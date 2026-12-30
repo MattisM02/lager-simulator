@@ -1904,7 +1904,8 @@ func _deliver(delivery: Dictionary) -> void:
 	var truck := hall.trucks[Hall.INBOUND_GATES.find(_inbound_gate(slot))]
 	if not truck.has_room():
 		message.emit(tr("%s kommen mit dem nächsten Lkw") % Goods.title(good))
-	while not truck.has_room():
+	# Und nie in die Reihe, aus der gerade jemand etwas holt: Er käme nicht mehr heraus.
+	while not truck.has_room() or _is_row_busy(slot):
 		await get_tree().physics_frame
 		if delivery not in _coming:
 			return
@@ -1912,6 +1913,20 @@ func _deliver(delivery: Dictionary) -> void:
 	truck.unload()
 	_roll_in(_spawn_inbound(good, slot), slot)
 	message.emit(tr("%s sind da") % Goods.title(good))
+
+
+## Ältere Spielstände wissen nicht, wer eine Palette gepackt hat. Fertige am Versandplatz sind vom Personal. Sortenreine hat
+## nur dann sicher der Spieler begonnen, wenn es noch niemanden sonst gibt.
+func _guess_owner(pallet: Pallet) -> void:
+	pallet.by_crew = Flow.station_at(pallet.global_position) == Flow.VERSAND or orders.any(func(order: Order) -> bool: return order.packed and order.matches(pallet))
+	if not pallet.by_crew and staff.pickers() == 0:
+		pallet.begun = _clock
+
+
+func _is_row_busy(slot: int) -> bool:
+	var at := Hall.inbound_slot(slot)
+	return crew != null and crew.haulers().any(func(member: CrewMember) -> bool: return member.hauling != null and member.hauling.uses_row(at)) \
+			or get_tree().get_nodes_in_group("vehicles").any(func(vehicle: Vehicle) -> bool: return Hauling.is_in_row(vehicle.global_position, at))
 
 
 func _spawn_inbound(good: StringName, slot := 0) -> Pallet:
@@ -2475,7 +2490,7 @@ func _note_unsold() -> void:
 		return Goods.is_pack(good) and Goods.level_of(good) > 1 and not progress.sold.has(good)))
 
 
-## Mit der Lagerstufe wächst das Sortiment. Die neuen Netze entstehen eines je Bild.
+## Mit der Lagerstufe wächst das Sortiment. Die neuen Umkartons entstehen nebenbei.
 func _grow_listing(level: int) -> void:
 	var before := Goods.listed()
 	Goods.level = level
@@ -2483,10 +2498,7 @@ func _grow_listing(level: int) -> void:
 	var fresh := Goods.listed().filter(func(good: StringName) -> bool: return good not in before)
 	if fresh:
 		message.emit(tr("Neu im Sortiment: %s") % ", ".join(fresh.map(_with_trait)))
-	for good: StringName in fresh:
-		await get_tree().process_frame
-		if Goods.is_pack(good):
-			Packs.case_mesh(good, Goods.unit(good))
+	Packs.fetch(fresh.filter(Goods.is_pack))
 
 
 ## „Rotwein (zerbrechlich)“
@@ -2795,7 +2807,7 @@ func settle(crate: LooseCrate) -> void:
 
 ## Nach jedem Griff zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
 func _show_packed(pallet: Pallet) -> void:
-	if pallet.begun < 0.0 and (pallet.by_crew or (pallet.stack.pieces.size() == 1 if pallet.stack else pallet.crates.size() == 1)):
+	if pallet.begun < 0.0 and (pallet.by_crew or pallet.was_empty):
 		pallet.begun = _clock
 	pallet.by_crew = false
 	var work := Guide.own_work(self)
@@ -2961,9 +2973,11 @@ func from_save(data: Dictionary) -> void:
 		var pallet := _add_pallet(entry[1], place)
 		# Ältere Spielstände kennen die Prämie noch nicht.
 		pallet.fresh = entry.size() > 2 and entry[2]
-		if entry.size() > 3 and entry[3]:
-			pallet.begun = _clock
-		pallet.by_crew = entry.size() > 4 and entry[4]
+		if entry.size() > 4:
+			pallet.begun = _clock if entry[3] else -1.0
+			pallet.by_crew = entry[4]
+		elif not pallet.fresh:
+			_guess_owner(pallet)
 		placed.append(pallet)
 	jobs.from_save(data.get("jobs", []), placed)
 	_keep_goods()

@@ -50,6 +50,7 @@ func _init(pictures: Dictionary) -> void:
 	line.add_child(_glyph)
 	_picture = TextureRect.new()
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.custom_minimum_size = Vector2(SIDE, SIDE)
 	_picture.mouse_filter = MOUSE_FILTER_IGNORE
@@ -89,12 +90,13 @@ func show_step(next: Dictionary, worded := false) -> void:
 		_glyph.visible = next.sign != &""
 		_glyph.id = next.sign
 		_picture.visible = next.good != &""
-		_picture.texture = _pictures.get(next.good)
 		_text.text = look[3]
 		_text.visible = _text.text != ""
 		# Wo die Taste steht, ist man schon da.
 		_distance.visible = next.at.is_finite() and key == ""
 		_sign.reset_size()
+	# Das Bild neuer Ware kann später fertig werden als der Hinweis.
+	_picture.texture = _pictures.get(next.good)
 	if _step.is_empty() or next.at != _step.at:
 		_shown = 0.0 if _step.is_empty() or next.text != _step.text else _shown
 	_step = next
