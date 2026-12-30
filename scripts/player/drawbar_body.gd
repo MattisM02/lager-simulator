@@ -19,6 +19,8 @@ const KNEES := 0.025
 const SHOULDER := 0.12
 const STEERING := 0.75
 const TURNED_MOST := 0.6
+## Schneller (m/s) geht niemand an der Deichsel.
+const JUMPS := 6.0
 ## So schnell folgt der Körper (je Sekunde): Tempo, Neigung
 const FEELS := 12.0
 const FOLLOWS := 7.0
@@ -40,9 +42,12 @@ func follow(body: Transform3D, steer: float, faces_jack: bool, hands: Array[Node
 		_side = 1.0 if hands[1] == null else -1.0
 	var last := _at
 	_at = body.origin
-	if step <= 0.0 or not last.is_finite() or last.distance_squared_to(_at) > 1.0:
+	if step <= 0.0 or not last.is_finite():
 		_speed = Vector3.ZERO
 		_push = Vector3.ZERO
+		return
+	if last.distance_to(_at) > JUMPS * step:
+		# Versetzt, nicht gelaufen
 		return
 	var before := _speed
 	_speed = _speed.lerp((_at - last) / step, 1.0 - exp(-FEELS * step))
