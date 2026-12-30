@@ -19,7 +19,7 @@ func test_handjack_is_what_a_new_game_starts_with() -> void:
 
 func test_handjack_walks_along_pulls_and_pushes() -> void:
 	await _start()
-	for way: Array in [["move_forward", 0.0, -1.0, 1], ["move_back", PI, 1.0, 2]]:
+	for way: Array in [["move_forward", 0.0, -1.0, 1], ["move_forward", PI, 1.0, 2]]:
 		_place()
 		_player.rig.yaw = way[1]
 		await physics_frames(60)
@@ -47,20 +47,20 @@ func test_handjack_takes_and_sets_down_a_pallet() -> void:
 	var pallet := _game._add_pallet(goods, Transform3D(Basis.IDENTITY, FREE + Vector3(0, 0, 3.0)))
 	_player.rig.yaw = PI
 	await physics_frames(40)
-	Input.action_press("move_back", 0.6)
+	Input.action_press("move_forward", 0.6)
 	for i in 400:
 		await physics_frames(1)
 		if _jack.pallet_in_reach() == pallet and _jack.to_local(pallet.global_position).z < _jack.load_z + 0.06:
 			break
-	Input.action_release("move_back")
+	Input.action_release("move_forward")
 	await physics_frames(20)
 	Input.action_press("fork_up")
 	await physics_frames(20)
 	Input.action_release("fork_up")
 	check(_jack.load_pallet == pallet, "Nicht aufgenommen, Palette bei %s" % _jack.to_local(pallet.global_position))
-	Input.action_press("move_forward")
+	Input.action_press("move_back")
 	await physics_frames(90)
-	Input.action_release("move_forward")
+	Input.action_release("move_back")
 	await physics_frames(40)
 	Input.action_press("fork_down")
 	await physics_frames(40)

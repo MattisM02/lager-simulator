@@ -1,6 +1,8 @@
 extends TestCase
 ## Anecken: Wer mit Last schräg an eine Palettenreihe gerät, kommt mit Gas und Weglenken wieder los. Frontal bleibt man stehen.
 
+## Hier steigt man auf oder greift zur Deichsel. Frontal gegen etwas läuft nur, wer vor dem Gerät steht.
+const BESIDE := Vector3(0.9, 0, 0)
 const ROW_Z := 5.0
 
 var _game: Game
@@ -27,7 +29,7 @@ func test_veer_head_on_stands_still() -> void:
 	await _start()
 	for kind: GDScript in [PalletJack, HandJack]:
 		_line_up()
-		var vehicle := await _board(kind, Vector3(_row[2].global_position.x, 0, ROW_Z - 3.2), PI)
+		var vehicle := await _board(kind, Vector3(_row[2].global_position.x, 0, ROW_Z - 3.2), PI, Vector3(0, 0, -1.7) if kind == HandJack else BESIDE)
 		Input.action_press("move_forward")
 		await physics_frames(240)
 		check(absf(angle_difference(vehicle.global_rotation.y, PI)) < 0.05, "%s dreht sich frontal um %.2f" % [vehicle.title, angle_difference(vehicle.global_rotation.y, PI)])
@@ -117,8 +119,8 @@ func _turn_around(kind: GDScript, spot: Vector2) -> float:
 	var frames := 0
 	while absf(turned) < PI and frames < 60 * 20:
 		if vehicle.walks:
-			# Beim Ziehen schaut man voraus in die Kurve.
-			_player.rig.yaw = vehicle.global_rotation.y + (0.0 if back else 0.6)
+			# Wer wendet, geht zur Seite um das Gerät herum und zieht es hinter sich her.
+			_player.rig.yaw = vehicle.global_rotation.y + (0.0 if back else 1.4)
 		for action: String in ["move_forward", "move_left", "move_back", "move_right"]:
 			if (action in ["move_back", "move_right"]) == back:
 				Input.action_press(action)
@@ -172,10 +174,10 @@ func _check_clear(vehicle: Vehicle) -> void:
 			check(hit.is_empty() or hit.depth < 0.03, "%s steckt %.2f m in einer Palette" % [vehicle.title, hit.get("depth", 0.0)])
 
 
-func _board(kind: GDScript, at: Vector3, yaw: float) -> Vehicle:
+func _board(kind: GDScript, at: Vector3, yaw: float, from := BESIDE) -> Vehicle:
 	var vehicle: Vehicle = _game.add_vehicle(kind.new(), at, yaw)
 	await physics_frames(3)
-	_player.global_position = vehicle.to_global(Vector3(0.9, 0, 0))
+	_player.global_position = vehicle.to_global(from)
 	_player.enter(vehicle)
 	if vehicle.walks:
 		_player.rig.yaw = vehicle.global_rotation.y

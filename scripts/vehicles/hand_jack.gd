@@ -149,10 +149,18 @@ func _follow(brake: bool, delta: float) -> void:
 	var at := from.affine_inverse() * _stand
 	var out := (_stand - from * joint) * Vector3(1, 0, 1)
 	out = out.normalized()
-	_pushes = wish != Vector3.ZERO and wish.normalized().dot(out) < (-0.3 if _pushes else -0.6)
+	# Auf die Deichsel zu schiebt man. Dabei bleibt es, bis man klar von der Gabel weg geht: Beim Schieben schwenkt man selbst
+	# um die Deichsel, sonst spränge es ständig hin und her.
+	_pushes = wish != Vector3.ZERO and (wish.normalized().dot(from.basis.z) > Walk.stays if _pushes else wish.normalized().dot(out) < -Walk.begins)
 	var pace := (max_reverse if _pushes else max_forward) * lerpf(Balance.LOAD_SPEED.x, Balance.LOAD_SPEED.y, heavy) * drive_factor \
 			* (run_factor if driver.sprinting and not _pushes else 1.0) * remap(clampf(fork_height, raised.x, raised.y), raised.x, raised.y, 1.0, Balance.RAISED_PACE)
 	var rush: float = (acceleration * start_factor if wish else braking) * lerpf(1.0, Balance.LOAD_START, heavy) * Walk.nimble
+	if not _pushes and contact.stuck and at.distance_to(joint) > Walk.reach.y:
+		# Das Gerät hängt am gestreckten Arm. Wer zur Seite will, tritt zügig um den Griff herum.
+		var round := out.cross(Vector3.UP)
+		var share := wish.dot(round)
+		if absf(share) > Walk.sideways * wish.length():
+			wish = round * signf(share) * wish.length()
 	_walk = _walk.move_toward(wish * pace, rush * delta)
 	if _pushes:
 		_drawn = -minf(_walk.length(), pace)
@@ -169,12 +177,12 @@ func _follow(brake: bool, delta: float) -> void:
 		var wanted := Drawbar.pull(Drawbar.length(joint, held), Walk.reach, delta)
 		# Weiter schwenkt die Deichsel nicht: Dann nimmt sie das Gerät mit herum.
 		var beyond := absf(angle_difference(Drawbar.swing(joint, held), Drawbar.swing(joint, at)))
-		wanted = maxf(wanted, beyond * wheelbase / delta) if wish else wanted
+		wanted = maxf(maxf(wanted, 0.0), beyond * wheelbase / delta if wish else 0.0)
 		# Das Gerät ist träge: Es ruckt nicht an, und losgelassen rollt es aus.
 		_drawn = move_toward(_drawn, clampf(wanted, -max_reverse, pace * 1.2), (braking if absf(wanted) < absf(_drawn) else acceleration * 3.0) * delta)
 		at = held
 	var turned := Drawbar.swing(joint, at)
-	if turned != steer and (_head_fits(turned) or not _head_fits(steer)):
+	if turned != steer and (_head_fits(turned) or _head_depth(turned) < _head_depth(steer)):
 		steer = turned
 		_head.position = _fit_head(_head.shape, steer)
 	speed = _drawn * cos(steer)
@@ -186,7 +194,7 @@ func _follow(brake: bool, delta: float) -> void:
 			_drawn = speed / maxf(cos(steer), 0.2)
 	else:
 		_sway(Vector2.ZERO, delta)
-	at = Drawbar.hold(joint, global_transform.affine_inverse() * (to_global(at) if _pushes else _stand + _walk * delta), Walk.reach, max_steer)
+	at = Drawbar.hold(joint, global_transform.affine_inverse() * (to_global(at) if _pushes else _stand + _walk * delta), Walk.reach if _pushes else Vector2(Walk.beside, (Walk.reach as Vector2).y), max_steer)
 	if _pushes:
 		at = Drawbar.place(joint, steer, Drawbar.length(joint, at))
 	var stands := _clear_of_walls(global_transform * at)
@@ -217,6 +225,21 @@ func _head_fits(swing: float) -> bool:
 	var at := _fit_head(_probe, swing)
 	_probe.size -= Vector3(0.04, 0.1, 0.04)
 	return not _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, at))
+
+
+## Wie tief der Rollkopf mit diesem Einschlag irgendwo steckt. Heraus darf er immer, tiefer hinein nie.
+func _head_depth(swing: float) -> float:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var at := _fit_head(_probe, swing)
+	query.shape = _probe
+	query.transform = global_transform * Transform3D(Basis.IDENTITY, at)
+	query.collision_mask = Layers.SOLID | Layers.LOOSE
+	query.exclude = [get_rid()]
+	var points := get_world_3d().direct_space_state.collide_shape(query, 8)
+	var deep := 0.0
+	for i in range(0, points.size(), 2):
+		deep = maxf(deep, ((points[i + 1] - points[i]) * Vector3(1, 0, 1)).length())
+	return deep
 
 
 func _fit_head(box: BoxShape3D, swing: float) -> Vector3:
