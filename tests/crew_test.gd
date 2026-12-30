@@ -1320,6 +1320,30 @@ func test_picker_takes_the_same_goods_from_where_there_is_room() -> void:
 	check(duty != null and picking._from != sources[0] and picking._from in sources, "Wartet, statt zur nächsten zu gehen: %s" % picking.stuck)
 
 
+## Auf die andere Regalseite geht es außen herum. Er hält dort so, wie er ankommt, statt vor dem Regal zu wenden.
+func test_picker_stops_the_way_he_arrives() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var picking := both[0].picking
+	var tried := 0
+	for source: Pallet in _game.get_tree().get_nodes_in_group("pallets").filter(func(one: Pallet) -> bool: return one.rack != null and Picking.is_within_reach(one)):
+		var here := source.global_position * Vector3(1, 0, 1)
+		for side: float in [-1.0, 1.0]:
+			both[0].jack.position = here + Vector3(0, 0, 2.95 * side)
+			var stop := picking._stop_beside(source)
+			if stop.is_empty() or signf(stop.at.z - here.z) == side:
+				continue
+			tried += 1
+			var way := both[0].lanes.path(both[0].jack.position, stop.at)
+			var last := way.size() - 1
+			while last > 1 and way[last].distance_to(way[last - 1]) < 0.5:
+				last -= 1
+			var comes := (way[last] - way[last - 1]).normalized()
+			check(comes.dot(stop.look - stop.at) > 0.0, "Müsste vor dem Regal bei %s wenden: kommt aus %s, hält nach %s bei %s" % [here, comes, stop.look - stop.at, stop.at])
+	check(tried > 0, "Nie ging es auf die andere Seite")
+
+
 ## Wer erst quer durch die Halle kommt, hält niemandem den Platz frei, der schon da ist. Er sucht sich nachher einen anderen.
 func test_picker_far_away_holds_no_stop() -> void:
 	var both := await _two_pickers()

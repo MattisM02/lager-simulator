@@ -4,7 +4,7 @@ extends RefCounted
 ## stellen. Plant immer nur das nächste Stück und sieht vorher nach, was wirklich da ist: Geht eines schief, geht es weiter.
 
 ## Seitlich versetzt halten, wenn genau vor der Ware kein Platz ist (m).
-const SHIFTS: Array[float] = [0.0, 0.9, -0.9, 1.8, -1.8]
+const SHIFTS: Array[float] = [0.0, 0.9, -0.9, 1.8, -1.8, 2.7, -2.7]
 ## Abstand der gezogenen Palette von der Ware, dazwischen steht man.
 const AISLE := 0.95
 
@@ -331,6 +331,7 @@ func _stop_beside(source: Pallet) -> Dictionary:
 		var along := out.cross(Vector3.UP)
 		var half := Pallet.SIZE.z / 2 if side.z != 0.0 else Pallet.SIZE.x / 2
 		var middle := source.global_position * Vector3(1, 0, 1) + out * (half + AISLE + Pallet.SIZE.x / 2)
+		var trips := {}
 		for shift in SHIFTS:
 			for way: float in [1.0, -1.0]:
 				var back := along * way
@@ -340,16 +341,31 @@ func _stop_beside(source: Pallet) -> Dictionary:
 				var stands: Array[Vector3] = [at, middle + along * shift, at - back * STANDS]
 				if _is_claimed(stands) or _shuns.any(func(place: Vector3) -> bool: return place.distance_to(at) < 0.5):
 					continue
-				var from := at - jack.position
+				if not trips.has(way):
+					trips[way] = _trip(at)
+				var trip: Dictionary = trips[way]
 				# Am liebsten so, wie er ohnehin ankommt: Wenden schwenkt im Gang weit aus.
-				var far := from.length() + absf(shift) * 2.0 + 3.0 * (1.0 + from.normalized().dot(back))
-				if from.length() < 0.3:
+				var far: float = trip.far + absf(shift) * 2.0 + 4.0 * (1.0 + trip.comes.dot(back))
+				if at.distance_to(jack.position) < 0.3:
 					# Steht schon richtig.
 					far = -1.0
 				if far < least:
 					least = far
 					best = {"at": at, "look": at - back, "stands": stands}
 	return best
+
+
+## Wie weit es dorthin ist, und aus welcher Richtung er ankommt. Um ein Regal herum ist das eine andere als die Luftlinie.
+func _trip(at: Vector3) -> Dictionary:
+	var way := who.lanes.path(jack.position, at)
+	var far := 0.0
+	var comes := Vector3.ZERO
+	for i in range(1, way.size()):
+		var leg := (way[i] - way[i - 1]) * Vector3(1, 0, 1)
+		far += leg.length()
+		if leg.length() > 0.5:
+			comes = leg.normalized()
+	return {"far": far, "comes": comes}
 
 
 ## Will dort schon ein anderer halten?
