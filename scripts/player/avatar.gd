@@ -11,6 +11,8 @@ const RUN_FROM := 2.4
 const GRIP_UP := 0.08
 ## So weit steht der Körper aus den eigenen Augen zurück, wenn er Packungen seitlich hält: geradeaus, und mehr je Radiant nach unten.
 const HUG := Vector2(0.08, 0.08)
+## Die Arme der Frauen sind kürzer: So viel näher stehen sie an der Kiste.
+const NEARER := 0.06
 ## Dasselbe im Quersitz: in Fahrtrichtung, und beim Umsehen gegen den Blick, mehr je Radiant nach unten.
 const ASIDE := Vector3(0.03, 0.045, 0.5)
 ## [ab Stufe von „Leichte Schuhe“, Farbe]
@@ -783,7 +785,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	# Mit Packungen im Arm bleibt er näher dran, sonst reichen die Hände nicht hin.
 	if first_person and carrying and not hugs:
 		# Eine Kiste hält er vor sich: Der Kopf beugt sich darüber, siehe Player._past_neck.
-		_model.position.z = HUG.x
+		_model.position.z = HUG.x - (NEARER if _rig.smaller > 0.0 else 0.0)
 	elif first_person and carrying:
 		_model.position.z = HUG.x + HUG.y * maxf(0.0, -pitch)
 	# Lehnt sich das Auge zurück, geht der Körper halb mit; weiter reichen die Arme nicht.
