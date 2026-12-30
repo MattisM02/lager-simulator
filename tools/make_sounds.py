@@ -147,7 +147,7 @@ def rms(x):
 
 
 # Gleichmäßige Töne haben kaum Spitzen und lägen sonst zu nah am Rauschen. In den Tabellen im Spiel abgezogen.
-HIGHER = {"ui_ready": 4, "gull": 5, "ui_rush": 5, "jack_answer": 5, "jack_stop": 5, "blinker": -8}
+HIGHER = {"ui_ready": 4, "gull": 5, "ui_rush": 5, "jack_answer": 5, "jack_stop": 5}
 
 
 # Was oft oder mehrfach zugleich losgeht, bleibt WAV: Ein OGG zu starten kostet Godot bis zu 0,7 ms, ein WAV fast nichts.
@@ -1205,7 +1205,7 @@ def scrub_vac_wet():
     return np.concatenate([y[calm:], y[:calm]])
 
 
-# ---- Runde 4: Tagesablauf, Besprechung, Büro, Heimfahrt, gerufene Ameise ----
+# ---- Runde 4: Tagesablauf, Besprechung, Büro, gerufene Ameise ----
 
 VOWELS = {"m": [(260, 1.0), (1100, 0.05), (2200, 0.02)], "a": [(700, 1.0), (1150, 0.5), (2500, 0.12)], "o": [(430, 1.0), (820, 0.45), (2400, 0.08)],
           "e": [(400, 1.0), (1900, 0.3), (2550, 0.15)]}
@@ -1298,46 +1298,6 @@ def bustle():
     for at in np.arange(1.0, length, 1.9) + rng.uniform(-0.7, 0.7, len(np.arange(1.0, length, 1.9))):
         thud = fade(unit(pieces[rng.integers(len(pieces))]), 0.01, 0.12) * rng.uniform(0.8, 2.2)
         x[(int(at * SR) + np.arange(len(thud))) % n] += thud
-    return x
-
-
-def car_inside():
-    """Heimfahrt im Auto: Motor, Reifen und Wind, durch Blech und Dämmung."""
-    ride = band(grains(12.0, [clip(404975, 8.0, 15.0)], 2.0, (0.99, 1.01), 0.5), 45, 1400)
-    tyres = band(noise(len(ride) / SR + 0.1)[:len(ride)], 120, 700) * wander(len(ride), 17, 0.25)
-    return ride / rms(ride) + 0.35 * tyres / rms(tyres)
-
-
-def rain_car():
-    """Regen auf dem Autodach, von innen."""
-    x = band(circle(clip(420469, 5.0, 14.0), 12.0, 0.8), 90, 6000)
-    drops = np.zeros(len(x))
-    for at in rng.integers(0, len(x), 260):
-        drop = modes(0.05, [[rng.uniform(260, 620), 0.8, 90], [rng.uniform(900, 1700), 0.4, 140]], 0.05) * rng.uniform(0.1, 1)**2
-        drops[(at + np.arange(len(drop))) % len(x)] += drop
-    return x / rms(x) + 0.5 * drops / rms(drops)
-
-
-def wipers():
-    """Scheibenwischer: hin, her, Pause."""
-    n = int(6.0 * SR)
-    x = np.zeros(n)
-    for i in range(5):
-        for start, factor, level in [(0.0, 1.0, 1.0), (0.52, 0.93, 0.8)]:
-            t = np.linspace(0, 1, int(0.42 * SR))
-            rub = band(rng.standard_normal(len(t)), 250, 1500) * np.sin(np.pi * t)**1.5
-            stroke = mix(0.55, (0.0, 0.55 * level, unit(rub)), (0.38, 0.6 * level, hit(349188, 0.52, 0.12, factor, 70, 2200)))
-            x[(int((1.2 * i + start + 0.06) * SR) + np.arange(len(stroke))) % n] += stroke
-    return x
-
-
-def blinker():
-    """Blinker im Armaturenbrett: Relais an, Relais aus."""
-    n = int(2.8 * SR)
-    x = np.zeros(n)
-    for i in range(8):
-        tick = hit(414763, 0.145, 0.08, 1.25 if i % 2 else 1.0, 300, 7000) * (0.75 if i % 2 else 1.0)
-        x[(int(0.35 * i * SR) + np.arange(len(tick))) % n] += tick
     return x
 
 
@@ -2088,7 +2048,7 @@ SHOTS += [tiller_grab, tiller_up, tj_stop, jump, land, land_wood, land_metal, la
 SHOTS += [light_switch, cubicle_bolt, water_cooler, vending, hand_grip, thumb_spring, thumb_click, fork_button, bt_pedal,
           staff_grab, staff_put, step_load]
 UI = [ui_ready, ui_payout, ui_payout_less, ui_pick, ui_learn, ui_branch, ui_open, ui_close, ui_buy, ui_denied, ui_coin, ui_grip, ui_precise, ui_goal, ui_rush, ui_level]
-LOOPS = [hj_motor, hj_roll, hj_pump, tj_pump, tj_sink, crank, load_sway, tap, hand_dryer, wc_fan, pallet_scrape, pallet_drag, door_closer, passage, slide, slide_wet, bt_motor, bt_roll, bt_pump, bt_empty, bt_heavy, meeting, bustle, car_inside, rain_car, wipers, blinker, jack_drive, scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, tank_drain, rattle, roll_wet, wind, crickets, canteen, office,
+LOOPS = [hj_motor, hj_roll, hj_pump, tj_pump, tj_sink, crank, load_sway, tap, hand_dryer, wc_fan, pallet_scrape, pallet_drag, door_closer, passage, slide, slide_wet, bt_motor, bt_roll, bt_pump, bt_empty, bt_heavy, meeting, bustle, jack_drive, scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, tank_drain, rattle, roll_wet, wind, crickets, canteen, office,
          motor, roll, roll_out, fork, sink, squeal, freewheel, whirr, diesel, beep, road, belt, train, jet, rain, rain_roof, hall, horn]
 
 if __name__ == "__main__":

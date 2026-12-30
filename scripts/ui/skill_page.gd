@@ -218,7 +218,7 @@ func _tell() -> void:
 	_price.mouse_default_cursor_shape = CURSOR_ARROW if _price.disabled else CURSOR_POINTING_HAND
 	var early: bool = state == SkillTree.Knot.State.LOCKED and _progress.level < _progress.needed(id)
 	_price.text = "MAX" if full else "Nach dem Umzug" if state == SkillTree.Knot.State.BLOCKED \
-			else tr("Ab Lagerstufe %d") % _progress.needed(id) if early else Ui.euro(_progress.price(id))
+			else Ui.from_level(tr("Ab Lagerstufe %d"), _progress.needed(id)) if early else Ui.euro(_progress.price(id))
 
 
 ## Wann sich der Kauf bezahlt gemacht hat; leer, wenn sich das nicht beziffern lässt.

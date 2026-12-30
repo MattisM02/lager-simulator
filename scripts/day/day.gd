@@ -1,16 +1,14 @@
 class_name Day
 extends Node
-## Der Arbeitstag: am Auto ankommen, umziehen, stempeln, arbeiten, ausstempeln, nach Hause fahren.
+## Der Arbeitstag: am Auto ankommen, umziehen, stempeln, arbeiten, ausstempeln, am Auto Feierabend machen.
 ## Aufträge, Eilaufträge und Personal laufen nur, solange man eingestempelt ist (siehe Game._process).
 
 ## Ein Schritt des Tages ist getan, für Klang und Anzeige.
 signal stepped(what: StringName)
-## Der Tag ist um: {number, earned, shipped, own, crates, before}.
+## Der Tag ist um und schon gebucht: {number, earned, shipped, own, crates, wages, before, rise}, dazu goal, bet und record, siehe _settle().
 signal ended(result: Dictionary)
 ## Ein neuer Morgen am Auto.
 signal began(number: int)
-## Man steigt ins Auto: Wer die Fahrt zeigt, meldet sich danach mit come_home().
-signal leaving(drive: Drive)
 ## An der Tafel im Büro: die Ausbauten zeigen.
 signal board_used
 ## Vor einem Bereich, den man gleich kaufen kann.
@@ -51,17 +49,17 @@ var goal_from := 0
 ## Heute schon gefunkt? Einmal am Tag hört das Team zu.
 var radioed := false
 var meeting: Meeting
-## Was man auf Heimfahrten mitgebracht hat (Drive.STANDS); steht auf dem Armaturenbrett.
-var gifts: Array[StringName] = []
-## Fährt man abends selbst? Wer die Fahrt überspringt, hat das für die nächsten Abende mit entschieden.
-var rides := true
 var incidents: Incidents
 var bet := Bet.new()
 ## Der alte Chef: führt am ersten Tag durchs Lager.
 var tour: Tutorial
-## Die laufende Heimfahrt
-var _drive: Drive
-var _route: Drive
+## Die Stufen vom Feierabend, bis man sie gesehen hat: {steps: [{level, signs}]}, sonst leer. Wer vorher beendet, sieht sie
+## am nächsten Morgen.
+var feast := {}
+## Ist dieser Tag gebucht? Ein Stand aus der früheren Heimfahrt ist es vielleicht nicht, siehe _catch_up().
+var _settled := true
+## Nur beim Laden eines älteren Stands: Ziel, Wette, Rekord und Stufen sind schon gezahlt.
+var _paid_early := false
 ## Wie lange die Taste zum Überspringen schon gehalten wird, 0 bis 1.
 var skipping := 0.0
 ## Zahlen vom Morgen und die Bilanz des Vortags.
@@ -144,6 +142,7 @@ func part() -> float:
 func arrive() -> void:
 	running = true
 	phase = Phase.MORNING
+	_settled = false
 	minutes = Balance.DAY_ARRIVE
 	changed = false
 	_said_end = false
@@ -180,12 +179,14 @@ func resume() -> void:
 			_game.player.dress(changed)
 			_put(Entrance.CLOCK, Entrance.CLOCK_YAW)
 		Phase.HOME:
+			_catch_up()
 			_next()
 
 
 func _count() -> void:
 	for id in COUNTED + MEASURED:
 		_before[id] = Briefing.count(_game.progress, id)
+	_before[&"xp"] = _game.progress.xp
 
 
 func _put(at: Vector3, yaw: float) -> void:
@@ -248,7 +249,8 @@ func _skip(delta: float) -> void:
 		tour.skip()
 		return
 	if phase == Phase.EVENING:
-		_go_home(rides)
+		_put(Entrance.CAR_SPOT, Entrance.CAR_YAW)
+		_go_home()
 		return
 	# Noch steht man draußen: Bis zum Schnitt kommen auch die anderen an.
 	_game.crew.call_together()
@@ -362,31 +364,82 @@ func _stamp_out() -> void:
 	stepped.emit(&"ausstempeln")
 
 
-## Der Heimweg von heute. Er steht fest, bevor man losfährt.
-func route() -> Drive:
-	if _route == null or _route.day != number:
-		_route = Drive.new(number)
-	return _route
-
-
-## Ab ins Auto. Ohne Fahrt, oder wenn niemand sie zeigt, steht man gleich in der Bilanz.
-func _go_home(ride := true) -> void:
+## Am Auto. Hier wird der ganze Tag auf einmal gebucht und gleich gespeichert; die Anzeige danach ändert nichts mehr daran.
+func _go_home() -> void:
 	phase = Phase.HOME
-	stepped.emit(&"heimfahrt")
-	_drive = null
-	if ride and rides and not leaving.get_connections().is_empty():
-		_drive = route()
-		_route = null
-		leaving.emit(_drive)
-		return
+	var result := _settle()
 	for id: StringName in [&"keys", &"car_door", &"car_start"]:
 		Noises.play(_place, id, Entrance.CAR + Vector3.UP)
-	come_home()
+	stepped.emit(&"feierabend")
+	ended.emit(result)
+	_game.store_now()
 
 
-## Der Tag wird abgerechnet. calm: wie ruhig die Fahrt war, −1 ohne Fahrt. Weiter geht es mit go_on().
-func come_home(calm := -1.0) -> void:
+## Ziel, Wette, Rekord, Lohn, Stufen und die Zahlen für morgen.
+func _settle() -> Dictionary:
 	var result := {"number": number, "before": _last}
+	_pay_extras(result)
+	_game.staff.pay_wages(result)
+	result["rise"] = _raise_levels()
+	_note_day()
+	for id in COUNTED:
+		result[id] = _last[id]
+	_last[&"net"] = EveningView.net(result)
+	_settled = true
+	return result
+
+
+## Was heute war, nach dem sich morgen die Ansage richtet.
+func _note_day() -> void:
+	_last = _today()
+
+
+func _today() -> Dictionary:
+	var result := {}
+	for id in COUNTED + MEASURED:
+		result[id] = Briefing.count(_game.progress, id) - int(_before.get(id, 0))
+	return result
+
+
+## Früher gab es eine Heimfahrt, und mittendrin war der Tag erst halb gebucht: Ganz alte Stände haben noch nichts,
+## spätere (sie kennen feast) nur Ziel, Wette, Rekord und Stufen. Fertig war er, wenn die Zahlen von heute schon in _last stehen.
+func _catch_up() -> void:
+	if _settled:
+		return
+	var today := _today()
+	if not _last.is_empty() and _last.keys().all(func(id: StringName) -> bool: return not today.has(id) or _last[id] == today[id]):
+		_settled = true
+	elif _paid_early:
+		_game.staff.pay_wages({})
+		_note_day()
+		_settled = true
+	else:
+		_settle()
+
+
+## Die verdienten Stufen gelten ab jetzt. Entschieden wird das nur hier, im Mehrspieler also beim Host.
+## Zurück kommt, was die Anzeige braucht: {level, from, steps, to}, from und to als Anteil der Stufe.
+func _raise_levels() -> Dictionary:
+	var progress := _game.progress
+	var result := {"level": progress.level, "from": clampf(float(mini(_before.get(&"xp", 0), progress.xp)) / progress.xp_needed(), 0.0, 1.0)}
+	var steps: Array[Dictionary] = []
+	if progress.at_evening:
+		progress.news.clear()
+		while progress.raise_level():
+			var freed := progress.freed_at(progress.level)
+			for id in freed:
+				progress.news[id] = true
+			steps.append({"level": progress.level, "signs": freed})
+		feast = {"steps": steps} if steps else {}
+		if steps:
+			progress.changed.emit()
+	result["steps"] = steps
+	result["to"] = progress.xp_part()
+	return result
+
+
+## Ziel, Wette und Rekord zahlen vor den Stufen, damit ihre Erfahrung noch für heute zählt.
+func _pay_extras(result: Dictionary) -> void:
 	if focus != &"":
 		var done := reached_goal()
 		var bonus := roundi((_game.progress.stat(&"earned") - int(_before.get(&"earned", 0))) * Balance.DAY_GOAL_BONUS) if done >= goal else 0
@@ -404,24 +457,9 @@ func come_home(calm := -1.0) -> void:
 			pay = -mini(-pay, maxi(_game.money, 0))
 			_game.money += pay
 		result["bet"] = {"text": bet.text(), "won": bet.is_won(done), "pay": pay}
-	if _drive and calm < 0.0:
-		rides = false
-	if _drive and _drive.found != &"" and _drive.found not in gifts:
-		gifts.append(_drive.found)
-	var extra := Drive.bonus(calm, _game.progress.stat(&"earned") - int(_before.get(&"earned", 0)), _drive.gestures if _drive else 0)
-	if extra > 0:
-		_game.pay_goal(extra)
-		result["ride"] = extra
 	_note_record(result)
-	_last = {}
-	for id in COUNTED + MEASURED:
-		_last[id] = Briefing.count(_game.progress, id) - int(_before.get(id, 0))
-	for id in COUNTED:
-		result[id] = _last[id]
-	ended.emit(result)
 
 
-## Von der Tagesbilanz in den nächsten Morgen.
 ## Tagesrekord: Jede neue Marke zahlt einmal einen Teil vom Verdienst des Tages.
 func _note_record(result: Dictionary) -> void:
 	var counted := {}
@@ -444,6 +482,7 @@ func _note_record(result: Dictionary) -> void:
 	result["record"] = shown
 
 
+## Vom Feierabend in den nächsten Morgen.
 func go_on() -> void:
 	if phase == Phase.HOME:
 		_next()
@@ -503,7 +542,7 @@ func _at_hand() -> Array:
 		if phase == Phase.WORK:
 			return [tr("Ausstempeln ab %s") % clock_text(Balance.DAY_END), Callable()]
 	if phase == Phase.EVENING and _near(Entrance.CAR_SPOT, 2.4):
-		return ["E  Nach Hause fahren", _go_home]
+		return ["E  Feierabend machen", _go_home]
 	return []
 
 
@@ -593,7 +632,7 @@ func way() -> Dictionary:
 		Phase.MEETING:
 			return _step("Besprechung", meeting.spot(), &"personal") if not meeting.is_open else {}
 		Phase.EVENING:
-			return _step("Nach Hause", Entrance.CAR_SPOT, &"auto")
+			return _step("Zum Auto", Entrance.CAR_SPOT, &"auto")
 	return {}
 
 
@@ -619,7 +658,7 @@ func _step(text: String, at: Vector3, sign: StringName) -> Dictionary:
 
 func to_save() -> Dictionary:
 	return {"number": number, "phase": phase, "minutes": minutes, "changed": changed, "before": _before.duplicate(), "last": _last.duplicate(), "focus": focus, "goal": goal, "goal_from": goal_from, "radioed": radioed,
-			"gifts": gifts.duplicate(), "rides": rides, "incidents": incidents.to_save(), "bet": bet.to_save(), "tour": tour.to_save()}
+			"settled": _settled, "feast": feast.duplicate(true), "incidents": incidents.to_save(), "bet": bet.to_save(), "tour": tour.to_save()}
 
 
 ## Ältere Spielstände kennen keinen Tag: Sie beginnen mit einer Schicht am ersten.
@@ -636,8 +675,7 @@ func from_save(data: Dictionary) -> void:
 	goal = data.get("goal", 0)
 	goal_from = data.get("goal_from", 0)
 	radioed = data.get("radioed", false)
-	rides = data.get("rides", true)
-	gifts.assign((data.get("gifts", []) as Array).filter(func(id: Variant) -> bool: return Drive.STANDS.has(id)))
+	feast = data.get("feast", {})
 	incidents.from_save(data.get("incidents", {}))
 	bet.from_save(data.get("bet", {}))
 	tour.from_save(data.get("tour", {}))
@@ -646,6 +684,8 @@ func from_save(data: Dictionary) -> void:
 	if not _before.has(&"quirks"):
 		_before[&"quirks"] = Briefing.count(_game.progress, &"quirks")
 	_said_end = minutes >= Balance.DAY_END
+	_settled = data.get("settled", phase != Phase.HOME)
+	_paid_early = data.has("feast")
 
 
 # --- Mehrspieler --------------------------------------------------------------------------------

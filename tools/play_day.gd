@@ -52,9 +52,6 @@ func _run() -> void:
 				day.minutes = maxf(day.minutes, Balance.DAY_END - 2.0)
 			if _hud._meeting.is_open or _wait_order > 0 or _is_ordering():
 				_choose()
-			elif _hud._day.drive:
-				# Wie ein Mensch: Gas, und bremsen, wenn es vorn enger wird.
-				_move(&"back" if _hud._day.drive._drive.need() > 1.0 else &"forward")
 			elif "skip" in args and not day.is_working():
 				_button(JOY_BUTTON_A, true) if _pad else _key(KEY_ENTER, true)
 			else:
@@ -71,7 +68,7 @@ func _run() -> void:
 			quit(1)
 			return
 		print("Tag %d: Morgen %.1f s, Schicht %.1f s, Abend %.1f s, Bilanz %s" % [number + 1, marks[&"stempeln"] - from / 60.0,
-				marks.get(&"ausstempeln", 0.0) - marks[&"stempeln"], marks[&"heimfahrt"] - marks.get(&"ausstempeln", 0.0), results[-1]])
+				marks.get(&"ausstempeln", 0.0) - marks[&"stempeln"], marks[&"feierabend"] - marks.get(&"ausstempeln", 0.0), results[-1]])
 		_sum_up()
 		_most = 300
 		for i in 80:

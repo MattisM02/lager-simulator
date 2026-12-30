@@ -71,7 +71,7 @@ func state() -> State:
 
 func refresh(progress: Progress) -> void:
 	var now := State.READY if progress.can_move() else State.EARLY
-	if progress.level < Progress.MOVE_LEVEL:
+	if progress.reached_level() < Progress.MOVE_LEVEL:
 		now = State.LOCKED
 	if now != _state:
 		_state = now

@@ -240,7 +240,6 @@ func _open(progress: Dictionary) -> void:
 	_shipped = now.stat(&"own")
 	_game.crew._grid.scan(Hall.room_rect())
 	_mark = {"earned": now.stat(&"earned"), "own": now.stat(&"own"), "all": now.stat(&"shipped")}
-	_game.day.rides = false
 	_game.day.arrive()
 	for i in 60:
 		await physics_frame

@@ -65,7 +65,6 @@ var _marks: Array[Label3D] = []
 
 func _ready() -> void:
 	name = "Staff"
-	_game.day.ended.connect(_pay_wages)
 	var hud := _game.get_node_or_null("Hud")
 	if hud and hud.has_method(&"show_staff"):
 		page_wanted.connect(Callable(hud, &"show_staff"))
@@ -504,7 +503,7 @@ func posts(from := &"") -> Array[Dictionary]:
 		var data: Dictionary = Balance.ROLES[post]
 		result.append({"id": post, "name": data.name, "role": role_of(post), "device": device_of(post), "count": count_of(post),
 				"most": data.max, "price": progress.price(post), "wage": progress.wage(post), "idle": idle, "waits": waits,
-				"level": 0 if _is_open(post) else int(data.level), "tasks": tasks_of(post),
+				"level": 0 if _is_open(post) else int(data.level), "fresh": progress.news.has(post) and count_of(post) == 0, "tasks": tasks_of(post),
 				"move_price": move_price(from, post), "move_prices": _move_prices(post)})
 	return result
 
@@ -797,7 +796,7 @@ func _load(task: StringName) -> int:
 	return backlog(task)
 
 
-func _pay_wages(result: Dictionary) -> void:
+func pay_wages(result: Dictionary) -> void:
 	last_wages = _game.progress.wages_due(_game.money, 1.0)
 	_game.money -= last_wages
 	result["wages"] = last_wages

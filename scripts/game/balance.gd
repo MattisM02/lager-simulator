@@ -707,7 +707,7 @@ const UPGRADES := {
 	# Geschäft
 	&"vertraege": {"name": "Bessere Verträge", "area": &"geschaeft", "base": 220, "growth": 1.45, "max": 30, "level": 1,
 			"words": "erlös geld preis contracts money pay"},
-	&"auftraege": {"name": "Mehr Kunden", "area": &"geschaeft", "base": 300, "growth": 1.55, "max": 10, "level": 2, "needs": {&"vertraege": 1},
+	&"auftraege": {"name": "Mehr Kunden", "area": &"geschaeft", "base": 300, "growth": 1.55, "max": 10, "level": 1, "needs": {&"vertraege": 1},
 			"words": "aufträge bestellungen orders customers"},
 	&"einkauf": {"name": "Mengenrabatt", "area": &"geschaeft", "base": 500, "growth": 1.6, "max": 10, "level": 3, "needs": {&"vertraege": 1},
 			"words": "einkauf billiger ware sparen discount cheaper goods buy"},
@@ -725,7 +725,7 @@ const UPGRADES := {
 	# Mobilität
 	&"schuhe": {"name": "Leichte Schuhe", "area": &"mobil", "base": 180, "growth": 1.55, "max": 8, "level": 1,
 			"words": "gehen laufen tempo schneller shoes walk speed faster"},
-	&"tragen": {"name": "Tragegurt", "area": &"mobil", "base": 400, "growth": 2.6, "max": 3, "level": 2,
+	&"tragen": {"name": "Tragegurt", "area": &"mobil", "base": 400, "growth": 2.6, "max": 3, "level": 1,
 			"words": "kisten gehen schneller last carry crates walk faster load"},
 	&"sprint": {"name": "Sprinter", "area": &"mobil", "base": 500, "growth": 2.5, "max": 2, "level": 7, "needs": {&"schuhe": 2}, "rival": &"ausdauer",
 			"words": "rennen schneller tempo run sprint fast"},
@@ -945,8 +945,10 @@ const BOOST_PACE := 2.0
 # --- Stufen und dauerhafte Boni ---
 
 ## Erfahrung für die zweite Lagerstufe; jede weitere braucht so viel mal mehr.
-const XP_FIRST := 200.0
-const XP_GROWTH := 1.6
+const XP_FIRST := 120.0
+const XP_GROWTH := 1.66
+## Stufen erst am Feierabend, beim Gang zum Auto; was sie freischalten, kauft man am nächsten Tag. false: sofort wie früher.
+const LEVELS_AT_EVENING := true
 ## Aufschlag auf alle Erlöse je Lagerstufe, je Meilensteinstufe und je Stern.
 const LEVEL_BONUS := 0.05
 const TIER_BONUS := 0.02
@@ -958,6 +960,11 @@ const STAR_POWER := 3.0
 const OLD_STAR_PRICE := 120000.0
 ## Ab welcher Lagerstufe man umziehen kann.
 const MOVE_LEVEL := 15
+## Lagerstufe, mit der man an einem neuen Standort anfängt. So lässt sich schon am ersten Tag einiges kaufen.
+const MOVE_START_LEVEL := 5
+## Jeder weitere Standort braucht für eine Stufe mehr Erfahrung: ×1, ×4, ×7, ×10 und so fort. Dort verdient man schneller,
+## sonst kämen am ersten Abend zehn Stufen auf einmal.
+const XP_SITE := 3.0
 ## Warenkunde: ab so vielen verkauften Kisten steigt eine Sorte auf. Jede Stufe hebt ihren Preis.
 const GOOD_STEPS: Array[int] = [80, 240, 560, 1200, 2400, 4800, 9600, 19200, 38400]
 const GOOD_BONUS := 0.1
@@ -1038,42 +1045,6 @@ const DEADLINE_EASY := 1.25
 const DEADLINE_HARD := 0.25
 ## Nach so vielen Sekunden kommt der Abholer.
 const WINDOW_WAIT := Vector2(100.0, 170.0)
-## Heimfahrt, siehe Drive. Geschwindigkeiten in m/s: Ort, Landstraße, Baustelle, Einfahrt, Trecker, Stau.
-const DRIVE_TOWN := 13.9
-const DRIVE_LAND := 22.0
-const DRIVE_WORKS := 8.5
-const DRIVE_YARD := 3.5
-const DRIVE_TRACTOR := 9.0
-const DRIVE_JAM := 4.5
-## Meter im Gewerbegebiet, über Land und im Ort.
-const DRIVE_LENGTHS := Vector3(120.0, 300.0, 150.0)
-## m/s²: Gas, volle Bremse, Ausrollen ohne Gas, Ausrollen vor einem Schild.
-const DRIVE_GAS := 2.8
-const DRIVE_BRAKE := 6.5
-const DRIVE_ROLL := 1.1
-const DRIVE_COAST := 1.8
-## So schnell geht das Bremspedal durch, in ganzen Wegen je Sekunde. Antippen bremst also sanft.
-const DRIVE_PEDAL := 0.5
-## Bis zu dieser Verzögerung bleibt die Fahrt ruhig; darüber kostet jedes m/s² je Sekunde DRIVE_JOLT.
-const DRIVE_COMFORT := 2.6
-const DRIVE_JOLT := 0.09
-## Ab hier bremst das Auto selbst, höchstens so stark.
-const DRIVE_HELP := 3.6
-const DRIVE_HELP_MOST := 9.0
-## Sekunden Gelb, Rot (von, bis) und geschlossene Schranke.
-const DRIVE_YELLOW := 2.0
-const DRIVE_RED := Vector2(3.5, 6.0)
-const DRIVE_TRAIN := 9.0
-## Ab dieser Ruhe gibt es einen Zuschlag auf die Einnahmen des Tages, mindestens so viel Euro.
-const DRIVE_CALM := 0.7
-const DRIVE_BONUS := 0.02
-const DRIVE_BONUS_LEAST := 10
-## Unterwegs entschieden: Tempo auf dem Feldweg, Halt am Stand, so lange fährt ein Vorgelassener heraus,
-## und so viel vom Tagesverdienst bringt eine nette Geste.
-const DRIVE_TRACK := 11.0
-const DRIVE_STAND := 3.5
-const DRIVE_LET := 2.0
-const DRIVE_KIND := 0.01
 ## So lange vorher schlägt der Wegweiser den Auftrag vor: etwa so lange, wie man zum Packen braucht.
 const WINDOW_LEAD := 60.0
 
@@ -1105,6 +1076,21 @@ const DAY_MORNING := 45.0
 const DAY_FIRST_ORDER := 4.0
 ## Taste so lange halten, um den Weg am Morgen oder zum Auto zu überspringen.
 const DAY_SKIP := 0.7
+
+# --- Feierabend am Auto (scripts/ui/evening_view.gd) ---
+
+## Unschärfe hinter der Anzeige in Bildpunkten bei 720 Zeilen, und wie viel dunkler es wird (0 bis 1).
+const EVENING_SOFT := 14.0
+const EVENING_DARK := 0.4
+## Sekunden: bis alles weich ist, Pause mit dem Motor, das Geld zählt hoch, Pause bis zur Stufe, der Balken läuft aus.
+const EVENING_FADE := 0.9
+const EVENING_WAIT := 0.5
+const EVENING_COUNT := 1.4
+const EVENING_BETWEEN := 0.35
+const EVENING_REST := 0.7
+## So lange dauert eine Stufe mindestens und höchstens, und so lange alle zusammen.
+const EVENING_LEVEL := Vector2(0.4, 1.6)
+const EVENING_LEVELS := 5.0
 
 # --- Rundgang mit Matze (scripts/day/tutorial.gd) ---
 

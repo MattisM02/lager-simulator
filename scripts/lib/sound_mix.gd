@@ -25,8 +25,7 @@ const MEMBERS := {
 	&"fahren": [&"hj_motor", &"hj_roll", &"hj_pump", &"tj_pump", &"tj_sink", &"dock_plate", &"dock_plate_big", &"bt_motor", &"bt_roll", &"bt_pump", &"bt_empty", &"bt_heavy", &"bt_joint", &"bt_fork", &"bt_thud", &"bt_brake",
 			&"motor", &"roll", &"roll_out", &"roll_wet", &"fork", &"sink", &"freewheel", &"whirr", &"rattle", &"rattle_hit", &"joint", &"diesel",
 			&"wheel_spill", &"scrub_motor", &"scrub_brush", &"scrub_vac", &"scrub_vac_wet", &"jack_drive"],
-	&"umgebung": [&"far", &"far_beep", &"bird", &"gull", &"canteen", &"hall", &"rain", &"rain_roof", &"wind", &"crickets", &"bustle",
-			&"car_inside", &"rain_car", &"wipers", &"blinker"],
+	&"umgebung": [&"far", &"far_beep", &"bird", &"gull", &"canteen", &"hall", &"rain", &"rain_roof", &"wind", &"crickets", &"bustle"],
 	&"ferne": [&"road", &"train", &"jet", &"horn"],
 }
 

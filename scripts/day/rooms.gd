@@ -225,10 +225,10 @@ func _hallway() -> void:
 	board.rotation.y = -PI / 2
 	_home.inside().add_child(board)
 	# Von der Haustür in den Flur, ins Lager und zur Kantine: Wer vom Hof kommt, bringt ihn mit.
-	_prints(Vector2(21.6, 53.6), Vector2(26.2, 53.2), 7)
-	_prints(Vector2(26.7, 52.4), Vector2(26.5, 26.6), 32)
-	_prints(Vector2(26.0, 24.9), Vector2(24.7, 24.5), 3)
-	_prints(Vector2(27.6, 51.2), Vector2(31.4, 50.6), 6)
+	_prints(Vector2(21.6, 53.6), Vector2(Entrance.HALLWAY - 0.7, 53.2), 7)
+	_prints(Vector2(Entrance.HALLWAY - 0.2, 52.4), Vector2(Entrance.HALLWAY - 0.4, 26.6), 32)
+	_prints(Vector2(Entrance.HALLWAY - 0.6, 24.9), Vector2(Entrance.WEST + 0.3, 24.5), 3)
+	_prints(Vector2(Entrance.HALLWAY + 0.7, 51.2), Vector2(Entrance.HALLWAY_EAST + 2.0, 50.6), 6)
 	_notice(Vector3(west, 1.6, 28.35), 90.0, Vector2(0.42, 0.3), "SCHUHE AN?", Color(0.75, 0.4, 0.02))
 	# Handlauf, blank gegriffen
 	for part: Vector2 in [Vector2(28.6, 34.4), Vector2(35.6, 44.2)]:
@@ -326,11 +326,12 @@ func _passage() -> void:
 		_geo.box(_white, Vector3(0.46, Hall.EAST_OPENING.y - 1.1, 0.016), Vector3(Hall.EAST + 0.22, (Hall.EAST_OPENING.y + 1.1) / 2, Entrance.HALL_DOOR + side * (edge - 0.008)))
 	_geo.box(_white, Vector3(0.46, 0.02, edge * 2), Vector3(Hall.EAST + 0.22, Hall.EAST_OPENING.y - 0.01, Entrance.HALL_DOOR))
 	var wall := Entrance.NORTH + 0.1
-	_geo.box(Geo.paint(Color(0.03, 0.22, 0.6)), Vector3(0.5, 0.5, 0.012), Vector3(25.05, 1.75, wall + 0.008), Vector3.ZERO, 0.004)
-	_geo.box(_white, Vector3(0.2, 0.26, 0.004), Vector3(25.05, 1.74, wall + 0.016))
-	_geo.box(Geo.paint(Color(1.0, 0.4, 0.02)), Vector3(0.18, 0.24, 0.005), Vector3(25.05, 1.74, wall + 0.018))
+	var plate := (Entrance.WEST + 0.07 + Entrance.HALLWAY - Entrance.HALLWAY_WINDOW) / 2
+	_geo.box(Geo.paint(Color(0.03, 0.22, 0.6)), Vector3(0.5, 0.5, 0.012), Vector3(plate, 1.75, wall + 0.008), Vector3.ZERO, 0.004)
+	_geo.box(_white, Vector3(0.2, 0.26, 0.004), Vector3(plate, 1.74, wall + 0.016))
+	_geo.box(Geo.paint(Color(1.0, 0.4, 0.02)), Vector3(0.18, 0.24, 0.005), Vector3(plate, 1.74, wall + 0.018))
 	for x: float in [-0.045, 0.045]:
-		_geo.box(_white, Vector3(0.022, 0.24, 0.006), Vector3(25.05 + x, 1.74, wall + 0.019))
+		_geo.box(_white, Vector3(0.022, 0.24, 0.006), Vector3(plate + x, 1.74, wall + 0.019))
 
 
 ## Schmutzfang mit Metallrand, in der Mitte grau getreten.

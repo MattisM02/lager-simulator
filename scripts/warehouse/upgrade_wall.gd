@@ -108,7 +108,7 @@ func offer(id: StringName) -> String:
 	if progress.level >= progress.needed(id) and missing:
 		return tr("%s   ·   erst %s") % [title, tr(Progress.UPGRADES[missing[0]].name)]
 	if not progress.is_unlocked(id):
-		return tr("%s   ·   ab Lagerstufe %d") % [title, progress.needed(id)]
+		return "%s   ·   %s" % [title, Ui.from_level(tr("ab Lagerstufe %d"), progress.needed(id))]
 	if progress.is_maxed(id):
 		return tr("%s   ·   voll ausgebaut") % title
 	var price := progress.price(id)
@@ -184,7 +184,7 @@ func _show_prices() -> void:
 		if progress.is_maxed(id):
 			text = "voll"
 		elif not progress.is_unlocked(id):
-			text = tr("ab Stufe %d") % progress.needed(id)
+			text = Ui.from_level(tr("ab Stufe %d"), progress.needed(id))
 		if label.text != text:
 			label.text = text
 		var color := AFFORDABLE if open else TOO_DEAR
