@@ -404,7 +404,7 @@ func _build_ground() -> void:
 	# Stützmauern: x/z von, Größe, Oberkante. Zum Haus hin tragen sie die Räume, sonst halten sie das Gelände.
 	var rim := Hall.YARD_Y + 0.12
 	for wall: Array in [
-		[Rect2(PIT.position.x - 0.5, PIT.position.y, 0.5, RAMP.position.y - PIT.position.y), Hall.YARD_Y - 0.05],
+		[Rect2(PIT.position.x - 0.5, PIT.position.y, 0.51, RAMP.position.y - PIT.position.y), Hall.YARD_Y - 0.05],
 		[Rect2(PIT.position.x - 0.5, PIT.position.y - 0.3, PIT.size.x + 0.5, 0.32), Hall.YARD_Y],
 		[Rect2(PIT.end.x, PIT.position.y - 0.4, 0.4, HOUSE.end.y - PIT.position.y + 0.4), FLOOR - 0.2],
 		[Rect2(PIT.end.x, HOUSE.end.y, 0.3, PIT.end.y - HOUSE.end.y + 0.3), rim], [Rect2(PIT.position.x, PIT.end.y, PIT.size.x, 0.3), rim],
@@ -569,8 +569,9 @@ func _build_shell() -> void:
 	inner.add(painted, false, Vector2(NORTH, SOUTH), HALLWAY_EAST, 0.14, FLOOR, hallway_east)
 	for z: float in [MEN_SOUTH, WOMEN_SOUTH, TOILET_SOUTH, LARDER_SOUTH]:
 		inner.add(tiled if z in [TOILET_SOUTH, WOMEN_SOUTH] else painted, true, Vector2(HALLWAY_EAST, EAST), z, 0.12, FLOOR)
-	# Zwischen Küche und Kantine: links Platz für die Automaten, eine Tür, rechts die Ausgabe über der Theke
-	inner.add(painted, true, Vector2(HALLWAY_EAST, EAST), COUNTER, 0.12, FLOOR, [_door_hole(SERVING_DOOR, 0.9), [SERVING.x, SERVING.y, FLOOR + 1.0, FLOOR + 2.1]])
+	# Zwischen Küche und Kantine: links Platz für die Automaten, eine Tür, rechts die Ausgabe. Die Wand endet knapp unter
+	# der Thekenplatte.
+	inner.add(painted, true, Vector2(HALLWAY_EAST, EAST), COUNTER, 0.12, FLOOR, [_door_hole(SERVING_DOOR, 0.9), [SERVING.x, SERVING.y, FLOOR + 0.985, FLOOR + 2.1]])
 	# Innenschale der Außenwände, dazu Vorraum und Lagerraum
 	inner.add(painted, true, Vector2(WEST, EAST), NORTH + 0.05, 0.1, 0.0, windows_north)
 	inner.add(painted, false, Vector2(NORTH, SOUTH), EAST - 0.05, 0.1, FLOOR, windows_east)
@@ -603,7 +604,7 @@ func _build_shell() -> void:
 	# Rückwand der Werkstatt unter dem Chefbüro, dahinter der Lagerraum mit Deckel
 	var shed := Wall.new()
 	var panel := [[0.12, Geo.textured("concrete", Color(0.45, 0.47, 0.49), 0.35, 1.0, 0.0, true)], [Office.FLOOR - 0.25, Geo.textured("panel", Color(0.8, 0.82, 0.83), 0.4, 0.9, 0.0, true)]]
-	shed.add(panel, true, Vector2(STORE.position.x, STORE.end.x), STORE.position.y + 0.04, 0.08, 0.0)
+	shed.add(panel, true, Vector2(STORE.position.x, STORE.end.x), STORE.position.y + 0.035, 0.09, 0.0)
 	shed.high.box(Geo.material(Color(0.62, 0.64, 0.66), 0.5, 0.4), Vector3(STORE.size.x, 0.06, STORE.size.y), Vector3(STORE.get_center().x, ROOF, STORE.get_center().y))
 	shed.low.instance(self, "StoreLow", true)
 	_fade(shed.high.instance(self, "StoreHigh"), 1)
@@ -648,7 +649,7 @@ func _window(outer: Wall, frame: Material, bright: Material, hole: Array, turned
 	if out == 0.0:
 		out = -1.0 if across < 0.0 else 1.0
 	# In Umkleiden und WC (hohe Unterkante) schaut niemand hinein.
-	outer.high.box(RoomDetails.frosted() if hole[2] > FLOOR + 1.5 else clear_glass(), size.call(wide, tall, 0.012), put.call(middle, y))
+	outer.high.box(RoomDetails.frosted() if hole[2] > FLOOR + 1.5 else clear_glass(), size.call(wide - 0.02, tall - 0.02, 0.012), put.call(middle, y))
 	for edge: float in [hole[0] + 0.03, middle, hole[1] - 0.03]:
 		outer.high.box(frame, size.call(0.06, tall, 0.07), put.call(edge, y))
 	for edge: float in [hole[2] + 0.03, hole[3] - 0.03]:

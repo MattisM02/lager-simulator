@@ -199,7 +199,7 @@ func _build_south_yard(geo: Geo) -> void:
 	Geo.collider(slope, Vector3(long + 0.3, 0.3, ramp.size.y), Vector3.ZERO)
 	# Stützmauern beiderseits des Gefälles, wo es tief genug ist mit Geländer
 	for side: float in [-1.0, 1.0]:
-		var z := ramp.position.y - 0.15 if side < 0.0 else ramp.end.y + 0.15
+		var z := ramp.position.y - 0.145 if side < 0.0 else ramp.end.y + 0.145
 		geo.box(concrete, Vector3(ramp.size.x, 0.12 - drop, 0.3), Vector3(middle.x, (0.12 + drop) / 2, z))
 		var from := Vector3(ramp.position.x + 1.0, 0.1, z)
 		var to := Vector3(ramp.end.x, 0.1, z)

@@ -777,19 +777,19 @@ func _build_dock_wall() -> void:
 		high.box(door, Vector3(DOCK_WIDTH, 0.2, 0.06), Vector3(x, DOCK_HEIGHT + 0.08, FRONT + 0.05))
 		high.box(case, Vector3(DOCK_WIDTH + 0.6, 0.45, 0.42), Vector3(x, DOCK_HEIGHT + 0.33, FRONT + 0.22), Vector3.ZERO, 0.05)
 		high.box(dark, Vector3(DOCK_WIDTH + 0.1, 0.3, 0.02), Vector3(x, DOCK_HEIGHT + 0.33, FRONT + 0.425), Vector3.ZERO, 0.008)
-		high.box(case, Vector3(DOCK_WIDTH, 0.07, 0.08), Vector3(x, DOCK_HEIGHT, FRONT + 0.06), Vector3.ZERO, 0.015)
+		high.box(case, Vector3(DOCK_WIDTH, 0.07, 0.08), Vector3(x, DOCK_HEIGHT, FRONT + 0.063), Vector3.ZERO, 0.015)
 		low.box(steel, Vector3(2.2, 0.03, 1.9), Vector3(x, 0.012, FRONT - 0.1))
 		for i in 2:
-			low.box(frame, Vector3(0.12, 0.034, 1.9), Vector3(x + (i * 2 - 1) * 1.04, 0.012, FRONT - 0.1))
+			low.box(frame, Vector3(0.124, 0.034, 1.906), Vector3(x + (i * 2 - 1) * 1.04, 0.012, FRONT - 0.1))
 		for side: float in [-1.0, 1.0]:
 			# Laufschiene aus Stahl, innen die Bürstendichtung, unten gelb-schwarz
-			low.box(case, Vector3(0.14, CUT, 0.14), Vector3(x + side * 1.57, CUT / 2, FRONT + 0.07), Vector3.ZERO, 0.012)
-			high.box(case, Vector3(0.14, DOCK_HEIGHT + 0.12 - CUT, 0.14), Vector3(x + side * 1.57, (DOCK_HEIGHT + 0.12 + CUT) / 2, FRONT + 0.07), Vector3.ZERO, 0.012)
+			low.box(case, Vector3(0.14, CUT, 0.14), Vector3(x + side * 1.575, CUT / 2, FRONT + 0.07), Vector3.ZERO, 0.012)
+			high.box(case, Vector3(0.14, DOCK_HEIGHT + 0.12 - CUT, 0.14), Vector3(x + side * 1.575, (DOCK_HEIGHT + 0.12 + CUT) / 2, FRONT + 0.07), Vector3.ZERO, 0.012)
 			low.box(dark, Vector3(0.06, CUT, 0.05), Vector3(x + side * 1.48, CUT / 2, FRONT + 0.09))
 			high.box(dark, Vector3(0.06, DOCK_HEIGHT + 0.12 - CUT, 0.05), Vector3(x + side * 1.48, (DOCK_HEIGHT + 0.12 + CUT) / 2, FRONT + 0.09))
 			for i in roundi(DOCK_MARK / DOCK_MARK_STEP):
 				low.box(dark if i % 2 else frame, Vector3(0.146, DOCK_MARK_STEP, 0.146),
-						Vector3(x + side * 1.57, (i + 0.5) * DOCK_MARK_STEP, FRONT + 0.071), Vector3.ZERO, 0.012)
+						Vector3(x + side * 1.575, (i + 0.5) * DOCK_MARK_STEP, FRONT + 0.071), Vector3.ZERO, 0.012)
 			low.cylinder(frame, 0.09, 1.0, Vector3(x + side * 1.85, 0.5, FRONT + 0.5))
 			low.cylinder(dark, 0.092, 0.14, Vector3(x + side * 1.85, 0.72, FRONT + 0.5))
 		low.box(dark, Vector3(0.16, 0.36, 0.1), Vector3(x + 1.95, 1.75, FRONT + 0.05), Vector3.ZERO, 0.02)

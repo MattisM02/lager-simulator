@@ -50,7 +50,8 @@ func _run() -> void:
 func _is_mover(node: Node) -> bool:
 	while node:
 		if node is Player or node is CrewMember or node is Vehicle or node is Truck or node is Skeleton3D \
-				or node is Pallet or node is AnimatableBody3D or node is Planner or node is SubViewport:
+				or node is Pallet or node is AnimatableBody3D or node is Planner or node is SubViewport or node is CanvasLayer \
+				or node.name in [&"SkidMarks", &"ContactShades"]:
 			return true
 		node = node.get_parent()
 	return false

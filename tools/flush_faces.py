@@ -7,7 +7,7 @@ from collections import defaultdict
 import numpy as np
 
 # Bis TIGHT flackert es sicher, bis GAP kann es aus der Ferne flackern.
-TIGHT = 0.0003
+TIGHT = 0.0001
 GAP = 0.002
 FLOATS = 0.012
 
@@ -89,7 +89,8 @@ def buried(at, way):
     hit = hit[inside]
     if not len(hit):
         return False
-    return down[hit[np.argmin(far[hit])]] > 0
+    # Liegen Rück- und Vorderseite gleich weit weg, steht das eine auf dem anderen.
+    return (down[hit[far[hit] < far[hit].min() + 0.002]] > 0).any()
 
 
 def pairs():
