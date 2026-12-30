@@ -612,8 +612,9 @@ func _show_zones(delta: float) -> void:
 
 
 ## Der nächste freie Platz, möglichst mit Gang davor. Ist alles voll, bleibt es bei at.
-func nearest_free(item: StringName, at: Vector3, yaw: float) -> Vector3:
+func nearest_free(item: StringName, at: Vector3, yaw: float, taken: Array[Vector2] = []) -> Vector3:
 	var area := Hall.room_rect()
+	var size := (Basis(Vector3.UP, yaw) * Vector3(Store.LENGTH, 0, 1.2)).abs() + Vector3(1.6, 0, 1.6)
 	var spots: Array[Vector3] = []
 	for x in range(ceili(area.position.x), floori(area.end.x) + 1):
 		for z in range(ceili(area.position.y), floori(area.end.y) + 1):
@@ -621,7 +622,8 @@ func nearest_free(item: StringName, at: Vector3, yaw: float) -> Vector3:
 	spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(at) < b.distance_squared_to(at))
 	var tight := at
 	for spot in spots:
-		if problem(item, spot, yaw) != "":
+		var needs := Rect2(spot.x - size.x / 2, spot.z - size.z / 2, size.x, size.z)
+		if problem(item, spot, yaw) != "" or taken.any(func(other: Vector2) -> bool: return needs.has_point(other)):
 			continue
 		if tight_for(item, spot, yaw) == &"":
 			return spot

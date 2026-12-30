@@ -2938,13 +2938,21 @@ func from_save(data: Dictionary) -> void:
 		else:
 			_load_store(entry, entry[1].origin)
 	# Was in älteren Spielständen dort steht, wo jetzt Räume sind, rückt samt Ware auf den nächsten freien Platz.
+	# Paletten und Fahrzeuge stehen noch nicht in der Halle, zählen aber schon.
+	var taken: Array[Vector2] = []
+	for place: Transform3D in (data.pallets as Array).map(func(entry: Array) -> Transform3D: return entry[0]) + data.get("vehicles", []).map(func(entry: Array) -> Transform3D: return entry[1]):
+		taken.append(Vector2(place.origin.x, place.origin.z))
+	var moved := false
 	for entry: Array in in_the_way:
-		_load_store(entry, ($Planner as Planner).nearest_free(entry[0], entry[1].origin, entry[1].basis.get_euler().y))
+		var from: Vector3 = entry[1].origin
+		var spot := ($Planner as Planner).nearest_free(entry[0], from, entry[1].basis.get_euler().y, taken)
+		_load_store(entry, spot)
+		if data.get("layout", 1) < Hall.LAYOUT and spot != from and Areas.TURNING.grow(0.6).has_point(Vector2(from.x, from.z)):
+			moved = true
 	hall.keep_aside(get_tree().get_nodes_in_group("stores").all(
 			func(store: Store) -> bool: return not Planner.area_of(store).intersects(Hall.ASIDE_AREA)))
 	_make_room(data)
-	var moved := _clear_turning(data)
-	if moved or not in_the_way.is_empty() and data.get("layout", 1) >= Hall.LAYOUT_LARGE:
+	if _clear_turning(data) or moved:
 		_tell_moved.call_deferred()
 	var placed: Array[Pallet] = []
 	for entry: Array in data.pallets:

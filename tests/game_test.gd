@@ -3687,6 +3687,9 @@ func test_old_saves_leave_the_turning_place_free() -> void:
 	var crates: Array = save.pallets[0][1]
 	for at: Vector3 in [Vector3(4.8, 0, -1.5), Vector3(8, 0, -1.5), Vector3(4.8, 0, 3), Vector3(9.6, 0, 3)]:
 		save.pallets.append([Transform3D(Basis.IDENTITY, at), crates, false, false, true])
+	# Hierhin zöge das erste Regal sonst um.
+	var near := (_game.get_node("Planner") as Planner).nearest_free(&"regal", Vector3(8.45, 0, 1), 0.0)
+	save.pallets.append([Transform3D(Basis.IDENTITY, near), crates, false, false, true])
 	var racks: int = save.racks.size()
 	var pallets: int = save.pallets.size()
 	for turn in ["alt", "neu"]:
@@ -3702,6 +3705,9 @@ func test_old_saves_leave_the_turning_place_free() -> void:
 		check(save.racks.size() == racks and save.pallets.size() == pallets, "%s: %d von %d Regalen, %d von %d Paletten" % [turn, save.racks.size(), racks, save.pallets.size(), pallets])
 		for rack: Array in save.racks:
 			check(not Planner.area_of(get_tree().get_nodes_in_group("racks")[save.racks.find(rack)]).intersects(Areas.TURNING), "Regal steht noch im Wendeplatz")
+		for rack: Rack in get_tree().get_nodes_in_group("racks"):
+			for entry: Array in save.pallets:
+				check(not Planner.area_of(rack).grow(0.3).has_point(Vector2(entry[0].origin.x, entry[0].origin.z)), "Regal steht in einer Palette bei %s" % entry[0].origin)
 		check(save.pallets.all(func(entry: Array) -> bool: return not Areas.TURNING.has_point(Vector2(entry[0].origin.x, entry[0].origin.z))), "Palette steht noch im Wendeplatz")
 		var kept: Array = save.pallets.map(func(entry: Array) -> StringName: return Flow.station_at(entry[0].origin))
 		check(kept.count(Flow.BEREIT) == 2 and kept.count(Flow.VERSAND) == 2, "%s: Stehen auf %s" % [turn, kept])
