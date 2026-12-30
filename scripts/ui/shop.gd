@@ -266,10 +266,7 @@ func open() -> void:
 	choose(_best if _best != &"" else chosen() if chosen() != &"" else Progress.UPGRADES.keys()[0])
 	_glide.jump(0)
 	_fit()
-	_skills.tree.overview(true)
-	# Bei großer Schrift passen in die Übersicht keine Namen: Dann beginnt es gleich beim Bereich.
-	if _narrow() and not _skills.tree.names_fit():
-		_skills.tree.show_area(Progress.UPGRADES[chosen()].area, true)
+	_skills.tree.begin(Progress.UPGRADES[chosen()].area if _narrow() else &"")
 	_window.pivot_offset = _window.size / 2
 	var tween := _window.create_tween().set_parallel()
 	tween.tween_property(_window, "scale", Vector2.ONE, 0.16).from(Vector2(0.96, 0.96)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

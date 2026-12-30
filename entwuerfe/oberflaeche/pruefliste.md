@@ -32,7 +32,11 @@ Stand 30.12.2026, aus den Bildern jeder Ansicht. ✔ = behoben.
 14. ✔ Pinnwand: sieben Zettel gleich laut. Hell sind nur noch „Heute möglich“ und die Wette.
 15. ✔ Zwei gelbe Zeichen zugleich: Das Zeichen eines freiwilligen Vorfalls ist blass, bis der Wegweiser dorthin zeigt.
 16. ✔ Mitarbeiter: Das Problem steht dauerhaft im Hinweis („Stapel kippt: kurz zeigen“), die Sprechblase kommt nur einmal kurz.
-17. Wandschilder der Büroräume („Besucher“, „Kantine · Lager“) bleiben auf Englisch deutsch.
+17. ✔ Wegweiser an den Wänden stehen auf Englisch da. Gedruckte Aushänge („Besucher“) bleiben deutsch, bis das entschieden ist.
+18. ✔ Ausbauten auf Englisch: Der Baum zeigte nur Zeichen, weil ein einziger Name zu lang war.
+19. ✔ Ausbauten in „Groß“: Der Baum war winzig und ohne Namen, jetzt füllt der Bereich die Seite.
+20. ✔ Ausbauten: „oder“ lag auf dem Ring davor, Linien liefen durch Namen.
+21. ✔ Auftragszeile: zwei Zahlen neben zwei kleinen Zeichen. Jetzt je Palette ein Zeichen und „56 Kisten“ als Wort.
 
 ## Quellen
 [1] NN/g, 10 Usability Heuristics Applied to Video Games: https://www.nngroup.com/articles/usability-heuristics-applied-video-games/

@@ -70,10 +70,30 @@ func test_scale_upgrade_details_never_get_cut_off() -> void:
 				await _frames(1)
 				check(page._effect.get_theme_font("font").get_string_size(seen(page._effect), HORIZONTAL_ALIGNMENT_LEFT, -1, page._effect.get_theme_font_size("font_size")).x <= page._effect.size.x + 0.5,
 						"Größe %d: „%s“ abgeschnitten" % [choice, seen(page._effect)])
-				var name_wide := Ui.width(Progress.UPGRADES[id].name, Ui.SMALL, Ui.font(Ui.BOLD))
+				var name_wide := Ui.width(tr(Progress.UPGRADES[id].name), Ui.SMALL, Ui.font(Ui.BOLD))
 				check(name_wide <= SkillTree.CELL.x - 6, "„%s“ ist zu lang" % Progress.UPGRADES[id].name)
 			_hud._shop.close()
 	Ui._fonts = usual
+
+
+## Ein Baum aus Zeichen ohne Namen sagt niemandem etwas: In jeder Sprache und Größe stehen sie da, sobald der Laden offen ist.
+func test_scale_upgrade_names_are_there_on_opening() -> void:
+	await _start()
+	_game.progress.level = 60
+	for window: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		get_window().size = window
+		for language in 2:
+			Settings.change(&"sprache", language)
+			for choice: int in [0, UiScale.LARGE]:
+				Settings.change(&"groesse", choice)
+				_hud._shop.open()
+				await _frames(6)
+				var tree := _hud._shop.skills().tree
+				var knot := tree._knots[tree.picked]
+				var what := "%s, Sprache %d, Größe %d" % [window, language, choice]
+				check(knot.title.visible, "Keine Namen: %s, Zoom %.2f, längster %.0f, Baum %s, Ausschnitt %s, alles %s, schmal %s" % [what, tree.zoom, tree._widest, tree.size, tree._framed, tree.shows_all(), _hud._shop._narrow()])
+				check(tree.get_global_rect().encloses(Rect2(knot.get_global_transform() * SkillTree.Knot.middle(), Vector2.ZERO)), "Gewählter Ausbau nicht zu sehen: %s" % what)
+				_hud._shop.close()
 
 
 func clean_up() -> void:

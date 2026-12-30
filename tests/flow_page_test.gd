@@ -62,7 +62,7 @@ func test_flow_only_the_current_order_shows_goods() -> void:
 		hud._orders.refresh()
 		var cards := hud._orders.cards()
 		check(cards.size() == 2, "%d Karten" % cards.size())
-		check(cards[1]._load.visible and cards[1]._packs.text == "17" and cards[1]._pallets.text == "1", "Umfang: %s" % cards[1]._packs.text)
+		check(cards[1]._load.visible and cards[1]._packs.text.begins_with("17 ") and not cards[1]._pallets.visible, "Umfang: %s" % cards[1]._packs.text)
 		check(not cards[1]._grid.visible and not cards[1]._minis[0].visible, "Kommender Auftrag verrät seine Waren")
 		check(not cards[0]._load.visible and (cards[0]._grid.visible or cards[0]._minis[0].visible), "Jetziger Auftrag zeigt keine Waren")
 

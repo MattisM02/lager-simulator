@@ -685,3 +685,58 @@ msgstr "Space for %d"
 
 msgid "Geld für %d"
 msgstr "Money for %d"
+
+msgid "%s Kiste"
+msgid_plural "%s Kisten"
+msgstr[0] "%s crate"
+msgstr[1] "%s crates"
+
+msgid "%s Karton"
+msgid_plural "%s Kartons"
+msgstr[0] "%s box"
+msgstr[1] "%s boxes"
+
+msgid "Kantine · Lager"
+msgstr "Canteen · Hall"
+
+msgid "VERWALTUNG"
+msgstr "OFFICES"
+
+msgid "LAGER"
+msgstr "WAREHOUSE"
+
+msgid "BÜRO"
+msgstr "OFFICE"
+
+msgid "EINGANG"
+msgstr "ENTRANCE"
+
+msgid "EILAUFTRAG"
+msgstr "RUSH ORDER"
+
+msgid "GOLDENE PALETTE"
+msgstr "GOLDEN PALLET"
+
+msgid "HIER ENTSTEHT"
+msgstr "COMING SOON"
+
+msgid "HALLE 2"
+msgstr "HALL 2"
+
+msgid "HERREN"
+msgstr "MEN"
+
+msgid "LAGERRAUM"
+msgstr "STORAGE"
+
+msgid "DAMEN"
+msgstr "WOMEN"
+
+msgid "VORRAT"
+msgstr "PANTRY"
+
+msgid "KÜCHE"
+msgstr "KITCHEN"
+
+msgid "KANTINE"
+msgstr "CANTEEN"
