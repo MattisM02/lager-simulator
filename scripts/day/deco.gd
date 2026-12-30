@@ -92,13 +92,16 @@ static var _paints := {}
 
 
 ## Putz des Flurs in anderen Farben
-static func wall_paint(wall: Color, dado: Color) -> ShaderMaterial:
-	if not _paints.has([wall, dado]):
+static func wall_paint(wall: Color, dado: Color, ground := Entrance.FLOOR, top := Entrance.CEILING) -> ShaderMaterial:
+	var key := [wall, dado, ground]
+	if not _paints.has(key):
 		var look: ShaderMaterial = Entrance.plaster(true).duplicate()
 		look.set_shader_parameter("tint", wall)
 		look.set_shader_parameter("dado", dado)
-		_paints[[wall, dado]] = look
-	return _paints[[wall, dado]]
+		look.set_shader_parameter("ground", ground)
+		look.set_shader_parameter("top", top)
+		_paints[key] = look
+	return _paints[key]
 
 
 static func floor_paint(tint: Color) -> ShaderMaterial:
@@ -112,12 +115,12 @@ static func floor_paint(tint: Color) -> ShaderMaterial:
 
 ## Streicht ein Stück Wand vom Boden bis zur Decke in eigenen Farben, der Putz darunter bleibt derselbe.
 ## along_x: Wand läuft in x. at: Oberfläche der Wand, hole: Fenster darin als [von, bis, unten, oben].
-func _paint(along_x: bool, from: float, to: float, at: float, wall: Color, dado: Color, hole := []) -> void:
-	var look: ShaderMaterial = wall_paint(wall, dado)
-	var pieces := [[from, to, Entrance.FLOOR, Entrance.CEILING]]
+func _paint(along_x: bool, from: float, to: float, at: float, wall: Color, dado: Color, hole := [], ground := Entrance.FLOOR, top := Entrance.CEILING) -> void:
+	var look: ShaderMaterial = wall_paint(wall, dado, ground, top)
+	var pieces := [[from, to, ground, top]]
 	if hole:
-		pieces = [[from, hole[0], Entrance.FLOOR, Entrance.CEILING], [hole[1], to, Entrance.FLOOR, Entrance.CEILING],
-				[hole[0], hole[1], Entrance.FLOOR, hole[2]], [hole[0], hole[1], hole[3], Entrance.CEILING]]
+		pieces = [[from, hole[0], ground, top], [hole[1], to, ground, top],
+				[hole[0], hole[1], ground, hole[2]], [hole[0], hole[1], hole[3], top]]
 	for part: Array in pieces:
 		var size := Vector3(part[1] - part[0], part[3] - part[2], 0.003)
 		var middle := Vector3((part[0] + part[1]) / 2, (part[2] + part[3]) / 2, at)
@@ -231,6 +234,16 @@ func _canteen() -> void:
 	var west := room.position.x + 0.005
 	var east := room.end.x
 	var south := room.end.y - 0.045
+	# Eigene Farbe für die Kantine: Rückwand und die Ecke neben dem Eingang, Emailleleuchten über den Tischen
+	const CREAM := Color(0.8, 0.8, 0.62)
+	const FOREST := Color(0.2, 0.36, 0.3)
+	_paint(true, Entrance.HALLWAY_EAST + 0.07, Entrance.EAST - 0.1, Entrance.SOUTH - 0.1, CREAM, FOREST)
+	_paint(false, Entrance.CANTEEN_DOOR + 1.35, Entrance.SOUTH - 0.1, Entrance.HALLWAY_EAST + 0.07, CREAM, FOREST)
+	for x: float in Entrance.TABLES_X:
+		for z: float in Entrance.TABLES_Z:
+			# In der mittleren Reihe hängen schon die großen Deckenfelder.
+			if not is_equal_approx(z, Entrance.TABLES_Z[1]) or is_equal_approx(x, Entrance.TABLES_X[1]):
+				_by._put(DecoParts.pendant.bind(1.05, FOREST), x, z, 0.0, Entrance.CEILING)
 	# Tischkicker im freien Streifen vor den Ostfenstern, gespielt wird von Norden und Süden
 	var place := _by._put(DecoParts.kicker, 41.0, 51.3)
 	_by._solid(place, DecoParts.KICKER, 0.001)
@@ -281,6 +294,9 @@ func _office() -> void:
 	var east := Office.EAST - 0.085
 	# Der Sims liegt an Mitte Wand und ist 30 cm tief, seine Oberkante:
 	var sill := Office.SILL - Office.FLOOR + 0.013
+	# Die lange fensterlose Wand in Petrol, Whiteboard und Regale heben sich davon ab. Warmes Licht in der Sitzecke.
+	_paint(false, Office.NORTH + 0.08, Office.SOUTH - 0.08, Office.EAST - 0.08, Color(0.33, 0.43, 0.44), Color(0.25, 0.34, 0.36), [], Office.FLOOR, Office.CEILING)
+	_by._shade(_by._put(DecoParts.floor_lamp, east - 0.27, north + 0.3, -50.0), 0.5, 0.5, 0.001)
 	# Sitzecke: Teppich, Modelle auf dem Sims
 	_by._put(DecoParts.rug.bind(Vector2(2.7, 1.5), Color(0.3, 0.07, 0.06)), east - 1.8, north + 1.75, 1.5)
 	for part: Array in [[20.6, Color(0.08, 0.2, 0.6), 4.0], [21.0, Color(0.75, 0.08, 0.05), -3.0], [21.42, Color(0.95, 0.6, 0.05), 9.0]]:

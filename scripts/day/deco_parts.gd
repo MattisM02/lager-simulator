@@ -738,3 +738,25 @@ static func pallet_sign() -> Geo:
 	for x: float in [-0.87, 0.0, 0.87]:
 		geo.box(paint, Vector3(0.36, 0.36, 0.003), Vector3(x, -0.01, 0.0015))
 	return geo
+
+
+# --- Leuchten -----------------------------------------------------------------------------------
+
+
+## Emaillierte Pendelleuchte, hängt bei Höhe 0 an der Decke. Leuchtet selbst, wirft aber kein eigenes Licht.
+static func pendant(drop: float, color: Color) -> Geo:
+	var geo := Geo.new()
+	geo.cylinder(RoomParts.dark(), 0.045, 0.03, Vector3(0, -0.015, 0), Vector3.ZERO, -1.0, 14)
+	geo.rod(RoomParts.dark(), 0.004, Vector3.ZERO, Vector3(0, -drop, 0), 6)
+	RoomParts.loft(geo, Geo.material(color, 0.3), [[0.0, 0.21, 0.21], [0.015, 0.215, 0.215], [0.05, 0.19, 0.19], [0.13, 0.09, 0.09], [0.2, 0.05, 0.05], [0.26, 0.04, 0.04], [0.262, 0.001, 0.001]], RoomParts.at(0, -drop - 0.26, 0), 24)
+	geo.cylinder(Geo.material(Color(1.0, 0.84, 0.6), 0.5, 0.0, 1.6), 0.195, 0.006, Vector3(0, -drop - 0.25, 0), Vector3.ZERO, -1.0, 24)
+	return geo
+
+
+## Stehlampe mit Stoffschirm, 1,65 m hoch.
+static func floor_lamp() -> Geo:
+	var geo := Geo.new()
+	geo.cylinder(RoomParts.dark(), 0.15, 0.025, Vector3(0, 0.0125, 0), Vector3.ZERO, -1.0, 24)
+	geo.rod(RoomParts.dark(), 0.011, Vector3(0, 0.02, 0), Vector3(0, 1.4, 0), 10)
+	geo.cylinder(Geo.material(Color(1.0, 0.78, 0.5), 0.95, 0.0, 0.9), 0.21, 0.27, Vector3(0, 1.49, 0), Vector3.ZERO, 0.15, 24)
+	return geo
