@@ -538,17 +538,16 @@ const EARS := {
 }
 
 
-## Einzelner Funkhörer in der rechten Ohrmuschel: goldener Kiesel, dunkles Glas, ein feiner Lichtring.
+## Einzelner Funkhörer in der rechten Ohrmuschel: goldener Kiesel mit feinem Lichtring.
 static func _ear_bud(geo: Geo, ear: Vector3) -> void:
 	var gold := _gold(0.2)
 	var turn := Vector3(0, 0, 90)
 	geo.sphere(Geo.material(Color(0.04, 0.04, 0.05), 0.8), 0.006, ear + Vector3(-0.001, 0, 0), Vector3(1.2, 1, 1), 16)
-	geo.sphere(gold, 0.0086, ear + Vector3(-0.0065, 0, 0), Vector3(0.75, 1.08, 1), 28)
-	geo.cylinder(gold, 0.0088, 0.004, ear + Vector3(-0.0115, 0, 0), turn, 0.0078, 32)
-	geo.ring(Geo.material(Color(0.15, 0.95, 0.85), 0.4, 0.0, 2.5), 0.0062, 0.0007, ear + Vector3(-0.0136, 0, 0), turn)
-	geo.cylinder(Geo.material(Color(0.012, 0.014, 0.02), 0.05, 0.3), 0.0056, 0.0008, ear + Vector3(-0.0137, 0, 0), turn, -1.0, 28)
+	geo.sphere(gold, 0.0086, ear + Vector3(-0.005, 0, 0), Vector3(0.75, 1.08, 1), 28)
+	geo.sphere(gold, 0.0082, ear + Vector3(-0.0085, 0, 0), Vector3(0.45, 1, 1), 28)
+	geo.ring(Geo.material(Color(0.0, 0.62, 0.55), 0.4, 0.0, 1.6), 0.0044, 0.0007, ear + Vector3(-0.0117, 0, 0), turn)
 	# Der kleine Bügel hält ihn oben in der Muschel.
-	geo.hose(gold, 0.0017, [ear + Vector3(-0.0095, 0.007, -0.003), ear + Vector3(-0.0095, 0.012, -0.0055), ear + Vector3(-0.0085, 0.0155, -0.0045)] as Array[Vector3], 5, 8)
+	geo.hose(gold, 0.0017, [ear + Vector3(-0.0075, 0.007, -0.003), ear + Vector3(-0.008, 0.012, -0.0055), ear + Vector3(-0.0075, 0.0155, -0.0045)] as Array[Vector3], 5, 8)
 
 
 ## Rote Schaumstoffnase, vorn auf der Nasenspitze.
@@ -587,13 +586,13 @@ static func _top_hat(geo: Geo) -> void:
 	var card := Geo.material(Color(0.5, 0.35, 0.19), 0.92)
 	var edge := Geo.material(Color(0.36, 0.24, 0.125), 0.95)
 	var tape := Geo.material(Color(0.7, 0.06, 0.05), 0.3)
-	geo.cylinder(card, 0.166, 0.006, Vector3(0, 1.744, -0.006), Vector3.ZERO, -1.0, 48)
-	geo.cylinder(edge, 0.1665, 0.003, Vector3(0, 1.744, -0.006), Vector3.ZERO, -1.0, 48)
-	geo.cylinder(card, 0.111, 0.19, Vector3(0, 1.84, -0.006), Vector3.ZERO, 0.117, 48)
-	geo.cylinder(edge, 0.1175, 0.005, Vector3(0, 1.936, -0.006), Vector3.ZERO, -1.0, 48)
-	geo.cylinder(tape, 0.1125, 0.034, Vector3(0, 1.768, -0.006), Vector3.ZERO, 0.1135, 48)
+	geo.cylinder(card, 0.166, 0.006, Vector3(0, 1.730, -0.006), Vector3.ZERO, -1.0, 48)
+	geo.cylinder(edge, 0.1665, 0.003, Vector3(0, 1.730, -0.006), Vector3.ZERO, -1.0, 48)
+	geo.cylinder(card, 0.114, 0.19, Vector3(0, 1.826, -0.006), Vector3.ZERO, 0.117, 48)
+	geo.cylinder(edge, 0.1175, 0.005, Vector3(0, 1.922, -0.006), Vector3.ZERO, -1.0, 48)
+	geo.cylinder(tape, 0.1125, 0.034, Vector3(0, 1.754, -0.006), Vector3.ZERO, 0.1135, 48)
 	# Die Naht der gerollten Pappe
-	geo.box(edge, Vector3(0.004, 0.185, 0.02), Vector3(0.112, 1.84, -0.03), Vector3(0, 12, -1.8), 0.001)
+	geo.box(edge, Vector3(0.004, 0.185, 0.02), Vector3(0.112, 1.826, -0.03), Vector3(0, 12, -1.8), 0.001)
 
 
 ## Roter Behälter mit Griff, Schlauch und Druckanzeige.

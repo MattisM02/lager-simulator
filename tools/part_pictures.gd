@@ -6,7 +6,7 @@ const SIDE := 160
 const BIG := 640
 ## Was man nur an der Figur sieht: Mitte und halbe Höhe des Ausschnitts.
 ## Mützen sind innen rund; allein sähen sie aus wie ein Ball.
-const ON_HEAD: Array[StringName] = [&"strickmuetze", &"kappe", &"pflaster", &"rote_nase", &"einzelhoerer"]
+const ON_HEAD: Array[StringName] = [&"strickmuetze", &"kappe", &"pflaster", &"rote_nase"]
 const CROPS := {&"weste": [Vector3(0, 1.24, 0), 0.36], &"schuhe": [Vector3(0, 0.1, -0.03), 0.23], &"gesicht": [Vector3(0, 1.655, -0.08), 0.12], &"kopf": [Vector3(0, 1.74, 0), 0.2],
 		&"ohr": [Vector3(0.08, 1.665, -0.012), 0.045], &"quietscheente": [Vector3(0, 1.78, 0), 0.22]}
 

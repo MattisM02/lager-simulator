@@ -157,12 +157,13 @@ func rows() -> Array:
 	return Looks.FACE.keys().filter(func(id: StringName) -> bool: return (Looks.FACE[id].has("shape") or Looks.FACE[id].has("mood")) == (page == Page.FORM))
 
 
-## Am Gesicht arbeitet man ohne Kopfbedeckung, sonst sieht man die Frisur nicht.
+## Am Gesicht arbeitet man ohne Kopfbedeckung und Brille, sonst sieht man es nicht.
 func _shown() -> Dictionary:
 	var result := _game.wardrobe.shown()
 	if page == Page.FACE or page == Page.FORM:
 		result = result.duplicate(true)
 		result.get("worn", {}).erase(&"kopf")
+		result.get("worn", {}).erase(&"gesicht")
 		result["look"] = Looks.change(result.get("look", {}), &"bare", 1)
 	return result
 

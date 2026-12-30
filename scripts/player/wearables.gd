@@ -48,7 +48,7 @@ const LIST := {
 	&"rollenturm": {"name": "Turm aus Kleberollen", "slot": &"ruecken", "tier": 1, "gear": &"rollenturm"},
 	&"rote_nase": {"name": "Rote Nase", "slot": &"gesicht", "tier": 1, "gear": &"rote_nase"},
 	&"sternbrille": {"name": "Sternenbrille", "slot": &"gesicht", "tier": 2, "gear": &"sternbrille"},
-	&"zylinder": {"name": "Zylinder aus Pappe", "slot": &"kopf", "tier": 2, "gear": &"zylinder", "covers": true, "press": 0.045},
+	&"zylinder": {"name": "Zylinder aus Pappe", "slot": &"kopf", "tier": 2, "gear": &"zylinder", "covers": true, "press": 0.03},
 	&"feuerloescher": {"name": "Feuerlöscher zum Umhängen", "slot": &"ruecken", "tier": 2, "gear": &"feuerloescher"},
 	&"quietscheente": {"name": "Helm mit Quietscheente", "slot": &"kopf", "tier": 3, "gear": &"quietscheente", "on_helmet": true},
 	&"kleinregal": {"name": "Regal auf dem Rücken", "slot": &"ruecken", "tier": 3, "gear": &"kleinregal"},

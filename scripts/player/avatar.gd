@@ -34,7 +34,7 @@ const GLOVES := Color(0.2, 0.3, 0.34)
 const SOIL := 0.55
 ## Haaransatz ohne Kopfbedeckung, Höhe in der Ruhepose (siehe worker.gdshader)
 const HAIRLINE := 1.722
-const BARE: Array[String] = ["m107", "f170"]
+const BARE: Array[String] = ["m107", "m101", "m102", "f170"]
 ## Handgelenk in der Ruhepose, je Körper: m, f (siehe worker.gdshader)
 const WRIST := {"m": -0.362, "f": -0.468}
 ## Was jemand am Kopf oder am Gürtel trägt, sieht man nur von nahem.

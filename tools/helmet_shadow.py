@@ -5,7 +5,8 @@ from PIL import Image, ImageFilter
 
 FOLDER = "assets/characters/worker/"
 # Kopf -> Bereich der Kante: oben, unten, links, rechts als Anteil des Bildes
-HEADS = {"m107": (0.208, 0.275, 0.02, 0.98), "f170": (0.168, 0.225, 0.345, 0.655)}
+HEADS = {"m107": (0.208, 0.275, 0.02, 0.98), "f170": (0.168, 0.225, 0.345, 0.655),
+         "m101": (0.195, 0.285, 0.02, 0.98), "m102": (0.205, 0.235, 0.37, 0.63)}
 
 for name, (top, bottom, left, right) in HEADS.items():
     image = np.asarray(Image.open(FOLDER + name + "_head_color.jpg").convert("RGB")).astype(float)
