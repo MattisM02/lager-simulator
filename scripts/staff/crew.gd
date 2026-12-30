@@ -350,6 +350,24 @@ func _watch_jams(delta: float) -> void:
 	first.picking.make_room()
 
 
+## Zu Fuß ein paar Schritte weg von Geräten und Staplern, dorthin, wo er auch hinkommt; sonst unendlich.
+func step_aside(member: CrewMember) -> Vector3:
+	var best := Vector3.INF
+	var most := 0.0
+	for far: float in Balance.CREW_ASIDE:
+		for i in 12:
+			var at := member.position + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12) * far
+			if not _grid.is_free(at) or _is_before_a_stack(at):
+				continue
+			var gap := Balance.CREW_JAM.away as float
+			for block in _around.blocks:
+				gap = minf(gap, block.gap(Surroundings.flat(at)))
+			if gap > most and _grid.path(member.position, at)[-1].distance_to(at) < 0.6:
+				most = gap
+				best = at
+	return best
+
+
 ## Ein Stück weg von allen anderen, wo Platz ist; sonst zum eigenen Stellplatz.
 func way_out(member: CrewMember) -> Vector3:
 	var from := member.jack.position

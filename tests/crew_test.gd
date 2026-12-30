@@ -860,6 +860,38 @@ func test_hauler_who_never_arrives_takes_another_pallet() -> void:
 
 
 ## Kommt er nicht an sein Gerät heran, packt er zu Fuß weiter.
+## Zu Fuß an der Ware und jemand braucht den Platz: Er tritt beiseite und packt danach weiter.
+func test_picker_on_foot_steps_aside_when_asked() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := _game.crew.members()[0]
+	_game.orders.resize(1)
+	_game.orders[0].lines = {&"zitronen": 4} as Dictionary[StringName, int]
+	for i in 60 * 90:
+		await _look(1)
+		if member.picking and is_instance_valid(member.picking.pallet) and member.jack.load_pallet == member.picking.pallet:
+			member.picking._plans = 2
+			if member.duty and member.duty.kind == &"packen" and not member.errand.rides() and member.grip.goods.is_empty() \
+					and member.position.distance_to(member.picking._source(&"zitronen").global_position) < 2.0:
+				break
+	var picking := member.picking
+	var at := member.position
+	picking.make_room()
+	var most := 0.0
+	var aside := false
+	for i in 60 * 8:
+		await _look(1)
+		aside = aside or member.duty != null and member.duty.kind == &"beiseite"
+		most = maxf(most, member.position.distance_to(at))
+	check(aside and most > 1.4, "Geht nicht beiseite: %.1f m" % most)
+	var before := picking.pallet.crates.size()
+	for i in 60 * 60:
+		await _look(1)
+		if picking.pallet.crates.size() > before:
+			break
+	check(picking.pallet.crates.size() > before, "Packt danach nicht weiter")
+
+
 func test_picker_who_cannot_reach_his_jack_packs_on_foot() -> void:
 	await _start(1)
 	_send_player_away()

@@ -148,13 +148,13 @@ func note(duty: Duty, reason: StringName) -> void:
 	stuck = &"" if reason == Duty.DONE else reason
 	if reason != Duty.DONE:
 		_pause = Balance.CREW_THINKS
-		_backs_off = reason == Duty.NO_WAY and duty.kind != &"zurueck"
+		_backs_off = reason == Duty.NO_WAY and duty.kind not in [&"zurueck", &"beiseite"]
 		if duty.kind == &"abgeben" and Flow.bays.has(order.helper):
 			_hard_bays.append(Flow.bays[order.helper])
 	elif duty.kind == &"abgeben":
 		delivered = true
 		_hard_bays.clear()
-	elif duty.kind == &"zurueck":
+	elif duty.kind in [&"zurueck", &"beiseite"]:
 		# Erst die anderen vorbeilassen.
 		_pause = Balance.CREW_JAM.pause
 	if is_instance_valid(_from) and _from.crates.is_empty() and not game.flow.keeps_empty(_from):
@@ -168,7 +168,12 @@ func note(duty: Duty, reason: StringName) -> void:
 func _next() -> Duty:
 	if _plans > 1 and is_instance_valid(pallet) and jack.load_pallet == pallet and pallet.crates.size() < goods.size():
 		# Zu Fuß geht alles ohne das Gerät, sonst käme er hier nie weiter, wenn er gerade nicht an die Deichsel kommt.
-		_backs_off = false
+		if _backs_off:
+			# Er steht jemandem im Weg, etwa dem Stapler: auch zu Fuß erst beiseite.
+			_backs_off = false
+			var aside := game.crew.step_aside(who)
+			if aside.is_finite():
+				return Duty.new(&"beiseite", order).go(aside)
 		return _pick(pallet.crates.size())
 	if _backs_off:
 		# Verkeilt: erst einmal Platz machen.

@@ -862,6 +862,8 @@ const HAULER_FETCHES_BETWEEN := 1
 const CREW_SHUNS := 30.0
 ## Warten zwei so lange (s) aufeinander und näher als so viele Meter, weicht einer, höchstens alle so viele Sekunden.
 const CREW_JAM := {"after": 6.0, "near": 9.0, "rest": 10.0, "away": 6.0, "pause": 4.0}
+## So viele Meter tritt er zu Fuß beiseite, wenn er jemandem im Weg steht.
+const CREW_ASIDE: Array[float] = [2.0, 3.5, 5.0]
 ## Abstand (m) zwischen zwei Halteplätzen an der Ware.
 const CREW_STAND_GAP := 1.7
 ## So schnell (m/s) schwenkt sie dort beim Drehen höchstens mit.
