@@ -478,7 +478,7 @@ void fragment() {
 			// Das Haar wirft einen weichen Schatten auf die Haut davor.
 			color *= mix(vec3(1.0), vec3(0.74, 0.63, 0.58), smoothstep(-0.16, 0.03, over) * (shaved ? 0.0 : 1.0));
 			// Der Grund ist dunkler als die Striche: Wo keine Strähne liegt, wirkt es tief statt flach.
-			color = mix(color, (hair_tint.rgb * 0.85 + 0.008) * mix(0.5, 1.0, ink), max(ink * 0.85, dense * dense * 0.92));
+			color = mix(color, (hair_tint.rgb * 0.85 + 0.008) * mix(0.7, 1.0, ink), max(ink * 0.85, dense * dense * 0.92));
 			// Das Relief zeigt noch das alte gemalte Haar.
 			NORMAL_MAP_DEPTH *= 1.0 - smoothstep(-0.22, -0.08, over);
 			SPECULAR *= mix(1.0, shaved ? 0.9 : 0.35, smoothstep(-0.05, 0.05, over));
