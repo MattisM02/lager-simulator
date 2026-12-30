@@ -3,10 +3,10 @@ extends Node3D
 ## „Weg versperrt“: Zeichen, zwei Worte und ein Ring am Boden, wo ein BT-Fahrer nicht durchkommt. Zu sehen beim Gehen und von oben,
 ## aber nur, solange genau das den Betrieb bremst (Flow.report).
 
-const HIGH := 0.62
+const HIGH := Lettering.HALL
 const WIDE := 3.6
 ## Bis zu dieser Entfernung (m) bleibt die Schrift, wie sie ist. Weiter weg wächst sie mit, damit man sie auch von oben liest.
-const NEAR := 16.0
+const NEAR := 14.0
 ## So weit steht sie über dem Kopf und dem Namensschild des Fahrers.
 const OVER := 3.0
 
