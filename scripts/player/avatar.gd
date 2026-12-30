@@ -859,10 +859,11 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_hollow = hollow
 		for part in _hollow_looks:
 			part.set_shader_parameter("hollow", hollow)
-		# Ohne Rumpf hingen die Riemen sonst frei in der Luft.
-		for holder in _worn_gear:
-			if holder.bone_name == "Bip01 Spine2":
-				holder.visible = not hollow
+	# Ohne Rumpf hingen die Riemen frei in der Luft, und in einem Sitz mit Lehne ist hinten kein Platz: Dann bleibt es abgelegt.
+	var back := not hollow and not (vehicle is Forklift or vehicle is LongJack or vehicle is Scrubber)
+	for holder in _worn_gear:
+		if holder.bone_name == "Bip01 Spine2" and holder.visible != back:
+			holder.visible = back
 	# Innen sitzt die Kamera in den Augen, also etwas vor dem Hals.
 	# Beim Blick nach unten rückt der Körper zurück, sonst sieht man in den Kragen.
 	_model.position.z = 0.13 + 0.2 * maxf(0.0, -pitch) if first_person else 0.0

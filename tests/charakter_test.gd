@@ -264,3 +264,20 @@ func test_locker_edits_face_by_key() -> void:
 	view._press()
 	check(_game.wardrobe.look.is_empty(), "Zurücksetzen geht nicht")
 	view.close()
+
+
+func test_back_part_stays_off_in_a_seat() -> void:
+	await _start()
+	_game.wardrobe.owned.append(&"obstkiste")
+	_game.wardrobe.put_on(&"obstkiste")
+	await physics_frames(3)
+	var holder: BoneAttachment3D = _game.player._avatar._worn_gear[0]
+	check(holder.visible, "Zu Fuß fehlt die Obstkiste")
+	_game.player.enter(_game.add_vehicle(Forklift.new(), Vector3(12, 0, 4), 0.0))
+	for i in 5:
+		await get_tree().process_frame
+	check(not holder.visible, "Die Obstkiste steckt in der Lehne")
+	_game.player.leave()
+	for i in 5:
+		await get_tree().process_frame
+	check(holder.visible, "Nach dem Absteigen fehlt sie")

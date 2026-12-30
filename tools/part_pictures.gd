@@ -6,8 +6,8 @@ const SIDE := 160
 const BIG := 640
 ## Was man nur an der Figur sieht: Mitte und halbe Höhe des Ausschnitts.
 ## Mützen sind innen rund; allein sähen sie aus wie ein Ball.
-const ON_HEAD: Array[StringName] = [&"strickmuetze", &"kappe"]
-const CROPS := {&"weste": [Vector3(0, 1.24, 0), 0.36], &"schuhe": [Vector3(0, 0.1, -0.03), 0.23], &"kopf": [Vector3(0, 1.74, 0), 0.2]}
+const ON_HEAD: Array[StringName] = [&"strickmuetze", &"kappe", &"pflaster"]
+const CROPS := {&"weste": [Vector3(0, 1.24, 0), 0.36], &"schuhe": [Vector3(0, 0.1, -0.03), 0.23], &"gesicht": [Vector3(0, 1.655, -0.08), 0.12], &"kopf": [Vector3(0, 1.74, 0), 0.2]}
 
 
 func _initialize() -> void:
@@ -59,7 +59,7 @@ func _run() -> void:
 				var around := mesh.global_transform * mesh.get_aabb()
 				box = box.merge(around) if box.size != Vector3.ZERO else around
 		var middle := box.get_center()
-		var half := box.size.length() * 0.42
+		var half := maxf(box.size.length() * 0.42, box.size.y * 0.56)
 		if not alone:
 			if part.slot == &"haende":
 				var skeleton: Skeleton3D = avatar.find_children("*", "Skeleton3D", true, false)[0]

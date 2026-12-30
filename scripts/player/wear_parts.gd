@@ -105,8 +105,8 @@ static func _box_head(geo: Geo) -> void:
 
 ## Aus Klebeband gedreht: ein Reif mit fünf Zacken, unten und in der Mitte je eine umgeschlagene Kante, auf den Spitzen Kugeln.
 static func _tape_crown(geo: Geo) -> void:
-	var gold := Geo.material(Color(1.0, 0.66, 0.12), 0.28, 0.6)
-	var edge := Geo.material(Color(0.9, 0.46, 0.04), 0.35, 0.5)
+	var gold := Geo.material(Color(1.0, 0.77, 0.24), 0.28, 0.6)
+	var edge := Geo.material(Color(0.95, 0.6, 0.12), 0.35, 0.5)
 	const STEPS := 100
 	const POINTS := 5
 	var spot := func(turn: float, high: float, out := 0.0) -> Vector3:
@@ -288,7 +288,7 @@ static func _wings(geo: Geo) -> void:
 
 ## Kleine goldene Sackkarre, hochkant auf dem Rücken, unten ein Paket auf der Schaufel.
 static func _hand_truck(geo: Geo) -> void:
-	var gold := Geo.material(Color(1.0, 0.62, 0.1), 0.2, 0.8)
+	var gold := Geo.material(Color(1.0, 0.75, 0.22), 0.22, 0.7)
 	var dark := Geo.material(Color(0.05, 0.055, 0.06), 0.7)
 	var card := Geo.material(Color(0.52, 0.36, 0.2), 0.95)
 	var strap := Geo.material(Color(0.10, 0.075, 0.05), 0.8)
@@ -375,6 +375,7 @@ static func _cap(geo: Geo, tint: Color) -> void:
 
 ## Pflaster quer über dem Nasenrücken, genau auf der Haut. skin(von, Richtung) gibt den Punkt darauf.
 static func _plaster(geo: Geo, skin: Callable) -> void:
+	var ridge: Vector3 = skin.call(Vector3(0.0015, 1.661, 0.3), Vector3.FORWARD)
 	for layer in 2:
 		var half := 0.019 if layer == 0 else 0.0065
 		var high := 0.0062 if layer == 0 else 0.0048
@@ -382,7 +383,11 @@ static func _plaster(geo: Geo, skin: Callable) -> void:
 		_shell(geo, Geo.material(Color(0.78, 0.5, 0.32) if layer == 0 else Color(0.9, 0.72, 0.55), 0.9), func(u: float, v: float) -> Vector3:
 			var x := (u * 2.0 - 1.0)
 			var tall := high * (sqrt(maxf(1.0 - pow(absf(x), 6.0), 0.0)) if layer == 0 else 1.0)
-			return (skin.call(Vector3(x * half, 1.661 + (v * 2.0 - 1.0) * tall, 0.3), Vector3.FORWARD) as Vector3) + Vector3(x * 0.4 * lift, 0, lift), 24, 6)
+			var at := Vector3(x * half, 1.661 + (v * 2.0 - 1.0) * tall, 0.3)
+			var hit: Vector3 = skin.call(at, Vector3.FORWARD)
+			# Neben der Nase geht mancher Strahl durch die Augenhöhle: So tief liegt das Pflaster nie.
+			at.z = clampf(hit.z, ridge.z - 1.5 * absf(at.x) - 0.004, ridge.z + 0.006)
+			return at + Vector3(x * 0.4 * lift, 0, lift), 24, 6)
 
 
 ## Gelber Zollstock in der Schlaufe hinten links.
