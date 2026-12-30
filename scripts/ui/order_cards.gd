@@ -468,7 +468,9 @@ func refresh() -> void:
 	_lack_text.text = str(pallets if pallets > 0 or _stuck.is_empty() else _stuck.amount)
 	for card in _cards:
 		card.supply = _supply
-	var now := [marks, _game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have")]
+	var now := [marks, _game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have"),
+			# Bilder neuer Ware entstehen erst nach und nach: Dann zeichnet die Karte sich noch einmal.
+			_pictures.size()]
 	var factor := _game.reward_factor(true)
 	for order in orders:
 		now.append([order.number, order.packed, order.lane, _game.reward_for(order, true, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare, JobRow.key(order)])

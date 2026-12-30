@@ -778,6 +778,8 @@ const CREW_HURRY := 2.3
 ## So kommt man in Gang (m/s²), und so schnell dreht man sich höchstens (rad/s).
 const CREW_START := 4.0
 const CREW_TURN := 4.2
+## Schneller (rad/s) dreht sich auch beim flottesten Packen niemand, sonst wirkt es ruckartig. CrewWatch meldet ab 7.
+const CREW_TURN_MOST := 6.0
 ## Halbe Breite des Körpers beim Gehen (Meter), und ab diesem Abstand zur Ecke geht es schon in den nächsten Abschnitt.
 const CREW_BODY := 0.23
 const CREW_CORNER := 0.5

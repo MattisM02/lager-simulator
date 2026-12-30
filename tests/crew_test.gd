@@ -317,7 +317,7 @@ func test_crew_packs_an_order_crate_by_crate() -> void:
 	gaps.sort()
 	check(gaps.size() == 7 and absf(gaps[3] - Balance.CREW_CRATE) < 0.25, "Takt je Kiste: %s" % [gaps])
 	check(_watch.carried == order.crates() if order else false, "%d Kisten getragen" % _watch.carried)
-	for kind: String in BODIES + ["kiste_neu", "kiste_weg", "kiste_springt", "wagen_fest"]:
+	for kind: String in BODIES + ["kiste_neu", "kiste_weg", "kiste_springt", "wagen_fest", "drehung"]:
 		check(_watch.total([kind]) == 0, "%s: %s" % [kind, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == kind).slice(0, 3)])
 
 

@@ -2,7 +2,7 @@ class_name Pictures
 extends Node
 ## Bilder der echten Modelle für Knöpfe und Listen, je einmal gerendert.
 
-## Ware -> Bild ihrer Kiste.
+## Ware -> Bild ihrer Kiste oder ihres Umkartons: das, was man in die Hand nimmt.
 var goods := {}
 
 
@@ -31,7 +31,7 @@ func of_good(good: StringName) -> Texture2D:
 
 func _take(good: StringName) -> void:
 	var crate := MeshInstance3D.new()
-	crate.mesh = Goods.crate_mesh(good)
+	crate.mesh = Goods.unit_mesh(good, Goods.unit(good))
 	goods[good] = of([crate], Vector3(0.5, 0.45, 0.9) if Goods.is_pack(good) else Vector3(0.7, 1.1, 0.9))
 
 
