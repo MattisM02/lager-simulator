@@ -6,7 +6,7 @@ extends SceneTree
 const SHOT := Vector2i(480, 640)
 ## Erfundene Leute: Einstellungen aus Looks und getragene Teile.
 const PEOPLE: Array[Dictionary] = [
-	{"look": {&"body": 1, &"head": 2, &"tone": 5, &"hairdo": 2, &"hair": 1, &"eyes": 1, &"lips": 7, &"nose_wide": 6, &"smile": 6, &"beard": 3, &"cloth": 3, &"bare": 1}, "worn": {&"weste": &"weste_limette"}},
+	{"look": {&"body": 1, &"head": 0, &"tone": 5, &"hairdo": 2, &"hair": 1, &"eyes": 1, &"lips": 7, &"nose_wide": 6, &"smile": 6, &"beard": 3, &"cloth": 3, &"bare": 1}, "worn": {&"weste": &"weste_limette"}},
 	{"look": {&"body": 2, &"head": 1, &"tone": 1, &"hairdo": 3, &"hair": 4, &"eyes": 3, &"freckles": 8, &"smile": 7, &"nose": 2, &"cloth": 6, &"bare": 1}, "worn": {&"weste": &"weste_pink", &"schuhe": &"schuhe_weiss"}},
 	{"look": {&"girth": 8, &"bulk": 7, &"head": 3, &"hairdo": 1, &"hair": 6, &"moustache": 2, &"age": 7, &"cheeks": 8, &"wide": 8, &"nose": 7, &"eyes": 4, &"cloth": 5, &"bare": 1}, "worn": {}},
 	{"look": {&"body": 2, &"head": 3, &"tone": 3, &"hairdo": 5, &"hair": 1, &"eyes": 2, &"lips": 7, &"jaw": 2, &"cloth": 1, &"bare": 1}, "worn": {&"weste": &"weste_petrol", &"gesicht": &"sonnenbrille"}},

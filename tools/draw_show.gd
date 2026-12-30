@@ -15,6 +15,8 @@ func _run() -> void:
 	var id := StringName(args[0])
 	_folder = args[1] if args.size() > 1 else ""
 	seed(hash(id))
+	# Die Aufnahme ist langsam, das Spiel soll dabei nicht die Grafik wechseln.
+	Settings._values[&"grafik"] = 2
 	var game: Game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	game._saved = {}
 	game.may_save = false

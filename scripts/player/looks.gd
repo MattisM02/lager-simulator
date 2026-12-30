@@ -39,6 +39,8 @@ const BODIES: Array[String] = ["m107", "m108", "f101"]
 const HEADS := {false: ["m107", "m102", "m105", "m108", "m101"], true: ["f101", "f170", "sf003", "sf004"]}
 ## Köpfe mit einem Zopf im Netz, und wo er anfängt.
 const TAILS := {"f170": 0.125, "sf003": 0.14}
+## Köpfe mit eigener voller Frisur im Netz: Darunter ist kein Schädel, rasiert geht hier nicht.
+const FULL_HAIR: Array[String] = ["m105", "f101", "sf004"]
 const STEPS := 8
 
 
@@ -83,7 +85,17 @@ static func change(look: Dictionary, id: StringName, to: int) -> Dictionary:
 		result.erase(&"head")
 	if result.get(id) == standard(id):
 		result.erase(id)
+	if id == &"body" and not fits(result):
+		result.erase(&"hairdo")
 	return result
+
+
+## Passt die Frisur auf diesen Kopf?
+static func fits(look: Dictionary) -> bool:
+	var style := HairStyles.LIST[chosen(&"hairdo", look)]
+	var head: String = HEADS[is_small(look)][chosen(&"head", look)]
+	# Der lange blonde Pony schaut auch unter dem Bob hervor.
+	return not (style in HairStyles.SHAVED and head in FULL_HAIR or style == &"bob" and head == "f101")
 
 
 ## Nur Bekanntes und nur gültige Stellungen: für Spielstände und Mitspieler.
@@ -95,6 +107,8 @@ static func checked(data: Dictionary) -> Dictionary:
 	for id: Variant in data:
 		if id is StringName and all().has(id) and data[id] is int and id != &"body":
 			result = change(result, id, data[id])
+	if not fits(result):
+		result.erase(&"hairdo")
 	return result
 
 
@@ -106,6 +120,8 @@ static func random(rng: RandomNumberGenerator) -> Dictionary:
 	for id: StringName in [&"nose", &"nose_wide", &"jaw", &"chin", &"cheeks", &"ears", &"lips", &"long", &"wide", &"smile", &"brows", &"bulk"]:
 		result = change(result, id, roundi(clampf(rng.randfn(count(id, result) / 2.0 - 0.5, 1.6), 0.0, STEPS)))
 	result = change(result, &"hairdo", rng.randi_range(0, HairStyles.LIST.size() - 1))
+	if not fits(result):
+		result.erase(&"hairdo")
 	result = change(result, &"eyes", rng.randi_range(0, count(&"eyes", result) - 1))
 	result = change(result, &"bare", 1)
 	for id: StringName in [&"age", &"girth"]:
@@ -132,7 +148,6 @@ static func outfit(look: Dictionary) -> Dictionary:
 		result.hair = HairStyles.NATURAL
 	if result.hairdo in HairStyles.SHAVED:
 		result["shaved"] = true
-		result["under_hair"] = HairStyles.STUBBLE.get(result.hairdo, 1.0)
 	if result.hairdo != &"":
 		result["cut"] = TAILS.get(result.head, 0.0)
 	if result.moustache == 1:

@@ -12,7 +12,7 @@ const CRATE := Vector3(0.4, 0.24, 0.27)
 ## Platz der Kiste im Fenster, Mitte ihres Bodens.
 const PLACE := Vector3(-0.05, 1.085, 0.42)
 ## So weit vor den Augen geht sie auf; näher am Automaten rückt sie heran und wird kleiner.
-const NEAR := 0.8
+const NEAR := 0.86
 const OPEN := -1.95
 
 var _lever := Node3D.new()

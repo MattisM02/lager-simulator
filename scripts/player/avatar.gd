@@ -406,8 +406,11 @@ func _ear(lower: Vector3) -> Vector3:
 ## Der Kopf in der Ruhepose, um etwas genau auf die Haut zu setzen.
 func _head_shape() -> TriangleMesh:
 	var mesh := _part_mesh(outfit.get("head", "m107"), "head")
+	var cut: float = outfit.get("cut", 0.0)
+	if cut > 0.0 or outfit.get("shape", {}):
+		mesh = _with_rest_pose(mesh, AABB(), cut)
 	if outfit.get("shape", {}):
-		mesh = HeadShape.apply(_with_rest_pose(mesh), outfit.shape)
+		mesh = HeadShape.apply(mesh, outfit.shape)
 	return mesh.generate_triangle_mesh()
 
 
@@ -415,6 +418,9 @@ func _head_shape() -> TriangleMesh:
 static func _on_skin(shape: TriangleMesh, from: Vector3, way: Vector3) -> Vector3:
 	# Das Netz liegt: y zeigt nach hinten, z nach oben.
 	var hit := shape.intersect_ray(Vector3(from.x, -from.z, from.y), Vector3(way.x, -way.z, way.y))
+	if hit.is_empty():
+		# Genau zwischen zwei Dreiecken durch: eine Spur daneben noch einmal.
+		hit = shape.intersect_ray(Vector3(from.x + 0.0007, -from.z + 0.0005, from.y + 0.0009), Vector3(way.x, -way.z, way.y))
 	if hit.is_empty():
 		return from + way * 0.16
 	var at: Vector3 = hit.position
@@ -521,7 +527,7 @@ func equip(shoes: int, harness: int, level: int) -> void:
 	# Was am Helm sitzt, hängt mit ihm im Spind.
 	for holder in _worn_gear:
 		holder.visible = _works or not _on_helmet() or holder.bone_name != "Bip01 Head" or holder.name == &"einzelhoerer"
-		if holder.name == &"einzelhoerer" and _worn.has(&"kopf") and Wearables.LIST[_worn[&"kopf"]].has("ears"):
+		if holder.name == &"einzelhoerer" and (outfit.get("hairdo", &"") == &"bob" or _worn.has(&"kopf") and Wearables.LIST[_worn[&"kopf"]].has("ears")):
 			holder.visible = false
 	var off: bool = not _works or not _on_helmet() and (_worn.has(&"kopf") or outfit.get("bare", false))
 	_helmet_look.set_shader_parameter("stowed", off)
@@ -780,6 +786,11 @@ static func files(look: Dictionary) -> Array[String]:
 	return found
 
 
+## So viel tiefer sitzt ein Kopf oder Körper der kleineren Größe; ihre Köpfe heißen f… und sf….
+static func _raise(person: String) -> float:
+	return 0.0 if person.begins_with("m") else 0.068
+
+
 ## Alle Teile hängen am selben Skelett, darum passt jeder Kopf auf jeden Körper derselben Größe.
 func _wear(person: String, part: String, look: String) -> void:
 	var piece := MeshInstance3D.new()
@@ -789,14 +800,14 @@ func _wear(person: String, part: String, look: String) -> void:
 	var cut: float = outfit.get("cut", 0.0) if part == "head" else 0.0
 	var key := person + part + ("untied" if loose else "") + ("cut" if cut > 0.0 else "")
 	if not _posed.has(key):
-		_posed[key] = _with_rest_pose(source, TIES if loose else AABB(), cut, (0.068 if person.begins_with("f") else 0.0) if part == "head" else INF)
+		_posed[key] = _with_rest_pose(source, TIES if loose else AABB(), cut, (_raise(person)) if part == "head" else INF)
 	piece.mesh = _posed[key]
 	if part == "head" and outfit.get("shape", {}):
 		piece.mesh = HeadShape.apply(piece.mesh, outfit.shape)
 	piece.skin = source.get_meta("skin")
 	piece.extra_cull_margin = 1.0
 	var material := _material(look, part)
-	material.set_shader_parameter("raise", 0.068 if person.begins_with("f") else 0.0)
+	material.set_shader_parameter("raise", _raise(person))
 	piece.material_override = material
 	if part == "body":
 		_body_look = material
@@ -853,7 +864,7 @@ func _material(look: String, part: String) -> ShaderMaterial:
 		material.set_shader_parameter("skin", outfit.get("tone", Vector3.ONE))
 		if outfit.has("shaved"):
 			material.set_shader_parameter("shaved", true)
-			material.set_shader_parameter("under_hair", outfit.get("under_hair", 1.0))
+			material.set_shader_parameter("under_curls", outfit.get("hairdo", &"") == &"locken")
 			material.set_shader_parameter("scalp_at", _forehead())
 		material.set_shader_parameter("iris", outfit.get("iris", Color(0, 0, 0, 0)))
 		material.set_shader_parameter("hair_tint", outfit.get("hair", Color(0, 0, 0, 0)))

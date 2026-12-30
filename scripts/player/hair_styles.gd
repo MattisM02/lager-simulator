@@ -4,10 +4,8 @@ class_name HairStyles
 
 const LIST: Array[StringName] = [&"", &"rasiert", &"locken", &"bob", &"zopf", &"dutt", &"irokese"]
 const NAMES: Array[String] = ["Kurz", "Rasiert", "Locken", "Kinnlang", "Zopf", "Dutt", "Irokese"]
-## Bei diesen ist der Rest des Kopfes rasiert.
+## Bei diesen ist der Rest des Kopfes rasiert, unter Locken kurz geschoren (Shader: under_curls).
 const SHAVED: Array[StringName] = [&"rasiert", &"irokese", &"locken"]
-## Unter Locken ist das Haar kurz geschoren und dicht, sonst schaut die glatte Frisur des Kopfes darunter hervor.
-const STUBBLE := {&"locken": 2.3}
 ## Ohne gewählte Haarfarbe: Die gemalten Haare der Köpfe sind verschieden, Strähnen und Kopf müssen aber zusammenpassen.
 const NATURAL := Color(0.06, 0.034, 0.02, 0.9)
 const MIDDLE := Vector3(0, 1.715, -0.005)
@@ -45,6 +43,14 @@ static func _strand(tint: Color, dice: RandomNumberGenerator, dark := 1.0, sprea
 	return _mats[color]
 
 
+## at, aber mindestens so weit draußen wie die Haut auf dieser Höhe.
+static func _before(skin: Callable, at: Vector3, out: Vector3, off: float) -> Vector3:
+	var axis := Vector3(0, at.y, MIDDLE.z)
+	var hit: Vector3 = skin.call(axis + out * 0.3, -out)
+	var need := (hit - axis).dot(out) + off + 0.002 - (at - axis).dot(out)
+	return at + out * clampf(need, 0.0, 0.02)
+
+
 static func _on(skin: Callable, way: Vector3) -> Vector3:
 	return skin.call(MIDDLE + way * 0.3, -way)
 
@@ -56,14 +62,14 @@ static func _grows(way: Vector3) -> bool:
 
 ## Wie weit über dem Haaransatz.
 static func _room(way: Vector3) -> float:
-	var least := remap(way.z, -0.35, 0.0, -0.6, 0.05) if way.z < 0.0 else remap(way.z, 0.0, 0.8, 0.05, 0.4)
+	var least := remap(way.z, -0.35, 0.0, -0.6, 0.05) if way.z < 0.0 else remap(way.z, 0.0, 0.8, 0.05, 0.36)
 	return way.y - clampf(least, -0.6, 0.55)
 
 
 ## Erst ein dichter Grund aus dunklen Knäueln, darüber einzelne feine Locken.
 static func _curls(geo: Geo, tint: Color, skin: Callable, low: bool, dice: RandomNumberGenerator) -> void:
 	for layer in 2:
-		var count := 420 if layer == 0 else 760
+		var count := 760 if layer == 0 else 860
 		for i in count:
 			# Gleichmäßig über die Kugel verteilt
 			var high := 1.0 - 2.0 * (i + 0.5) / count
@@ -82,9 +88,9 @@ static func _curls(geo: Geo, tint: Color, skin: Callable, low: bool, dice: Rando
 			lift = lift * 0.4 if low else lift + 0.012 * maxf(way.y, 0.0)
 			# Zum Ansatz hin läuft es flach aus.
 			var full := smoothstep(0.0, 0.32, _room(way))
-			lift *= lerpf(0.1, 1.0, full)
+			lift *= lerpf(-0.2, 1.0, full)
 			if layer == 0:
-				geo.sphere(mat, dice.randf_range(0.011, 0.016) * lerpf(0.5, 1.0, full), root + way * lift, Vector3.ONE, 8)
+				geo.sphere(mat, dice.randf_range(0.009, 0.013) * lerpf(0.75, 1.0, full), root + way * lift, Vector3.ONE, 6)
 				continue
 			var across := way.cross(Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT).normalized()
 			var other := way.cross(across)
@@ -104,7 +110,7 @@ static func _bob(geo: Geo, tint: Color, skin: Callable, low: bool, dice: RandomN
 		for half: float in [-1.0, 1.0]:
 			for i in COUNT:
 				var back := clampf((i + dice.randf_range(-0.6, 0.6)) / (COUNT - 1.0), 0.0, 1.0)
-				var turn := lerpf(deg_to_rad(54), PI, back)
+				var turn := lerpf(deg_to_rad(54), PI - 0.01, back)
 				var out := Vector3(sin(turn) * half, 0, cos(turn))
 				var off := 0.0025 + 0.0035 * layer + dice.randf_range(0.0, 0.002)
 				var aside := (out + Vector3.UP * 0.12).normalized()
@@ -118,8 +124,9 @@ static func _bob(geo: Geo, tint: Color, skin: Callable, low: bool, dice: RandomN
 				var side := _on(skin, aside) + out * (off + 0.003)
 				line.append(side)
 				var end := Vector3(side.x, 1.594 + 0.006 * layer + dice.randf_range(-0.004, 0.004), side.z)
-				line.append(side.lerp(end, 0.55) + out * 0.006)
-				line.append(end - out * 0.01)
+				# Wangen und Kiefer sind manchmal breiter: Das Haar liegt davor, nicht darin.
+				line.append(_before(skin, side.lerp(end, 0.55) + out * 0.006, out, off))
+				line.append(_before(skin, end - out * 0.01, out, off))
 				geo.hose(_strand(tint, dice, 1.0, 0.07), 0.0031, line, 3, 4)
 
 

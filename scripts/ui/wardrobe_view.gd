@@ -172,7 +172,12 @@ func change(id: StringName, way: int) -> void:
 	var look := _game.wardrobe.look
 	var count := Looks.count(id, look)
 	var to := Looks.chosen(id, look) + way
-	_restyle(Looks.change(look, id, clampi(to, 0, count - 1) if Looks.is_slider(id) else wrapi(to, 0, count)))
+	var changed := Looks.change(look, id, clampi(to, 0, count - 1) if Looks.is_slider(id) else wrapi(to, 0, count))
+	# Was nicht zusammenpasst, wird beim Blättern übersprungen.
+	while id in [&"head", &"hairdo"] and not Looks.fits(changed):
+		to += way
+		changed = Looks.change(look, id, wrapi(to, 0, count))
+	_restyle(changed)
 
 
 func _restyle(look: Dictionary) -> void:

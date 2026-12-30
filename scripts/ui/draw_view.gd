@@ -115,7 +115,7 @@ func _pull() -> void:
 	if not _machine.opened.is_connected(_roll):
 		_machine.opened.connect(_roll)
 	var free := (_panel.position.y if _panel.position.y > 0.0 else size.y * 0.5) / maxf(size.y, 1.0)
-	_machine.open_crate(get_viewport().get_camera_3d(), Vector2(0.5, free * 0.52))
+	_machine.open_crate(get_viewport().get_camera_3d(), Vector2(0.5, free * 0.6))
 
 
 func _roll(at_once := false) -> void:

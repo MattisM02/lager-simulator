@@ -16,11 +16,11 @@ const VOLUMES := {
 	&"level": -5.0,
 	# Fundkiste: eine Karte läuft unter dem Strich durch, dann je Stufe ein Ton.
 	&"tick": -19.0,
-	&"won_1": -13.0,
-	&"won_2": -12.0,
+	&"won_1": -17.0,
+	&"won_2": -13.0,
 	&"won_3": -10.0,
-	&"won_4": -8.0,
-	&"won_5": -3.0,
+	&"won_4": -6.0,
+	&"won_5": 2.0,
 	# Aufträge: Palette steht bereit, Auszahlung voll oder wegen Mängeln kleiner.
 	&"ready": -17.0,
 	&"payout": -3.0,

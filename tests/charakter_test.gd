@@ -317,6 +317,9 @@ func test_looks_keep_only_what_differs() -> void:
 	for i in 50:
 		var look := Looks.random(rng)
 		check(Looks.checked(look) == look, "Gewürfeltes ist ungültig: %s" % [look])
+	# Rasiert gibt es nur auf Köpfen ohne eigene volle Frisur, auch bei alten Ständen.
+	check(Looks.checked({&"head": 2, &"hairdo": 2}) == {&"head": 2}, "Locken auf einem Kopf mit vollem Haar")
+	check(Looks.change({&"head": 1, &"hairdo": 1}, &"body", 2) == {&"body": 2}, "Rasiert überlebt den Wechsel auf einen Kopf mit vollem Haar")
 
 
 func test_figure_changes_face_and_body_and_back() -> void:
