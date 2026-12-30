@@ -162,7 +162,7 @@ func _ground_shade(skeleton: Skeleton3D) -> void:
 	var up: Vector3 = hit.normal if hit and hit.normal.y > 0.7 else Vector3.UP
 	var ground: Vector3 = hit.position if hit else here.origin
 	var height := maxf(here.origin.y - ground.y, 0.0)
-	var turned := Basis(Quaternion(Vector3.UP, up)) * here.basis.orthonormalized()
+	var turned := Basis(Quaternion(Vector3.UP, up)) * here.basis
 	_shade_plane.global_transform = Transform3D(turned.scaled_local(Vector3.ONE * (1.0 + height * SHADE_GROWS)), ground + up * SHADE_ABOVE)
 	var hips := skeleton.get_bone_global_pose(0).origin
 	_shade.set_shader_parameter("hips", Vector2(hips.x, hips.z))
