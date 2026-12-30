@@ -22,6 +22,8 @@ func decorate(title: StringName) -> void:
 		&"Canteen": _canteen()
 		&"Kitchen": _kitchen()
 		&"Office": _office()
+		&"Larder": _larder()
+		&"Store": _store()
 		&"Men": _men()
 		&"Women": _women()
 		&"Toilet": _toilet()
@@ -314,6 +316,24 @@ func _kitchen() -> void:
 	var north := room.position.y
 	_by._put(DecoParts.braid.bind(13, Color(0.5, 0.29, 0.14), 0.042), 36.65, north, 0.0, 1.86)
 	_by._put(DecoParts.braid.bind(11, Color(0.86, 0.82, 0.74), 0.03), 36.9, north, 0.0, 1.86)
+
+
+func _larder() -> void:
+	var room := _by._inside(Entrance.LARDER)
+	var west := room.position.x
+	var south := room.end.y
+	_by._put(DecoParts.preserves.bind(2.4), west + 5.9, south, 180.0, 1.5)
+	_by._put(DecoParts.mouse_hole, west + 4.34, south, 180.0)
+
+
+func _store() -> void:
+	# Die Plastiktanne wartet hinter den Paletten auf ihren nächsten Einsatz.
+	var west := Entrance.STORE.position.x + 0.15
+	var north := Entrance.STORE.position.y + 0.15
+	var place := _by._put(DecoParts.fir_tree, west + 0.5, north + 4.45, 20.0)
+	_by._solid(RoomParts.at(west + 0.5, 0, north + 4.15), Vector3(0.6, 1.6, 0.6))
+	_by._shade(place, 0.9, 0.9, 0.001)
+	_by._put(DecoParts.bauble_box, west + 0.3, north + 5.15, 78.0)
 
 
 func _office() -> void:

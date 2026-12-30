@@ -8,6 +8,9 @@ const FREE := Rect2(-1.9, 1.1, 3.8, 3.0)
 const LAMP_LIGHT := Color(1.0, 0.76, 0.46)
 const SEEN_FROM := 45.0
 
+## Gemischt aus Farbresten: Hallenblau, Gelb, Ziegelrot
+const BIRDHOUSES: Array[Color] = [Color(0.13, 0.22, 0.31), Color(0.58, 0.44, 0.19), Color(0.33, 0.13, 0.09)]
+
 var _wide: float
 var _deep: float
 var _high: float
@@ -91,6 +94,11 @@ func _walls(left: float, right: float) -> void:
 		_put(RoomParts.jacket(part[1], false), Vector3(right - 0.085, 1.695, 7.35 + part[0]), -90.0)
 	_put(DecoParts.small_shelf(0.6), Vector3(right, 1.3, 6.1), -90.0)
 	_put(DecoParts.radio(), Vector3(right - 0.1, 1.312, 6.1), -82.0)
+	# Aus Resten entstehen nebenbei Vogelhäuschen: drei fertige auf dem Brett, eins in Arbeit auf der Bank.
+	_put(DecoParts.small_shelf(0.95), Vector3(right, 1.5, 5.15), -90.0)
+	for i in 3:
+		_put(DecoParts.birdhouse(BIRDHOUSES[i]), Vector3(right - 0.1, 1.512, 4.85 + i * 0.3), [-84.0, -97.0, -88.0][i])
+	_put(DecoParts.birdhouse(Color(0, 0, 0, 0)), Vector3(-0.84, WorkshopParts.BENCH.y, 0.8), 24.0)
 	_put(DecoParts.pallet_sign(), Vector3(left, 1.95, 6.9), 90.0)
 	# Vorn links eine Palette auf Böcken in Arbeit, der Nagler hängt am Schlauch von der Wandtrommel.
 	var job := Vector3(left + 1.55, 0, 6.3)

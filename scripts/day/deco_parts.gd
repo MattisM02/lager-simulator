@@ -389,7 +389,7 @@ static func garland(length: float, sag: float) -> Geo:
 static func game_shelf() -> Geo:
 	var geo := Geo.new()
 	var wood := OfficeParts.pale_wood()
-	for y: float in [0.0, 0.32]:
+	for y: float in [0.0, 0.32, 0.608]:
 		geo.box(wood, Vector3(1.0, 0.024, 0.26), Vector3(0, y + 0.012, 0.13), Vector3.ZERO, 0.004)
 	for x: float in [-0.5, 0.5]:
 		geo.box(wood, Vector3(0.024, 0.62, 0.26), Vector3(x, 0.31, 0.13), Vector3.ZERO, 0.004)
@@ -833,6 +833,111 @@ static func lost_glove() -> Geo:
 		var long: float = [0.066, 0.08, 0.076, 0.056][i]
 		geo.box(cloth, Vector3(0.021, long, 0.02), Vector3(-0.037 + i * 0.0245, -0.143 - long / 2, 0.018), Vector3(4 + i, 0, -3 + i * 2), 0.009)
 	geo.box(cloth, Vector3(0.022, 0.075, 0.02), Vector3(0.062, -0.125, 0.018), Vector3(0, 0, 28), 0.009)
+	return geo
+
+
+## Plastiktanne vom letzten Fest, halb in Stretchfolie, der Stern sitzt schief. Daneben ein offener Karton mit Kugeln.
+static func fir_tree() -> Geo:
+	var geo := Geo.new()
+	var needles := Geo.material(Color(0.1, 0.27, 0.13), 0.95)
+	var balls: Array[Color] = [Color(0.62, 0.08, 0.06), Color(0.8, 0.58, 0.18), Color(0.12, 0.25, 0.5)]
+	geo.cylinder(Geo.material(Color(0.25, 0.15, 0.08), 0.9), 0.03, 0.5, Vector3(0, 0.25, 0), Vector3.ZERO, -1.0, 10)
+	for i in 3:
+		geo.box(RoomParts.dark(), Vector3(0.5, 0.02, 0.04), Vector3(0, 0.02, 0), Vector3(0, i * 60, 0), 0.005)
+	for level in 6:
+		var low := 0.26 + level * 0.23
+		var wide := 0.46 - level * 0.068
+		# Unten ist sie eingewickelt und deshalb schmaler.
+		if level < 3:
+			wide *= 0.66
+		for ring in 11:
+			var turn := TAU * (ring + 0.5 * (level % 2)) / 11.0
+			var out := Vector3(sin(turn), 0, cos(turn))
+			var tip := Vector3(0, low, 0) + out * wide
+			var root := Vector3(0, low + 0.24, 0)
+			geo.rod(needles, 0.009, root, tip, 5)
+			# Seitentriebe, sonst sieht der Zweig wie ein Brett aus.
+			for twig in 4:
+				var from := root.lerp(tip, 0.3 + twig * 0.2)
+				for side: float in [-1.0, 1.0]:
+					geo.rod(needles, 0.008, from, from + out.rotated(Vector3.UP, side * 0.75) * (0.13 - twig * 0.018) * (wide + 0.45) + Vector3(0, -0.035, 0), 4)
+			if level > 2 and (ring + level) % 4 == 0:
+				RoomParts.loft(geo, Geo.material(balls[(ring + level) % 3], 0.15, 0.3), [[-0.03, 0.002, 0.002], [-0.018, 0.026, 0.026], [0.0, 0.032, 0.032], [0.018, 0.026, 0.026], [0.03, 0.002, 0.002]],
+						Transform3D(Basis.IDENTITY, Vector3(0, low - 0.04, 0) + out * wide), 12)
+	RoomParts.loft(geo, KitchenParts.clear(Color(0.8, 0.86, 0.9, 0.22), 0.15), [[0.22, 0.31, 0.31], [0.5, 0.33, 0.33], [0.8, 0.27, 0.27], [0.98, 0.2, 0.2]], Transform3D.IDENTITY, 14)
+	for i in 5:
+		geo.box(Geo.material(Color(0.85, 0.6, 0.15), 0.3, 0.5), Vector3(0.035, 0.16, 0.02), Vector3(0.02, 1.72, 0), Vector3(0, 0, i * 36 + 14), 0.004)
+	return geo
+
+
+## Karton mit Christbaumkugeln, eine ist herausgerollt.
+static func bauble_box() -> Geo:
+	var geo := Geo.new()
+	var card := Geo.material(Color(0.5, 0.33, 0.17), 0.9)
+	geo.box(card, Vector3(0.42, 0.012, 0.32), Vector3(0, 0.006, 0))
+	for side: float in [-1.0, 1.0]:
+		geo.box(card, Vector3(0.012, 0.22, 0.32), Vector3(side * 0.21, 0.11, 0))
+		geo.box(card, Vector3(0.42, 0.22, 0.012), Vector3(0, 0.11, side * 0.16))
+		geo.box(card, Vector3(0.15, 0.01, 0.32), Vector3(side * 0.275, 0.2, 0), Vector3(0, 0, side * -28.0))
+	var tones: Array[Color] = [Color(0.62, 0.08, 0.06), Color(0.8, 0.58, 0.18), Color(0.12, 0.25, 0.5), Color(0.7, 0.7, 0.72)]
+	for i in 13:
+		var at := Vector3(-0.15 + (i % 4) * 0.1, 0.17 + (i % 3) * 0.018, -0.1 + (i / 4) * 0.068)
+		if i == 12:
+			at = Vector3(0.36, 0.039, 0.27)
+		RoomParts.loft(geo, Geo.material(tones[i % 4], 0.15, 0.3), [[-0.039, 0.002, 0.002], [-0.026, 0.03, 0.03], [0.0, 0.04, 0.04], [0.026, 0.03, 0.03], [0.039, 0.002, 0.002]], Transform3D(Basis.IDENTITY, at), 14)
+	return geo
+
+
+## Wandbrett mit Eingemachtem: Gurken, Tomaten, Rote Bete, Pfirsiche.
+static func preserves(length: float) -> Geo:
+	var geo := Geo.new()
+	geo.box(OfficeParts.pale_wood(), Vector3(length, 0.026, 0.2), Vector3(0, 0, 0.1), Vector3.ZERO, 0.004)
+	for side: float in [-1.0, 1.0]:
+		geo.box(RoomParts.dark(), Vector3(0.022, 0.16, 0.012), Vector3(side * (length / 2 - 0.18), -0.09, 0.006))
+		geo.box(RoomParts.dark(), Vector3(0.022, 0.012, 0.16), Vector3(side * (length / 2 - 0.18), -0.019, 0.09))
+	var tones: Array[Color] = [Color(0.3, 0.4, 0.1), Color(0.6, 0.12, 0.05), Color(0.32, 0.03, 0.1), Color(0.8, 0.45, 0.1)]
+	var count := int(length / 0.125)
+	for i in count:
+		# Eins fehlt, das hat schon jemand gegessen.
+		if i == count / 2 + 2:
+			continue
+		var tall := 0.14 + (i * 7 % 3) * 0.02
+		var at := Vector3(-length / 2 + 0.07 + i * 0.125, 0.013, 0.1 + 0.012 * sin(i * 2.0))
+		geo.cylinder(Geo.material(tones[(i / 2 + i % 3) % 4], 0.12), 0.046, tall, at + Vector3(0, tall / 2, 0), Vector3.ZERO, -1.0, 16)
+		geo.cylinder(Geo.material([Color(0.75, 0.6, 0.25), Color(0.7, 0.72, 0.72)][i % 2], 0.3, 0.6), 0.044, 0.018, at + Vector3(0, tall + 0.009, 0), Vector3.ZERO, -1.0, 16)
+		geo.box(Geo.material(Color(0.9, 0.88, 0.8), 0.9), Vector3(0.045, 0.04, 0.003), at + Vector3(0, tall * 0.5, 0.046))
+	return geo
+
+
+## Mauseloch in der Fußleiste, davor ein Stück Käse. Jemand meint es gut.
+static func mouse_hole() -> Geo:
+	var geo := Geo.new()
+	var night := Geo.material(Color(0.01, 0.01, 0.01), 1.0)
+	geo.box(night, Vector3(0.075, 0.05, 0.004), Vector3(0, 0.026, 0.014))
+	geo.cylinder(night, 0.0375, 0.004, Vector3(0, 0.05, 0.014), Vector3(90, 0, 0), -1.0, 20)
+	var cheese := Geo.material(Color(0.88, 0.62, 0.12), 0.5)
+	geo.box(cheese, Vector3(0.05, 0.026, 0.032), Vector3(0.07, 0.014, 0.11), Vector3(0, 32, 0), 0.004)
+	for i in 3:
+		geo.box(cheese, Vector3.ONE * 0.007, Vector3(0.02 + i * 0.012, 0.004, 0.13 - i * 0.02), Vector3(0, i * 30, 0))
+	return geo
+
+
+## Vogelhäuschen aus Palettenresten. tone ohne Deckkraft: noch roh, das Dach fehlt auf einer Seite.
+static func birdhouse(tone: Color) -> Geo:
+	var geo := Geo.new()
+	var raw := tone.a == 0.0
+	var wall := WorkshopParts.fresh() if raw else Geo.material(tone, 0.85)
+	var roof := WorkshopParts.used()
+	geo.box(wall, Vector3(0.13, 0.15, 0.12), Vector3(0, 0.085, 0))
+	geo.box(roof, Vector3(0.17, 0.012, 0.17), Vector3(0, 0.006, 0.01))
+	# Giebel: ein auf die Spitze gestellter Balken, das Dach liegt darauf.
+	geo.box(wall, Vector3(0.092, 0.092, 0.118), Vector3(0, 0.16, 0), Vector3(0, 0, 45))
+	for side: float in [-1.0, 1.0]:
+		if raw and side > 0.0:
+			continue
+		geo.box(roof, Vector3(0.13, 0.012, 0.17), Vector3(side * 0.042, 0.187, 0.01), Vector3(0, 0, side * -45.0))
+	geo.cylinder(Geo.material(Color(0.02, 0.015, 0.01), 1.0), 0.02, 0.003, Vector3(0, 0.105, 0.061), Vector3(90, 0, 0), -1.0, 18)
+	geo.rod(roof, 0.004, Vector3(0, 0.065, 0.06), Vector3(0, 0.065, 0.1), 6)
 	return geo
 
 

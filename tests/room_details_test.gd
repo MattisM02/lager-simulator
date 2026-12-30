@@ -162,6 +162,10 @@ func test_lunch_can_end_at_any_moment() -> void:
 	var staff := await _seat_all(game)
 	# Wer zum Nachbarn schaut, schaut auch dorthin. Die gedrehten Knochen gibt es nur, solange das Skelett rechnet.
 	var heads := {}
+	for member in staff:
+		var helmet := member._avatar.helmet()
+		check(helmet == null or not helmet.visible, "%s isst mit Helm" % member.nickname)
+		check(member._avatar._body_look.get_shader_parameter("bare_hands") == true, "%s isst mit Handschuhen" % member.nickname)
 	for i in 4:
 		staff[i]._tray._time = LunchTray.LOOK.x + 0.8
 		var skeleton: Skeleton3D = staff[i].find_children("*", "Skeleton3D", true, false)[0]
@@ -181,10 +185,12 @@ func test_lunch_can_end_at_any_moment() -> void:
 		staff[i].gather(Entrance.CREW_WAY[1] + Vector3(0, 0, -1.5 + i * 0.6), Entrance.CREW_WAY[0], 0.0)
 	await physics_frames(20)
 	staff[0].rest(staff[0]._stood.origin)
-	await physics_frames(60 * 3)
+	await physics_frames(60 * 4)
 	for member in staff:
 		check(not member.is_seated(), "%s sitzt noch" % member.nickname)
 		check(member._tray == null, "%s hat das Tablett noch" % member.nickname)
+		check(member._avatar.helmet() == null or member._avatar.helmet().visible, "%s hat den Helm vergessen" % member.nickname)
+		check(member._avatar._body_look.get_shader_parameter("bare_hands") == false, "%s hat die Handschuhe vergessen" % member.nickname)
 	game.queue_free()
 
 
@@ -204,7 +210,7 @@ func _seat_all(game: Game) -> Array[CrewMember]:
 	check(staff.size() >= 6, "Nur %d Leute" % staff.size())
 	for member in staff:
 		member.arrive_now()
-	await physics_frames(60 * 3)
+	await physics_frames(60 * 4)
 	var seated := staff.filter(func(member: CrewMember) -> bool: return member._seated == 1.0 and member._tray and member._tray.visible)
 	check(seated.size() == staff.size(), "%d von %d sitzen beim Essen" % [seated.size(), staff.size()])
 	return staff

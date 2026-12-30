@@ -34,6 +34,9 @@ const GLOVES := Color(0.2, 0.3, 0.34)
 const SOIL := 0.55
 ## Haaransatz ohne Kopfbedeckung, Höhe in der Ruhepose (siehe worker.gdshader)
 const HAIRLINE := 1.722
+## Haut der Hände passend zum Gesicht. Nur die Körpertextur von m107 zeigt selbst bloße Hände.
+const HAND_SKIN := {"sf004": Color(0.56, 0.38, 0.24), "f101": Color(0.7, 0.52, 0.38), "sf003": Color(0.68, 0.5, 0.36), "f170": Color(0.6, 0.42, 0.29),
+	"m108": Color(0.54, 0.35, 0.23), "m102": Color(0.33, 0.21, 0.14)}
 ## Handgelenk in der Ruhepose, je Körper: m, f (siehe worker.gdshader)
 const WRIST := {"m": -0.362, "f": -0.468}
 ## Was jemand am Kopf oder am Gürtel trägt, sieht man nur von nahem.
@@ -95,6 +98,9 @@ var _hollow_looks: Array[ShaderMaterial] = []
 var _hollow := false
 var _body_look: ShaderMaterial
 var _helmet_look: ShaderMaterial
+## Beim Personal: der Kopf und der Helm darauf; null, wenn es Mütze, Kappe oder nichts trägt.
+var _head_look: ShaderMaterial
+var _helmet: MeshInstance3D
 ## Netze mit Ruhepose, je Teil einmal für alle.
 ## Wo an der Weste von m107 die Bändel sitzen, in der Ruhepose des Netzes.
 const TIES := AABB(Vector3(-0.072, -0.212, 1.137), Vector3(0.119, 0.057, 0.053))
@@ -129,6 +135,8 @@ func _ready() -> void:
 			(_model.get_node("Skeleton3D").get_child(-1) as MeshInstance3D).hide()
 			if outfit.hat != &"ohne":
 				_add_gear(outfit.hat)
+		else:
+			_helmet = _model.get_node("Skeleton3D").get_child(-1)
 	_player = _model.find_children("*", "AnimationPlayer", true, false)[0]
 	_player.add_animation_library("worker", load(FOLDER + "worker_animations.res"))
 	_rig = WorkerRig.new()
@@ -535,6 +543,23 @@ func show_rank(rank: int) -> void:
 		look.set_shader_parameter("rank", rank)
 
 
+func helmet() -> MeshInstance3D:
+	return _helmet
+
+
+## Nur Personal, in der Pause: Helm samt Gehörschutz und Handschuhe ab oder wieder an. Farben und Rang bleiben, wie sie sind.
+func bare(head: bool, hands: bool) -> void:
+	_body_look.set_shader_parameter("bare_hands", hands)
+	if _helmet == null or _helmet.visible != head:
+		return
+	_helmet.visible = not head
+	# Unter dem Helm ist das Haar angedrückt.
+	_head_look.set_shader_parameter("pressed", not head)
+	var muffs := _helmet.get_parent().get_node_or_null("gehoerschutz") as Node3D
+	if muffs:
+		muffs.visible = not head
+
+
 ## Feierabend: bloße Hände, Strickjacke statt Arbeitszeug.
 func wear_private(cloth := Color(0.2, 0.21, 0.23)) -> void:
 	_body_look.set_shader_parameter("gloves", Color(0, 0, 0, 0))
@@ -628,6 +653,8 @@ func _wear(person: String, part: String, look: String) -> void:
 		_body_look = material
 	elif part == "helmet":
 		_helmet_look = material
+	else:
+		_head_look = material
 	_model.get_node("Skeleton3D").add_child(piece)
 	piece.skeleton = NodePath("..")
 
@@ -647,6 +674,7 @@ func _material(look: String, part: String) -> ShaderMaterial:
 		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 		material.set_shader_parameter("wrist", WRIST[look[0]])
 		material.set_shader_parameter("gloves", GLOVES if outfit.is_empty() else outfit.get("gloves", Color(0, 0, 0, 0)))
+		material.set_shader_parameter("bare_skin", HAND_SKIN.get(outfit.get("head", ""), Color(0, 0, 0, 0)) if look != "m107" else Color(0, 0, 0, 0))
 		material.set_shader_parameter("soil", outfit.get("soil", SOIL))
 		material.set_shader_parameter("girth", outfit.get("girth", 0.0))
 		for feature: String in ["bulk", "worn"]:

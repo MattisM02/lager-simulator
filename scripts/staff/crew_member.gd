@@ -103,6 +103,9 @@ var _sit_feet: Array[Node3D] = []
 ## Mittagessen: null heißt, es gibt keins. Der Platz ist auf dem Tisch.
 var _tray: LunchTray
 var _tray_place := Transform3D.IDENTITY
+## Helm und Handschuhe beim Essen: 0 an, 1 ab
+var _bared := 0.0
+var _baring: Bared
 
 
 func _init() -> void:
@@ -225,12 +228,18 @@ func take_tray(place: Transform3D, kind: int) -> void:
 	_tray.neighbour = 1.0 if kind % 4 in [1, 2] else -1.0
 	_tray.hide()
 	add_child(_tray)
+	# Außen ist da, wo kein Nachbar sitzt.
+	_baring = Bared.new(_avatar, _tray, _next_seat, _tray.neighbour)
+	add_child(_baring)
 
 
 func _drop_tray() -> void:
 	if _tray:
+		_baring.queue_free()
 		_tray.queue_free()
 	_tray = null
+	_baring = null
+	_bared = 0.0
 	_avatar.at_table = null
 
 
@@ -259,6 +268,8 @@ func arrive_now() -> void:
 		_avatar.at_table = null
 		if _tray:
 			_tray.hide()
+			_bared = 0.0
+			_baring.step(0.0)
 		_avatar.sit(Vector3.INF, [])
 		position = _goal
 		wants = Vector3.INF
@@ -396,8 +407,10 @@ func work(delta: float) -> void:
 const SIT_TIME := 1.5
 ## Hüfte über der Sitzfläche, Füße unter dem Tisch, beides wie bei Keni.
 const SIT_HIP := 0.105
+## So weit vorn auf dem Stuhl, dass die Lehne hinter dem Rücken bleibt
+const SIT_AHEAD := -0.1
 ## Mund über der Hüfte und vor der Mitte
-const MOUTH := Vector3(0, 0.605, -0.2)
+const MOUTH := Vector3(0, 0.605, -0.3)
 const SIT_FEET: Array[Vector3] = [Vector3(-0.13, 0.01, -0.46), Vector3(0.12, 0.01, -0.36)]
 
 ## Ein Bild auf dem Weg zum Stuhl, darauf oder zurück. false: Sie steht und macht weiter wie sonst.
@@ -409,6 +422,10 @@ func _sits(delta: float) -> bool:
 		_seat = _next_seat
 		_stood = Transform3D(Basis(Vector3.UP, rotation.y), position)
 	var goal := 1.0 if stays and _seat == _next_seat else 0.0
+	var eats := goal == 1.0
+	# Erst den Helm auf, dann aufstehen.
+	if _bared > 0.0:
+		goal = _seated
 	var moves := _seated != goal
 	_seated = move_toward(_seated, goal, delta / SIT_TIME)
 	if _seated == 0.0:
@@ -425,7 +442,7 @@ func _sits(delta: float) -> bool:
 		if sink > 0.0:
 			_place_feet()
 			var low := (Entrance.CHAIR.y + SIT_HIP) / _size
-			_avatar.sit(Vector3(0, lerpf(0.94, low, sink), 0.03 * sink), _sit_feet, 0.0)
+			_avatar.sit(Vector3(0, lerpf(0.94, low, sink), SIT_AHEAD * sink), _sit_feet, 0.0)
 		else:
 			_avatar.sit(Vector3.INF, [])
 	if _tray:
@@ -433,6 +450,10 @@ func _sits(delta: float) -> bool:
 		_avatar.at_table = _tray
 		if moves:
 			_tray.carry(global_transform, _tray_place, sink)
+		elif not eats or _bared < 1.0:
+			_bared = move_toward(_bared, 1.0 if eats else 0.0, delta / Bared.TIME)
+			_baring.step(_bared)
+			_tray.look = 0.0
 		else:
 			_tray.eat(delta, global_transform * Vector3(0, (Entrance.CHAIR.y + SIT_HIP) / _size + MOUTH.y, MOUTH.z))
 	_far_shadow.update()
