@@ -755,8 +755,31 @@ func _hit(at: Vector3, yaw: float, room: Vector3) -> Node3D:
 	_query.collision_mask = MASK if vehicle is LongJack else MASK & ~Layers.WORLD
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
 	_query.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * 0.75)
-	var hits := vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 4).filter(_counts)
+	var hits := (vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 4) + _forks_at(_query.transform, room)).filter(_counts)
 	return hits[0].collider if hits else null
+
+
+## Die leere Gabel eines anderen BT ragt weit heraus, hat aber keinen Körper: Sie soll ja unter Paletten passen.
+## Im Weg ist sie trotzdem.
+func _forks_at(there: Transform3D, room: Vector3) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var box := PackedVector2Array()
+	for other in (who.get_parent() as Crew).long_jacks():
+		if other == vehicle or other.global_position.distance_to(there.origin) > BtModel.FORK_TIP + room.length():
+			continue
+		if box.is_empty():
+			box = _outline(there, -room.x / 2.0, room.x / 2.0, -room.z / 2.0, room.z / 2.0)
+		if not Geometry2D.intersect_polygons(box, _outline(other.global_transform, -BtModel.HALF, BtModel.HALF, BtModel.BACK, BtModel.FORK_TIP)).is_empty():
+			found.append({"rid": other.get_rid(), "collider": other})
+	return found
+
+
+static func _outline(at: Transform3D, left: float, right: float, near: float, far: float) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	for corner: Vector3 in [Vector3(left, 0, near), Vector3(right, 0, near), Vector3(right, 0, far), Vector3(left, 0, far)]:
+		var point := at * corner
+		result.append(Vector2(point.x, point.z))
+	return result
 
 
 ## Gerade hinein oder heraus, langsam. Vor Leuten hält er immer.
@@ -830,7 +853,7 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position) -> Array:
 	var turned := Basis(Vector3.UP, yaw)
 	_query.transform = Transform3D(turned, at + turned * Vector3(0, 0.75, (tip + nose) * 0.5))
 	var space := vehicle.get_world_3d().direct_space_state
-	var hits := space.intersect_shape(_query, 6)
+	var hits := space.intersect_shape(_query, 6) + _forks_at(_query.transform, _box.size)
 	var inside: Array[Dictionary] = []
 	if vehicle is HandJack:
 		# Wer sie zieht, geht vor ihr und schwenkt mit. Findet sich so kein Weg, zählen nur noch Wände.

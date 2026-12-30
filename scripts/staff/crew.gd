@@ -385,6 +385,18 @@ func _let_haul(member: CrewMember, number: int, delta: float) -> void:
 		member.hauling.step(delta, tasks)
 
 
+## Alle BT in der Halle, auch der des Spielers.
+func long_jacks() -> Array[LongJack]:
+	var result: Array[LongJack] = []
+	for member in _members:
+		if member.jack is LongJack:
+			result.append(member.jack)
+	for vehicle: Node in get_tree().get_nodes_in_group("vehicles"):
+		if vehicle is LongJack and vehicle not in result:
+			result.append(vehicle)
+	return result
+
+
 func lanes() -> WalkGrid:
 	return _lanes
 

@@ -11,8 +11,13 @@ var _game: Game
 var _watch: CrewWatch
 
 
-func _start(people: int) -> void:
+## saat: Damit beginnt alles, auch die ersten Sekunden. So lässt sich ein Fund nachstellen. Unter 0 würfelt es.
+func _start(people: int, saat := -1) -> void:
+	if saat >= 0:
+		seed(saat)
+	Game.start_seed = saat
 	_game = add_scene("res://scenes/main.tscn")
+	Game.start_seed = -1
 	_game.weather._left = INF
 	await physics_frames(10)
 	_game._order_timer = 1000.0
@@ -162,9 +167,7 @@ func test_crew_steps_out_of_the_way_of_a_vehicle() -> void:
 ## Stichprobe aus tools/check_crew.gd: volles Team, Paletten im Weg, geparkte Fahrzeuge in den Gassen.
 func test_crew_at_work_never_walks_through_anything() -> void:
 	var saat := randi() % 1000
-	await _start(8)
-	seed(saat)
-	_game.rng.seed = saat
+	await _start(8, saat)
 	Checker.fill_hall(_game, 4)
 	await physics_frames(5)
 	for i in 8:
@@ -1043,6 +1046,43 @@ func test_hauler_drives_around_someone_in_his_lane() -> void:
 		await _look(1)
 	check(duty.is_over() and duty.reason == Duty.DONE, "Hängt bei %s: %s" % [jack.position, duty.reason])
 	check(_watch.total(["sprung", "spieler"]) == 0, "%s" % [_watch.events.slice(0, 5)])
+
+
+## Zwei BT am Wendeplatz: Der eine steht mit leerer Gabel da, der andere will mit Ware vorbei. Früher sah er die Gabel nicht,
+## stellte sich darüber, und keiner kam mehr weiter.
+func test_two_haulers_keep_off_each_others_forks() -> void:
+	await _start(0)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_bt"] = 2
+	_game.progress.changed.emit()
+	for i in 1200:
+		await _look(1)
+		if _game.crew.haulers().size() == 2 and _game.crew.haulers().all(func(one: CrewMember) -> bool: return one.jack != null and one.hauling != null):
+			break
+	var empty := _game.crew.haulers()[0]
+	var laden := _game.crew.haulers()[1]
+	for one: CrewMember in [empty, laden]:
+		one.drop_duty()
+		one.hauling._pause = INF
+	empty.jack.position = Vector3(9.6, 0, -1)
+	empty.jack.rotation.y = 0.0
+	empty.position = Vector3(10.4, 0, -1.6)
+	laden.jack.position = Vector3(3, 0, 1.2)
+	laden.jack.rotation.y = -PI / 2
+	laden.position = Vector3(3, 0, 2.7)
+	await physics_frames(5)
+	laden.jack.grab(_pallet(laden.jack.global_transform * Vector3(0, 0, 3.3), 12))
+	var bring := Duty.new(&"probe").mount(laden.jack).drive(Vector3(15.5, 0, 1.2))
+	laden.give(bring)
+	var over := 0
+	for i in 60 * 60:
+		await _look(1)
+		var hull := laden.jack.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, (BtModel.FRONT + BtModel.BACK) / 2.0))
+		over += laden.errand.drive._forks_at(hull, Vector3(BtModel.HALF * 2.0, 1.0, BtModel.BACK - BtModel.FRONT)).size()
+		if bring.is_over():
+			break
+	check(over == 0, "Steht %d Bilder lang auf der Gabel des anderen" % over)
+	check(bring.reason == Duty.DONE, "Kommt nicht vorbei: %s bei %s" % [bring.reason, laden.jack.position])
 
 
 ## Auf dem Hauptweg kommen sich BT und Hand-Ameise entgegen: Beide halten sich rechts und kommen ohne Rangieren vorbei.

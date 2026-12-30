@@ -111,6 +111,8 @@ var spills := Spills.new()
 ## Angefangener Meter am Steuer.
 var _driven := 0.0
 var rng := RandomNumberGenerator.new()
+## Für wiederholbare Proben: Damit beginnt das nächste Spiel. Unter 0 würfelt es.
+static var start_seed := -1
 ## Hinter dem Startbild: Alles zeigen, was sonst erst in der Planung oder im Fahrzeug erscheint.
 var warm_up := false
 var weather := Weather.new(self)
@@ -221,7 +223,10 @@ func _ready() -> void:
 	# Vor den ersten Regalen: Das Licht vom vorigen Spiel gilt nicht mehr.
 	Store.lit = false
 	add_to_group("game")
-	rng.randomize()
+	if start_seed < 0:
+		rng.randomize()
+	else:
+		rng.seed = start_seed
 	get_window().size_changed.connect(_fit_lines)
 	Site.light(($WorldEnvironment as WorldEnvironment).environment, $Sun, $EveningSun)
 	progress.changed.connect(_apply_upgrades)
