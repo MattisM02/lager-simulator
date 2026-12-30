@@ -152,13 +152,25 @@ func watch(delta: float) -> void:
 	_stall += delta
 	if _stall < Balance.CREW_STALLS:
 		return
+	restart()
+
+
+func stalled() -> float:
+	return _stall if _duty else 0.0
+
+
+## Bricht sauber ab: Was sie in den Händen hat, kommt zurück. Danach macht sie erst einmal Platz, siehe Picking.
+func restart() -> void:
+	if _duty == null:
+		return
 	_stall = 0.0
 	_restarts += 1
 	restarted.append("%s %s %s %s" % [who.nickname, _duty.kind, _duty.step().slice(0, 1), who.position.snappedf(0.1)])
 	if _restarts > 2:
+		# Auch der Weg zurück zur Ware ist zu: Dann stellt sie sie hier ab.
 		_restarts = 0
-		stop(Duty.NO_WAY)
-	elif drive.vehicle and _mounted and not drive.is_idle():
+		_from = null
+	if drive.vehicle and _mounted and not drive.is_idle():
 		drive.result = Duty.NO_WAY
 	else:
 		_fail(Duty.NO_WAY)
