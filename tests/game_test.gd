@@ -7665,7 +7665,6 @@ func test_hud_celebrates_level_and_goal() -> void:
 	var hud: Hud = _game.get_node("Hud")
 	var screen := hud._notices.get_viewport_rect()
 	_game.progress.owned[&"vertraege"] = 1
-	_game.progress.owned[&"gang"] = 1
 	_game.progress.level = 2
 	_game.progress.at_evening = false
 	_game.progress.add_xp(_game.progress.xp_needed())
@@ -7676,7 +7675,7 @@ func test_hud_celebrates_level_and_goal() -> void:
 		return
 	var text := texts_of(banner)
 	check("+5 % Erlös" in text, "Banner nennt den Bonus nicht: %s" % text)
-	check("Lagerstufe 3" in text and "NEU IM LADEN" in text and &"personal" in _glyphs(banner) and &"obst" in _glyphs(banner), "Banner zeigt das Neue nicht: %s %s" % [text, _glyphs(banner)])
+	check("Lagerstufe 3" in text and "NEU IM LADEN" in text and &"personal" in _glyphs(banner) and &"einkauf" in _glyphs(banner), "Banner zeigt das Neue nicht: %s %s" % [text, _glyphs(banner)])
 	check_fits(banner)
 	# Oben, nicht mitten im Bild, wo man beim Fahren hinsieht.
 	check(banner.get_global_rect().end.y < screen.size.y * 0.25, "Banner verdeckt die Bildmitte: %s" % banner.get_global_rect())

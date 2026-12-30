@@ -222,7 +222,7 @@ func tick(delta: float, quiet: bool) -> void:
 		if drive == null:
 			var beside := day.is_working()
 			Ui.place(hint, PRESET_TOP_RIGHT, Rect2((-WIDTH - Ui.MARGIN) - (WIDTH + Ui.GAP if beside else 0.0), Ui.MARGIN if beside else BELOW, WIDTH, HEIGHT))
-		_hint_text.text = "Überspringen" if day.tour.is_on() and not drive else "Abkürzen"
+		_hint_text.text = "Überspringen" if parade or day.tour.is_on() and not drive else "Abkürzen"
 		_hold.show_value(drive.skipping if drive else day.skipping, false)
 	# Fünf-Minuten-Schritte: Eine Uhr, die jede Sekunde springt, macht nervös.
 	var text := Day.clock_text(floorf(day.minutes / 5.0) * 5.0)
