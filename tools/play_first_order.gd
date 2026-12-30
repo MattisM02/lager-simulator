@@ -50,6 +50,8 @@ var _most := 60
 ## Zurücksetzen auf die Gabelseite: erst Anlauf nehmen, dann rückwärts.
 var _lined_up := false
 var _at_gate := false
+## So viele Bilder schon dicht um denselben Punkt vor dem Tor.
+var _rounds := 0
 var _goal := Vector3.INF
 var _path := PackedVector3Array()
 var _stuck := 0
@@ -661,9 +663,14 @@ func _drive(step: Dictionary) -> void:
 		if not _lined_up:
 			var gate := goal + Vector3(0, 0, minf(4.0, run - 1.0))
 			# Schief angekommen: noch eine Runde.
-			if _at_gate and near < 1.8 and straight > 1.0:
+			if _at_gate and near < 1.8 and straight > 0.6:
 				_at_gate = false
 			_at_gate = _at_gate or at.distance_to(gate) < 2.0
+			# So eng lenkt die Hand-Ameise nicht: Kreist er nur noch um den Punkt, fährt er zum anderen und kommt neu an.
+			_rounds = _rounds + 1 if at.distance_to(start if _at_gate else gate) < 4.0 else 0
+			if _rounds > 60 * 8:
+				_rounds = 0
+				_at_gate = not _at_gate
 			_steer_to(_next_point(Hall.DOCKS * (start if _at_gate else gate)), false)
 			return
 	_steer_to(Hall.DOCKS * Vector3(goal.x, 0, maxf(at.z - 3.0, goal.z - 2.0)), true)

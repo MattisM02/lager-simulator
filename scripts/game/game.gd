@@ -2178,6 +2178,8 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 
 ## So weit (m) neben der Bahn abgesetzt gilt noch als abgegeben, wie auf den anderen Flächen, siehe Flow.station_at().
 const LANE_SLACK := 0.4
+## Was schon bereitsteht, darf die Gabel beim Wegfahren so weit (m) mitnehmen. Zwischen den Bahnen sind 3 m frei.
+const STAGED_SLACK := 1.2
 ## So lange (s) nach dem Hinweis „Verladen“ wird gemeldet, dass die Palette daneben steht.
 const PROMISE := 3.0
 

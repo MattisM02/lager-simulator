@@ -251,6 +251,13 @@ func test_handjack_first_of_two_stays_at_the_edge_of_the_lane() -> void:
 	_game._on_pallet_dropped(pallet)
 	await physics_frames(90)
 	check(pallet.staged == order, "Nicht mehr bereitgestellt")
+	# Die Gabel nimmt sie beim Wegfahren etwas mit: Sie steht weiter bereit, erst weit weg nicht mehr.
+	pallet.global_position.x = lane.end.x + Game.STAGED_SLACK - 0.1
+	await physics_frames(90)
+	check(pallet.staged == order, "Beim Wegfahren wieder verloren")
+	pallet.global_position.x = lane.end.x + Game.STAGED_SLACK + 0.3
+	await physics_frames(90)
+	check(pallet.staged == null, "Steht weit neben der Bahn und gilt noch")
 
 
 ## Wo „Bereitstellen“ steht, gilt es auch, mit jedem Gerät: Rollt man beim Absetzen ein Stück weiter, zählt die Palette.
@@ -304,4 +311,4 @@ func test_handjack_and_all_others_keep_what_the_hint_promises() -> void:
 			vehicle.speed = 0.0
 		_player.leave()
 		vehicle.global_position = FREE + Vector3(0, 0, 30)
-	check(counted >= 4, "Nur %d zählten" % counted)
+	check(counted >= 8, "Nur %d zählten" % counted)
