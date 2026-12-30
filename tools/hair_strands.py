@@ -7,7 +7,7 @@ from PIL import Image
 
 SIZE, FINE = 256, 4
 #        Haare, Dicke (Bildpunkte), Büschel, Ansatz weich bis, Spitzen ab, so schnell wird ein Haar vor seinem Ende dünn
-CARDS = [(300, 1.6, 9, 0.02, 0.93, 0.06), (130, 1.5, 6, 0.06, 0.82, 0.12), (46, 1.25, 4, 0.10, 0.42, 0.22), (13, 1.1, 5, 0.04, 0.35, 0.22)]
+CARDS = [(300, 1.6, 9, 0.02, 0.93, 0.06), (130, 1.5, 6, 0.09, 0.82, 0.12), (46, 1.25, 4, 0.16, 0.42, 0.22), (13, 1.1, 5, 0.04, 0.35, 0.22)]
 dice = np.random.default_rng(11)
 high, wide = SIZE * 2 * 2, SIZE * FINE
 sheet = np.zeros((SIZE * 2, SIZE * 4, 4), np.uint8)

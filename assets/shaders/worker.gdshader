@@ -77,7 +77,9 @@ uniform float cropped = 0.0;
 // Kopf rasiert, mit Stoppeln. scalp_at: Stelle der Stirn im Bild, von dort kommt die Hautfarbe.
 uniform bool shaved = false;
 // Das Bild zeigt nackte Kopfhaut (tools/scalp.py), das Haar kommt ganz aus Strähnen.
-uniform bool scalp = false;
+uniform bool on_scalp = false;
+// Höhe des Haaransatzes rund um den Kopf, siehe HairStyles.hairline.
+uniform float hair_line[49];
 // Unter dichten Locken: dunkler, kurz geschorener Grund mit eigenem Ansatz statt fast glatter Haut.
 uniform bool under_curls = false;
 uniform vec2 scalp_at = vec2(0.5);
@@ -404,7 +406,7 @@ void fragment() {
 	if (face) {
 		// Haare: Strähnen von oben nach unten mit eigenem Glanz statt einer matten Fläche
 		float hair = (1.0 - smoothstep(0.35, 0.6, strong) * step(0.16, high)) * smoothstep(-0.055, -0.02, rest.y) * (1.0 - smoothstep(0.22, 0.4, high));
-		hair *= smoothstep(1.6, 1.63, rest.z) * (1.0 - ball);
+		hair *= smoothstep(1.6, 1.63, rest.z) * (1.0 - ball) * (on_scalp ? 0.0 : 1.0);
 		float strand = texture(stains, vec2(atan(rest.x, rest.y) * 7.0, rest.z * 1.6)).r;
 		color *= mix(1.0, mix(0.55, 1.6, strand), hair);
 		if (hair_tint.a > 0.0) {
@@ -415,7 +417,7 @@ void fragment() {
 			vec2 off = abs(vec2(abs(rest.x) - 0.036, rest.z - 1.706)) / vec2(0.024, 0.008);
 			float brows = (1.0 - smoothstep(0.7, 1.1, max(off.x, off.y))) * smoothstep(0.0, -0.05, rest.y) * (1.0 - smoothstep(0.12, 0.3, high));
 			float gray = dot(color, vec3(0.3, 0.55, 0.15));
-			color = mix(color, hair_tint.rgb * (0.35 + 2.6 * gray), hair_tint.a * max(shaved || scalp ? 0.0 : grows, brows * 0.7));
+			color = mix(color, hair_tint.rgb * (0.35 + 2.6 * gray), hair_tint.a * max(shaved || on_scalp ? 0.0 : grows, brows * 0.7));
 			if (cropped > 0.0) {
 				// Buschige graue Brauen, Haar für Haar.
 				vec2 bushy = abs(vec2(abs(rest.x) - 0.037, rest.z - 1.7065 + (abs(rest.x) - 0.037) * 0.05)) / vec2(0.028, 0.0085);
@@ -424,11 +426,30 @@ void fragment() {
 				color = mix(color, hair_tint.rgb * mix(0.45, 1.5, tuft), thick * 0.85);
 			}
 		}
-		if (scalp) {
-			// Am Ansatz schimmern die Wurzeln durch: feine dunkle Punkte, zur Stirn hin weniger.
-			float edge = 1.742 - 0.055 * smoothstep(0.02, 0.066, abs(rest.x));
-			float roots = smoothstep(edge, edge + 0.014, rest.z) * smoothstep(0.35, 0.65, texture(stains, rest.xz * 46.0).r + texture(stains, rest.yz * 37.0).r - 0.5);
-			color = mix(color, hair_tint.rgb * 0.9 + 0.01, roots * 0.55);
+		if (on_scalp) {
+			// Gemalte Haarwurzeln: am Ansatz einzelne feine Striche, dahinter dichter, am Scheitel scheint wieder Haut durch.
+			vec3 from = vec3(rest.x, rest.z - 1.715, 0.005 - rest.y) + (raise > 0.0 ? vec3(0.0, 0.005, 0.064) : vec3(0.0));
+			float turn = atan(from.x, from.z);
+			float slot = (turn / PI * 0.5 + 0.5) * 48.0;
+			int left = clamp(int(slot), 0, 47);
+			float over = asin(clamp(from.y / length(from), -1.0, 1.0)) - mix(hair_line[left], hair_line[left + 1], slot - float(left));
+			float dense = smoothstep(-0.06, 0.08, over) * mix(1.0, 0.45, smoothstep(0.24, 0.42, over));
+			float ink = 0.0;
+			for (int layer = 0; layer < 2; layer++) {
+				// Schräg nach hinten gekämmte Striche
+				vec2 cell = vec2(turn * cos(over) + over * 0.35 * sign(turn), over) * (layer == 0 ? vec2(150.0, 26.0) : vec2(210.0, 38.0));
+				vec2 id = floor(cell);
+				vec3 luck = fract(sin(vec3(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)), dot(id, vec2(419.2, 371.9)))) * 43758.5);
+				vec2 at = fract(cell) - vec2(0.3 + 0.4 * luck.y, 0.5);
+				float stroke = (1.0 - smoothstep(0.12, 0.34, abs(at.x))) * (1.0 - smoothstep(0.25, 0.5, abs(at.y)));
+				// Von weitem bleibt nur der Mittelwert.
+				ink = max(ink, step(luck.x + 0.004, dense) * mix(stroke, 0.45, smoothstep(0.25, 0.8, fwidth(cell.x))));
+			}
+			// Das Haar wirft einen weichen Schatten auf die Haut davor.
+			color *= mix(vec3(1.0), vec3(0.74, 0.63, 0.58), smoothstep(-0.16, 0.03, over));
+			color = mix(color, hair_tint.rgb * 0.85 + 0.008, max(ink * 0.85, dense * dense * 0.8));
+			NORMAL_MAP_DEPTH *= 1.0 - smoothstep(-0.02, 0.06, over);
+			SPECULAR *= mix(1.0, 0.35, smoothstep(-0.05, 0.05, over));
 		}
 		if (shaved) {
 			// Der kleine Kopf sitzt weiter hinten.

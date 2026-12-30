@@ -1,7 +1,7 @@
 """Nimmt das gemalte Haar aus den Kopfbildern: python tools/scalp.py [Kopf ...]
 Schreibt neben m107_head_bare.jpg ein m107_head_scalp.jpg: Kopfhaut, Schläfen und Nacken mit Haut gefüllt, für Frisuren aus
 eigenen Strähnen. Gesicht und Ohren bleiben. Bilder: Microsoft Rocketbox (MIT), siehe HERKUNFT.md."""
-import sys
+import os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -11,6 +11,9 @@ HEADS = {
     "m101": dict(face=[(0.5, 0.17), (0.40, 0.18), (0.355, 0.24), (0.335, 0.30), (0.33, 0.5)], ear=(0.235, 0.345, 0.045, 0.075), neck=0.44),
     "m102": dict(face=[(0.5, 0.17), (0.41, 0.185), (0.375, 0.235), (0.345, 0.27), (0.33, 0.31), (0.33, 0.5)], ear=(0.25, 0.355, 0.04, 0.07), neck=0.47),
     "m107": dict(face=[(0.5, 0.17), (0.40, 0.18), (0.36, 0.22), (0.345, 0.27), (0.34, 0.40), (0.33, 0.5)], ear=(0.242, 0.36, 0.045, 0.072), neck=0.47),
+    "m108": dict(face=[(0.5, 0.17), (0.40, 0.18), (0.36, 0.22), (0.345, 0.27), (0.34, 0.40), (0.33, 0.5)], ear=(0.242, 0.36, 0.045, 0.072), neck=0.47),
+    "sf003": dict(face=[(0.5, 0.155), (0.42, 0.175), (0.375, 0.215), (0.345, 0.26), (0.315, 0.32), (0.31, 0.5)], ear=(0.243, 0.36, 0.036, 0.062), neck=0.44),
+    "sf004": dict(face=[(0.5, 0.165), (0.43, 0.185), (0.39, 0.225), (0.355, 0.27), (0.32, 0.32), (0.31, 0.46)], ear=(0.253, 0.36, 0.034, 0.062), neck=0.47),
     "f170": dict(face=[(0.5, 0.165), (0.42, 0.185), (0.375, 0.225), (0.345, 0.27), (0.315, 0.32), (0.31, 0.5)], ear=(0.243, 0.36, 0.038, 0.066), neck=0.44),
 }
 
@@ -57,7 +60,8 @@ def fill(image, hole, inside):
 
 for name in sys.argv[1:] or HEADS:
     place = HEADS[name]
-    image = np.asarray(Image.open(FOLDER + name + "_head_bare.jpg").convert("RGB")).astype(float)
+    path = FOLDER + name + "_head_bare.jpg"
+    image = np.asarray(Image.open(path if os.path.exists(path) else path.replace("_bare", "_color")).convert("RGB")).astype(float)
     size = image.shape[0]
     mask = Image.new("L", (size, size))
     draw = ImageDraw.Draw(mask)
@@ -86,13 +90,16 @@ for name in sys.argv[1:] or HEADS:
     hole = inside & ~keep & ~neck & (row < 0.55)
     hole |= rim & dark & keep
     done = fill(image, hole | rim, inside)
+    # Der Rand zum Haar ist im Bild beschattet: zur Hautfarbe von Stirn und Wange hin aufhellen.
+    brow = np.median(image[int(size * 0.2):int(size * 0.24), int(size * 0.44):int(size * 0.56)].reshape(-1, 3), 0)
+    done = done * 0.35 + (cheek + brow) * 0.325
     # Poren und Flecken der Stirn, damit die Kopfhaut nicht wie Wachs aussieht
     patch = image[int(size * 0.195):int(size * 0.225), int(size * 0.43):int(size * 0.57)]
     grain = np.clip(patch - blur(patch, size / 200), -9, 9)
     grain -= grain.mean((0, 1))
     grain = np.concatenate([np.concatenate([grain, grain[:, ::-1]], 1), np.concatenate([grain[::-1], grain[::-1, ::-1]], 1)], 0)
     grain = np.tile(grain, (size // grain.shape[0] + 1, size // grain.shape[1] + 1, 1))[:size, :size]
-    edge = blur(hole.astype(float), size / 250)[..., None] * inside[..., None]
+    edge = np.clip(blur(hole.astype(float), size / 70) * 1.15, 0, 1)[..., None] * inside[..., None]
     result = image * (1 - edge) + (done + grain * 0.8) * edge
     Image.fromarray(np.clip(result, 0, 255).astype(np.uint8)).save(FOLDER + name + "_head_scalp.jpg", quality=90)
     print(name, size, "%.0f %% gefüllt" % (hole.mean() * 100))
