@@ -796,7 +796,7 @@ const CREW_DETOUR := 1.25
 ## So oft sucht man einen anderen Weg, bevor man sich mit dem Platz begnügt.
 const CREW_TRIES := 4
 ## Sekunden für hinlangen, anheben, absetzen, loslassen, nach Grip.Phase.
-const CREW_GRIP: Array[float] = [1.0, 0.45, 0.55, 0.6, 0.25]
+const CREW_GRIP: Array[float] = [1.0, 0.45, 0.65, 0.7, 0.25]
 ## So weit auseinander (m) greifen die Hände höchstens.
 const CREW_SPAN := 0.62
 ## So nah (m) tritt man an eine Palette heran, von ihrem Rand.

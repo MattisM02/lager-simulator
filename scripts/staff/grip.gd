@@ -17,6 +17,8 @@ var _avatar: Avatar
 var _stock := 0
 ## Bei wie vielen Packungen im Arm schon alles an seinem Platz ist, sonst -1.
 var _calm := -1
+## So hoch muss die Kiste über ihren Platz, um an den Nachbarn vorbeizukommen.
+var _over := 0.0
 var _nodes: Array[MeshInstance3D] = []
 var _pose := {}
 var _places: Array[Transform3D] = []
@@ -85,6 +87,7 @@ func put(pallet: Pallet, plan: Stack = null) -> bool:
 	_pallet = pallet
 	_plan = plan
 	_there = _by_unit(goods, spots)
+	_over = _rise(pallet, _there[0])
 	_begin(Phase.LOWER)
 	return true
 
@@ -189,6 +192,7 @@ func _finish() -> void:
 			Noises.play(who, &"staff_grab", who.global_position + Vector3.UP * _pose.height)
 			_part = 0.0
 			phase = Phase.LIFT
+			_over = _rise(_pallet, _there[0])
 		Phase.LIFT:
 			phase = Phase.NONE
 		Phase.LOWER:
@@ -224,8 +228,7 @@ func _show() -> void:
 		var at := _places[i].translated(Vector3.UP * _pose.height)
 		if phase == Phase.LIFT or phase == Phase.LOWER:
 			var spot := home * _there[i]
-			at = spot.interpolate_with(at, way if phase == Phase.LIFT else 1.0 - way)
-			at.origin.y += sin(way * PI) * 0.1
+			at = _between(spot, at, _part if phase == Phase.LIFT else 1.0 - _part, _over)
 		held.append(at)
 		_nodes[i].mesh = Goods.unit_mesh(units[i][0], units[i][1])
 		_nodes[i].transform = at
@@ -258,6 +261,29 @@ func _show() -> void:
 			near[i] = {"at": at, "bend": bend}
 		arms = near
 	_avatar.hold(arms)
+
+
+## Der Weg der Kiste vom Stapel (0) in den Arm (1): über die Nachbarn heben, frei ziehen, dann drehen und senken. Geradewegs
+## ginge sie durch die Kisten darunter und daneben. over: So hoch ragen die Nachbarn über ihren Platz.
+static func _between(spot: Transform3D, held: Transform3D, share: float, over: float) -> Transform3D:
+	var top := maxf(held.origin.y, spot.origin.y + over)
+	var across := smoothstep(0.22, 0.75, share)
+	var at := spot.interpolate_with(held, smoothstep(0.45, 1.0, share))
+	at.origin = spot.origin.lerp(held.origin, across)
+	at.origin.y = lerpf(lerpf(spot.origin.y, top, smoothstep(0.0, 0.32, share)), held.origin.y, smoothstep(0.6, 1.0, share))
+	return at
+
+
+## Wie weit die Kisten, die liegen bleiben, neben diesem Platz hochragen (m), samt etwas Luft.
+static func _rise(pallet: Pallet, spot: Transform3D) -> float:
+	var up := 0.0
+	for i in pallet.crates.size():
+		var at := pallet.global_transform * pallet._place_of(i)
+		var good := pallet.crates[i]
+		var top := at.origin.y + Goods.unit_size(good, Goods.unit(good)).y - spot.origin.y
+		if top > 0.02 and top < 0.45 and at.origin.distance_to(spot.origin) > 0.05:
+			up = maxf(up, top)
+	return up + 0.03
 
 
 ## Die Hand bleibt an der Ware, auch wenn sie sich beim Anheben dreht.

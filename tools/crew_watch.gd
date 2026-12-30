@@ -29,7 +29,7 @@ const KINDS := {
 	"palette": "Körper in Palette", "wand": "Körper in Wand, Regal, Möbel", "wagen_fest": "gefahrenes Fahrzeug in etwas Festem", "ware_fest": "getragene Ware in etwas Festem",
 	"hand_fest": "Hand in etwas Festem", "sprung": "Sprung", "drehung": "Drehung ruckartig", "rutscht": "Füße rutschen",
 	"steht": "steht fest", "kiste_neu": "Kisten erscheinen", "kiste_weg": "Kisten verschwinden", "kiste_springt": "Kiste springt",
-	"hand_fern": "Hand neben der Kiste",
+	"hand_fern": "Hand neben der Kiste", "kiste_durch": "Kiste durch andere Kisten",
 }
 
 var game: Game
@@ -236,10 +236,34 @@ func _is_in_goods(member: CrewMember, pallet: Pallet, hand: Vector3) -> bool:
 	return false
 
 
+## Steckt die Kiste in den Händen in einer, die auf der Palette liegen bleibt?
+func _cuts_goods(member: CrewMember, spot: Transform3D) -> bool:
+	var pallet := member.grip._pallet
+	if member.grip.phase not in [Grip.Phase.LIFT, Grip.Phase.LOWER] or not is_instance_valid(pallet):
+		return false
+	var held: StringName = member.grip.goods[0]
+	var mine := Goods.unit_size(held, Goods.unit(held))
+	for i in pallet.crates.size():
+		var at := pallet.global_transform * pallet._place_of(i)
+		if member.grip._there.any(func(there: Transform3D) -> bool: return there.origin.distance_to(at.origin) < 0.05):
+			continue
+		var good := pallet.crates[i]
+		var size := Goods.unit_size(good, Goods.unit(good))
+		var box := AABB(Vector3(-size.x / 2, 0, -size.z / 2), size).grow(-IN_GOODS)
+		var to := at.affine_inverse() * spot
+		for x: float in [-0.45, 0.0, 0.45]:
+			for y: float in [0.05, 0.5, 0.95]:
+				for z: float in [-0.45, 0.0, 0.45]:
+					if box.has_point(to * (mine * Vector3(x, y, z))):
+						return true
+	return false
+
+
 func _watch_grip(member: CrewMember, last: Dictionary, spots: Array[Transform3D], delta: float) -> void:
 	for spot in spots:
 		var found := _inside(_crate, spot.translated_local(Vector3.UP * Goods.CRATE_SIZE.y / 2), Layers.WORLD | Layers.VEHICLE)
 		_touch(member, "ware_fest", _name(found[0])[1] if found else "", not found.is_empty(), delta)
+	_touch(member, "kiste_durch", "", spots.size() > 0 and _cuts_goods(member, spots[0]), delta)
 	var good := member.held_good()
 	var size: Vector3 = Packs.CATALOG[good].size if Goods.is_pack(good) else Goods.CRATE_SIZE
 	for side: String in ["LHand", "RHand"]:
