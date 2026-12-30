@@ -1749,6 +1749,35 @@ func test_packing_watch_knows_a_long_way_from_a_jam() -> void:
 		check(faults.size() == int(blocked), "%s: %s" % ["Blockiert fällt nicht durch" if blocked else "Freie Anfahrt fällt durch", faults])
 
 
+## „heran“ ist der Weg zur Ware: Er zählt einmal, das kurze Stück danach und Umwege verlängern nichts.
+func test_packing_watch_counts_the_way_to_wait_near_the_goods_once() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var member := both[0]
+	var picking := member.picking
+	var goal: Vector3 = picking._sources(&"zitronen")[0].global_position + Vector3(0, 0, 4)
+	for late: bool in [false, true]:
+		var watch := PackingWatch.new(_game, PackingWatch.ScriptErrors.new())
+		member.jack.position = Vector3(-26, 0, 5)
+		var way := 0.0
+		var path := member.lanes.path(member.jack.position, goal)
+		for i in range(1, path.size()):
+			way += path[i].distance_to(path[i - 1])
+		var allowed := PackingWatch.SHUNTS + way / (member.jack.max_forward * member.jack.drive_factor)
+		for second in ceili(allowed) + PackingWatch.NOTED - int(not late):
+			watch._second = second
+			member.duty = Duty.new(&"heran" if second < 30 else &"packen", picking.order).drive(goal)
+			if second == 30:
+				member.jack.position = goal + Vector3(5, 0, 0)
+			elif second == 60:
+				member.jack.position = Vector3(-26, 0, 5)
+			watch._check_clocks()
+		var faults := watch._faults.filter(func(fault: String) -> bool: return fault.begins_with("#%d " % picking.order.number))
+		check(is_equal_approx(watch._clocks[member].allowed, allowed), "Erlaubt %.1f statt %.1f s" % [watch._clocks[member].allowed, allowed])
+		check(faults.size() == int(late), "%s: %s" % ["Knapp darüber fällt nicht durch" if late else "Knapp darunter fällt durch", faults])
+
+
 ## Wer erst quer durch die Halle kommt, hält niemandem den Platz frei, der schon da ist. Er sucht sich nachher einen anderen.
 func test_picker_far_away_holds_no_stop() -> void:
 	var both := await _two_pickers()
