@@ -109,6 +109,9 @@ class Card extends PanelContainer:
 	var _job := JobRow.new()
 	## Kommende Aufträge: nur wie viele Paletten und Packungen.
 	var _load: HBoxContainer
+	## Je Palette ein Zeichen, erst bei mehr eine Zahl daneben: So steht nur eine Zahl da, und die hat ihr Wort.
+	const PALLETS_DRAWN := 3
+	var _pallet_signs: Array[Glyph] = []
 	var _pallets: Label
 	var _packs: Label
 	var _pack_sign: Glyph
@@ -139,10 +142,12 @@ class Card extends PanelContainer:
 			Ui.label(mini, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 			_minis.append(mini)
 		_load = Ui.row(top, 4)
-		_load.add_child(Glyph.new(&"palette", 17, Ui.MUTED))
+		for i in PALLETS_DRAWN:
+			_pallet_signs.append(Glyph.new(&"palette", 17, Ui.MUTED))
+			_load.add_child(_pallet_signs[i])
 		_pallets = Ui.label(_load, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		Ui.apart(_load).custom_minimum_size.x = 4
-		_pack_sign = Glyph.new(&"kiste", 15, Ui.MUTED)
+		_pack_sign = Glyph.new(&"unterwegs", 15, Ui.MUTED)
 		_load.add_child(_pack_sign)
 		_packs = Ui.label(_load, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		Ui.spring(top)
@@ -208,13 +213,14 @@ class Card extends PanelContainer:
 		_kind.visible = known and (order.is_stacked() or not slim)
 		_load.visible = slim and not known
 		var amount := JobRow.load_of(order)
+		for i in PALLETS_DRAWN:
+			_pallet_signs[i].visible = i < amount.x if amount.x <= PALLETS_DRAWN else i == 0
+		_pallets.visible = amount.x > PALLETS_DRAWN
 		_pallets.text = str(amount.x)
-		_packs.text = str(amount.y)
-		_pack_sign.id = _kind.id
-		if order.packed:
-			# Fertig gepackt, wartet nur noch auf den Transport zur Abgabe.
-			_packs.text = ""
-			_pack_sign.id = &"unterwegs"
+		# Fertig gepackt, wartet nur noch auf den Transport zur Abgabe.
+		_pack_sign.visible = order.packed
+		_packs.text = "" if order.packed \
+				else (tr_n("%s Karton", "%s Kartons", amount.y) if order.is_stacked() else tr_n("%s Kiste", "%s Kisten", amount.y)) % Ui.short(amount.y)
 		_lane.text = "WA 3 EXPRESS" if order.is_express() and not slim else "WA %d" % (order.lane + 1)
 		Ui.tint(_lane, Ui.ACCENT if order.is_express() else Ui.TEXT)
 		_payout.text = "+" + Ui.euro(payout)
@@ -453,9 +459,12 @@ func refresh() -> void:
 	if board and board.rush <= 0.0 and board.quirks.is_empty() and (board.seconds < 0.0 or own.get("order") != board):
 		orders = orders.filter(func(order: Order) -> bool: return order != board)
 	_wait -= 1
+	var first := _supply.is_empty()
 	if _wait <= 0:
 		_wait = LOOK_EVERY
 		_supply = Supply.of(_game)
+	# Nicht im selben Bild: Beides geht einmal durch die ganze Halle.
+	if _wait == LOOK_EVERY - 1 or first:
 		var flow := FlowChain.look(_game)
 		_stuck = {}
 		for station: Dictionary in flow.stations:

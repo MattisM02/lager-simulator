@@ -30,6 +30,8 @@ func _run() -> void:
 	_hud = _game.get_node("Hud")
 	# Fest auf Hoch: Sonst stuft die Automatik mitten im Lauf ab, und die Bilder sind nicht vergleichbar.
 	_game.choose_quality(0)
+	# Schläft der Bildschirm, wartet VSync eine Viertelsekunde je Bild.
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	await _wait(1.5)
 	if "spaet" not in OS.get_cmdline_user_args():
 		await _plan("a_planung_neu")

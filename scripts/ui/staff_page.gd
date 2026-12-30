@@ -23,6 +23,8 @@ const HEADS := 10
 const HEAD := 24.0
 const HEAD_HIGH := 26.0
 const HEAD_ZOOM := 1.6
+## Platz für das Zeichen hinter dem letzten Kopf, das sagt, worauf gewartet wird.
+const WAIT_WIDE := 36.0
 ## Die Zeilen teilen sich die Seite, zwischen diesen Höhen.
 const LEAST := 60.0
 const MOST := 88.0
@@ -81,7 +83,7 @@ class Row extends PanelContainer:
 		line.add_child(heads)
 		_wait = Glyph.new(&"einkaeufer", 22, Ui.ACCENT)
 		_wait.mouse_filter = MOUSE_FILTER_STOP
-		line.add_child(_wait)
+		heads.add_child(_wait)
 		gear.focus_mode = FOCUS_NONE
 		gear.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		gear.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -125,7 +127,7 @@ class Row extends PanelContainer:
 
 	## So viel größer als HEAD, damit die Zeile gefüllt ist und alle nebeneinander passen.
 	func zoom() -> float:
-		return clampf(minf((custom_minimum_size.y - 24.0) / HEAD_HIGH, heads.size.x / (HEAD * maxi(post.most, 1))), 0.8, HEAD_ZOOM)
+		return clampf(minf((custom_minimum_size.y - 24.0) / HEAD_HIGH, (heads.size.x - WAIT_WIDE) / (HEAD * maxi(post.most, 1))), 0.8, HEAD_ZOOM)
 
 	## Kopf an dieser Stelle, -1: keiner.
 	func head_at(x: float) -> int:
@@ -158,7 +160,7 @@ class Row extends PanelContainer:
 			if people[i].get("up", false) or named.is_empty() and i in [hover, ringed]:
 				named = people[i]
 		_about.visible = post.level == 0
-		_about.text = tr("−%s am Tag") % Ui.euro(post.wage * post.count) if post.count > 0 else tr("%s je Person") % Ui.euro(post.wage)
+		_about.text = tr("−%s am Tag") % Ui.euro(post.wage * post.count) if post.count > 0 else tr("%s am Tag je Person") % Ui.euro(post.wage)
 		if named:
 			_about.text = named.get("name", "")
 			if named.get("idle", false) and WAIT_WORDS.has(named.waits):
@@ -217,6 +219,7 @@ class Row extends PanelContainer:
 			return
 		var big := Vector2.ONE * zoom()
 		var top := (heads.size.y - HEAD_HIGH * big.y) / 2
+		_wait.position = Vector2(minf(post.most * HEAD * big.x + 10, heads.size.x - _wait.size.x), (heads.size.y - _wait.size.y) / 2).round()
 		# Zeigt man auf den Knopf, steht die Person schon an ihrem neuen Platz.
 		var coming := _takes() and not plus.disabled and (_rings[plus].visible or plus.is_hovered())
 		if post.most > HEADS:

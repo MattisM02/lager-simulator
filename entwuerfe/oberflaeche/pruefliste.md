@@ -21,13 +21,25 @@ Stand 30.12.2026, aus den Bildern jeder Ansicht. ✔ = behoben.
 3. ✔ Auftragskarte: winzige Bilder, Wagen in jeder Zeile, viermal „Packungen“ (1, 4).
 4. ✔ Personalseite ohne Einzelwahl, Umteilen am Gamepad umständlich (8).
 5. ✔ Halle: „bestellen“ steht dreimal gleichzeitig (1).
-6. ✔ Ausbauten: „oder“ verdeckt Namen (7). Offen: „0 / 8“ neben „1 eingestellt“ (4).
+6. ✔ Ausbauten: „oder“ verdeckt Namen (7). „0 / 8“ steht jetzt neben „0 → 1 eingestellt“ (4).
 7. ✔ Bestellansicht: Gesperrtes füllt mehr als die Hälfte; „11 von 28 311 €“ neben „11“ und „17“ (1).
 8. Auftragszeile: Paletten und Kisten für alle, Lohn nur für eine Palette (4).
 9. ✔ Boni und Meilensteine: Meldungen verdecken Text (7).
 10. ✔ Bestellansicht, Personal und Sammlung unten halb leer, Schrift klein (2).
 11. ✔ Größe „Groß“ bei 1280×720: halbe Ware neben dem Bestellknopf (2).
-12. Tagesende, Meeting, Karte über den Tag noch nicht angesehen.
+12. ✔ Tagesende, Meeting, Wette, Umziehen und Vorfälle angesehen, in Ordnung. „0 m“ am Wegweiser entfällt.
+13. ✔ Bestellansicht öffnet stockend: Kacheln entstehen schon in der Planung auf Vorrat.
+14. ✔ Pinnwand: sieben Zettel gleich laut. Hell sind nur noch „Heute möglich“ und die Wette.
+15. ✔ Zwei gelbe Zeichen zugleich: Das Zeichen eines freiwilligen Vorfalls ist blass, bis der Wegweiser dorthin zeigt.
+16. ✔ Mitarbeiter: Das Problem steht dauerhaft im Hinweis („Stapel kippt: kurz zeigen“), die Sprechblase kommt nur einmal kurz.
+17. ✔ Wegweiser an den Wänden stehen auf Englisch da. Gedruckte Aushänge („Besucher“) bleiben deutsch, bis das entschieden ist.
+18. ✔ Ausbauten auf Englisch: Der Baum zeigte nur Zeichen, weil ein einziger Name zu lang war.
+19. ✔ Ausbauten in „Groß“: Der Baum war winzig und ohne Namen, jetzt füllt der Bereich die Seite.
+20. ✔ Ausbauten: „oder“ lag auf dem Ring davor, Linien liefen durch Namen.
+21. ✔ Auftragszeile: zwei Zahlen neben zwei kleinen Zeichen. Jetzt je Palette ein Zeichen und „56 Kisten“ als Wort.
+22. ✔ Meldungen lagen auf Kacheln offener Fenster. Jetzt stehen dort nur Antworten auf die eigene Eingabe und Dringendes.
+23. ✔ Personalseite: Warenkorb weit weg von den Köpfen, Lohn ohne Zeitraum.
+24. ✔ Türschilder auf Englisch: nachgerechnet, alle passen auf ihr Schild.
 
 ## Quellen
 [1] NN/g, 10 Usability Heuristics Applied to Video Games: https://www.nngroup.com/articles/usability-heuristics-applied-video-games/

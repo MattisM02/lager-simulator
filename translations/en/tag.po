@@ -412,11 +412,11 @@ msgstr "Someone on the team needs you"
 msgid "Morgen lernen wir\nwieder was dazu."
 msgstr "Tomorrow we'll learn\nsomething new."
 
-msgid "Kannst du mal kurz?"
-msgstr "Got a second?"
+msgid "Mein Stapel\nkippt immer um."
+msgstr "My stack keeps\ntipping over."
 
-msgid "E  Kurz zeigen"
-msgstr "E  Show them how"
+msgid "E  Stapel kippt: kurz zeigen"
+msgstr "E  Stack keeps tipping: show how"
 
 msgid "Zum Kollegen"
 msgstr "To your colleague"
@@ -535,8 +535,8 @@ msgstr "THE BET IS ON"
 msgid "WETTE"
 msgstr "BET"
 
-msgid "Lohn +%d %% oder −%d %%"
-msgstr "Pay +%d%% or −%d%%"
+msgid "Gewonnen: +%d %% Lohn\nVerloren: −%d %% Lohn"
+msgstr "Won: +%d%% pay\nLost: −%d%% pay"
 
 msgid "Leere Palette hier absetzen"
 msgstr "Set the empty pallet down here"

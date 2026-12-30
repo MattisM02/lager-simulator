@@ -7,6 +7,8 @@ const SAME_ROW := 1.0
 const LOOSE := 1000000.0
 
 static var _frame := -1
+## Wo die Lagerplätze stehen, für die _starts gilt.
+static var _places := []
 static var _starts := {}
 
 
@@ -18,7 +20,7 @@ static func way(pallet: Pallet) -> float:
 	var start: Dictionary = _all(pallet.get_tree()).get(pallet.rack, {})
 	if start.is_empty():
 		return LOOSE
-	var at := pallet.rack.slot_transform(pallet.rack_slot).origin
+	var at := pallet.rack.slot_spot(pallet.rack_slot)
 	return start.pass * 1000.0 + 500.0 + (at.x if start.lies else at.z) * start.towards
 
 
@@ -36,7 +38,11 @@ static func _all(tree: SceneTree) -> Dictionary:
 	if _frame == Engine.get_process_frames():
 		return _starts
 	_frame = Engine.get_process_frames()
-	_starts = plan(tree.get_nodes_in_group("stores"))
+	var stores := tree.get_nodes_in_group("stores")
+	var places := stores.map(func(store: Store) -> Array: return [store, store.global_transform])
+	if places != _places:
+		_places = places
+		_starts = plan(stores)
 	return _starts
 
 

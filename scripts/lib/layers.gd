@@ -27,6 +27,8 @@ const TREES := 32
 const OUTDOOR := 64
 ## Schwebende Beträge.
 const FLOATING := 128
+## Boden im Chefbüro: Die Hallenlampen lassen ihn aus, siehe Office._shell().
+const OFFICE_FLOOR := 256
 const OUTSIDE := OUTDOOR | TREES
 ## Die Abendsonne selbst. In der Halle fällt sie in den kleinen Rückspiegeln kaum auf, ihr Schatten
 ## kostet dort aber bis zu 800 Zeichenaufrufe.

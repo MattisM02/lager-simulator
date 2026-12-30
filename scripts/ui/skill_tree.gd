@@ -184,6 +184,10 @@ var _progress: Progress
 var _widest := 0.0
 ## Zu sehen ist gerade alles; so bleibt es auch, wenn sich das Fenster ändert.
 var _whole := true
+## Der Ausschnitt, den der Baum gerade ganz zeigt; leer, sobald jemand schiebt oder zoomt.
+var _framed := Rect2()
+## Mit diesem Bereich hat es begonnen, seitdem hat niemand den Ausschnitt geändert.
+var _first := &""
 
 
 func _init(all_areas: Dictionary, all_nodes: Dictionary) -> void:
@@ -203,8 +207,14 @@ func _init(all_areas: Dictionary, all_nodes: Dictionary) -> void:
 	# Ohne Größe fiele das Holz weg, sobald sein Ursprung aus dem Bild ist.
 	_wood.size = _all().end
 	resized.connect(func() -> void:
-		if _whole:
-			overview(true)
+		# Ein Ausschnitt bleibt ganz im Bild, bis jemand selbst schiebt oder zoomt.
+		if _first != &"":
+			begin(_first)
+			return
+		var whole := _whole
+		if _framed.has_area() or _whole:
+			_frame(_framed if _framed.has_area() else _all(), true)
+			_whole = whole
 		else:
 			_place())
 
@@ -352,6 +362,15 @@ func _spot(id: StringName) -> Vector2:
 	return _knots[id].position + Knot.middle() if _knots.has(id) else Vector2.ZERO
 
 
+## Zum Öffnen: alles auf einen Blick. Passen dabei keine Namen hinein, etwa bei großer Schrift, gleich dieser Bereich. Leer: immer alles.
+func begin(area: StringName) -> void:
+	overview(true)
+	if area != &"" and not names_fit():
+		show_area(area, true)
+	# Steht die Größe noch nicht fest, wird beim nächsten Mal neu entschieden.
+	_first = area
+
+
 ## Alles auf einen Blick.
 func overview(quick := false) -> void:
 	_frame(_all(), quick)
@@ -377,6 +396,7 @@ func _frame(rect: Rect2, quick: bool) -> void:
 	# Der Name darüber ist immer gleich groß und braucht seinen Platz.
 	var near := clampf(minf(size.x / rect.size.x, (size.y - HEAD) / rect.size.y), FURTHEST, 1.0)
 	_glide_to(rect.get_center() - Vector2(0, HEAD / 2 / near), near, quick)
+	_framed = rect
 
 
 ## Rückt nur so weit wie nötig, damit der Knoten mit etwas Luft zu sehen ist.
@@ -390,6 +410,8 @@ func _glide_to(look: Vector2, near: float, quick := false) -> void:
 	if _glide:
 		_glide.kill()
 	_whole = false
+	_framed = Rect2()
+	_first = &""
 	_goal = look
 	_goal_zoom = near
 	if quick or not is_inside_tree():
@@ -439,7 +461,7 @@ func _draw_wood(on: Control) -> void:
 		var rival := _progress.rival(id) if _progress else &""
 		if rival != &"" and _spot(rival).y > _spot(id).y:
 			var names := maxf(_knots[id].wide(), _knots[rival].wide())
-			_draw_or(on, Vector2(_bend(_spot(id)), (_spot(id).y + _spot(rival).y) / 2), _spot(id).x - names / 2 - 6,
+			_draw_or(on, Vector2(_bend(id), (_spot(id).y + _spot(rival).y) / 2), _spot(id).x - names / 2 - 6, _spot(parent_of(id)).x + Knot.RADIUS * BULK + 4 if parent_of(id) != &"" else -INF,
 					DIM if _knots[id].dim and _knots[rival].dim else 1.0, _knots[id].count + _knots[rival].count > 0)
 
 
@@ -447,21 +469,21 @@ func _draw_branch(on: Control, id: StringName, hub: Vector2, color: Color) -> vo
 	var before := parent_of(id)
 	var knot := _knots[id]
 	var faint := DIM if _searching and not id in _hits else 1.0
-	var path := _branch(hub if before == &"" else _spot(before), _spot(id))
+	var path := _branch(hub if before == &"" else _spot(before), _spot(id), _bend(id))
 	var tint := Color(1, 1, 1, 0.14) if knot.state in [Knot.State.LOCKED, Knot.State.BLOCKED] else Color(color, 0.95 if knot.count > 0 else 0.45)
 	on.draw_polyline(path, Color(tint, tint.a * faint), 4.0 if knot.count > 0 else 2.5, true)
 	if _pulse.has(id):
 		on.draw_circle(_along(path, _pulse[id]), 7.0, Ui.TEXT, true, -1.0, true)
 
 
-## Endet spätestens bei „until“, sonst verdeckt das Schild den Anfang eines langen Namens.
-func _draw_or(on: Control, at: Vector2, until: float, faint: float, decided: bool) -> void:
+## Bleibt zwischen „from“ und „until“, sonst verdeckt das Schild den Ring davor oder den Anfang eines langen Namens.
+func _draw_or(on: Control, at: Vector2, until: float, from: float, faint: float, decided: bool) -> void:
 	var write := Knot.lettering(zoom) * (1.0 if zoom >= PRICES_FROM or names_fit() else 0.75)
 	var word := tr("oder")
 	var face := Ui.font(Ui.BOLD)
 	var wide := Ui.width(word, Ui.SMALL, face)
 	if _knots.values()[0].title.visible:
-		at.x = minf(at.x, until - (wide / 2 + 11) * write)
+		at.x = minf(maxf(at.x, from + (wide / 2 + 11) * write), until - (wide / 2 + 11) * write)
 	on.draw_set_transform(at, 0.0, Vector2.ONE * write)
 	var plate := Rect2(-wide / 2 - 8, -10, wide + 16, 20)
 	on.draw_style_box(Ui.box(Ui.SOLID, 10), plate.grow(3))
@@ -471,15 +493,23 @@ func _draw_or(on: Control, at: Vector2, until: float, faint: float, decided: boo
 	on.draw_set_transform(Vector2.ZERO)
 
 
-## Hier biegt der Weg zu diesem Knoten ab, links neben seinem Namen.
-static func _bend(to: Vector2) -> float:
-	return to.x - CELL.x / 2 - 19
+## Hier biegt der Weg zu diesem Knoten ab: mitten in der Lücke zwischen dem Namen davor und den Namen dahinter.
+func _bend(id: StringName) -> float:
+	var usual := _spot(id).x - CELL.x / 2 - 19
+	var before := parent_of(id)
+	if before == &"" or not _knots[id].title.visible:
+		return usual
+	var from := _spot(before).x + _knots[before].wide() / 2
+	var until := INF
+	for other: StringName in nodes:
+		if parent_of(other) == before:
+			until = minf(until, _spot(other).x - _knots[other].wide() / 2)
+	return (from + until) / 2 if until > from else usual
 
 
 ## Waagerecht hinaus, dann mit runden Ecken zur Zeile des Nachfolgers.
-func _branch(from: Vector2, to: Vector2) -> PackedVector2Array:
+func _branch(from: Vector2, to: Vector2, bend: float) -> PackedVector2Array:
 	var path := PackedVector2Array([from])
-	var bend := _bend(to)
 	var drop := to.y - from.y
 	if absf(drop) > 1.0:
 		var bow := minf(14.0, absf(drop) / 2)

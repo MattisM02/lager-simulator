@@ -70,10 +70,73 @@ func test_scale_upgrade_details_never_get_cut_off() -> void:
 				await _frames(1)
 				check(page._effect.get_theme_font("font").get_string_size(seen(page._effect), HORIZONTAL_ALIGNMENT_LEFT, -1, page._effect.get_theme_font_size("font_size")).x <= page._effect.size.x + 0.5,
 						"Größe %d: „%s“ abgeschnitten" % [choice, seen(page._effect)])
-				var name_wide := Ui.width(Progress.UPGRADES[id].name, Ui.SMALL, Ui.font(Ui.BOLD))
+				var name_wide := Ui.width(tr(Progress.UPGRADES[id].name), Ui.SMALL, Ui.font(Ui.BOLD))
 				check(name_wide <= SkillTree.CELL.x - 6, "„%s“ ist zu lang" % Progress.UPGRADES[id].name)
 			_hud._shop.close()
 	Ui._fonts = usual
+
+
+## Ein Baum aus Zeichen ohne Namen sagt niemandem etwas: In jeder Sprache und Größe stehen sie da, sobald der Laden offen ist.
+func test_scale_upgrade_names_are_there_on_opening() -> void:
+	await _start()
+	_game.progress.level = 60
+	for window: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		get_window().size = window
+		for language in 2:
+			Settings.change(&"sprache", language)
+			for choice: int in [0, UiScale.LARGE]:
+				Settings.change(&"groesse", choice)
+				_hud._shop.open()
+				await _frames(6)
+				var tree := _hud._shop.skills().tree
+				var knot := tree._knots[tree.picked]
+				var what := "%s, Sprache %d, Größe %d" % [window, language, choice]
+				check(knot.title.visible, "Keine Namen: %s, Zoom %.2f, längster %.0f, Baum %s, Ausschnitt %s, alles %s, schmal %s" % [what, tree.zoom, tree._widest, tree.size, tree._framed, tree.shows_all(), _hud._shop._narrow()])
+				check(tree.get_global_rect().encloses(Rect2(knot.get_global_transform() * SkillTree.Knot.middle(), Vector2.ZERO)), "Gewählter Ausbau nicht zu sehen: %s" % what)
+				_hud._shop.close()
+
+
+## Über dem Laden stehen nur Antworten und Dringendes, Neuigkeiten kommen danach.
+func test_scale_news_wait_until_the_window_is_closed() -> void:
+	await _start()
+	var notices := _hud._notices
+	await _frames(300)
+	_hud._shop.open()
+	await _frames(3)
+	var shown := func() -> Array: return notices.toasts().filter(func(toast: Control) -> bool: return toast.visible).map(func(toast: Control) -> String: return toast.get_meta(&"text"))
+	notices._pressed = -10000
+	for i in 5:
+		_game.message.emit("Neues %d" % i)
+	check(shown.call().is_empty(), "Verdeckt den Laden: %s" % [shown.call()])
+	_game.warned.emit("Dringend")
+	check(shown.call() == ["Dringend"], "Dringendes fehlt: %s" % [shown.call()])
+	notices._pressed = Time.get_ticks_msec()
+	_game.message.emit("Zu teuer")
+	check(shown.call() == ["Dringend", "Zu teuer"], "Antwort fehlt: %s" % [shown.call()])
+	_hud._shop.close()
+	await _frames(3)
+	# Die drei neuesten, so viele wie Platz haben, der Rest danach.
+	check(shown.call() + notices._waiting == ["Dringend", "Zu teuer", "Neues 2", "Neues 3", "Neues 4"], "Nach dem Schließen: %s, dann %s" % [shown.call(), notices._waiting])
+
+
+## Echter Ablauf: Der Arbeitstag geht zu Ende, während man im Laden stöbert.
+func test_scale_the_end_of_the_day_shows_over_the_shop() -> void:
+	await _start()
+	var notices := _hud._notices
+	var day := _game.day
+	day.running = true
+	day.phase = Day.Phase.WORK
+	day.minutes = Balance.DAY_END - 30.0
+	day._said_end = false
+	_hud._shop.open()
+	await _frames(10)
+	notices._pressed = -10000
+	check(notices.hold and not day.is_over(), "Laden zu oder Tag schon vorbei")
+	day.minutes = Balance.DAY_END
+	await _frames(20)
+	var seen_now := notices.toasts().filter(func(toast: Control) -> bool: return toast.is_visible_in_tree() and toast.modulate.a > 0.5 and "Feierabend" in toast.get_meta(&"text"))
+	check(seen_now.size() == 1, "Feierabend nicht zu sehen: %s" % [notices.toasts().map(func(toast: Control) -> String: return toast.get_meta(&"text"))])
+	check(_hud._shop.is_open and notices.get_index() > _hud._shop.get_index(), "Meldung liegt unter dem Laden")
 
 
 func clean_up() -> void:
@@ -99,7 +162,7 @@ func _everything_fits(language: int) -> void:
 			# Beim Öffnen federt das Fenster kurz.
 			await _frames(20)
 			var head := Vector2.ZERO
-			for page in 3:
+			for page in _hud._shop._pages().size():
 				_hud._shop._show_page(page)
 				await _frames(4)
 				var tab := _hud._shop._tabs[0].global_position

@@ -347,7 +347,7 @@ func _errands(game: Game, folder: String) -> void:
 		await process_frame
 	var from := {&"besuch": Vector3(-1.3, 0, -0.9), &"lkw": Vector3(0.9, 0, 1.4), &"handschuh": Vector3(0.6, 0, 1.4), &"kaffee": Vector3(-1.6, 0, 0),
 			&"post": Vector3(-1.0, 0, -0.9), &"karte": Vector3(-1.0, 0, -0.5), &"hilfe": Vector3(1.0, 0, 1.2)}
-	var only := Array(OS.get_cmdline_user_args().slice(2)).filter(func(arg: String) -> bool: return arg != "andere")
+	var only := Array(OS.get_cmdline_user_args().slice(2)).filter(func(arg: String) -> bool: return arg == "mittag" or Incidents.LIST.has(StringName(arg)))
 	for id: StringName in Incidents.LIST.keys() + [&"mittag"]:
 		if only and String(id) not in only:
 			continue

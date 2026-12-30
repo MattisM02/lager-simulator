@@ -7,16 +7,22 @@ const WIDTH := 600.0
 const MOST := 3
 const TOAST_TIME := 3.4
 const BANNER_TIME := 4.2
+## So lange nach einer Taste gilt eine Meldung als Antwort darauf, in ms.
+const ANSWER_TIME := 250
 
 var _toasts: Array[PanelContainer] = []
 var _waiting: Array[String] = []
-## Ein Fenster ist offen: Feiern warten, statt es zu verdecken.
+var _pressed := -ANSWER_TIME
+## Ein Fenster ist offen: Feiern und Neuigkeiten warten, statt es zu verdecken.
+## Nur Antworten auf die eigene Eingabe und Dringendes stehen da.
 var hold := false:
 	set(value):
 		if value == hold:
 			return
 		hold = value
 		_thin_out()
+		while not hold and _toasts.size() < MOST and not _waiting.is_empty():
+			_add_toast(_waiting.pop_front())
 		if _banner:
 			_banner.visible = not hold
 			if hold:
@@ -34,6 +40,11 @@ var _banners: Array[Dictionary] = []
 func _init() -> void:
 	add_theme_constant_override("separation", 6)
 	mouse_filter = MOUSE_FILTER_IGNORE
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton:
+		_pressed = Time.get_ticks_msec()
 
 
 func toasts() -> Array[PanelContainer]:
@@ -87,14 +98,23 @@ func _wrap(label: Label, wide: float) -> void:
 
 
 ## Meldungen stehen ohne Punkt da, egal wer sie schickt.
-func show_message(text: String) -> void:
+func show_message(text: String, urgent := false) -> void:
 	text = Words.of(text).trim_suffix(".")
+	if hold and not urgent and Time.get_ticks_msec() - _pressed > ANSWER_TIME:
+		# Nach langem Stöbern soll keine Flut kommen, nur das Neueste.
+		_waiting.erase(text)
+		_waiting.append(text)
+		if _waiting.size() > MOST:
+			_waiting.pop_front()
+		return
 	for toast in _toasts:
 		if (toast.get_meta(&"text") as String) == text:
+			toast.set_meta(&"over", hold)
+			_thin_out()
 			_run(toast)
 			return
-	if _toasts.size() < MOST:
-		_add_toast(text)
+	if _toasts.size() < MOST or urgent:
+		_add_toast(text, urgent)
 	elif text not in _waiting:
 		_waiting.append(text)
 
@@ -153,7 +173,7 @@ func show_demand(good: StringName) -> void:
 			"reward": Ui.times(Game.DEMAND_FACTOR)})
 
 
-func _add_toast(text: String) -> void:
+func _add_toast(text: String, urgent := false) -> void:
 	var toast := Ui.panel(self, Ui.glass(9))
 	toast.size_flags_horizontal = SIZE_SHRINK_CENTER
 	toast.mouse_filter = MOUSE_FILTER_IGNORE
@@ -169,16 +189,18 @@ func _add_toast(text: String) -> void:
 	label.text = text
 	# Lange Meldungen brechen um, statt über den Rand zu laufen.
 	_wrap(label, _room())
+	toast.set_meta(&"over", hold)
+	toast.set_meta(&"urgent", urgent)
 	_toasts.append(toast)
 	toast.modulate.a = 0.0
 	_thin_out()
 	_run(toast)
 
 
-## Über einem Fenster steht nur die neueste Meldung, sonst verdecken sie, was man liest.
+## Über einem Fenster steht außer Dringendem nur die neueste Antwort, sonst verdecken sie, was man liest.
 func _thin_out() -> void:
 	for i in _toasts.size():
-		_toasts[i].visible = not hold or i == _toasts.size() - 1
+		_toasts[i].visible = not hold or _toasts[i].get_meta(&"urgent") or i == _toasts.size() - 1 and _toasts[i].get_meta(&"over")
 
 
 ## Blendet ein, wartet und räumt ab. Kommt dieselbe Meldung noch einmal, beginnt die Zeit von vorn.
@@ -194,7 +216,7 @@ func _run(toast: PanelContainer) -> void:
 		_toasts.erase(toast)
 		toast.queue_free()
 		_thin_out()
-		if not _waiting.is_empty():
+		if not hold and not _waiting.is_empty():
 			_add_toast(_waiting.pop_front()))
 
 

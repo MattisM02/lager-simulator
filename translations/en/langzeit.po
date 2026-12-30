@@ -266,7 +266,7 @@ msgid "Langer Atem"
 msgstr "Long breath"
 
 msgid "Flotte Ameise"
-msgstr "Fast pallet jack"
+msgstr "Fast jack"
 
 msgid "Flotter Stapler"
 msgstr "Fast forklift"
@@ -284,7 +284,7 @@ msgid "Staplerhub"
 msgstr "Forklift lift"
 
 msgid "Ameise auf Ruf"
-msgstr "Pallet jack on call"
+msgstr "Jack on call"
 
 msgid "Teamgeist"
 msgstr "Team spirit"
@@ -305,7 +305,7 @@ msgid "Enge Wendung"
 msgstr "Nimble forklift"
 
 msgid "Flotter BT"
-msgstr "Fast ride-on truck"
+msgstr "Fast ride-on"
 
 msgid "BT-Hub"
 msgstr "Ride-on lift"

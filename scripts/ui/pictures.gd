@@ -9,8 +9,13 @@ const SIDE := 128
 var goods := {}
 ## Schon verteilte, noch leere Bilder: Die Kachel steht sofort da, die Aufnahme folgt.
 var _asked: Array[StringName] = []
-## So viele Aufnahmen je Bild, damit nichts stockt.
-const PER_FRAME := 2
+## Für so viele der nächsten kommt der Aufdruck schon im Hintergrund von der Platte.
+const AHEAD := 4
+## So viele Bilder lang sieht es nicht nach neuer Ware, wenn alles da ist.
+const REST := 20
+var _rest := 0
+## Diese Ware hat ihr Netz schon, als Nächstes kommt die Aufnahme.
+var _built := &""
 
 
 func _init() -> void:
@@ -18,20 +23,27 @@ func _init() -> void:
 		_take(good)
 
 
-## Erst, was gerade jemand sehen will, dann neu ins Sortiment Gekommenes.
+## Je Bild nur ein Schritt, damit nichts stockt: erst das Netz, dann die Aufnahme.
 func _process(_delta: float) -> void:
-	var taken := 0
-	while _asked and taken < PER_FRAME:
-		_take(_asked.pop_front())
-		taken += 1
-	if taken == PER_FRAME:
+	if _asked.is_empty():
+		_rest -= 1
+		if _rest <= 0:
+			_rest = REST
+			for good: StringName in Goods.listed():
+				of_good(good)
 		return
-	for good: StringName in Goods.listed():
-		if not goods.has(good):
-			_take(good)
-			taken += 1
-			if taken == PER_FRAME:
-				return
+	for good: StringName in _asked.slice(0, AHEAD):
+		if Goods.is_pack(good):
+			PackModels.ask(good)
+	var next := _asked[0]
+	if not PackModels.is_here(next):
+		return
+	if _built != next:
+		_built = next
+		Goods.unit_mesh(next, Goods.unit(next))
+		return
+	_asked.pop_front()
+	_take(next)
 
 
 ## Bild einer Ware, auch einer gesperrten. Es entsteht erst, wenn es jemand sehen will, und ist bis dahin durchsichtig.
@@ -62,13 +74,30 @@ func _keep(shot: ViewportTexture, picture: ImageTexture) -> void:
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	# Ohne Bildschirm, etwa in Prüfungen, gibt es keine Aufnahme.
-	var image := shot.get_image() if DisplayServer.get_name() != "headless" else null
-	if image and not image.is_empty():
-		image.convert(Image.FORMAT_RGBA8)
-		image.fix_alpha_edges()
-		image.generate_mipmaps()
-		picture.update(image)
+	if DisplayServer.get_name() == "headless":
+		studio.queue_free()
+		return
+	# Gleich abzuholen hieße, auf die Grafikkarte zu warten: So kommt es ein paar Bilder später von selbst.
+	var device := RenderingServer.get_rendering_device()
+	var there := RenderingServer.texture_get_rd_texture(shot.get_rid()) if device else RID()
+	if there.is_valid() and device.texture_get_format(there).format == RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM:
+		device.texture_get_data_async(there, 0, func(data: PackedByteArray) -> void:
+			# Die Antwort kommt mitten im Bildwechsel, da ginge ein neues Bild verloren.
+			_develop.call_deferred(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RGBA8, data), picture)
+			if is_instance_valid(studio):
+				studio.queue_free())
+		return
+	_develop(shot.get_image(), picture)
 	studio.queue_free()
+
+
+func _develop(image: Image, picture: ImageTexture) -> void:
+	if image == null or image.is_empty():
+		return
+	image.convert(Image.FORMAT_RGBA8)
+	image.fix_alpha_edges()
+	image.generate_mipmaps()
+	picture.update(image)
 
 
 func of(parts: Array[MeshInstance3D], from := Vector3(0.7, 1.0, 0.9)) -> Texture2D:

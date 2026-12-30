@@ -15,7 +15,7 @@ const BAD := Color(1.0, 0.45, 0.38)
 const TEXT := Color(0.95, 0.96, 0.98)
 const MUTED := Color(0.95, 0.96, 0.98, 0.62)
 ## Gesperrtes und Unbelegtes: blass, aber noch lesbar (4,5 zu 1).
-const FAINT := Color(0.95, 0.96, 0.98, 0.48)
+const FAINT := Color(0.95, 0.96, 0.98, 0.52)
 ## Schrift auf Bernstein.
 const INK := Color(0.09, 0.08, 0.05)
 

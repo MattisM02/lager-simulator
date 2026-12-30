@@ -7,6 +7,10 @@ const SIZE := Vector2(3.3, 1.35)
 ## Schrifthöhe in Metern und Tinte.
 const EM := Lettering.NOTICE
 const INK := Color(0.05, 0.06, 0.09)
+## Was man heute wissen oder tun kann, hängt hell da. Alles andere ist vergilbt und blasser geschrieben.
+const LOUD: Array[StringName] = [&"heute", &"zettel0"]
+const FADED := Color(0.66, 0.55, 0.41)
+const FADE := 0.65
 
 ## Speiseplan, reihum je Tag.
 const MENU: Array[String] = ["Linsensuppe mit Brot", "Nudeln mit Tomatensoße", "Kartoffelpuffer", "Gemüsepfanne mit Reis", "Reste der Woche"]
@@ -57,13 +61,15 @@ func _ready() -> void:
 
 
 func _card(geo: Geo, id: StringName, at: Vector2, size: Vector2, turn: float, tone: Color) -> void:
+	if id not in LOUD:
+		tone = tone.lerp(FADED, FADE)
 	geo.box(Geo.material(tone, 0.95), Vector3(size.x, size.y, 0.002), Vector3(at.x, at.y, 0.024 + _texts.size() * 0.0006), Vector3(0, 0, turn))
 	var pins := [Color(0.75, 0.08, 0.06), Color(0.1, 0.3, 0.65), Color(0.1, 0.5, 0.2)]
 	geo.sphere(Geo.material(pins[_texts.size() % 3], 0.35), 0.013, Vector3(at.x, at.y + size.y / 2 - 0.025, 0.034), Vector3.ONE, 10)
 	var middle := Vector3(at.x, at.y, 0.0265 + _texts.size() * 0.0006)
 	var labels: Array[Label3D] = []
 	for part in 2:
-		var label := Geo.sign_text(self, "", middle, EM, INK)
+		var label := Geo.sign_text(self, "", middle, EM, INK if id in LOUD else INK.lerp(tone, 0.25))
 		label.width = (size.x - 0.07) / label.pixel_size
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -114,7 +120,7 @@ func refresh() -> void:
 	if bet.id == &"":
 		_write(&"zettel0", "", [tr(NOTES[number % NOTES.size()])])
 	else:
-		var stakes := tr("Lohn +%d %% oder −%d %%") % [roundi(Balance.BET_WIN * 100), roundi(Balance.BET_LOSS * 100)]
+		var stakes := tr("Gewonnen: +%d %% Lohn\nVerloren: −%d %% Lohn") % [roundi(Balance.BET_WIN * 100), roundi(Balance.BET_LOSS * 100)]
 		_write(&"zettel0", tr("DIE WETTE GILT") if bet.taken else tr("WETTE"), [bet.text(), stakes])
 	# Der andere Zettel verrät, was morgen los ist.
 	var next := _game.day.incidents.tomorrow
