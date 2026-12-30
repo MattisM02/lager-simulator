@@ -166,13 +166,25 @@ func _run() -> void:
 			await _shot("foto_%d_%d" % [spot[0], spot[1]], Vector3(spot[0], 0, spot[1]), Vector3.INF)
 	if _from > 0.0:
 		_game.money = int(Balance.UPGRADES[&"einlagerer"].base) * 10
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("gold="):
+			# Der goldene Auftrag kommt sofort, für dieses gemerkte Tempo in Sekunden je Palette.
+			_game.progress.pallet_time = float(arg.get_slice("=", 1))
+			_game.golden.call_in()
+			print("GOLD sofort: %d Paletten in %.0f s" % [_game.golden.job().size, _game.golden.job().goal])
 	_game.golden.came.connect(func(job: Job) -> void:
 		print("GOLD %.2f h Stufe %d, Tempo %.0f s: %d Paletten in %.0f s, Lohn %d" % [_clock / 216000.0, _game.progress.level, _game.progress.pallet_time,
 				job.size, job.goal, _game.golden.pay_of(job)]))
 	_game.golden.ended.connect(func(job: Job, coins: int) -> void:
 		print("GOLD %.2f h Ende: %d Münzen, übrig %.0f von %.0f s" % [_clock / 216000.0, coins, job.left, job.goal]))
+	var pace := _game.progress.pallet_time
+	var paced := 0
 	while _clock < hours * 3600.0 * 60.0:
 		_clock += 1
+		if _game.progress.pallet_time != pace:
+			pace = _game.progress.pallet_time
+			print("TEMPO %.0f s je Palette gemerkt, %.0f s seit der letzten" % [pace, (_clock - paced) / 60.0])
+			paced = _clock
 		if _clock % 21600 == 0:
 			var file := FileAccess.open(_out + "/stand_%.1f.txt" % (_clock / 216000.0), FileAccess.WRITE)
 			file.store_string(var_to_str({"clock": _clock, "day": _game.day.number, "game": _game.to_save()}))

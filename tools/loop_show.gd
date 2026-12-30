@@ -52,6 +52,10 @@ func _run() -> void:
 		_game.wardrobe.put_on(id)
 	_game.day.locker_used.emit()
 	await _shoot("6_spind", 1.5)
+	hud._wardrobe.turn_to(WardrobeView.Page.FACE)
+	await _shoot("7_gesicht", 0.9)
+	hud._wardrobe.turn_to(WardrobeView.Page.BODY)
+	await _shoot("8_koerper", 0.9)
 	hud._wardrobe.close()
 	quit()
 

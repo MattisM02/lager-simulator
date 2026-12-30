@@ -5,6 +5,8 @@ extends SceneTree
 const SIDE := 160
 const BIG := 640
 ## Was man nur an der Figur sieht: Mitte und halbe Höhe des Ausschnitts.
+## Mützen sind innen rund; allein sähen sie aus wie ein Ball.
+const ON_HEAD: Array[StringName] = [&"strickmuetze", &"kappe"]
 const CROPS := {&"weste": [Vector3(0, 1.24, 0), 0.36], &"schuhe": [Vector3(0, 0.1, -0.03), 0.23], &"kopf": [Vector3(0, 1.74, 0), 0.2]}
 
 
@@ -47,7 +49,8 @@ func _run() -> void:
 		for i in 12:
 			avatar.update(null, 0.0, false, 0.0, false)
 			await process_frame
-		var alone := part.has("gear") and not part.has("on_helmet")
+		avatar._rig._shade_plane.mesh = null
+		var alone := part.has("gear") and not part.has("on_helmet") and id not in ON_HEAD
 		var box := AABB()
 		for mesh: MeshInstance3D in avatar.find_children("*", "MeshInstance3D", true, false):
 			var its: bool = avatar._worn_gear.any(func(holder: Node) -> bool: return holder.is_ancestor_of(mesh))

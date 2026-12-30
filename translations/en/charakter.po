@@ -229,3 +229,39 @@ msgstr "Golden gloves"
 msgid "Goldene Sackkarre"
 msgstr "Golden hand truck"
 
+msgid "FUNDKISTE"
+msgstr "LUCKY DIP"
+
+msgid "Pflaster auf der Nase"
+msgstr "Plaster on the nose"
+
+msgid "Zollstock"
+msgstr "Folding rule"
+
+msgid "Weiße Schuhe"
+msgstr "White shoes"
+
+msgid "Grüne Handschuhe"
+msgstr "Green gloves"
+
+msgid "Pinke Weste"
+msgstr "Pink vest"
+
+msgid "Trinkflasche"
+msgstr "Water bottle"
+
+msgid "Turm aus Kleberollen"
+msgstr "Tower of tape rolls"
+
+msgid "Palette auf dem Rücken"
+msgstr "Pallet on the back"
+
+msgid "Obstschale auf dem Kopf"
+msgstr "Fruit bowl hat"
+
+msgid "Helm mit Propeller"
+msgstr "Helmet with propeller"
+
+msgid "Goldene Weste"
+msgstr "Golden vest"
+

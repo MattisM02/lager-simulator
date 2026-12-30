@@ -335,7 +335,8 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 			place = Transform3D(Basis(along, up, along.cross(up)), (index + middle) / 2 + along * 0.012)
 		_ when WearParts.BONES.has(item):
 			bone = WearParts.BONES[item]
-			WearParts.build(item, geo, look.get("hat_color", Color.WHITE))
+			WearParts.build(item, geo, look.get("hat_color", Color.WHITE), func(from: Vector3, way: Vector3) -> Vector3:
+				return _on_skin(_head_shape(), from, way))
 		_:
 			push_error("Unbekannte Ausrüstung: %s" % item)
 			return null
@@ -356,7 +357,7 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 
 ## Der Kopf in der Ruhepose, um etwas genau auf die Haut zu setzen.
 func _head_shape() -> TriangleMesh:
-	return (load(FOLDER + "parts/%s_head.res" % outfit.head) as Mesh).generate_triangle_mesh()
+	return _part_mesh(outfit.get("head", "m107"), "head").generate_triangle_mesh()
 
 
 ## Wo ein Strahl von from aus die Haut trifft, in den Achsen von _add_gear.
@@ -469,6 +470,7 @@ func equip(shoes: int, harness: int, level: int) -> void:
 		if head in BARE:
 			_head_look.set_shader_parameter("colors", load(FOLDER + head + ("_head_bare.jpg" if hat and not _on_helmet() or not _works else "_head_color.jpg")))
 		_body_look.set_shader_parameter("gloves", _worn_color(&"haende", GLOVES))
+		_body_look.set_shader_parameter("glove_kind", 0 if not _worn.has(&"haende") else 2 if Wearables.LIST[_worn[&"haende"]].has("metal") else 1)
 	if _works:
 		_body_look.set_shader_parameter("vest", _worn_color(&"weste", Color(0, 0, 0, 0)))
 	if not _works:
@@ -857,6 +859,10 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_hollow = hollow
 		for part in _hollow_looks:
 			part.set_shader_parameter("hollow", hollow)
+		# Ohne Rumpf hingen die Riemen sonst frei in der Luft.
+		for holder in _worn_gear:
+			if holder.bone_name == "Bip01 Spine2":
+				holder.visible = not hollow
 	# Innen sitzt die Kamera in den Augen, also etwas vor dem Hals.
 	# Beim Blick nach unten rückt der Körper zurück, sonst sieht man in den Kragen.
 	_model.position.z = 0.13 + 0.2 * maxf(0.0, -pitch) if first_person else 0.0

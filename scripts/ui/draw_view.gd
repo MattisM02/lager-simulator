@@ -162,17 +162,13 @@ func _show_won() -> void:
 	var texts := Ui.column(row, 6)
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	texts.custom_minimum_size.x = 250
-	texts.add_child(PartPicture.new(id, 110))
 	var head := Ui.row(texts, 9)
 	var mark := TierMark.new(part.tier)
 	mark.custom_minimum_size.x = 4 + 7 * int(part.tier)
 	head.add_child(mark)
 	Ui.label(head, Ui.BODY, Wearables.tint(id), Ui.BOLD).text = Wearables.TIERS[part.tier].name
-	var title := Ui.label(texts, Ui.HEADLINE, Ui.TEXT, Ui.BOLD)
+	var title := Ui.label(texts, Ui.TITLE, Ui.TEXT, Ui.BOLD)
 	title.text = part.name
-	# Ohne feste Breite rechnet der Umbruch erst mit einem Buchstaben je Zeile, und das Fenster bleibt so hoch.
-	title.custom_minimum_size.x = 290
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint("Weiter")
 	_sounds.play(&"level" if part.tier >= 3 else &"goal")
 	if part.tier >= 3:

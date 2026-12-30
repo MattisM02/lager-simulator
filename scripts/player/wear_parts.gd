@@ -7,7 +7,16 @@ const BONES := {
 	&"kopfhoerer": "Bip01 Head",
 	&"paketkopf": "Bip01 Head",
 	&"klebebandkrone": "Bip01 Head",
+	&"strickmuetze": "Bip01 Head",
+	&"schirmkappe": "Bip01 Head",
 	&"bleistift": "Bip01 Head",
+	&"pflaster": "Bip01 Head",
+	&"obstschale": "Bip01 Head",
+	&"propeller": "Bip01 Head",
+	&"zollstock": "Bip01 Pelvis",
+	&"trinkflasche": "Bip01 Pelvis",
+	&"rollenturm": "Bip01 Spine2",
+	&"kleinpalette": "Bip01 Spine2",
 	&"sonnenbrille": "Bip01 Head",
 	&"stirnlampe": "Bip01 Head",
 	&"rundumleuchte": "Bip01 Head",
@@ -19,12 +28,21 @@ const BONES := {
 }
 
 
-static func build(item: StringName, geo: Geo, tint: Color) -> void:
+static func build(item: StringName, geo: Geo, tint: Color, skin: Callable) -> void:
 	match item:
 		&"kopfhoerer": _headphones(geo, tint)
 		&"paketkopf": _box_head(geo)
 		&"klebebandkrone": _tape_crown(geo)
 		&"obstkiste": _fruit_box(geo)
+		&"strickmuetze": _beanie(geo, tint)
+		&"schirmkappe": _cap(geo, tint)
+		&"pflaster": _plaster(geo, skin)
+		&"zollstock": _ruler(geo)
+		&"trinkflasche": _bottle(geo)
+		&"rollenturm": _roll_tower(geo)
+		&"kleinpalette": _small_pallet(geo)
+		&"obstschale": _fruit_bowl(geo)
+		&"propeller": _propeller(geo)
 		&"bleistift": _pencil(geo)
 		&"sonnenbrille": _shades(geo)
 		&"stirnlampe": _headlamp(geo)
@@ -288,3 +306,193 @@ static func _hand_truck(geo: Geo) -> void:
 	geo.box(card, Vector3(0.155, 0.13, 0.105), Vector3(0, 1.081, BACK - 0.07), Vector3.ZERO, 0.002)
 	geo.box(Geo.material(Color(0.72, 0.58, 0.36), 0.35), Vector3(0.026, 0.1315, 0.1065), Vector3(0, 1.081, BACK - 0.07))
 	_straps(geo, strap)
+
+
+## Gebogene Fläche: spot(quer 0–1, hoch 0–1) gibt den Punkt, die Außenseite liegt links von quer nach hoch. back dreht sie um.
+static func _shell(geo: Geo, mat: Material, spot: Callable, columns: int, rows: int, back := false) -> void:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	const NEAR := 0.002
+	for row in rows + 1:
+		for column in columns + 1:
+			var u := float(column) / columns
+			var v := minf(float(row) / rows, 0.998)
+			points.append(spot.call(u, v))
+			var across: Vector3 = spot.call(u + NEAR, v) - spot.call(u - NEAR, v)
+			var up: Vector3 = spot.call(u, minf(v + NEAR, 0.999)) - spot.call(u, maxf(v - NEAR, 0.0))
+			var out := across.cross(up).normalized()
+			normals.append(-out if back else out)
+			if row < rows and column < columns:
+				var at := row * (columns + 1) + column
+				var over := at + columns + 1
+				indices.append_array([at, at + 1, over + 1, at, over + 1, over] if back else [at, over, over + 1, at, over + 1, at + 1])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	geo.append(mat, arrays, Transform3D.IDENTITY, Basis.IDENTITY)
+
+
+## Grob gestrickte Mütze mit umgeschlagenem Rand und Bommel.
+static func _beanie(geo: Geo, tint: Color) -> void:
+	var wool := Geo.material(tint, 1.0)
+	var light := Geo.material(tint.lightened(0.1), 1.0)
+	const RIBS := 34.0
+	_shell(geo, wool, func(u: float, v: float) -> Vector3:
+		var lean := v * PI / 2.0
+		var wide := pow(cos(lean), 0.75) + 0.014 * cos(u * TAU * RIBS) * (1.0 - v)
+		return Vector3(sin(u * TAU) * 0.094 * wide, 1.728 + 0.115 * sin(lean), cos(u * TAU) * 0.114 * wide), 204, 14)
+	_shell(geo, light, func(u: float, v: float) -> Vector3:
+		# Der Umschlag: außen hoch und oben wieder an die Mütze heran
+		var bulge := sin(PI * clampf(v * 0.94 + 0.03, 0.0, 1.0))
+		var wide := 0.985 + 0.075 * pow(bulge, 0.45) + 0.016 * cos(u * TAU * RIBS) * bulge
+		return Vector3(sin(u * TAU) * 0.094 * wide, 1.71 + 0.046 * v, cos(u * TAU) * 0.114 * wide), 204, 8)
+	_shell(geo, light, func(u: float, v: float) -> Vector3:
+		var lean := (v - 0.5) * PI
+		var fluff := 0.026 * (1.0 + 0.07 * sin(u * TAU * 11.0 + v * 9.0) * cos(v * 31.0))
+		return Vector3(sin(u * TAU) * cos(lean) * fluff, 1.862 + sin(lean) * fluff, cos(u * TAU) * cos(lean) * fluff), 66, 24)
+
+
+## Schirmkappe aus sechs Bahnen, der Schirm gewölbt.
+static func _cap(geo: Geo, tint: Color) -> void:
+	var cotton := Geo.material(tint, 0.9)
+	var dark := Geo.material(tint.darkened(0.35), 0.9)
+	_shell(geo, cotton, func(u: float, v: float) -> Vector3:
+		var lean := v * PI / 2.0
+		var seam := absf(fposmod(u * 6.0 + 0.5, 1.0) - 0.5)
+		var wide := pow(cos(lean), 0.82) - 0.012 * exp(-pow(seam / 0.03, 2.0)) * (1.0 - v)
+		return Vector3(sin(u * TAU) * 0.0955 * wide, 1.716 + 0.108 * sin(lean), cos(u * TAU) * 0.1165 * wide), 180, 14)
+	for under in 2:
+		_shell(geo, dark if under else cotton, func(u: float, v: float) -> Vector3:
+			var turn := (u - 0.5) * 2.0 * deg_to_rad(66.0)
+			var reach := 0.078 * pow(cos(turn * PI / 2.0 / deg_to_rad(66.5)), 0.6) * v
+			var x := sin(turn) * (0.0945 - 0.012 * v)
+			return Vector3(x, 1.7265 - 0.014 * v - 1.25 * x * x * (0.5 + 0.5 * v) - 0.0035 * under, cos(turn) * 0.1155 + reach), 40, 8, under == 0)
+	geo.sphere(cotton, 0.0075, Vector3(0, 1.824, 0), Vector3(1, 0.6, 1), 14)
+
+
+## Pflaster quer über dem Nasenrücken, genau auf der Haut. skin(von, Richtung) gibt den Punkt darauf.
+static func _plaster(geo: Geo, skin: Callable) -> void:
+	for layer in 2:
+		var half := 0.019 if layer == 0 else 0.0065
+		var high := 0.0062 if layer == 0 else 0.0048
+		var lift := 0.0007 + 0.0006 * layer
+		_shell(geo, Geo.material(Color(0.78, 0.5, 0.32) if layer == 0 else Color(0.9, 0.72, 0.55), 0.9), func(u: float, v: float) -> Vector3:
+			var x := (u * 2.0 - 1.0)
+			var tall := high * (sqrt(maxf(1.0 - pow(absf(x), 6.0), 0.0)) if layer == 0 else 1.0)
+			return (skin.call(Vector3(x * half, 1.661 + (v * 2.0 - 1.0) * tall, 0.3), Vector3.FORWARD) as Vector3) + Vector3(x * 0.4 * lift, 0, lift), 24, 6)
+
+
+## Gelber Zollstock in der Schlaufe hinten links.
+static func _ruler(geo: Geo) -> void:
+	var yellow := Geo.material(Color(0.86, 0.6, 0.05), 0.5)
+	var dark := Geo.material(Color(0.05, 0.055, 0.06), 0.7)
+	var at := Vector3(0.1, 0.905, -0.186)
+	geo.box(dark, Vector3(0.05, 0.07, 0.022), at + Vector3(0, 0.03, 0.004), Vector3(0, -12, 0), 0.004)
+	for i in 5:
+		geo.box(yellow if i % 2 == 0 else Geo.material(Color(0.93, 0.92, 0.86), 0.5), Vector3(0.0034, 0.17 - 0.002 * (i % 2), 0.016), at + Vector3((i - 2) * 0.0037, -0.01, -0.006 - (i - 2) * 0.0008), Vector3(0, -12, 0), 0.0008)
+	for y: float in [0.068, -0.088]:
+		geo.rod(Geo.material(Color(0.7, 0.71, 0.73), 0.3, 0.8), 0.0032, at + Vector3(-0.01, y, -0.004), at + Vector3(0.01, y, -0.008), 10)
+
+
+## Edelstahlflasche im Halter hinten.
+static func _bottle(geo: Geo) -> void:
+	var steel := Geo.material(Color(0.1, 0.42, 0.45), 0.3, 0.4)
+	var bare := Geo.material(Color(0.7, 0.71, 0.73), 0.28, 0.85)
+	var dark := Geo.material(Color(0.05, 0.055, 0.06), 0.7)
+	var at := Vector3(-0.085, 0.895, -0.205)
+	geo.cylinder(steel, 0.031, 0.15, at, Vector3.ZERO, -1.0, 28)
+	geo.cylinder(steel, 0.031, 0.022, at + Vector3(0, 0.086, 0), Vector3.ZERO, 0.019, 28)
+	geo.cylinder(bare, 0.0312, 0.008, at + Vector3(0, -0.076, 0), Vector3.ZERO, -1.0, 28)
+	geo.cylinder(bare, 0.019, 0.006, at + Vector3(0, 0.1, 0), Vector3.ZERO, -1.0, 24)
+	geo.cylinder(dark, 0.021, 0.026, at + Vector3(0, 0.116, 0), Vector3.ZERO, 0.019, 24)
+	geo.cylinder(dark, 0.0335, 0.02, at + Vector3(0, 0.02, 0), Vector3.ZERO, -1.0, 28)
+	geo.box(dark, Vector3(0.026, 0.075, 0.014), at + Vector3(0, 0.05, 0.034), Vector3.ZERO, 0.003)
+
+
+## Fünf Klebebandrollen übereinander auf dem Rücken.
+static func _roll_tower(geo: Geo) -> void:
+	var tapes: Array[Color] = [Color(0.62, 0.44, 0.22), Color(0.75, 0.07, 0.05), Color(0.85, 0.82, 0.74), Color(0.85, 0.6, 0.04), Color(0.1, 0.35, 0.6)]
+	var strap := Geo.material(Color(0.10, 0.075, 0.05), 0.8)
+	for i in tapes.size():
+		var at := Vector3(sin(i * 2.4) * 0.006, 1.09 + i * 0.068, -0.262 + cos(i * 1.7) * 0.004)
+		geo.cylinder(Geo.material(tapes[i], 0.3), 0.078, 0.062, at, Vector3.ZERO, -1.0, 40)
+		geo.cylinder(Geo.material(tapes[i].darkened(0.25), 0.6), 0.0765, 0.0655, at, Vector3.ZERO, -1.0, 40)
+	geo.cylinder(Geo.material(Color(0.5, 0.36, 0.2), 0.95), 0.04, 0.35, Vector3(0, 1.231, -0.262), Vector3.ZERO, -1.0, 28)
+	geo.cylinder(Geo.material(Color(0.08, 0.06, 0.045), 1.0), 0.034, 0.3515, Vector3(0, 1.231, -0.262), Vector3.ZERO, -1.0, 28)
+	geo.box(Geo.material(Color(0.3, 0.2, 0.11), 0.9), Vector3(0.15, 0.36, 0.01), Vector3(0, 1.23, -0.18), Vector3.ZERO, 0.003)
+	geo.box(Geo.material(Color(0.3, 0.2, 0.11), 0.9), Vector3(0.15, 0.01, 0.165), Vector3(0, 1.052, -0.258), Vector3.ZERO, 0.003)
+	_straps(geo, strap)
+
+
+## Eine Holzpalette im Kleinen, hochkant.
+static func _small_pallet(geo: Geo) -> void:
+	var wood := Geo.textured("wood", Color(0.95, 0.78, 0.55), 2.2)
+	var strap := Geo.material(Color(0.10, 0.075, 0.05), 0.8)
+	var steel := Geo.material(Color(0.4, 0.4, 0.42), 0.4, 0.8)
+	const MIDDLE := 1.25
+	for i in 5:
+		var wide := 0.052 if i % 2 == 0 else 0.038
+		geo.box(wood, Vector3(wide, 0.44, 0.009), Vector3((i - 2) * 0.063, MIDDLE, -0.249), Vector3.ZERO, 0.0015)
+	for y: float in [-0.19, 0.0, 0.19]:
+		geo.box(wood, Vector3(0.304, 0.054, 0.009), Vector3(0, MIDDLE + y, -0.24), Vector3.ZERO, 0.0015)
+		geo.box(wood, Vector3(0.304, 0.05, 0.009), Vector3(0, MIDDLE + y, -0.182), Vector3.ZERO, 0.0015)
+		for x: float in [-0.126, 0.0, 0.126]:
+			geo.box(wood, Vector3(0.052, 0.054, 0.049), Vector3(x, MIDDLE + y, -0.211), Vector3.ZERO, 0.0015)
+			for off: float in [-0.012, 0.012]:
+				geo.cylinder(steel, 0.0024, 0.0015, Vector3(x + off, MIDDLE + y + off, -0.2541), Vector3(90, 0, 0), -1.0, 10)
+	_straps(geo, strap)
+
+
+## Holzschale mit Obst, sitzt wie ein Hut.
+static func _fruit_bowl(geo: Geo) -> void:
+	var wood := Geo.material(Color(0.42, 0.24, 0.11), 0.5)
+	var inside := Geo.material(Color(0.3, 0.16, 0.07), 0.7)
+	_shell(geo, wood, func(u: float, v: float) -> Vector3:
+		var wide := 0.094 + 0.068 * pow(v, 0.6)
+		return Vector3(sin(u * TAU) * wide, 1.728 + 0.085 * v, cos(u * TAU) * (wide + 0.02 * (1.0 - v))), 48, 12)
+	geo.cylinder(inside, 0.157, 0.004, Vector3(0, 1.8, 0), Vector3.ZERO, -1.0, 40)
+	var rim: Array[Vector3] = []
+	for i in 41:
+		rim.append(Vector3(sin(i * TAU / 40), 0, cos(i * TAU / 40)) * 0.16 + Vector3(0, 1.8125, 0))
+	geo.hose(wood, 0.005, rim, 2, 8)
+	var red := Geo.material(Color(0.6, 0.04, 0.03), 0.3)
+	var green := Geo.material(Color(0.3, 0.5, 0.06), 0.35)
+	var orange := Geo.material(Color(0.95, 0.36, 0.02), 0.55)
+	var stem := Geo.material(Color(0.2, 0.12, 0.05), 0.9)
+	var looks: Array[Material] = [red, orange, green, orange, red, green, orange]
+	for i in 7:
+		var at := Vector3(sin(i * TAU / 7) * 0.105, 1.826, cos(i * TAU / 7) * 0.105)
+		geo.sphere(looks[i], 0.043, at, Vector3(1, 0.93, 1), 20)
+		if looks[i] != orange:
+			geo.rod(stem, 0.0018, at + Vector3(0, 0.036, 0), at + Vector3(0.004, 0.054, 0.002), 6)
+	geo.sphere(red, 0.045, Vector3(-0.03, 1.868, -0.02), Vector3(1, 0.93, 1), 20)
+	geo.rod(stem, 0.0018, Vector3(-0.03, 1.906, -0.02), Vector3(-0.026, 1.924, -0.018), 6)
+	geo.sphere(orange, 0.041, Vector3(0.035, 1.864, -0.045), Vector3.ONE, 20)
+	# Banane vorn, gebogen und zu den Enden dünner
+	var skin := Geo.material(Color(0.9, 0.66, 0.05), 0.5)
+	for i in 14:
+		var part := i / 13.0
+		var turn := lerpf(-1.05, 1.05, part)
+		var thick := 0.0175 * pow(sin(PI * lerpf(0.13, 0.87, part)), 0.5)
+		geo.sphere(skin, thick, Vector3(sin(turn) * 0.09 + 0.01, 1.925 - cos(turn) * 0.058, 0.055), Vector3(1.25, 1, 1), 14)
+	for side: float in [-1.0, 1.0]:
+		geo.sphere(stem, 0.0075, Vector3(sin(1.12 * side) * 0.09 + 0.01, 1.925 - cos(1.12) * 0.058 + 0.004, 0.055), Vector3.ONE, 10)
+
+
+## Propeller auf dem Helm, zwei Blätter in Rot und Gelb.
+static func _propeller(geo: Geo) -> void:
+	var steel := Geo.material(Color(0.62, 0.63, 0.65), 0.3, 0.85)
+	geo.cylinder(Geo.material(Color(0.06, 0.065, 0.075), 0.5), 0.024, 0.02, Vector3(0, 1.845, -0.012), Vector3.ZERO, 0.017, 24)
+	geo.rod(steel, 0.0045, Vector3(0, 1.85, -0.012), Vector3(0, 1.905, -0.012), 12)
+	geo.sphere(steel, 0.0125, Vector3(0, 1.906, -0.012), Vector3(1, 0.8, 1), 18)
+	for side: float in [-1.0, 1.0]:
+		var paint := Geo.material(Color(0.8, 0.06, 0.04) if side < 0.0 else Color(0.95, 0.66, 0.04), 0.3)
+		for under in 2:
+			_shell(geo, paint, func(u: float, v: float) -> Vector3:
+				var wide := 0.021 * pow(sin(PI * clampf(0.12 + u * 0.83, 0.0, 1.0)), 0.6)
+				var tilt := lerpf(0.6, 0.25, u)
+				var off := (v * 2.0 - 1.0) * wide
+				return Vector3(side * (0.008 + 0.125 * u), 1.905 + side * off * sin(tilt) - 0.0022 * under, -0.012 - off * cos(tilt)), 24, 6, (under == 1) == (side > 0.0))

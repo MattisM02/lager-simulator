@@ -52,6 +52,8 @@ uniform float soil = 0.0;
 uniform sampler2D stains : filter_linear_mipmap;
 // Arbeitshandschuhe, Alpha 0 = bloße Hände.
 uniform vec4 gloves : source_color = vec4(0.0);
+// 1 = nur die Finger sind beschichtet, 2 = ganz aus Metall
+uniform int glove_kind = 0;
 // Lage des Handgelenks entlang des Arms in der Ruhepose, siehe arm().
 uniform float wrist = -0.362;
 // Bauchumfang: so viele Meter weiter außen liegt der Stoff am Bauch.
@@ -267,12 +269,13 @@ void fragment() {
 			// Strickhandschuh: Handfläche und Finger beschichtet, Bund farbig abgesetzt
 			float knit = 0.5 + 0.5 * sin(along * 1900.0) * sin(rest.y * 1500.0);
 			knit = mix(knit, 0.5, clamp(fwidth(along) * 700.0, 0.0, 1.0));
-			float coated = smoothstep(0.018, 0.03, along - wrist);
+			float coated = glove_kind == 2 ? 0.0 : glove_kind == 1 ? smoothstep(0.098, 0.108, along - wrist) : smoothstep(0.018, 0.03, along - wrist);
 			float grip = texture(stains, rest.xy * 9.0).r;
 			vec3 glove = mix(gloves.rgb * mix(0.7, 1.1, knit), vec3(0.035, 0.037, 0.04) * mix(0.7, 1.7, grip), coated);
 			glove = mix(glove, gloves.rgb * 0.45, 1.0 - smoothstep(-0.026, -0.022, along - wrist));
 			color = mix(color, glove, hand);
-			ROUGHNESS = mix(ROUGHNESS, mix(0.95, 0.62, coated), hand);
+			ROUGHNESS = mix(ROUGHNESS, glove_kind == 2 ? 0.28 : mix(0.95, 0.62, coated), hand);
+			METALLIC = glove_kind == 2 ? 0.75 * hand : METALLIC;
 		}
 		float patches = texture(stains, rest.xz * vec2(1.7, 1.3) + rest.y).r;
 		float knees = exp(-pow((rest.z - 0.5) / 0.1, 2.0)) * smoothstep(0.03, -0.03, rest.y);
