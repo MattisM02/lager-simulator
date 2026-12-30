@@ -156,7 +156,10 @@ func _run() -> void:
 	# Ohne Personal kennt noch niemand die Wege zu Fuß.
 	_game.crew._grid.scan(Hall.room_rect())
 	if "regal" in args:
-		# Gleich mit Regalware anfangen, statt erst das Obst zu verladen.
+		# Gleich mit Regalware anfangen, statt erst das Obst zu verladen. Die gibt es ab Gang 1.
+		_game.progress.owned[&"gang"] = 1
+		_game.open_bought()
+		_game.fit_out_aisle()
 		_game.orders.clear()
 		_game._order_count = Balance.FRUIT_FIRST
 		while _game.orders.is_empty() or not _game.orders[0].is_stacked():

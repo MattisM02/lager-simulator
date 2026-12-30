@@ -2649,8 +2649,10 @@ func crate_hint(pallet: Pallet, puts: bool, seen := &"") -> Dictionary:
 				var extra: int = contents[wrong] - order.lines.get(wrong, 0)
 				if extra > 0 and wrong != good:
 					return {"text": "zu viel" if order.lines.has(wrong) else "nicht bestellt", "tone": 1, "back": true, "good": wrong}
-		var over := there + int(puts) > wanted
-		var text := "%d/%d" % [there + int(puts), wanted]
+		# Ein Umkarton bringt mehrere Packungen auf einmal.
+		var then := there + (player.carried.size() if puts else 0)
+		var over := then > wanted
+		var text := "%d/%d" % [then, wanted]
 		if puts and wanted > 0 and not over and _comes_early(work, good):
 			return {"text": "später", "tone": -1, "back": false, "own": true}
 		if wanted == 0:
