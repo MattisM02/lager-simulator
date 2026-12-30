@@ -12,6 +12,8 @@ uniform float crown = 0.0;
 uniform float streaks = 0.0;
 // Melonen: so viele dunkle, gezackte Streifen rundum.
 uniform float stripes = 0.0;
+// Kohl: so viele Blätter rundum, jedes mit heller Mittelrippe und Seitenadern.
+uniform float veins = 0.0;
 // Nektarinen: rote Backe auf der Sonnenseite.
 uniform float blush = 0.0;
 // Zitronen: feine Poren.
@@ -48,6 +50,15 @@ void fragment() {
 	skin = mix(skin, vec3(0.5, 0.45, 0.07), crown * (1.0 - smoothstep(0.08, 0.2 + 0.16 * own, UV.y + (streak - 0.5) * 0.12)));
 	float zigzag = texture(spots, vec2(UV.x * 2.0 + own, UV.y * 1.6)).r - 0.5;
 	skin = mix(skin, ripe, step(0.5, stripes) * smoothstep(-0.25, 0.25, sin(UV.x * 6.2832 * stripes + zigzag * 5.0)));
+	if (veins > 0.5) {
+		vec2 leaf = vec2(fract(UV.x * veins + UV.y * 0.6 + own) - 0.5, UV.y);
+		float middle = 1.0 - smoothstep(0.015, 0.05 + 0.03 * leaf.y, abs(leaf.x));
+		float branch = abs(fract(leaf.y * 6.0 + abs(leaf.x) * 3.2 + 0.25 * streak) - 0.5);
+		float side = (1.0 - smoothstep(0.02, 0.09, branch)) * (1.0 - smoothstep(0.2, 0.48, abs(leaf.x)));
+		// Wo ein Blatt unter dem nächsten verschwindet, ist es dunkel.
+		skin *= 1.0 - 0.45 * smoothstep(0.42, 0.5, abs(leaf.x));
+		skin = mix(skin, vec3(0.72, 0.42, 0.62), max(middle * 0.75, side * 0.45));
+	}
 	float speck = 0.0;
 	if (streaks + pores > 0.0) {
 		vec2 grid = vec2(UV.x * 40.0, UV.y * 26.0);

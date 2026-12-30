@@ -290,6 +290,22 @@ func _loose(size: Vector3) -> void:
 			known[key] = part.points.size()
 			part.indices.append(part.points.size())
 			_point(at, normals[order[i + k]], _uv(region, spot), Color(1, 1, 1, colors[order[i + k]].a))
+	if _look.item in POINTED:
+		for layer: int in _look.grid.y:
+			_steige(size, layer * pack.y, pack.y)
+
+
+## Was oben spitz ist, trägt nichts: Jede Lage steht in einer Pappsteige, deren Eckpfosten die nächste halten.
+const POINTED: Array[String] = ["kaktus", "zwerg", "giesskanne"]
+func _steige(size: Vector3, low: float, high: float) -> void:
+	var board := Color(0.62, 0.46, 0.3)
+	var rim := minf(high * 0.16, 0.04)
+	for side: float in [-1.0, 1.0]:
+		_body(Vector3(size.x, rim, 0.006), Vector3(0, low + rim / 2, side * (size.z / 2 - 0.003)), {}, board, BOARD, 0.0)
+		_body(Vector3(0.006, rim, size.z), Vector3(side * (size.x / 2 - 0.003), low + rim / 2, 0), {}, board, BOARD, 0.0)
+		for deep: float in [-1.0, 1.0]:
+			_body(Vector3(0.022, high, 0.022), Vector3(side * (size.x / 2 - 0.011), low + high / 2, deep * (size.z / 2 - 0.011)), {}, board * 0.92, BOARD, 0.0)
+	_body(Vector3(size.x - 0.012, 0.006, size.z - 0.012), Vector3(0, low + 0.003, 0), {}, board, BOARD, 0.0)
 
 
 ## Schaden an der vorderen oberen Ecke, je nach Stoff: Pappe knickt und reißt faserig auf, Folie dehnt sich weiter
@@ -520,9 +536,9 @@ func _items(room: Vector3, at: Vector3, stuff: float, from := 0.0) -> void:
 				if inside and y < grid.y - 1:
 					continue
 				var foot := at + Vector3((x + 0.5) * cell.x - room.x / 2, y * cell.y, (z + 0.5) * cell.z - room.z / 2)
-				var first := _part().points.size() if _look.form == "lose" else 0
+				var first := _part().points.size() if _look.form == "umlose" else 0
 				_item(cell, foot, hide, maxf(from, 0.55 if inside else 0.0), stuff)
-				if _look.form == "lose":
+				if _look.form == "umlose":
 					# Jedes Stück füllt sein Feld genau wie die einzelne Packung auf dem Foto.
 					var part := _part()
 					for i in range(first, part.points.size()):
@@ -631,7 +647,7 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 	if hide.contains("o") and _look.item != "rolle":
 		# Unter der nächsten Lage sieht man nur den Mantel.
 		rings = rings.filter(func(ring: Array) -> bool: return ring[2] > 0.0)
-	_lathe(foot, rings, 10 if _look.item in ["flasche", "rolle"] else 18 if _look.item == "fass" else 12)
+	_lathe(foot, rings, 10 if _look.item in ["flasche", "rolle"] else 18 if _look.item == "fass" else 10 if _look.item == "kaktus" else 12)
 
 
 ## Oben zusammengedrückt und unten voll.
