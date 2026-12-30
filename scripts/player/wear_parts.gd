@@ -580,7 +580,7 @@ static func _bud_skin(p: Vector3, head: Vector3, top: Vector3, end: Vector3, thi
 	var wide := 0.0082 * BUD_SIZE
 	var neck := top - head
 	var along := clampf((p - head).dot(neck) / neck.length_squared(), 0.0, 1.0)
-	var ball := p.distance_to(head + neck * along) - lerpf(wide, thick * 1.25, along)
+	var ball := p.distance_to(head + neck * along) - lerpf(wide * 0.88, thick * 1.25, along)
 	var way := end - top
 	var t := clampf((p - top).dot(way) / way.length_squared(), 0.0, 1.0)
 	var off := p - top - way * t
@@ -652,9 +652,9 @@ static func _bud_body(geo: Geo, white: Material, head: Vector3, top: Vector3, en
 	for ring: float in [1.0, 0.62]:
 		for i in ROUND:
 			var angle := TAU * i / ROUND
-			var flat := (wide * cos(angle) + long * (sin(angle) + signf(sin(angle)) * 1.5)) * 0.0011 * BUD_SIZE * ring
+			var flat := (wide * cos(angle) + long * sin(angle) * 2.1) * 0.0011 * BUD_SIZE * ring
 			var at := head + flat + look * 0.004
-			at += look * (_bud_reach(skin, at, look) + 0.0001)
+			at += look * (_bud_reach(skin, at, look) + 0.00015)
 			points.append(at)
 			var out := _bud_normal(skin, at)
 			normals.append(out if ring == 1.0 else (out - flat.normalized() * 0.9).normalized())
