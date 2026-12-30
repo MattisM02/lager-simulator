@@ -237,7 +237,9 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 		if there == &"lager":
 			return to
 		if there == &"buero":
-			return Office.LANDING if Vector2(from.x - Office.FOOT.x, from.z - Office.FOOT.z).length() < 0.6 else Office.FOOT
+			# Bis an die unterste Stufe gilt schon der Weg hinauf, sonst zeigte er dort kurz zurück.
+			var ahead := from.z - Office.FOOT.z
+			return Office.LANDING if absf(from.x - Office.FOOT.x) < 0.5 and ahead > -0.4 and ahead < 1.0 else Office.FOOT
 		# Wer schräg davor steht, geht erst gerade vor die Öffnung, sonst endet er am Rand.
 		return Vector3(WEST + 0.9, 0, HALL_DOOR) if absf(from.z - HALL_DOOR) < Hall.EAST_OPENING.x / 2 - 0.4 and from.x > HALL_SPOT.x - 1.5 else _past_cleaning(from)
 	if here != &"flur":
@@ -247,7 +249,8 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 		return before if absf(from.z - before.z) > 0.3 else _threshold(here, -0.7)
 	# Der Vorraum gehört zum Flur, liegt aber um die Ecke.
 	var corner := Vector3(HALLWAY_WEST + 1.2, FLOOR, FRONT_DOOR)
-	if from.x < WEST:
+	# Auch die Schwelle zum Lager liegt noch westlich von WEST, dort geht es normal weiter.
+	if from.x < WEST and from.z > PORCH.position.y - 0.2:
 		if there == &"draussen":
 			return Vector3(LANDING.get_center().x, FLOOR, FRONT_DOOR)
 		return to if there == here and to.x < WEST else corner
