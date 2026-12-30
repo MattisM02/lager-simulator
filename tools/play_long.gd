@@ -10,7 +10,7 @@ const Model := preload("res://tools/curve_model.gd")
 const STUCK := 60 * 30
 const MAIN_WAY := Vector3(0, 0, 7)
 ## Nach so vielen Bildern an einem Auftrag räumt er seine Palette leer und fängt neu an.
-const GIVE_UP := 60 * 300
+const GIVE_UP := 60 * 420
 
 var _means_of: Dictionary
 var _loading := {}
