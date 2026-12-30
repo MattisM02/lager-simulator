@@ -903,6 +903,8 @@ func _wear(person: String, part: String, look: String) -> void:
 	var material := _material(look, part)
 	material.set_shader_parameter("raise", _raise(person))
 	piece.material_override = material
+	if part != "helmet":
+		_hollow_looks.append(material)
 	if part == "body":
 		_body_look = material
 	elif part == "helmet":
@@ -1068,10 +1070,12 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_rig.hands = vehicle.hands
 		_rig.feet = vehicle.feet
 		_rig.lean = vehicle.lean
+		_rig.legs.plants = led != null
 		if led and absf(led.steps_pace) > 0.12:
 			clip = "worker/walk"
 			_rig.mix.single(_player.get_animation(clip))
-			pace = _steps(led.steps_pace, Vector2(0, 1)) * _player.get_animation(clip).length
+			# Die Füße gehen dorthin, wohin sich der Körper wirklich bewegt, auch zur Seite.
+			pace = _steps(absf(led.steps_pace), heads) * _player.get_animation(clip).length
 		if vehicle.hip.is_finite():
 			clip = "worker/sit"
 			_rig.hip = (vehicle.hip - vehicle.seat).rotated(Vector3.UP, -vehicle.seat_turn)
@@ -1153,8 +1157,8 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	if first_person:
 		_rig.sway = _rig.sway.limit_length(FIRST_SWAY)
 	_rig.hide_head = first_person
-	# Auf dem Rad sitzt der Rücken fast in der Kamera.
-	var hollow := first_person and vehicle is Bicycle
+	# Am Steuer sitzen Kragen und Rücken fast in der Kamera.
+	var hollow := first_person and vehicle != null
 	if hollow != _hollow:
 		_hollow = hollow
 		for part in _hollow_looks:
@@ -1183,7 +1187,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_model.position.z = behind * cos(look)
 	_model.position.y = eye_lag.y if first_person else 0.0
 	_model.position.z += eye_lag.z if first_person else 0.0
-	_model.position += global_basis.inverse() * _momentum.trail
+	_model.position += global_basis.inverse() * _momentum.offset()
 	if thrifty and not outfit.is_empty():
 		_take_turn(step)
 
