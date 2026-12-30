@@ -16,6 +16,8 @@ var _sums := {}
 var _whom := {}
 ## So viele Sekunden galten bis 485661bb zusätzlich als Stehen: kurze Griffe zwischen zwei Sekunden. Nur zum Vergleich.
 var _short_grips := 0
+## So viele Sekunden stand ein BT auf der Fahrt vor jemandem oder setzte seinetwegen zurück, nach dem, der dort war.
+var _bt_waits := {}
 
 
 func _init(watched: Game) -> void:
@@ -23,6 +25,8 @@ func _init(watched: Game) -> void:
 
 
 func second(number: int) -> void:
+	for hauler in game.crew.haulers():
+		_note_bt(hauler)
 	for member in game.crew.members():
 		if member.picking == null or member.jack == null:
 			continue
@@ -47,7 +51,17 @@ func second(number: int) -> void:
 		_last[member] = now
 
 
+func _note_bt(hauler: CrewMember) -> void:
+	var drive := hauler.errand.drive
+	if not hauler.errand.rides() or drive._moves.is_empty() or drive._moves[0][0] != StaffDrive.Move.DRIVE:
+		return
+	if drive._retreat > 0 or is_instance_valid(drive._seen) and drive._blocked > 0.0:
+		var whom := _name_of(drive._seen) if is_instance_valid(drive._seen) else "setzt zurück"
+		_bt_waits[whom] = _bt_waits.get(whom, 0) + 1
+
+
 func close() -> void:
+	print("BT GEWARTET %d s, auf %s" % [_bt_waits.values().reduce(func(sum: int, each: int) -> int: return sum + each, 0), str(_bt_waits)])
 	var all := 0
 	var lost := 0
 	for part: StringName in _sums:
