@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "gold.gdshaderinc"
+#include "cloth.gdshaderinc"
 // Arbeiter: dieselben Texturen, aber jede Person mit eigener Weste, Hose, Helm- und Hautfarbe.
 // Welche Stelle was ist, verrät ihre Farbe: Weste und Helm sind kräftig orange, Stoff ist blau.
 
@@ -43,6 +44,11 @@ uniform int badge = 0;
 uniform vec3 badge_tint : source_color = vec3(1.0);
 /** Wie tief der Stoff an Ellbogen, Knien und Bund Falten wirft, in Metern. */
 uniform float folds = 0.006;
+/** Echte Stoffe statt Filz: Gewirk, Köper, Reflexband. Nur für Körper mit angelegter Weste, siehe tools/fit_vests.gd. */
+uniform bool tailored = false;
+/** Wie stark die Weste in Falten hängt, und wie deutlich man die Fäden sieht. */
+uniform float drape = 4.0;
+uniform float threads = 0.34;
 // Kopf: Poren, Röte, fettiger Glanz auf Stirn und Nase, feuchte Augen.
 uniform bool face = false;
 /** Wie stark Poren und feine Fältchen die Haut aufrauen. */
@@ -155,7 +161,9 @@ void vertex() {
 	}
 	if (bulk != 0.0) {
 		float cover = smoothstep(1.47, 1.4, rest.z) * smoothstep(0.12, 0.3, rest.z) * (1.0 - smoothstep(wrist - 0.12, wrist - 0.05, arm(rest)) * step(0.36, abs(rest.x)));
-		VERTEX += NORMAL * bulk * cover;
+		// Am dünnen Rand der Weste zeigen die Normalen auseinander, dort klaffte sonst ein Spalt: Der Rumpf wächst von der Mitte weg.
+		vec3 away = normalize(vec3(rest.x, 1.3 * max(rest.z - 1.3, 0.0), 0.02 - rest.y) + vec3(0.0, 0.0, 0.0001));
+		VERTEX += (tailored ? mix(away, NORMAL, smoothstep(0.21, 0.3, abs(rest.x))) : NORMAL) * bulk * cover;
 	}
 	if (jersey > 0 && abs(rest.x) > 0.25) {
 		// Bloßer Unterarm: dünner als der Ärmel, der ihn sonst umgibt.
@@ -195,6 +203,11 @@ void fragment() {
 		NORMAL = VIEW;
 	}
 	vec3 color = texture(colors, UV).rgb;
+	if (tailored) {
+		// Das Bild hat ein grobes Korn wie Filz. Nähte und Kanten bleiben scharf, der Grund wird glatt.
+		vec3 even = texture(colors, UV, 2.5).rgb;
+		color = mix(even, color, smoothstep(0.05, 0.13, length(color - even)));
+	}
 	float high = max(color.r, max(color.g, color.b));
 	float low = min(color.r, min(color.g, color.b));
 	float strong = (high - low) / max(high, 0.001);
@@ -203,12 +216,23 @@ void fragment() {
 		orange = smoothstep(0.2, 0.4, strong);
 	}
 	float blue = smoothstep(0.3, 0.55, strong) * step(color.r, color.b) * step(color.g, color.b);
+	float tape = 0.0;
+	if (tailored && abs(rest.x) < 0.26 && rest.z > 0.88 && rest.z < 1.4) {
+		// Bändel vorn: heller Gurt statt hautfarben
+		float tie = step(abs(rest.x), 0.08) * step(1.13, rest.z) * step(rest.z, 1.21) * step(rest.y, -0.155) * smoothstep(0.62, 0.5, strong) * smoothstep(0.15, 0.2, strong) * smoothstep(0.25, 0.4, high);
+		color = mix(color, vec3(0.42, 0.43, 0.42) * (0.5 + 0.6 * high), tie);
+		strong *= 1.0 - tie;
+		tape = (1.0 - smoothstep(0.24, 0.36, strong)) * smoothstep(0.22, 0.34, high) * (1.0 - tie) * step(rest.z, 1.2);
+		// Auch der schmale Saum am Reflexband nimmt die Farbe der Weste an.
+		orange = max(orange, smoothstep(0.3, 0.5, strong) * step(color.g, color.r) * step(color.b, color.g));
+	}
 	float warm = smoothstep(0.12, 0.25, strong) * step(color.g, color.r) * (1.0 - orange);
 	float leather = warm;
 	if (girth > 0.05 && rest.z > 1.1) {
 		// Ohne Bändel bleibt auch ihr gemalter Schatten weg.
 		float knot = smoothstep(0.1, 0.08, abs(rest.x)) * smoothstep(1.135, 1.15, rest.z) * smoothstep(1.215, 1.2, rest.z) * smoothstep(-0.08, -0.1, rest.y);
 		knot *= 1.0 - smoothstep(0.55, 0.75, color.r);
+		knot *= tailored ? smoothstep(0.35, 0.5, strong) : 1.0;
 		color = mix(color, vec3(0.75, 0.25, 0.04), knot);
 		orange = max(orange, knot);
 		warm *= 1.0 - knot;
@@ -264,11 +288,16 @@ void fragment() {
 		orange = 0.0;
 		smooth_part = (1.0 - palm) * (1.0 + 0.25 * max(smoothstep(0.15, 0.18, abs(rest.x)), smoothstep(1.34, 1.4, rest.z)));
 	}
+	vec3 weave = vec3(0.0, 0.0, 0.5);
+	float near = 0.0;
 	ROUGHNESS = rough;
 	NORMAL_MAP = texture(bumps, UV).rgb;
 	if (fabric) {
 		// In den Falten sammelt sich Schatten, auf den Kanten ist der Stoff heller gescheuert.
-		vec2 slope = texture(bumps, UV).rg * 2.0 - 1.0;
+		if (tailored) {
+			NORMAL_MAP = texture(bumps, UV, 2.0).rgb;
+		}
+		vec2 slope = NORMAL_MAP.rg * 2.0 - 1.0;
 		float fold = smoothstep(0.02, 0.55, length(slope));
 		float cloth_only = 1.0 - warm;
 		color *= mix(1.0, mix(1.06, 0.7, fold), cloth_only);
@@ -283,9 +312,32 @@ void fragment() {
 			vec3 a = cross(down, NORMAL);
 			vec3 b = cross(NORMAL, right);
 			float det = dot(right, a);
-			vec3 lean = sign(det) * (dFdx(height) * a + dFdy(height) * b) * folds * seen * cloth_only;
+			vec3 lean = sign(det) * (dFdx(height) * a + dFdy(height) * b) * folds * (tailored ? 0.6 : 1.0) * seen * cloth_only;
 			NORMAL = normalize(max(abs(det), 1e-9) * NORMAL - lean);
-			color *= 1.0 + 0.16 * height * seen * cloth_only;
+			color *= 1.0 + (tailored ? 0.07 : 0.16) * height * seen * cloth_only;
+		}
+		if (tailored) {
+			near = cloth_seen(UV, 1.5) * cloth_only;
+			weave = tape > 0.5 ? vec3(0.0, 0.0, 0.5) : orange > 0.5 ? cloth_knit(UV) : cloth_twill(UV);
+			if (orange + tape > 0.4) {
+				vec2 hang = cloth_lean(stains, UV) * drape;
+				NORMAL_MAP.xy += hang * (0.5 + 0.5 * (1.0 - tape));
+				color *= clamp(1.0 + 0.35 * (hang.x + hang.y), 0.8, 1.12);
+			}
+			NORMAL_MAP.xy += weave.xy * threads * near;
+			color *= mix(1.0, 0.72 + 0.5 * weave.z, near * (1.0 - tape));
+			// Baumwolle schluckt Licht, das Gewirk schimmert am Rand, das Band glänzt matt.
+			ROUGHNESS = mix(mix(0.95, 0.66, orange), 0.42, tape);
+			SPECULAR = mix(mix(0.22, 0.38, orange), 0.6, tape);
+			float edge_on = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+			color *= 1.0 + 0.35 * edge_on * cloth_only;
+			if (tape > 0.0) {
+				// Glasperlen werfen das Licht zum Betrachter zurück: am hellsten von vorn, fein gerastert.
+				vec2 cell = UV * CLOTH_MM / 1.1;
+				float beads = 0.5 + 0.5 * cos(cell.x * TAU) * cos(cell.y * TAU);
+				float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+				color = mix(color, vec3(0.5, 0.515, 0.52) * (0.35 + 0.75 * high) * mix(0.62, 1.2, facing * facing) * mix(1.0, 0.8 + 0.4 * beads, near), tape);
+			}
 		}
 		float hand = smoothstep(-0.045, -0.035, along - wrist) * step(0.42, abs(rest.x));
 		if (gloves.a > 0.0) {
@@ -586,8 +638,16 @@ void fragment() {
 	}
 	if (gold_here > 0.0) {
 		METALLIC = mix(METALLIC, 0.8, gold_here);
-		ROUGHNESS = mix(ROUGHNESS, 0.3, gold_here);
-		EMISSION += gold_shine(normalize(NORMAL), VIEW, VIEW_MATRIX) * 0.55 * gold_here;
+		if (tailored && fabric && orange > 0.5) {
+			// Stoff aus Goldfäden, keine glatte Folie
+			vec3 bent = normalize(NORMAL + (TANGENT * (NORMAL_MAP.x * 2.0 - 1.0) + BINORMAL * (NORMAL_MAP.y * 2.0 - 1.0)) * 1.3);
+			ROUGHNESS = mix(ROUGHNESS, 0.6, gold_here);
+			color *= mix(1.0, 0.45, gold_here);
+			EMISSION += cloth_gold(bent, VIEW, VIEW_MATRIX, weave, cloth_seen(UV, 1.5)) * gold_here;
+		} else {
+			ROUGHNESS = mix(ROUGHNESS, 0.3, gold_here);
+			EMISSION += gold_shine(normalize(NORMAL), VIEW, VIEW_MATRIX) * 0.55 * gold_here;
+		}
 	}
 	ALBEDO = min(color, vec3(1.0));
 }
