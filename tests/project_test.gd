@@ -19,7 +19,9 @@ func test_main_scene_runs() -> void:
 	check(main.is_inside_tree(), "Grundszene ist nicht im Baum")
 	check(get_viewport().get_camera_3d() != null, "keine aktive Kamera")
 	check(main.find_children("*", "WorldEnvironment").size() == 1, "genau ein WorldEnvironment erwartet")
-	check(main.find_children("*", "DirectionalLight3D").size() == 1, "genau ein DirectionalLight3D erwartet")
+	var suns := main.find_children("*", "DirectionalLight3D").map(func(sun: Node) -> String: return sun.name)
+	suns.sort()
+	check(suns == ["EveningSun", "Sun"], "genau Grundlicht und Abendsonne erwartet, nicht %s" % [suns])
 
 
 func test_ground_is_solid() -> void:

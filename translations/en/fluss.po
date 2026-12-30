@@ -1,0 +1,20 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Tutorial"
+msgstr "Tutorial"
+
+msgid "Gang 1"
+msgstr "Aisle 1"
+
+msgid "Erste Mitarbeiter"
+msgstr "First staff"
+
+msgid "Lagerwachstum"
+msgstr "Warehouse growth"
+
+msgid "Automatisierung"
+msgstr "Automation"

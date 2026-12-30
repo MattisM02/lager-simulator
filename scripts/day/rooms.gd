@@ -1,0 +1,460 @@
+class_name Rooms
+extends RefCounted
+## Einrichtung der Räume am Eingang. Alles ist benutzt: schiefe Stühle, Zettel, Becher, Fußspuren.
+
+const FLOOR := Entrance.FLOOR
+const LOCKER := Vector3(0.4, 1.8, 0.48)
+
+var _home: Entrance
+var _geo := Geo.new()
+var _dice := RandomNumberGenerator.new()
+
+var _steel := Geo.material(Color(0.68, 0.7, 0.71), 0.32, 0.8)
+var _dark := Geo.material(Color(0.06, 0.06, 0.065), 0.6)
+var _white := Geo.material(Color(0.88, 0.89, 0.88), 0.45)
+var _gray := Geo.material(Color(0.5, 0.52, 0.53), 0.5)
+var _wood := Wear.wood(Color(0.9, 0.74, 0.54), 0.9)
+var _red := Wear.lacquer(Color(0.7, 0.05, 0.04))
+var _paper := Geo.paper(false)
+var _paper_white := Geo.material(Color(0.86, 0.86, 0.82), 0.9)
+var _tape := Geo.material(Color(0.8, 0.75, 0.55), 0.5)
+var _card := Geo.textured("concrete", Color(0.62, 0.45, 0.28), 0.8)
+var _leaf := Geo.material(Color(0.07, 0.24, 0.07), 0.75)
+
+static var _made := {}
+
+
+func _init(home: Entrance) -> void:
+	_home = home
+	_dice.seed = 21
+
+
+## Fliesen mit Fugen. per_meter: Fliesen je Meter.
+static func tiles(tint: Color, per_meter := 4.0) -> StandardMaterial3D:
+	var key := [tint, per_meter]
+	if not _made.has(key):
+		var image := Image.create(64, 64, true, Image.FORMAT_RGB8)
+		image.fill(Color.WHITE)
+		image.fill_rect(Rect2i(0, 0, 64, 2), Color(0.55, 0.54, 0.52))
+		image.fill_rect(Rect2i(0, 0, 2, 64), Color(0.55, 0.54, 0.52))
+		image.generate_mipmaps()
+		var look := StandardMaterial3D.new()
+		look.albedo_color = tint
+		look.albedo_texture = ImageTexture.create_from_image(image)
+		look.uv1_triplanar = true
+		look.uv1_world_triplanar = true
+		look.uv1_scale = Vector3.ONE * per_meter
+		look.roughness = 0.42
+		look.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_made[key] = look
+	return _made[key]
+
+
+## Weicher Fleck auf Boden oder Wand.
+static func stain(color: Color, strength: float) -> StandardMaterial3D:
+	var key := ["stain", color, strength]
+	if not _made.has(key):
+		var fade := Gradient.new()
+		fade.offsets = [0.0, 0.5, 1.0]
+		fade.colors = [Color(1, 1, 1, strength), Color(1, 1, 1, strength * 0.6), Color(1, 1, 1, 0)]
+		var spot := GradientTexture2D.new()
+		spot.gradient = fade
+		spot.fill = GradientTexture2D.FILL_RADIAL
+		spot.fill_from = Vector2(0.5, 0.5)
+		spot.fill_to = Vector2(1.0, 0.5)
+		var look := StandardMaterial3D.new()
+		look.albedo_color = color
+		look.albedo_texture = spot
+		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		look.roughness = 1.0
+		_made[key] = look
+	return _made[key]
+
+
+func furnish() -> void:
+	_hallway()
+	_own_lockers()
+	_canteen()
+	_passage()
+	_porch()
+	_wing()
+	_signs()
+	var things := _geo.instance(_home.inside(), "Things", true)
+	things.layers = Layers.INDOOR
+
+
+func _solid(size: Vector3, at: Vector3) -> void:
+	_home._solid(size, at)
+
+
+## Quader auf dem Boden, y zählt ab Fußboden.
+func _box(mat: Material, size: Vector3, x: float, y: float, z: float, turn := 0.0, bevel := 0.0) -> void:
+	_geo.box(mat, size, Vector3(x, FLOOR + y, z), Vector3(0, turn, 0), bevel)
+
+
+# --- Bausteine ----------------------------------------------------------------------------------
+
+
+## Spind mit Front in Richtung yaw (0 = nach +Z). own: der eigene, mit beweglicher Tür.
+func _locker(at: Vector3, yaw: float, own := false) -> void:
+	var tones: Array[Color] = [Color(0.36, 0.46, 0.54), Color(0.36, 0.46, 0.54), Color(0.33, 0.43, 0.51), Color(0.4, 0.48, 0.55)]
+	var body := Wear.lacquer(Color(0.62, 0.64, 0.65))
+	var door := Wear.lacquer(Color(1.0, 0.7, 0.1) if own else tones[_dice.randi() % tones.size()])
+	var basis := Basis(Vector3.UP, deg_to_rad(yaw))
+	var turn := Vector3(0, yaw, 0)
+	var put := func(x: float, y: float, z: float) -> Vector3: return at + basis * Vector3(x, y, z)
+	var front := LOCKER.z / 2
+	if not own:
+		_geo.box(body, Vector3(LOCKER.x - 0.004, LOCKER.y, LOCKER.z), put.call(0, LOCKER.y / 2, 0), turn)
+		var ajar := 0.0
+		_geo.box(door, Vector3(LOCKER.x - 0.024, LOCKER.y - 0.12, 0.014), put.call(0, LOCKER.y / 2 + 0.03, front + 0.007 + ajar), turn, 0.004)
+		for i in 3:
+			_geo.box(_dark, Vector3(0.18, 0.008, 0.004), put.call(0, LOCKER.y - 0.2 - i * 0.03, front + 0.0145), turn)
+		_geo.box(_steel, Vector3(0.02, 0.09, 0.02), put.call(LOCKER.x / 2 - 0.05, 0.98, front + 0.022), turn, 0.004)
+		if _dice.randf() < 0.7:
+			_geo.box(_white, Vector3(0.09, 0.03, 0.004), put.call(-0.03, LOCKER.y - 0.36, front + 0.0145), turn)
+		if _dice.randf() < 0.25:
+			# Aufkleber und Delle
+			_geo.box([_red, _leaf, _dark][_dice.randi() % 3], Vector3(0.08, 0.08, 0.003), put.call(_dice.randf_range(-0.08, 0.08), _dice.randf_range(0.8, 1.3), front + 0.0145), turn + Vector3(0, 0, _dice.randf_range(-20, 20)))
+		return
+	# Offener Kasten, damit man beim Umziehen hineinsieht
+	for x: float in [-1.0, 1.0]:
+		_geo.box(body, Vector3(0.012, LOCKER.y, LOCKER.z), put.call(x * (LOCKER.x / 2 - 0.008), LOCKER.y / 2, 0), turn)
+	for y: float in [0.06, 1.48, LOCKER.y - 0.01]:
+		_geo.box(body, Vector3(LOCKER.x - 0.01, 0.014, LOCKER.z), put.call(0, y, 0), turn)
+	_geo.box(body, Vector3(LOCKER.x, LOCKER.y, 0.01), put.call(0, LOCKER.y / 2, -front), turn)
+	var hinge := Node3D.new()
+	_home.inside().add_child(hinge)
+	hinge.transform = Transform3D(basis, put.call(-LOCKER.x / 2 + 0.01, 0, front))
+	var swing := Node3D.new()
+	hinge.add_child(swing)
+	var leaf := Geo.new()
+	leaf.box(door, Vector3(LOCKER.x - 0.024, LOCKER.y - 0.12, 0.014), Vector3(LOCKER.x / 2 - 0.01, LOCKER.y / 2 + 0.03, 0.007), Vector3.ZERO, 0.004)
+	leaf.box(_dark, Vector3(0.18, 0.04, 0.004), Vector3(LOCKER.x / 2, 1.42, 0.0145))
+	leaf.box(_steel, Vector3(0.02, 0.09, 0.02), Vector3(LOCKER.x - 0.05, 0.98, 0.022), Vector3.ZERO, 0.004)
+	leaf.instance(swing).layers = Layers.INDOOR
+	swing.set_meta("open", -1.9)
+	# Hier hängt, was beim Umziehen zu sehen ist, siehe Entrance.swing_locker().
+	var inside := Node3D.new()
+	inside.transform = Transform3D(basis, at)
+	_home.inside().add_child(inside)
+	_home.add_locker(swing, inside)
+
+
+## Stahlrohrregal mit Kartons und Kanistern.
+func _shelf(from: Vector3, length: float, turned: bool, boards := 4) -> void:
+	var size := Vector3(0.42, 0.025, length) if turned else Vector3(length, 0.025, 0.42)
+	for x: float in [-0.5, 0.5]:
+		for z: float in [-0.5, 0.5]:
+			_geo.box(_gray, Vector3(0.035, 1.9, 0.035), from + Vector3(x * (size.x - 0.03), 0.95, z * (size.z - 0.03)))
+	for i in boards:
+		var y := 0.12 + i * 0.52
+		_geo.box(_steel, size, from + Vector3.UP * y)
+		var along := -length / 2 + 0.2
+		while along < length / 2 - 0.15:
+			var wide := _dice.randf_range(0.18, 0.36)
+			if _dice.randf() < 0.82:
+				var tall := _dice.randf_range(0.14, 0.36)
+				var spot := from + Vector3.UP * (y + 0.013 + tall / 2) + (Vector3(0, 0, along) if turned else Vector3(along, 0, 0))
+				if _dice.randf() < 0.65:
+					_geo.box(_card, Vector3(0.3, tall, wide - 0.03) if turned else Vector3(wide - 0.03, tall, 0.3), spot, Vector3(0, _dice.randf_range(-6, 6), 0), 0.006)
+				else:
+					var tone: Color = [Color(0.12, 0.3, 0.55), Color(0.85, 0.85, 0.82), Color(0.65, 0.12, 0.08), Color(0.2, 0.42, 0.2)][_dice.randi() % 4]
+					_geo.cylinder(Geo.material(tone, 0.45), minf(wide * 0.42, 0.11), tall, spot, Vector3.ZERO, -1.0, 14)
+			along += wide + 0.02
+	_solid(Vector3(size.x, 1.9, size.z), from + Vector3.UP * 0.95)
+
+
+func _chair(at: Vector2, turn: float) -> void:
+	var seat := Geo.material(Color(0.75, 0.33, 0.1), 0.6)
+	var basis := Basis(Vector3.UP, deg_to_rad(turn))
+	var put := func(x: float, y: float, z: float) -> Vector3: return Vector3(at.x, FLOOR, at.y) + basis * Vector3(x, y, z)
+	_geo.box(seat, Vector3(0.4, 0.025, 0.4), put.call(0, 0.45, 0), Vector3(0, turn, 0), 0.012)
+	_geo.box(seat, Vector3(0.38, 0.26, 0.022), put.call(0, 0.74, 0.2), Vector3(8, turn, 0), 0.01)
+	for x: float in [-0.17, 0.17]:
+		_geo.rod(_steel, 0.011, put.call(x, 0, -0.18), put.call(x, 0.44, -0.16), 6)
+		_geo.rod(_steel, 0.011, put.call(x, 0, 0.2), put.call(x, 0.85, 0.21), 6)
+
+
+func _table(at: Vector2) -> void:
+	var top := Geo.textured("wood", Color(0.82, 0.8, 0.74), 0.7)
+	_box(top, Vector3(1.2, 0.03, 0.8), at.x, 0.735, at.y, 0.0, 0.01)
+	_box(_dark, Vector3(1.206, 0.018, 0.806), at.x, 0.73, at.y, 0.0, 0.008)
+	for x: float in [-0.52, 0.52]:
+		for z: float in [-0.33, 0.33]:
+			_geo.rod(_steel, 0.018, Vector3(at.x + x, FLOOR, at.y + z), Vector3(at.x + x, FLOOR + 0.72, at.y + z), 8)
+	for x: float in [-0.3, 0.3]:
+		for side: float in [-1.0, 1.0]:
+			_chair(at + Vector2(x + _dice.randf_range(-0.05, 0.05), side * _dice.randf_range(0.52, 0.72)), (0.0 if side > 0.0 else 180.0) + _dice.randf_range(-14, 14))
+	_solid(Vector3(1.2, 0.76, 1.5), Vector3(at.x, FLOOR + 0.38, at.y))
+	# Was so stehen bleibt
+	for i in 2:
+		if _dice.randf() < 0.75:
+			_cup(Vector3(at.x + _dice.randf_range(-0.45, 0.45), FLOOR + 0.752, at.y + _dice.randf_range(-0.25, 0.25)))
+	if _dice.randf() < 0.6:
+		_box(_paper, Vector3(0.21, 0.004, 0.29), at.x + _dice.randf_range(-0.3, 0.3), 0.753, at.y, _dice.randf_range(-40, 40))
+	_geo.cylinder(Geo.material(Color(0.85, 0.86, 0.84), 0.2), 0.03, 0.09, Vector3(at.x, FLOOR + 0.795, at.y + 0.05), Vector3.ZERO, 0.022, 10)
+
+
+func _cup(at: Vector3) -> void:
+	var tones := [Color(0.93, 0.93, 0.9), Color(0.8, 0.12, 0.08), Color(0.08, 0.25, 0.6), Color(0.95, 0.65, 0.05)]
+	_geo.cylinder(Geo.paint(tones[_dice.randi() % 4]), 0.034, 0.09, at + Vector3.UP * 0.045, Vector3.ZERO, 0.04, 14)
+	_geo.cylinder(Geo.material(Color(0.12, 0.05, 0.02), 0.3), 0.033, 0.002, at + Vector3.UP * 0.088)
+
+
+func _plant(at: Vector3, tall := 1.1) -> void:
+	_geo.cylinder(Geo.material(Color(0.36, 0.34, 0.32), 0.8), 0.15, 0.32, at + Vector3.UP * 0.16, Vector3.ZERO, 0.19, 14)
+	_geo.cylinder(Geo.material(Color(0.07, 0.045, 0.03), 1.0), 0.175, 0.01, at + Vector3.UP * 0.31)
+	for i in 16:
+		var angle := i * 2.4
+		var lean := _dice.randf_range(0.16, 0.4)
+		var high := _dice.randf_range(0.55, 1.0) * tall
+		var tip := at + Vector3(cos(angle) * lean, high, sin(angle) * lean)
+		_geo.rod(_leaf, 0.006, at + Vector3.UP * 0.3, tip, 4)
+		_geo.box(_leaf, Vector3(0.1, 0.006, 0.34), tip, Vector3(_dice.randf_range(10, 45), rad_to_deg(-angle) + 90.0, 0), 0.002)
+
+
+# --- Räume --------------------------------------------------------------------------------------
+
+
+func _hallway() -> void:
+	var west := Entrance.HALLWAY_WEST + 0.07
+	var east := Entrance.HALLWAY_EAST - 0.07
+	var board := Pinboard.new(_home.game())
+	board.position = Vector3(east, FLOOR + 1.52, Entrance.PINBOARD.z)
+	board.rotation.y = -PI / 2
+	_home.inside().add_child(board)
+	# Von der Haustür in den Flur, ins Lager und zur Kantine: Wer vom Hof kommt, bringt ihn mit.
+	_prints(Vector2(21.6, 53.6), Vector2(26.2, 53.2), 7)
+	_prints(Vector2(26.7, 52.4), Vector2(26.5, 26.6), 32)
+	_prints(Vector2(26.0, 24.9), Vector2(24.7, 24.5), 3)
+	_prints(Vector2(27.6, 51.2), Vector2(31.4, 50.6), 6)
+	_notice(Vector3(west, 1.6, 28.35), 90.0, Vector2(0.42, 0.3), "SCHUHE AN?", Color(0.75, 0.4, 0.02))
+	# Handlauf, blank gegriffen
+	for part: Vector2 in [Vector2(28.6, 34.4), Vector2(35.6, 44.2)]:
+		_geo.rod(_wood, 0.025, Vector3(west + 0.07, FLOOR + 0.95, part.x), Vector3(west + 0.07, FLOOR + 0.95, part.y), 10)
+		for i in 5:
+			var z := lerpf(part.x + 0.2, part.y - 0.2, i / 4.0)
+			_geo.rod(_steel, 0.009, Vector3(west, FLOOR + 0.9, z), Vector3(west + 0.07, FLOOR + 0.93, z), 6)
+	# Ein Wagen hat die Wand gestreift.
+	for i in 4:
+		_geo.box(_dark, Vector3(0.002, 0.012, _dice.randf_range(0.3, 0.9)), Vector3(east - 0.001, FLOOR + 0.3 + i * 0.05, 38.8 + _dice.randf_range(-0.2, 0.3)), Vector3(_dice.randf_range(-4, 4), 0, 0))
+	_time_clock()
+
+
+## Stempeluhr mit Kartenfächern und großer Uhr darüber, in der Halle neben der Öffnung.
+## Gebaut ist sie um ihre Mitte an der Wand, mit Blick nach +Z.
+func _time_clock() -> void:
+	var wall := 0.0
+	var x := 0.0
+	var place := Node3D.new()
+	place.name = "TimeClock"
+	place.position = Vector3(Hall.EAST, 0, Entrance.CLOCK.z)
+	place.rotation.y = -PI / 2
+	_home.add_child(place)
+	var walls := _geo
+	_geo = Geo.new()
+	_box(Geo.paint(Color(0.16, 0.2, 0.25)), Vector3(0.42, 0.52, 0.2), x, 1.3, wall + 0.1, 0.0, 0.03)
+	_box(Geo.paint(Color(1.0, 0.7, 0.1)), Vector3(0.43, 0.06, 0.205), x, 1.53, wall + 0.1, 0.0, 0.01)
+	_box(Geo.material(Color(0.3, 0.9, 0.5), 0.4, 0.0, 1.6), Vector3(0.24, 0.1, 0.006), x, 1.4, wall + 0.202)
+	_box(_dark, Vector3(0.18, 0.02, 0.05), x, 1.21, wall + 0.2)
+	_box(_steel, Vector3(0.24, 0.015, 0.1), x, 1.12, wall + 0.22, 0.0, 0.004)
+	var card := Node3D.new()
+	place.add_child(card)
+	card.position = Vector3(x, FLOOR + 1.29, wall + 0.215)
+	var geo := Geo.new()
+	var slip := Node3D.new()
+	card.add_child(slip)
+	geo.box(Geo.material(Color(0.93, 0.88, 0.72), 0.8), Vector3(0.1, 0.17, 0.004), Vector3.ZERO)
+	geo.box(_red, Vector3(0.1, 0.02, 0.005), Vector3(0, 0.06, 0))
+	geo.instance(slip)
+	_home.set_clock_hand(slip)
+	# Kartenfächer
+	for side: float in [-1.0, 1.0]:
+		var middle := x + side * 0.62
+		_box(_gray, Vector3(0.44, 0.78, 0.05), middle, 1.36, wall + 0.025, 0.0, 0.008)
+		for column in 3:
+			for line in 5:
+				var at := Vector3(middle - 0.13 + column * 0.13, 1.07 + line * 0.14, wall + 0.055)
+				_box(_dark, Vector3(0.11, 0.05, 0.03), at.x, at.y - 0.02, at.z)
+				if _dice.randf() < 0.75:
+					_box(Geo.material(Color(0.93, 0.88, 0.72), 0.8), Vector3(0.09, 0.09, 0.006), at.x, at.y + 0.025, at.z, _dice.randf_range(-4, 4))
+	# Wanduhr
+	_geo.cylinder(_dark, 0.21, 0.05, Vector3(x, FLOOR + 2.05, wall + 0.03), Vector3(90, 0, 0), -1.0, 28)
+	_geo.cylinder(_white, 0.19, 0.052, Vector3(x, FLOOR + 2.05, wall + 0.032), Vector3(90, 0, 0), -1.0, 28)
+	for i in 12:
+		var way := Vector3(sin(i * TAU / 12), cos(i * TAU / 12), 0)
+		_geo.box(_dark, Vector3(0.012, 0.035, 0.004), Vector3(x, FLOOR + 2.05, wall + 0.06) + way * 0.16, Vector3(0, 0, -i * 30))
+	var hands: Array[Node3D] = []
+	for long: float in [0.1, 0.15]:
+		var pivot := Node3D.new()
+		place.add_child(pivot)
+		pivot.position = Vector3(x, FLOOR + 2.05, wall + 0.066 + hands.size() * 0.004)
+		var needle := Geo.new()
+		needle.box(_dark, Vector3(0.022 - hands.size() * 0.008, long, 0.003), Vector3(0, long / 2 - 0.015, 0))
+		needle.instance(pivot)
+		hands.append(pivot)
+	var body := _geo.instance(place, "Clock")
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_geo = walls
+	_home.set_wall_clock(hands[0], hands[1])
+
+
+## Umkleiden, Lagerraum, Vorrat und WC richtet RoomDetails ein; hier stehen nur die eigenen Spinde.
+func _own_lockers() -> void:
+	_locker(Vector3(Entrance.MEN_LOCKER.x, FLOOR, Entrance.MEN_SOUTH - 0.07 - LOCKER.z / 2), 180.0, true)
+	_locker(Vector3(Entrance.WOMEN_LOCKER.x, FLOOR, Entrance.MEN_SOUTH + 0.07 + LOCKER.z / 2), 0.0, true)
+	_home.inside().add_child(RoomDetails.new(_home))
+
+
+func _canteen() -> void:
+	for x in Entrance.TABLES_X:
+		for z in Entrance.TABLES_Z:
+			_table(Vector2(x, z))
+
+
+func _passage() -> void:
+	HallSounds.passages.assign([Vector3(Hall.EAST + 0.2, 1.5, Entrance.HALL_DOOR)])
+	# Letzter Blick vor dem Lager: Hinweis auf Weste und Schuhe, Gummimatte
+	_geo.box(Geo.material(Color(0.07, 0.07, 0.075), 1.0), Vector3(1.6, 0.012, 3.4), Vector3(Entrance.WEST + 1.1, FLOOR + 0.006, Entrance.HALL_DOOR))
+	# Gelbe Kante an der Öffnung: Hier hören die Fahrwege auf, die Laibung ist angestoßen.
+	var yellow := Wear.lacquer(Color(1.0, 0.72, 0.03), 0.6)
+	var edge := Hall.EAST_OPENING.x / 2
+	_geo.box(yellow, Vector3(0.12, 0.004, edge * 2), Vector3(Hall.EAST + 0.1, 0.003, Entrance.HALL_DOOR))
+	for side: float in [-1.0, 1.0]:
+		_geo.box(yellow, Vector3(0.46, 1.1, 0.02), Vector3(Hall.EAST + 0.22, 0.55, Entrance.HALL_DOOR + side * (edge - 0.01)))
+		_geo.box(_white, Vector3(0.46, Hall.EAST_OPENING.y - 1.1, 0.016), Vector3(Hall.EAST + 0.22, (Hall.EAST_OPENING.y + 1.1) / 2, Entrance.HALL_DOOR + side * (edge - 0.008)))
+	_geo.box(_white, Vector3(0.46, 0.02, edge * 2), Vector3(Hall.EAST + 0.22, Hall.EAST_OPENING.y - 0.01, Entrance.HALL_DOOR))
+	var wall := Entrance.NORTH + 0.1
+	_geo.box(Geo.paint(Color(0.03, 0.22, 0.6)), Vector3(0.5, 0.5, 0.012), Vector3(25.05, 1.75, wall + 0.008), Vector3.ZERO, 0.004)
+	_geo.box(_white, Vector3(0.2, 0.26, 0.004), Vector3(25.05, 1.74, wall + 0.016))
+	_geo.box(Geo.paint(Color(1.0, 0.4, 0.02)), Vector3(0.18, 0.24, 0.005), Vector3(25.05, 1.74, wall + 0.018))
+	for x: float in [-0.045, 0.045]:
+		_geo.box(_white, Vector3(0.022, 0.24, 0.006), Vector3(25.05 + x, 1.74, wall + 0.019))
+
+
+## Schmutzfang mit Metallrand, in der Mitte grau getreten.
+func _mat(at: Vector2, size: Vector2) -> void:
+	_box(_steel, Vector3(size.x + 0.05, 0.008, size.y + 0.05), at.x, 0.004, at.y)
+	_box(Geo.material(Color(0.05, 0.053, 0.057), 1.0), Vector3(size.x, 0.012, size.y), at.x, 0.006, at.y)
+	for i in int(size.x / 0.12):
+		_box(_dark, Vector3(0.05, 0.004, size.y - 0.04), at.x - size.x / 2 + 0.08 + i * 0.12, 0.013, at.y)
+	_geo.sheet(stain(Color(0.3, 0.27, 0.22), 0.55), size * 0.95, Vector3(at.x, FLOOR + 0.017, at.y), Vector3(-90, 0, 0))
+
+
+## Schuhspuren von einer Stelle zur anderen, die mit jedem Schritt schwächer werden.
+func _prints(from: Vector2, to: Vector2, steps: int) -> void:
+	var way := (to - from).normalized()
+	var turn := rad_to_deg(atan2(-way.x, -way.y))
+	for i in steps:
+		var fade := ceili(3.0 * (1.0 - float(i) / steps)) / 3.0
+		var at := from.lerp(to, float(i) / maxi(steps - 1, 1)) + way.orthogonal() * (0.09 if i % 2 else -0.09) + Vector2(_dice.randf_range(-0.04, 0.04), _dice.randf_range(-0.05, 0.05))
+		_geo.sheet(sole(0.5 * fade), Vector2(0.11, 0.29), Vector3(at.x, FLOOR + 0.0045, at.y), Vector3(-90, turn + _dice.randf_range(-9, 9), 0))
+
+
+## Abdruck einer Arbeitsschuhsohle: Ballen und Absatz mit Querrillen.
+static func sole(strength: float) -> StandardMaterial3D:
+	var key := ["sole", strength]
+	if not _made.has(key):
+		var image := Image.create(48, 128, false, Image.FORMAT_RGBA8)
+		for y in 128:
+			for x in 48:
+				var ball := Vector2((x - 24.0) / 21.0, (y - 42.0) / 40.0).length()
+				var heel := Vector2((x - 24.0) / 16.0, (y - 107.0) / 19.0).length()
+				var inside := 1.0 - smoothstep(0.86, 1.0, minf(ball, heel))
+				var groove := 0.25 if posmod(y + absi(x - 24) / 3, 11) < 4 else 1.0
+				image.set_pixel(x, y, Color(1, 1, 1, inside * groove * strength))
+		image.generate_mipmaps()
+		var look := StandardMaterial3D.new()
+		look.albedo_color = Color(0.1, 0.085, 0.065)
+		look.albedo_texture = ImageTexture.create_from_image(image)
+		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		look.roughness = 1.0
+		_made[key] = look
+	return _made[key]
+
+
+## Aushang mit Überschrift und grauen Zeilen, leicht schief. plan: mit Grundriss statt Text.
+func _notice(at: Vector3, yaw: float, size: Vector2, title: String, tone: Color, plan := false) -> void:
+	var tilt := _dice.randf_range(-1.6, 1.6)
+	var basis := Basis.from_euler(Vector3(0, deg_to_rad(yaw), 0)) * Basis(Vector3.BACK, deg_to_rad(tilt))
+	var turn := Vector3(0, yaw, tilt)
+	var put := func(x: float, y: float, z: float) -> Vector3: return Vector3(at.x, FLOOR + at.y, at.z) + basis * Vector3(x, y, z)
+	_geo.box(_paper_white, Vector3(size.x, size.y, 0.004), put.call(0, 0, 0.003), turn)
+	_geo.box(Geo.material(tone, 0.8), Vector3(size.x - 0.02, 0.068, 0.001), put.call(0, size.y / 2 - 0.042, 0.0055), turn)
+	var label := Geo.sign_text(_home.inside(), title, put.call(0, size.y / 2 - 0.042, 0.0072), Lettering.NOTICE, Color.WHITE)
+	label.basis = basis
+	label.layers = Layers.INDOOR
+	var ink := Geo.material(Color(0.32, 0.33, 0.35), 0.9)
+	var low := size.y - 0.12
+	if plan:
+		var red := Geo.material(Color(0.75, 0.06, 0.04), 0.8)
+		for line: Array in [[0, 0, 0.9, 0.012], [0, -0.45, 0.9, 0.012], [-0.45, -0.22, 0.012, 0.9], [0.45, -0.22, 0.012, 0.9], [-0.1, -0.22, 0.012, 0.9], [0.17, -0.3, 0.55, 0.012]]:
+			var wide: float = line[2] * size.x if line[2] > 0.1 else 0.004
+			var tall: float = line[3] * low / 2 if line[3] > 0.1 else 0.004
+			_geo.box(ink, Vector3(wide, tall, 0.001), put.call(line[0] * size.x, line[1] * low + low / 2 - 0.035, 0.0055), turn)
+		_geo.box(Geo.material(Color(0.02, 0.5, 0.26), 0.8), Vector3(size.x * 0.3, 0.007, 0.001), put.call(-size.x * 0.27, 0.0, 0.0056), turn)
+		_geo.sphere(red, 0.008, put.call(-size.x * 0.1, 0.0, 0.0056), Vector3(1, 1, 0.2), 10)
+	else:
+		for i in int(low / 0.032):
+			if i % 4 != 3:
+				_geo.box(ink, Vector3(size.x * _dice.randf_range(0.5, 0.8), 0.007, 0.001), put.call(-size.x * 0.03, size.y / 2 - 0.105 - i * 0.032, 0.0052), turn)
+	for side: float in [-1.0, 1.0]:
+		_geo.box(_tape, Vector3(0.05, 0.018, 0.001), put.call(side * (size.x / 2 - 0.012), size.y / 2 - 0.01, 0.0062), turn + Vector3(0, 0, side * -40.0))
+
+
+## Vorraum hinter der Haustür: Schmutzfang, Bank und Wegweiser. Geradeaus in den Flur, dort rechts der Bürotrakt.
+func _porch() -> void:
+	var area := Entrance.PORCH
+	var navy := Color(0.1, 0.16, 0.26)
+	var wall := area.position.y + 0.1
+	var middle := area.get_center().x + 0.2
+	Geo.sign_text(_home.inside(), "NORDHUB", Vector3(middle, FLOOR + 1.95, wall + 0.012), Lettering.HALL, navy).layers = Layers.INDOOR
+	_box(Geo.paint(Site.color("wall")), Vector3(2.5, 0.07, 0.012), middle, 1.62, wall + 0.006)
+	# Wegweiser über den Durchgängen
+	var blue := Geo.paint(Site.color("sign"))
+	var pass_z := (area.position.y + 0.3 + area.end.y - 0.1) / 2
+	_box(blue, Vector3(0.014, 0.24, 1.5), Entrance.WEST - 0.08, 2.76, pass_z, 0.0, 0.003)
+	Geo.sign_text(_home.inside(), "Kantine · Lager", Vector3(Entrance.WEST - 0.092, FLOOR + 2.76, pass_z), Lettering.RACK, Color.WHITE, -90.0).layers = Layers.INDOOR
+	_box(blue, Vector3(1.35, 0.24, 0.014), Entrance.OFFICE_DOOR, 2.3, Entrance.SOUTH - 0.108, 0.0, 0.003)
+	Geo.sign_text(_home.inside(), "VERWALTUNG", Vector3(Entrance.OFFICE_DOOR, FLOOR + 2.3, Entrance.SOUTH - 0.12), Lettering.RACK, Color.WHITE, 180.0).layers = Layers.INDOOR
+	_mat(Vector2(Entrance.OFFICE_DOOR, Entrance.SOUTH - 0.7), Vector2(1.2, 0.8))
+
+
+## Empfang und Schreibtische des Bürotrakts, nur durch die Glastür und die Fenster zu sehen.
+func _wing() -> void:
+	var area := Entrance.WING
+	_box(_white, Vector3(1.9, 1.05, 0.7), 28.6, 0.53, area.position.y + 2.1, 0.0, 0.03)
+	_box(_wood, Vector3(2.06, 0.05, 0.86), 28.6, 1.08, area.position.y + 2.1, 0.0, 0.012)
+	_box(_dark, Vector3(0.54, 0.34, 0.03), 28.8, 1.36, area.position.y + 2.2, 6.0, 0.008)
+	_plant(Vector3(28.0, FLOOR + 1.1, area.position.y + 2.1), 0.5)
+	var screen := Geo.material(Color(0.2, 0.4, 0.55), 0.3, 0.0, 0.9)
+	for x: float in [21.6, 23.6, 32.5, 34.5]:
+		for z: float in [58.6, 60.4]:
+			_box(_wood, Vector3(1.4, 0.04, 0.7), x, 0.73, z, 0.0, 0.01)
+			for side: float in [-0.65, 0.65]:
+				_box(_steel, Vector3(0.04, 0.72, 0.6), x + side, 0.36, z)
+			_box(_dark, Vector3(0.56, 0.34, 0.03), x, 1.05, z + 0.2, 0.0, 0.006)
+			_box(screen, Vector3(0.52, 0.3, 0.004), x, 1.05, z + 0.183)
+			_box(_dark, Vector3(0.05, 0.16, 0.05), x, 0.83, z + 0.22)
+			_box(_dark, Vector3(0.44, 0.07, 0.42), x + 0.1, 0.46, z - 0.62, 12.0, 0.02)
+			_box(_dark, Vector3(0.42, 0.5, 0.06), x + 0.14, 0.82, z - 0.82, 12.0, 0.02)
+			_box(_paper, Vector3(0.21, 0.01, 0.29), x + 0.45, 0.755, z, 14.0)
+	_box(_wood, Vector3(0.95, 2.05, 0.05), 26.2, 1.02, area.end.y - 0.07)
+	_plant(Vector3(25.2, FLOOR, area.end.y - 0.6), 1.5)
+	_shelf(Vector3(41.75, FLOOR, 57.6), 1.4, true)
+
+
+## Kleine Schilder über oder neben den Türen.
+func _signs() -> void:
+	var west := Entrance.HALLWAY_WEST + 0.075
+	var east := Entrance.HALLWAY_EAST - 0.075
+	for entry: Array in [["HERREN", east, Entrance.MEN_DOOR], ["LAGERRAUM", west, Entrance.STORE_DOOR], ["DAMEN", east, Entrance.WOMEN_DOOR],
+			["WC", east, Entrance.TOILET_DOOR], ["VORRAT", east, Entrance.LARDER_DOOR], ["KÜCHE", east, Entrance.KITCHEN_DOOR], ["KANTINE", east, Entrance.CANTEEN_DOOR]]:
+		var out := 1.0 if entry[1] == west else -1.0
+		var wide: float = 0.24 + (entry[0] as String).length() * 0.088
+		_box(Geo.paint(Site.color("sign")), Vector3(0.014, 0.2, wide), entry[1] + out * 0.007, 2.36, entry[2], 0.0, 0.003)
+		Geo.sign_text(_home.inside(), entry[0], Vector3(entry[1] + out * 0.018, FLOOR + 2.36, entry[2]), Lettering.RACK, Color.WHITE, out * 90.0).layers = Layers.INDOOR
+	# Über der Öffnung zur Halle
+	_box(Geo.paint(Color(0.02, 0.45, 0.24)), Vector3(0.014, 0.26, 1.1), west + 0.007, (Hall.EAST_OPENING.y + Entrance.CEILING) / 2, Entrance.HALL_DOOR, 0.0, 0.003)
+	Geo.sign_text(_home.inside(), "LAGER", Vector3(west + 0.018, FLOOR + (Hall.EAST_OPENING.y + Entrance.CEILING) / 2, Entrance.HALL_DOOR), Lettering.RACK, Color.WHITE, 90.0).layers = Layers.INDOOR

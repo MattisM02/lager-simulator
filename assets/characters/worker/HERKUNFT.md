@@ -1,0 +1,24 @@
+# Herkunft
+
+Figur `Construction_Male_07` und Bewegungen aus [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)
+(MIT-Lizenz, siehe `LICENSE.md`; der Lizenztext muss dabeibleiben).
+
+`worker_animations.res` entsteht mit `tools/bake_worker.gd` aus diesen Dateien des Originals:
+
+| Bewegung | Original |
+|---|---|
+| idle | m_idle_neutral_01.max.fbx |
+| walk | m_walk_neutral.max.fbx |
+| run | m_run_neutral.max.fbx |
+| sit | m_sit_chair_idle_neutral_01.max.fbx |
+
+Das Personal ist aus weiteren Rocketbox-Figuren zusammengesetzt (gleiche Lizenz). `parts/` und `woman.scn` entstehen
+mit `tools/bake_people.gd`, die Texturen sind auf 1024 (Köpfe) bzw. 2048 Bildpunkte (Körper) umgerechnet:
+
+| Kürzel | Original | Teile |
+|---|---|---|
+| f101 | Construction_Female_01 | Körper, Kopf, Helm, Skelett |
+| m108 | Construction_Male_08 | Körper, Kopf |
+| m101, m102, m105 | Construction_Male_02, _03, _06 | Kopf |
+| sf003, sf004 | Military_Female_01, _02 | Kopf |
+| f170 | Security_Female_01 | Kopf |
