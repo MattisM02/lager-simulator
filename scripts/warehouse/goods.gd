@@ -198,12 +198,21 @@ static func search(text: String, among: Array[StringName] = []) -> Array[StringN
 	return result
 
 
-static func _fold(text: String) -> String:
-	return text.to_lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+## Umlaute und Eszett als Zeichennummern, sonst hielte tools/words.gd sie für Spieltext.
+const _UMLAUTS := {0xe4: "ae", 0xf6: "oe", 0xfc: "ue", 0xdf: "ss"}
+
+
+## Klein geschrieben, Umlaute ausgeschrieben oder ohne ihre Punkte.
+static func _fold(text: String, dots := true) -> String:
+	var result := text.to_lower()
+	for sign: int in _UMLAUTS:
+		var letters: String = _UMLAUTS[sign]
+		result = result.replace(String.chr(sign), letters if dots or sign == 0xdf else letters[0])
+	return result
 
 
 static func _plain(text: String) -> String:
-	var bare := text.to_lower().replace("ä", "a").replace("ö", "o").replace("ü", "u").replace("ß", "ss")
+	var bare := _fold(text, false)
 	return _fold(text) + ("" if bare == text.to_lower() else " " + bare)
 
 

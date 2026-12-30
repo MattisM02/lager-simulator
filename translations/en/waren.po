@@ -39,7 +39,7 @@ msgstr "Sauerkraut"
 
 #: scripts/goods/konserven.gd
 msgid "Ananasstücke"
-msgstr "Pineapple chunks"
+msgstr "Pineapple"
 
 #: scripts/goods/glaeser.gd
 msgid "Senf"
@@ -63,11 +63,11 @@ msgstr "Grape juice"
 
 #: scripts/goods/getraenke.gd
 msgid "Himbeersirup"
-msgstr "Raspberry syrup"
+msgstr "Berry syrup"
 
 #: scripts/goods/milch_eier.gd
 msgid "Kondensmilch"
-msgstr "Condensed milk"
+msgstr "Tinned milk"
 
 #: scripts/goods/milch_eier.gd
 msgid "Haferdrink"
@@ -150,8 +150,8 @@ msgid "Vogelfutter"
 msgstr "Bird seed"
 
 #: scripts/goods/tierbedarf.gd
-msgid "Heu für Kaninchen"
-msgstr "Hay for rabbits"
+msgid "Kaninchenheu"
+msgstr "Rabbit hay"
 
 #: scripts/goods/aktion.gd
 msgid "Grillkohle"

@@ -11,6 +11,6 @@ const GOODS := {
 		"look": {"form": "sack", "paper": Color(0.88, 0.9, 0.92), "accent": Color(0.14, 0.52, 0.4), "motif": "pfote", "brand": "Schnurrbertha", "note": "10 l"}},
 	&"vogelfutter": {"title": "Vogelfutter", "size": Vector3(0.4, 0.12, 0.3), "weight": 6.0, "bears": 50.0, "buy": 1.2, "level": 9, "slip": 0.7,
 		"look": {"form": "sack", "paper": Color(0.36, 0.62, 0.34), "accent": Color(0.98, 0.86, 0.36), "motif": "vogel", "brand": "Piepmatz", "note": "5 kg"}},
-	&"heu": {"title": "Heu für Kaninchen", "size": Vector3(0.4, 0.34, 0.3), "weight": 4.0, "bears": 30.0, "buy": 1.0, "level": 21, "slip": 0.3, "case": {"high": 1},
+	&"heu": {"title": "Kaninchenheu", "size": Vector3(0.4, 0.34, 0.3), "weight": 4.0, "bears": 30.0, "buy": 1.0, "level": 21, "slip": 0.3, "case": {"high": 1},
 		"look": {"form": "sack", "paper": Color(0.74, 0.74, 0.36), "accent": Color(0.36, 0.24, 0.1), "motif": "hase", "brand": "Mümmelmann", "note": "4 kg"}},
 }
