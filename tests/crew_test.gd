@@ -6,6 +6,8 @@ const Checker := preload("res://tools/check_crew.gd")
 const BODIES := ["fahrzeug", "spieler", "kollege", "palette", "wand"]
 ## Freie Fläche in der Halle, auf der nichts steht.
 const FREE := Vector3(0, 0, 7)
+const TEST_SECONDS := {&"test_hauler_takes_three_shifted_1": 240.0, &"test_hauler_takes_three_shifted_2": 240.0,
+		&"test_hauler_takes_three_shifted_3": 240.0, &"test_hauler_takes_three_shifted_4": 240.0}
 
 var _game: Game
 var _watch: CrewWatch
@@ -437,8 +439,34 @@ func test_hauler_takes_three_that_stand_a_bit_aside() -> void:
 	await _takes_three(Vector3(0.02, 0, -0.02))
 
 
-func _takes_three(aside: Vector3) -> void:
-	await _start(0)
+## Zwanzig feste Versätze: Zentimeter entscheiden, wie er heranfährt. In vier Teilen, damit keiner zu lange läuft.
+func test_hauler_takes_three_shifted_1() -> void:
+	await _takes_shifted(0)
+
+
+func test_hauler_takes_three_shifted_2() -> void:
+	await _takes_shifted(5)
+
+
+func test_hauler_takes_three_shifted_3() -> void:
+	await _takes_shifted(10)
+
+
+func test_hauler_takes_three_shifted_4() -> void:
+	await _takes_shifted(15)
+
+
+func _takes_shifted(first: int) -> void:
+	var dice := RandomNumberGenerator.new()
+	for number in range(first, first + 5):
+		dice.seed = number
+		await _takes_three(Vector3(dice.randf_range(-0.03, 0.03), 0, dice.randf_range(-0.03, 0.03)), number)
+		_game.queue_free()
+		await physics_frames(3)
+
+
+func _takes_three(aside: Vector3, saat := -1) -> void:
+	await _start(0, saat)
 	_send_player_away()
 	_game.progress.owned[&"fahrer_bt"] = 1
 	_game.progress.changed.emit()
@@ -456,8 +484,8 @@ func _takes_three(aside: Vector3) -> void:
 		most = maxi(most, (driver.jack as LongJack).loads().size() if driver.jack else 0)
 		if brought.size() == 3:
 			break
-	check(most == 3, "Nur %d auf einmal geladen" % most)
-	check(brought.size() == 3 and brought.all(func(pallet: Pallet) -> bool: return Flow.station_at(pallet.global_position) == Flow.BEREIT), "Nur %d angekommen" % brought.size())
+	check(most == 3, "%s: nur %d auf einmal geladen" % [aside, most])
+	check(brought.size() == 3 and brought.all(func(pallet: Pallet) -> bool: return Flow.station_at(pallet.global_position) == Flow.BEREIT), "%s: nur %d angekommen" % [aside, brought.size()])
 	for i in brought.size():
 		for k in i:
 			check(brought[i].global_position.distance_to(brought[k].global_position) > 0.9, "Zwei Paletten ineinander")
@@ -1318,6 +1346,27 @@ func test_picker_takes_the_same_goods_from_where_there_is_room() -> void:
 	_hold_all(both[0], both[1], sources[0])
 	var duty := picking._pick(0)
 	check(duty != null and picking._from != sources[0] and picking._from in sources, "Wartet, statt zur nächsten zu gehen: %s" % picking.stuck)
+
+
+## Eine Palette im Regal ist nur von vorn zu erreichen. Greift dort schon einer, stellt sich der Zweite daneben.
+func test_two_pickers_reach_the_same_pallet() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var racked := _game.get_tree().get_nodes_in_group("pallets").filter(func(one: Pallet) -> bool: return one.rack != null and Picking.is_within_reach(one))
+	var tried := 0
+	for source: Pallet in racked:
+		both[1].position = Vector3(0, 0, 12)
+		_game.crew._around.refresh(_game, _game.crew.members())
+		var first := both[0].errand.stand_beside(source)
+		if not first.is_finite():
+			continue
+		tried += 1
+		both[1].position = first
+		_game.crew._around.refresh(_game, _game.crew.members())
+		var second := both[0].errand.stand_beside(source)
+		check(second.is_finite() and second.distance_to(first) > Balance.CREW_BODY * 2.0 and second.distance_to(first) < 0.7, "Neben dem Kollegen ist kein Platz: %s, er steht bei %s" % [second, first])
+	check(tried > 0, "Keine Palette im Regal erreichbar")
 
 
 ## Auf die andere Regalseite geht es außen herum. Er hält dort so, wie er ankommt, statt vor dem Regal zu wenden.

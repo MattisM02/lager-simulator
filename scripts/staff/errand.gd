@@ -30,6 +30,8 @@ var _mounted := false
 var _tries := 0
 ## So nah kam sie der Ware schon, und so lange geht es nicht weiter.
 var _nearest := INF
+## Ab diesem Bild sieht er wieder nach, ob neben der Palette Platz ist.
+var _looks_again := 0
 var _stalls := 0.0
 ## Stellen am Gerät, die er nicht erreicht hat: Beim nächsten Mal geht er an eine andere Seite.
 var _shut: Array[Vector3] = []
@@ -345,9 +347,14 @@ func _do_crates(now: Array, delta: float) -> void:
 		return
 	if not _walks:
 		_from = pallet if takes else _from
+		if Engine.get_physics_frames() < _looks_again:
+			return
 		var spot := stand_beside(pallet)
 		if not spot.is_finite():
-			_give_up(Duty.NO_WAY)
+			# Gerade steht ein Kollege davor. Der ist gleich fertig.
+			_looks_again = Engine.get_physics_frames() + 15
+			if _stalls > Balance.CREW_WAITS_BESIDE:
+				_give_up(Duty.NO_WAY)
 			return
 		_walk(spot, 0.45)
 		return
@@ -379,14 +386,17 @@ func stand_beside(pallet: Pallet) -> Vector3:
 	var least := INF
 	for side in TAKE_SIDES:
 		var out := absf(side.x) * Pallet.SIZE.x / 2 + absf(side.z) * Pallet.SIZE.z / 2 + Balance.CREW_BESIDE
-		var at := pallet.global_transform * (side * out)
-		at.y = Hall.ground_at(at)
-		if not _is_open(at, pallet):
-			continue
-		var far := at.distance_to(who.position)
-		if far < least:
-			least = far
-			best = at
+		# Steht dort schon einer, ist neben ihm noch Platz.
+		for aside: float in [0.0, 0.5, -0.5]:
+			var at := pallet.global_transform * (side * out + side.cross(Vector3.UP) * aside)
+			at.y = Hall.ground_at(at)
+			if not _is_open(at, pallet):
+				continue
+			var far := at.distance_to(who.position)
+			if far < least:
+				least = far
+				best = at
+			break
 	return best
 
 
