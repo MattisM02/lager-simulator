@@ -21,6 +21,8 @@ var _lid := Node3D.new()
 var _lock := Node3D.new()
 var _coin: Node3D
 var _light := OmniLight3D.new()
+## Hellt die Vorderseite auf, solange die Kiste vor den Augen schwebt: Von der Decke fällt dort kaum Licht hin.
+var _front := OmniLight3D.new()
 var _move: Tween
 var _shown := Transform3D()
 
@@ -55,6 +57,13 @@ func _ready() -> void:
 	_light.light_energy = 0.0
 	_light.hide()
 	_crate.add_child(_light)
+	_front.light_color = Color(1.0, 0.94, 0.85)
+	_front.omni_range = 1.1
+	_front.light_specular = 0.2
+	_front.position = Vector3(-0.15, CRATE.y + 0.25, 0.6)
+	_front.light_energy = 0.0
+	_front.hide()
+	_crate.add_child(_front)
 
 
 ## Bei Mitspielern hat jeder seine eigenen Münzen: Das Ding fragt nie den Host.
@@ -70,7 +79,7 @@ func open_crate(camera: Camera3D, at := Vector2(0.5, 0.3)) -> void:
 	var gap := to_local(camera.global_position).z - SIZE.z - CRATE.z
 	var depth := clampf(gap, 0.3, NEAR)
 	var size := depth / NEAR
-	var look := camera.global_basis.orthonormalized() * Basis(Vector3.RIGHT, 0.32) * Basis(Vector3.UP, -0.2)
+	var look := camera.global_basis.orthonormalized() * Basis(Vector3.RIGHT, 0.72) * Basis(Vector3.UP, -0.25)
 	var middle := camera.project_position(camera.get_viewport().get_visible_rect().size * at, depth)
 	_shown = Transform3D(look.scaled(Vector3.ONE * size), middle - look.y * CRATE.y * size * 0.6)
 	var from := _crate.global_transform
@@ -93,6 +102,8 @@ func open_crate(camera: Camera3D, at := Vector2(0.5, 0.3)) -> void:
 	_move.tween_callback(_sound.bind(&"crate_wood")).set_delay(time * 0.68)
 	_move.tween_property(_lid, "rotation:x", OPEN, time * 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(time * 0.66)
 	_light.show()
+	_front.show()
+	_move.tween_property(_front, "light_energy", 0.9, time * 0.3).set_delay(time * 0.1)
 	_move.tween_property(_light, "light_energy", 1.6, time * 0.2).set_delay(time * 0.68)
 	_move.tween_callback(func() -> void: opened.emit()).set_delay(time)
 
@@ -105,6 +116,7 @@ func put_back() -> void:
 	_move.tween_method(_fly.bind(_crate.global_transform, global_transform * Transform3D(Basis(), PLACE)), 0.0, 1.0, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	_move.tween_property(_lid, "rotation:x", 0.0, 0.3).set_delay(0.1)
 	_move.tween_property(_light, "light_energy", 0.0, 0.3)
+	_move.tween_property(_front, "light_energy", 0.0, 0.4)
 	_move.chain().tween_callback(_rest)
 
 
@@ -121,8 +133,9 @@ func _rest() -> void:
 	_lid.rotation.x = 0.0
 	_lock.rotation.x = 0.0
 	_coin.hide()
-	_light.hide()
-	_light.light_energy = 0.0
+	for light: OmniLight3D in [_light, _front]:
+		light.hide()
+		light.light_energy = 0.0
 
 
 func _fly(part: float, from: Transform3D, to: Transform3D) -> void:

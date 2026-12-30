@@ -28,8 +28,8 @@ func _run() -> void:
 			machine = thing
 	var player := game.player
 	player.global_position = machine.to_global(Vector3(0, 0, 1.75))
-	player.rotation.y = machine.global_rotation.y
-	player.rig.rotation.x = -0.12
+	player.rig.yaw = machine.global_rotation.y
+	player.rig.pitch = -0.1
 	await create_timer(1.5).timeout
 	# Zwei Münzen, damit am Ende „Noch mal“ steht.
 	game.wardrobe.earn(2)
