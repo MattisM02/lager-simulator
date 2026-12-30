@@ -5,6 +5,7 @@ extends SceneTree
 ## film: Die Figur geht und rennt vor einer stehenden Kamera hin und her und bleibt stehen. Für ein Video:
 ##   godot ... --resolution 1280x720 --write-movie <Datei.avi> --fixed-fps 30 -s res://tools/helmets_show.gd -- - <Teil> film
 ## messen: GPU-Zeit je Bild mit vollem Vorrat an Seifenblasen, abwechselnd gezeigt und versteckt, auf hoher Grafik.
+## haltung: gebückt, tragend, geduckt und gebückt tragend.
 ## nah: drei große Bilder für die Einzelheiten, das dritte von unten. koepfe: alle neun Köpfe von schräg vorn und schräg hinten. mit: mit Frisuren, Brillen, Ohrhörer und anderem im Gesicht.
 
 const SHOT := 400
@@ -22,6 +23,7 @@ const WITH: Array[Dictionary] = [
 var _camera := Camera3D.new()
 var _avatar := Avatar.new()
 var _part := &""
+var _carrying := false
 var _ahead := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(TURN))
 
 
@@ -82,6 +84,18 @@ func _run() -> void:
 			big.convert(Image.FORMAT_RGB8)
 			big.resize(800, 800, Image.INTERPOLATE_LANCZOS)
 			sheet.blit_rect(big, Rect2i(0, 0, 800, 800), Vector2i(column * 800, 0))
+	elif "haltung" in args:
+		# Gebückt, tragend, geduckt und gebückt tragend von schräg vorn: Stößt der Helm irgendwo an?
+		sheet = Image.create(4 * SHOT, SHOT, false, Image.FORMAT_RGB8)
+		_wear({})
+		var poses := [[Balance.STOOP_MOST, false, 0.0, PI / 2.0], [0.0, true, 0.0, PI / 2.0], [0.0, false, 1.0, PI / 2.0], [Balance.STOOP_MOST, true, 0.0, 0.6]]
+		for column in poses.size():
+			_avatar.stoop = poses[column][0]
+			_carrying = poses[column][1]
+			_avatar.low = poses[column][2]
+			# Erst wenn die Haltung steht, weiß die Kamera, wo der Kopf ist.
+			await _settle(24)
+			sheet.blit_rect(await _shot(poses[column][3], 1.7, true), Rect2i(0, 0, SHOT, SHOT), Vector2i(column, 0) * SHOT)
 	elif "mit" in args:
 		sheet = Image.create(6 * SHOT, 4 * SHOT, false, Image.FORMAT_RGB8)
 		for column in WITH.size():
@@ -212,10 +226,13 @@ func _wear(what: Dictionary) -> void:
 
 
 ## Der Kopf aus der Richtung turn (0 = von vorn, im Bogenmaß um die Hochachse) aus far Metern.
-func _shot(turn: float, far: float) -> Image:
+func _shot(turn: float, far: float, posed := false) -> Image:
 	await _settle(12)
 	var bones := _avatar.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	var head := bones.global_transform * bones.get_bone_global_pose(bones.find_bone("Bip01 Head")).origin + Vector3.UP * 0.115
+	if posed:
+		# Bücken und Ducken rechnet das Skelett erst beim Zeichnen ein: Nur der Halter am Kopf weiß, wo er dann ist.
+		head = _avatar._worn_gear[0].global_position + Vector3.UP * 0.05
 	# Von vorn auf Augenhöhe, damit man unter den Schirm sieht.
 	var lift := -0.12 if is_zero_approx(turn) else 0.05
 	_camera.look_at_from_position(head + _ahead.rotated(Vector3.UP, turn) * far + Vector3.UP * lift, head + Vector3.UP * minf(lift, 0.0) * 0.4)
@@ -225,7 +242,7 @@ func _shot(turn: float, far: float) -> Image:
 
 func _settle(frames: int) -> void:
 	for frame in frames:
-		_avatar.update(null, 0.0, false, 0.0, false)
+		_avatar.update(null, 0.0, _carrying, 0.0, false)
 		await process_frame
 
 
