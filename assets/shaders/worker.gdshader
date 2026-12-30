@@ -167,7 +167,7 @@ void vertex() {
 		// Bloßer Unterarm: dünner als der Ärmel, der ihn sonst umgibt.
 		VERTEX -= NORMAL * 0.013 * smoothstep(SLEEVE, SLEEVE + 0.015, arm(rest)) * (1.0 - smoothstep(wrist - 0.06, wrist, arm(rest)));
 	}
-	if (gloves.a > 0.0 && abs(rest.x) > 0.42 && UV.y > hand_top) {
+	if (gloves.a > 0.0 && !bare_hands && abs(rest.x) > 0.42 && UV.y > hand_top) {
 		// Der Handschuh ist dicker als die Haut, am Bund und an den Fingerkuppen am meisten.
 		float past = arm(rest) - wrist;
 		VERTEX += NORMAL * (0.0013 + 0.0012 * smoothstep(0.125, 0.16, past) + 0.0012 * (1.0 - smoothstep(0.012, 0.02, past)));
