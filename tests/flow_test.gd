@@ -241,3 +241,70 @@ func test_control_desk_refills_ahead() -> void:
 	check(not refills.call(), "Ohne Leitstand wird nachgefüllt, obwohl es unten reicht")
 	_game.progress.owned[&"leitstand"] = 1
 	check(refills.call(), "Mit Leitstand wird nicht früher nachgefüllt")
+
+
+## Nach vielen Vorgängen und nach dem Laden zeigt die Kette nur auf Fächer, die wirklich frei sind,
+## jedes höchstens einmal und immer auf das nächste.
+func test_free_slots_stay_true() -> void:
+	await _start({&"gang": 3})
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var goods := Goods.listed()
+	for step in 240:
+		var stores := get_tree().get_nodes_in_group("stores")
+		var store: Store = stores[rng.randi() % stores.size()]
+		var index := rng.randi() % store.slots.size()
+		if store.slots[index]:
+			_remove(store.slots[index])
+		else:
+			var pallet := Pallet.create(goods[rng.randi() % goods.size()], 1 + rng.randi() % 8)
+			_game.add_child(pallet)
+			pallet.global_transform = store.slot_transform(index)
+			store.put(pallet, index)
+		if step % 12 == 0:
+			var fresh := Pallet.create(goods[rng.randi() % goods.size()], 8)
+			fresh.fresh = true
+			_game.add_child(fresh)
+			fresh.global_position = Hall.inbound_slot(rng.randi() % 6)
+			_check_free_slots("Schritt %d" % step)
+			_remove(fresh)
+	var save := _game.to_save()
+	_game.free()
+	var again: Game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	again._saved = save
+	add_child(again)
+	_game = again
+	_flow = again.flow
+	await physics_frames(5)
+	_check_free_slots("Nach dem Laden")
+
+
+func _check_free_slots(when: String) -> void:
+	_flow.scan()
+	var given := []
+	for work in _flow._works:
+		if work.store == null:
+			continue
+		check(work.store.slots[work.slot] == null, "%s: Fach %d ist belegt" % [when, work.slot])
+		check([work.store, work.slot] not in given, "%s: Fach %d ist doppelt vergeben" % [when, work.slot])
+		given.append([work.store, work.slot])
+	# Gegenprobe: jedes Fach einzeln, wie man es von Hand suchte.
+	var free := {}
+	for store: Store in get_tree().get_nodes_in_group("stores"):
+		free[store] = range(store.slots.size()).filter(func(index: int) -> bool: return store.slots[index] == null)
+	for good: StringName in Goods.listed():
+		var pallet := Pallet.create(good, 8)
+		_game.add_child(pallet)
+		pallet.global_position = Hall.inbound_slot(0)
+		var least := INF
+		for store: Store in free:
+			for index: int in free[store] if store.takes(pallet) else []:
+				least = minf(least, store.slot_spot(index).distance_to(pallet.global_position)
+						- (15.0 if store.amount_of(good) > 0 else 0.0))
+		var place := _flow._best(free, pallet)
+		var found := INF
+		if place:
+			found = (place[0] as Store).slot_spot(place[1]).distance_to(pallet.global_position) \
+					- (15.0 if (place[0] as Store).amount_of(good) > 0 else 0.0)
+		check(is_equal_approx(found, least) or found == least, "%s: %s steht %.1f statt %.1f m weit" % [when, good, found, least])
+		_remove(pallet)

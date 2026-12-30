@@ -116,20 +116,26 @@ static func create(good := &"", count := 0) -> Pallet:
 	return pallet
 
 
-## Alle Paletten im Umkreis und dazu ein paar weiter weg: Lagerplätze fallen als Ganzes heraus, denn in
-## einer vollen Halle wären Hunderte Paletten einzeln zu prüfen.
+## Alle Paletten, die in den Umkreis ragen, gleich in welcher Höhe. Lagerplätze fallen als Ganzes heraus, denn
+## in einer vollen Halle wären Hunderte Paletten einzeln zu prüfen.
 static func near(tree: SceneTree, at: Vector3, reach: float) -> Array[Pallet]:
 	var result: Array[Pallet] = []
+	var most := reach + Vector2(SIZE.x, SIZE.z).length() / 2
 	for pallet: Pallet in tree.get_nodes_in_group("loose"):
-		if pallet.is_in_group("pallets"):
+		if pallet.is_in_group("pallets") and pallet._is_within(at, most):
 			result.append(pallet)
 	for each: Store in tree.get_nodes_in_group("stores"):
 		var gap := each.global_position - at
 		if Vector2(gap.x, gap.z).length() < reach + Store.LENGTH:
 			for pallet in each.slots:
-				if pallet:
+				if pallet and pallet._is_within(at, most):
 					result.append(pallet)
 	return result
+
+
+func _is_within(at: Vector3, most: float) -> bool:
+	var gap := global_position - at
+	return gap.x * gap.x + gap.z * gap.z <= most * most
 
 
 static func wood_mesh() -> ArrayMesh:
@@ -794,7 +800,7 @@ func show_bonus() -> void:
 		_bonus_tag = Geo.sign_text(self, "", Vector3.ZERO, Lettering.RACK, Color(1.0, 0.8, 0.25))
 		_bonus_tag.name = "Bonus"
 		_bonus_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_bonus_tag.outline_size = 26
+		_bonus_tag.outline_size = Geo.OUTLINE
 		_bonus_tag.outline_modulate = Color(0.04, 0.05, 0.08)
 		_bonus_tag.visibility_range_end = 6.5
 		_bonus_tag.visibility_range_end_margin = 1.5

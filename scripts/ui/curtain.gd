@@ -101,6 +101,7 @@ func _warm_up(back: Control) -> void:
 			var seat := lift.to_global(lift.seat + Vector3.UP * 0.8)
 			views.append([seat, seat - lift.global_basis.z * 5.0 + Vector3.DOWN])
 	await _build_vehicles(eye)
+	_draw_letters(eye)
 	for spot: Array in views:
 		eye.look_at_from_position(spot[0], spot[1])
 		for i in 2:
@@ -144,6 +145,17 @@ func _build_vehicles(eye: Node3D) -> void:
 			eye.add_child(sample)
 			sample.remove_from_group("vehicles")
 			await get_tree().process_frame
+
+
+## Godot malt jeden Buchstaben erst, wenn er zum ersten Mal vorkommt. Bei „+24 Nektarinen“ über der Lieferung
+## stünde das Bild dafür einen Augenblick.
+static func _draw_letters(eye: Node3D) -> void:
+	var letters := {}
+	for letter in "0123456789+−.,!%×€ ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜabcdefghijklmnopqrstuvwxyzäöüß" \
+			+ "".join(Goods.all().keys().map(Goods.title)):
+		letters[letter] = true
+	var label := Geo.sign_text(eye, "".join(letters.keys()), Vector3(0, -2.0, -12), 0.16)
+	label.outline_size = Geo.OUTLINE
 
 
 ## Das Lager wartet hinter dem Titelbild und wird so lange auch nicht gezeichnet.

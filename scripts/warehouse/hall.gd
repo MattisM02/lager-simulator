@@ -1671,7 +1671,7 @@ func _light_lantern(lantern: Node3D) -> void:
 	light.light_color = Color(1.0, 0.8, 0.52)
 	light.light_energy = 4.0
 	light.omni_range = 11.0
-	light.light_cull_mask = ~Layers.INDOOR & 0xFFFFFFFF
+	light.light_cull_mask = ~(Layers.INDOOR | Layers.OFFICE_FLOOR) & 0xFFFFFFFF
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 90.0
 	light.distance_fade_length = 20.0
@@ -1753,6 +1753,7 @@ func _build_lights() -> void:
 			light.distance_fade_enabled = true
 			light.distance_fade_begin = 400.0
 			light.distance_fade_shadow = 16.0
+			light.light_cull_mask = ~Layers.OFFICE_FLOOR & 0xFFFFFFFF
 			light.add_to_group("lamps")
 			light.light_specular = _gleam
 			_lamps.append(light)
