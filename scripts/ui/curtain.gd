@@ -155,7 +155,7 @@ static func _draw_letters(eye: Node3D) -> void:
 			+ "".join(Goods.all().keys().map(Goods.title)):
 		letters[letter] = true
 	var label := Geo.sign_text(eye, "".join(letters.keys()), Vector3(0, -2.0, -12), 0.16)
-	label.outline_size = Game.RISE_OUTLINE
+	label.outline_size = Geo.OUTLINE
 
 
 ## Das Lager wartet hinter dem Titelbild und wird so lange auch nicht gezeichnet.

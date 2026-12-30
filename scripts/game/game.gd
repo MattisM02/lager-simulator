@@ -2851,17 +2851,13 @@ func _show_packed(pallet: Pallet) -> void:
 	_packed_text = _rise_text(text, pallet.global_position + Vector3.UP * (pallet.height() + 0.3), 0.14, color, 0.35)
 
 
-## Rand der aufsteigenden Schrift. Der Vorhang malt ihre Buchstaben vor.
-const RISE_OUTLINE := 30
-
-
 func _rise_text(text: String, at: Vector3, size: float, color: Color, rise := 1.6, wait := 0.0, stay := 2.4) -> Label3D:
 	var label := Geo.sign_text(self, text, at, size, color)
 	label.name = "Reward"
 	label.layers = Layers.FLOATING
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
-	label.outline_size = RISE_OUTLINE
+	label.outline_size = Geo.OUTLINE
 	label.outline_modulate = Color(0.04, 0.05, 0.08)
 	label.render_priority = 5
 	label.outline_render_priority = 4

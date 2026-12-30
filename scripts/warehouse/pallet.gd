@@ -800,7 +800,7 @@ func show_bonus() -> void:
 		_bonus_tag = Geo.sign_text(self, "", Vector3.ZERO, Lettering.RACK, Color(1.0, 0.8, 0.25))
 		_bonus_tag.name = "Bonus"
 		_bonus_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_bonus_tag.outline_size = 26
+		_bonus_tag.outline_size = Geo.OUTLINE
 		_bonus_tag.outline_modulate = Color(0.04, 0.05, 0.08)
 		_bonus_tag.visibility_range_end = 6.5
 		_bonus_tag.visibility_range_end_margin = 1.5
