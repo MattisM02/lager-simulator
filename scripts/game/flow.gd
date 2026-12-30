@@ -271,6 +271,16 @@ func take(work: Work, who: int) -> bool:
 	return true
 
 
+## Was für diese Aufgaben zu tun und noch frei ist, das Dringendste zuerst.
+func waiting(tasks: Array) -> Array[Work]:
+	return _works.filter(func(work: Work) -> bool: return work.task in tasks and work.taker == NOBODY and not work.is_blocked() and is_instance_valid(work.pallet))
+
+
+## Ist schon ein BT-Fahrer zu dieser Palette unterwegs?
+func is_hauled(pallet: Pallet) -> bool:
+	return _works.any(func(work: Work) -> bool: return work.pallet == pallet and work.taker >= Balance.HAULER_NUMBER)
+
+
 func drop(work: Work) -> void:
 	work.taker = NOBODY
 
