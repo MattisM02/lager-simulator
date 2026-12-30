@@ -13,7 +13,7 @@ extends RefCounted
 var bench: SceneTree
 var game: Game
 var player: Player
-var seconds := 8.0
+var seconds := 12.0
 
 
 func fill(_save: Dictionary) -> void:

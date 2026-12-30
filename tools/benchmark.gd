@@ -22,7 +22,7 @@ extends SceneTree
 ## denen eines anderen Laufs ab, bremsten andere Programme, und die Läufe sind nicht vergleichbar.
 
 const GOAL := 1000.0 / 60.0
-const SECONDS := 8.0
+const SECONDS := 12.0
 const OWN_SCENES := "res://tools/benchmark_scenes"
 ## Bodenreihen, mit den Gängen, die auch im Spiel dazwischen bleiben.
 const FLOOR_ROWS: Array[float] = [-5.0, 0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0]
@@ -123,9 +123,9 @@ func _run() -> void:
 		_draw_begun = Time.get_ticks_usec()
 		_script = (_draw_begun - _process_begun) / 1000.0)
 	RenderingServer.frame_post_draw.connect(func() -> void: _draw = (Time.get_ticks_usec() - _draw_begun) / 1000.0)
-	print("%s, %dx%d, Stufe %s, %s, %d Regale, %d Paletten, %d Knoten" % [RenderingServer.get_video_adapter_name(), root.size.x, root.size.y,
+	print("%s, %dx%d, Stufe %s, %s, %d Regale, %d Paletten, %d Mitarbeiter, %d Knoten" % [RenderingServer.get_video_adapter_name(), root.size.x, root.size.y,
 			Game.QUALITY_NAMES[_quality], "Lager vom ersten Tag" if _small else "volles Lager",
-			get_nodes_in_group("racks").size(), get_nodes_in_group("pallets").size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+			get_nodes_in_group("racks").size(), get_nodes_in_group("pallets").size(), get_nodes_in_group("crew").size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 	print("%-12s %6s | %-31s | %-31s | %6s | %6s | %6s | %6s | %-13s | %6s" % ["", "", "Bild", "Eigen", "", "", "", "", "GPU", ""])
 	print("%-12s %6s | %7s %7s %7s %7s | %7s %7s %7s %7s | %6s | %6s | %6s | %6s | %6s %6s | %6s" % ["Szene", "Bilder", "Schnitt", "99 %",
 			"längst.", ">16,7", "Schnitt", "99 %", "längst.", ">16,7", "Skript", "Physik", "Zeichn", "3D", "Schn.", "längst", "Draws"])
@@ -156,7 +156,7 @@ func _run() -> void:
 
 ## Was der Rechner zu tun bekommt, statt wie lange er braucht: gleich auch dann, wenn nebenher viel läuft.
 func _count_load() -> void:
-	var places := {"gasse": [Vector3(14, 0, 5), 0.0, 0.0], "halle": [Vector3(-5, 0, 30), -0.36, 0.0], "planung": [Vector3(0, 0, 18), 0.0, 0.82], "luftbild": [Vector3(0, 0, 18), 0.0, CameraRig.AERIAL]}
+	var places := {"gasse": [Vector3(14, 0, 5), 0.0, 0.0], "halle": [Vector3(-5, 0, 30), -0.36, 0.0], "planung": [Vector3(0, 0, 18), 0.0, 0.82], "luftbild": [Vector3(0, 0, 18), 0.0, CameraRig.AERIAL], "tore": [Vector3(-31, 0, 14), -PI / 2, 0.0], "büro": [Office.DESK, 0.4, 0.0], "obst": [Vector3(-22, 0, 2.5), -PI / 2, 0.0]}
 	print("%d Paletten, %d ruhende und %d wache Körper" % [get_nodes_in_group("pallets").size(), root.find_children("*", "RigidBody3D", true, false).size(),
 			Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)])
 	for title: String in places:
@@ -344,6 +344,10 @@ func _print_result(title: String) -> void:
 	var late := [0, 7].map(func(column: int) -> int: return _frames.filter(func(frame: PackedFloat32Array) -> bool: return frame[column] > GOAL).size())
 	print("%-12s %6d | %7.2f %7.2f %7.2f %7d | %7.2f %7.2f %7.2f %7d | %6.2f | %6.2f | %6.2f | %6.2f | %6.2f %6.2f | %6d" % ([title, _frames.size()]
 			+ columns[0] + [late[0]] + columns[7] + [late[1], columns[1][0], columns[2][0], columns[3][0], columns[4][0], columns[5][0], columns[5][2], columns[6][0]]))
+	var slow := _frames.map(func(frame: PackedFloat32Array) -> float: return frame[0])
+	slow.sort()
+	slow = slow.slice(-maxi(slow.size() / 100, 1))
+	print("    %.0f fps im Mittel, langsamstes 1 %% %.0f fps, %d Zeichenaufrufe" % [1000.0 / columns[0][0], 1000.0 * slow.size() / slow.reduce(func(a: float, b: float) -> float: return a + b), columns[6][0]])
 	# Die drei längsten Bilder einzeln: Wer hat sie aufgehalten?
 	var order := range(_frames.size())
 	order.sort_custom(func(a: int, b: int) -> bool: return _frames[a][0] > _frames[b][0])
@@ -358,6 +362,10 @@ func _full_warehouse() -> Dictionary:
 	var owned := {}
 	for id: StringName in Progress.UPGRADES:
 		owned[id] = Progress.UPGRADES[id].max
+	# Acht Leute aus allen Rollen der Halle.
+	for role: StringName in Balance.ROLES:
+		owned[role] = {&"personal": 5, &"fahrer_stapler": 2, &"fahrer_bt": 1}.get(role, 0)
+	owned[&"einlagerer"] = 0
 	var goods := Goods.CATALOG.keys()
 	if _shelves:
 		goods = Packs.listing()
@@ -365,19 +373,17 @@ func _full_warehouse() -> Dictionary:
 	var spots: Array[Vector3] = []
 	if _shelves:
 		spots = Areas.rack_spots(&"gang_1") + Areas.rack_spots(&"gang_2")
+	# Obst steht auch neben vollen Regalen in seinen Bodenreihen.
+	var fruit := []
+	if _shelves:
+		for z: float in [-10.0, -5.0, 0.0, 5.0]:
+			for i in 8:
+				fruit.append(_full_row(Vector3(-20.5 + i * Planner.ROW_STEP, 0, z), fruit.size(), Store.PER_LEVEL, Goods.CATALOG.keys()))
 	for z in [] if _shelves else FLOOR_ROWS:
 		for x in COLUMNS:
 			spots.append(Vector3(x, 0, z))
 	for at in spots:
-		var slots := []
-		for i in Rack.LEVELS.size() * Store.PER_LEVEL if _shelves else Store.PER_LEVEL:
-			# Volle, angebrochene und einige leere Plätze.
-			var crates: Array[StringName] = []
-			var good: StringName = goods[(racks.size() * 3 + i / 3) % goods.size()]
-			crates.resize(maxi(int(Goods.per_pallet(good) * [1.0, 1.0, 0.7, 1.0, 0.35][(racks.size() + i) % 5]), 1))
-			crates.fill(good)
-			slots.append(null if (racks.size() * 9 + i) % 8 == 0 else crates)
-		racks.append([Transform3D(Basis.IDENTITY, at), slots])
+		racks.append(_full_row(at, racks.size(), Rack.LEVELS.size() * Store.PER_LEVEL if _shelves else Store.PER_LEVEL, goods))
 	var vehicles := []
 	for entry: Array in [["Ameise", Vector3(4, 0, -4)], ["Gabelstapler", Vector3(1.5, 0, 26)], ["Fahrrad", Vector3(-3, 0, -3)],
 			["BT", Vector3(8, 0, -5)], ["Gabelstapler", Vector3(-2, 0, 40)]]:
@@ -387,10 +393,22 @@ func _full_warehouse() -> Dictionary:
 		orders.append([i + 1, i % 3, 200, {goods[i % goods.size()]: Stack.grip(goods[i % goods.size()]) if _shelves else 4, goods[(i + 1) % goods.size()]: Stack.grip(goods[(i + 1) % goods.size()]) if _shelves else 3}, 0.0])
 	return {
 		"version": Game.SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": 1000000, "layout": Hall.LAYOUT, "zones": Areas.ZONES.keys(),
-		"order_count": orders.size(), "orders": orders, "pallets": [], "racks": racks if _shelves else [], "floors": [] if _shelves else racks, "vehicles": vehicles, "carried": [] as Array[StringName],
+		"order_count": orders.size(), "orders": orders, "pallets": [], "racks": racks if _shelves else [], "floors": fruit if _shelves else racks, "vehicles": vehicles, "carried": [] as Array[StringName],
 		"progress": {"pack": Repack.NOW, "level": 20, "owned": owned, "goal": Progress.GOALS.size(), "learned": {&"folge": 0.0},
 				"stats": {&"shipped": 260, &"crates": 1500, &"earned": 1200000, &"own": 60, &"stored": 80, &"bought": 100}},
 	}
+
+
+## Ein Lagerplatz mit vollen, angebrochenen und einigen leeren Fächern.
+func _full_row(at: Vector3, number: int, places: int, goods: Array) -> Array:
+	var slots := []
+	for i in places:
+		var crates: Array[StringName] = []
+		var good: StringName = goods[(number * 3 + i / 3) % goods.size()]
+		crates.resize(maxi(int(Goods.per_pallet(good) * [1.0, 1.0, 0.7, 1.0, 0.35][(number + i) % 5]), 1))
+		crates.fill(good)
+		slots.append(null if (number * 9 + i) % 8 == 0 else crates)
+	return [Transform3D(Basis.IDENTITY, at), slots]
 
 
 func _wait(seconds: float) -> void:
