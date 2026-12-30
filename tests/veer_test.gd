@@ -37,6 +37,40 @@ func test_veer_head_on_stands_still() -> void:
 		await _put_away(vehicle)
 
 
+## Wer die Hand-Ameise an einer Wand führt, rückt zur Seite, statt in ihr zu stehen. Die Hände bleiben dran.
+func test_veer_walker_stays_out_of_the_wall() -> void:
+	await _start()
+	for turn: String in ["move_left", "move_right"]:
+		for angle: float in [15.0, 40.0]:
+			var vehicle := await _board(HandJack, Vector3(0, 0, ROW_Z - 2.4), PI + deg_to_rad(angle))
+			Input.action_press("move_forward")
+			await physics_frames(120)
+			Input.action_press(turn)
+			var deep := 0
+			var held := 0
+			for i in 240:
+				await physics_frames(1)
+				deep += int(_stands_in_something(0.05))
+				held += int(not vehicle.hands.is_empty())
+			Input.action_release(turn)
+			Input.action_release("move_forward")
+			check(deep <= 6, "%s %.0f°: %d Bilder in der Wand" % [turn, angle, deep])
+			check(held > 120, "%s %.0f°: Hände nur %d Bilder am Griff" % [turn, angle, held])
+			await _put_away(vehicle)
+
+
+func _stands_in_something(deep: float) -> bool:
+	var body := CylinderShape3D.new()
+	body.radius = Balance.HAND_WALK.figure - deep
+	body.height = 1.4
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = body
+	query.transform = Transform3D(Basis.IDENTITY, _player.global_position + Vector3.UP * 0.9)
+	query.collision_mask = Layers.SOLID
+	query.exclude = [_player.get_rid(), _player.vehicle.get_rid()]
+	return not _player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
 ## Im echten Obstgang und aus mehreren leicht versetzten Plätzen: An einem einzigen gelingt es leicht zufällig.
 func test_veer_hand_jack_turns_in_the_fruit_aisle() -> void:
 	await _turn_from(HandJack, [Vector2(-14.0, 0.25), Vector2(-13.6, 0.25), Vector2(-13.2, 0.25)])
