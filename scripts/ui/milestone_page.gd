@@ -34,6 +34,11 @@ class Card extends PanelContainer:
 		_meter = Meter.new(12)
 		lines.add_child(_meter)
 
+	func grow(large: bool) -> void:
+		_name.add_theme_font_size_override("font_size", Ui.TITLE if large else Ui.BODY)
+		for label: Label in [_tier, _value]:
+			label.add_theme_font_size_override("font_size", Ui.BODY if large else Ui.SMALL)
+
 	func refresh(progress: Progress) -> void:
 		var tier := progress.tier(id)
 		var done := tier >= Progress.MOST_TIERS
@@ -69,6 +74,12 @@ func _init() -> void:
 		var card := Card.new(id)
 		grid.add_child(card)
 		_cards.append(card)
+
+
+## In schmalen Fenstern kleinere Schrift, sonst ragt der Laden hinaus.
+func grow(large: bool) -> void:
+	for card in _cards:
+		card.grow(large)
 
 
 func refresh(progress: Progress) -> void:

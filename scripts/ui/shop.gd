@@ -291,6 +291,7 @@ func _fit() -> void:
 	for tab in _tabs:
 		tab.add_theme_font_size_override("font_size", Ui.SMALL if _narrow() else Ui.BODY)
 		tab.custom_minimum_size.x = 0.0 if _narrow() else float(tab.get_meta(&"wide"))
+	_milestones.grow(not _narrow())
 	var room := _room()
 	var page := _pages()[_page]
 	var fits := _confirm.visible or page.get_minimum_size().y <= room.y
