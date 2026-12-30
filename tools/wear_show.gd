@@ -43,6 +43,7 @@ func _run() -> void:
 		var slot: StringName = Wearables.LIST[id].slot
 		_avatar.wear({"worn": {slot: id}})
 		var close := slot in [&"kopf", &"gesicht"]
+		var low := slot == &"schuhe"
 		var sheet := Image.create(SIDES.size() * SHOT.x, 4 * SHOT.y, false, Image.FORMAT_RGB8)
 		# Stehen, gehen, tragen, hocken
 		for row in 4:
@@ -51,9 +52,9 @@ func _run() -> void:
 			for i in 20:
 				_avatar.update(null, 1.7 if row == 1 else 0.0, row == 2, 0.0, false)
 				await process_frame
-			var middle := Vector3(0, (1.62 if close else 1.1) - (0.55 if row == 3 else 0.0), 0)
+			var middle := Vector3(0, (1.7 if slot == &"kopf" else 1.62 if close else 0.3 if low else 1.1) - (0.55 if row == 3 and not low else 0.0), 0)
 			for column in SIDES.size():
-				var way := Vector3(0, 0.12, -1).rotated(Vector3.UP, deg_to_rad(SIDES[column])) * (1.35 if close else 3.6)
+				var way := Vector3(0, 0.12, -1).rotated(Vector3.UP, deg_to_rad(SIDES[column])) * (1.6 if slot == &"kopf" else 1.35 if close else 2.0 if low else 3.6)
 				_camera.look_at_from_position(middle + way, middle)
 				sun.rotation = _camera.rotation + Vector3(-0.5, 0.5, 0)
 				_avatar.update(null, 1.7 if row == 1 else 0.0, row == 2, 0.0, false)

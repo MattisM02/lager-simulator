@@ -166,6 +166,11 @@ func _run() -> void:
 			await _shot("foto_%d_%d" % [spot[0], spot[1]], Vector3(spot[0], 0, spot[1]), Vector3.INF)
 	if _from > 0.0:
 		_game.money = int(Balance.UPGRADES[&"einlagerer"].base) * 10
+	_game.golden.came.connect(func(job: Job) -> void:
+		print("GOLD %.2f h Stufe %d, Tempo %.0f s: %d Paletten in %.0f s, Lohn %d" % [_clock / 216000.0, _game.progress.level, _game.progress.pallet_time,
+				job.size, job.goal, _game.golden.pay_of(job)]))
+	_game.golden.ended.connect(func(job: Job, coins: int) -> void:
+		print("GOLD %.2f h Ende: %d Münzen, übrig %.0f von %.0f s" % [_clock / 216000.0, coins, job.left, job.goal]))
 	while _clock < hours * 3600.0 * 60.0:
 		_clock += 1
 		if _clock % 21600 == 0:

@@ -409,7 +409,7 @@ void fragment() {
 				hair *= 1.0 - open;
 			}
 		}
-		ROUGHNESS = mix(ROUGHNESS, mix(mix(0.36, 0.6, strand), 0.88, trim), hair);
+		ROUGHNESS = mix(ROUGHNESS, mix(mix(0.36, 0.6, strand), 0.88, max(trim, pressed ? 0.75 : 0.0)), hair);
 		SPECULAR = mix(SPECULAR, 0.2, hair * trim);
 		if (lip_hair > 0.0) {
 			// Zu den Enden schmaler und tiefer, ringsum ausgefranst.

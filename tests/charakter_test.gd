@@ -51,10 +51,27 @@ func test_golden_is_bigger_than_usual_and_fits_the_gate() -> void:
 	check(Golden.goal_for(4, 0.0) > Golden.goal_for(4, 100.0), "Ohne Übung nicht mehr Zeit")
 
 
+## Wer langsamer packt, bekommt weniger Paletten; wer sehr langsam packt, noch keinen. Tempo je Palette aus tools/curve_model.gd.
+func test_golden_fits_the_pace() -> void:
+	for level: int in [1, 3, 6, 9, 20]:
+		for pace: float in [62.0, 95.0, 150.0, 200.0]:
+			var size := Golden.size_for(level, pace, true)
+			var goal := Golden.goal_for(size, pace)
+			check(size >= Balance.GOLDEN_LEAST and goal <= Balance.GOLDEN_LONGEST, "Stufe %d, %d s: %d Paletten in %d s" % [level, pace, size, goal])
+			check(goal > size * pace * 1.05 and goal < size * pace * 1.5, "Stufe %d, %d s: Die Zeit fordert nicht oder reicht nicht" % [level, pace])
+	check(Golden.size_for(9, 400.0, true) == 0, "Kommt, obwohl es nicht zu schaffen ist")
+
+
 func test_golden_in_time_gives_one_coin() -> void:
 	await _start(9)
+	_game.progress.pallet_time = 70.0
 	var job := _game.golden.call_in()
-	check(job != null and job.golden and job.size == 8, "Kein goldener Auftrag")
+	check(job != null and job.golden and job.size == 7, "Kein goldener Auftrag")
+	var order_now := _next(job)
+	job.golden = false
+	var usual := _game.reward_for(order_now, true)
+	job.golden = true
+	check(_game.reward_for(order_now, true) > usual * 1.2 and _game.golden.pay_of(job) > usual * job.size, "Lohn %d statt %d" % [_game.reward_for(order_now, true), usual])
 	_game.golden.tick(5.0)
 	check(job.left == job.goal and not job.begun, "Die Uhr läuft, bevor etwas geschieht")
 	for i in job.size:
@@ -67,14 +84,14 @@ func test_golden_in_time_gives_one_coin() -> void:
 		if i == 0:
 			_game.golden.tick(5.0)
 			check(job.left == job.goal - 5.0, "Die Uhr läuft nicht")
-	check(job.staged.size() == 8, "%d stehen, Mängel %s" % [job.staged.size(), job.staged.map(func(order: Order) -> Dictionary: return order.flaws)])
+	check(job.staged.size() == 7, "%d stehen, Mängel %s" % [job.staged.size(), job.staged.map(func(order: Order) -> Dictionary: return order.flaws)])
 	check(_game.wardrobe.coins == 1, "%d Münzen" % _game.wardrobe.coins)
 	check(_game.golden.job() == null and _game.golden.next_day > _game.day.number, "Es bleibt golden")
 	check(job not in _game.jobs.list, "Der Auftrag bleibt offen")
 	# Mehr als ein Lkw fasst: Er fährt voll ab, der Rest wartet am Tor auf den nächsten.
 	for i in 12:
 		await physics_frames(60)
-	check(_game.truck_at(job.lane).loads == Truck.CAPACITY and _game._waiting[job.lane].size() == 2, "%d im Lkw, %d warten" % [_game.truck_at(job.lane).loads, _game._waiting[job.lane].size()])
+	check(_game.truck_at(job.lane).loads == Truck.CAPACITY and _game._waiting[job.lane].size() == 1, "%d im Lkw, %d warten" % [_game.truck_at(job.lane).loads, _game._waiting[job.lane].size()])
 
 
 func test_golden_too_late_is_an_ordinary_order() -> void:

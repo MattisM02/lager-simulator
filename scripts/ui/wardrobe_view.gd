@@ -6,6 +6,9 @@ extends Control
 signal toggled
 
 const TILE := Vector2(300, 44)
+## Teile als Kacheln mit Bild, so viele nebeneinander
+const CARD := Vector2(96, 112)
+const ACROSS := 3
 const LINE := Vector2(400, 31)
 enum Page { PARTS, FACE, BODY }
 const PAGES: Array[String] = ["Teile", "Gesicht", "Körper"]
@@ -27,6 +30,7 @@ var _tabs: HBoxContainer
 var _rng := RandomNumberGenerator.new()
 var _slots: VBoxContainer
 var _parts: VBoxContainer
+var _grid: GridContainer
 var _middle: MarginContainer
 var _figure: FigureView
 var _waited := 0.0
@@ -104,9 +108,9 @@ func take_key(event: InputEvent) -> bool:
 	elif event.is_action_pressed("move_right") or event.is_action_pressed("ui_right"):
 		_sideways(1)
 	elif event.is_action_pressed("move_forward") or event.is_action_pressed("ui_up"):
-		_pick(picked - 1)
+		_updown(-1)
 	elif event.is_action_pressed("move_back") or event.is_action_pressed("ui_down"):
-		_pick(picked + 1)
+		_updown(1)
 	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
 		if _waited >= WAITS:
 			_press()
@@ -171,7 +175,11 @@ func _sideways(way: int) -> void:
 	if picked == TABS:
 		turn_to(wrapi(page + way, 0, PAGES.size()) as Page)
 	elif page == Page.PARTS:
-		_choose_slot(_step_slot(way))
+		var to := picked + way
+		if to >= 0 and to < Wearables.of_slot(slot).size() + 1 and to / ACROSS == picked / ACROSS:
+			_pick(to)
+		else:
+			_choose_slot(_step_slot(way))
 	elif picked < rows().size():
 		change(rows()[picked], way)
 
@@ -187,6 +195,20 @@ func _press() -> void:
 		_restyle({})
 	else:
 		change(rows()[picked], 1)
+
+
+## Bei den Teilen geht es innerhalb der Kacheln seitwärts, erst am Rand zum nächsten Platz am Körper.
+func _updown(way: int) -> void:
+	if page != Page.PARTS or picked == TABS:
+		_pick(picked + way)
+		return
+	var count := Wearables.of_slot(slot).size() + 1
+	var to := picked + way * ACROSS
+	if to < 0:
+		to = TABS
+	elif to >= count:
+		to = count - 1 if picked / ACROSS < (count - 1) / ACROSS else TABS
+	_pick(to)
 
 
 func _step_slot(way: int) -> StringName:
@@ -246,20 +268,54 @@ func _fill() -> void:
 		elif wardrobe.worn.has(each):
 			line.add_child(TierMark.new(Wearables.LIST[wardrobe.worn[each]].tier))
 	var ids := Wearables.of_slot(slot)
+	_grid = GridContainer.new()
+	_grid.columns = ACROSS
+	_grid.add_theme_constant_override("h_separation", 6)
+	_grid.add_theme_constant_override("v_separation", 6)
+	_parts.add_child(_grid)
 	for i in ids.size() + 1:
-		var button := _tile(_parts, i == picked, wear.bind(i))
-		var line: HBoxContainer = button.get_child(0)
-		var id: StringName = ids[i - 1] if i else &""
-		var there := i == 0 or wardrobe.has(id)
-		Ui.label(line, Ui.BODY, Ui.TEXT if there else Ui.FAINT).text = "Nichts" if i == 0 else Wearables.LIST[id].name as String if there else "Noch nicht gefunden"
-		Ui.spring(line)
-		if i == 0 and not wardrobe.worn.has(slot) or i and wardrobe.is_worn(id):
-			line.add_child(Glyph.new(&"haken", 17, Ui.MONEY))
-		if i:
-			line.add_child(TierMark.new(Wearables.LIST[id].tier))
-			button.tooltip_text = Wearables.TIERS[Wearables.LIST[id].tier].name
-		# Die Taste steht am Knopf, den sie drückt; ihr Platz bleibt sonst leer, damit nichts wandert.
-		Ui.key(line, "E").modulate.a = 1.0 if i == picked and there else 0.0
+		_card(ids[i - 1] if i else &"", i)
+	# Der Name nur zum gewählten; die Taste steht daneben.
+	var foot := Ui.row(_parts, 8)
+	foot.custom_minimum_size = Vector2(TILE.x, 34)
+	var chosen: StringName = ids[picked - 1] if picked > 0 else &""
+	var there := picked == 0 or picked > 0 and wardrobe.has(chosen)
+	var title := Ui.label(foot, Ui.BODY, Ui.TEXT if there else Ui.MUTED, Ui.BOLD)
+	title.text = "" if picked == TABS else "Nichts" if picked == 0 else Wearables.LIST[chosen].name as String if there else "Noch nicht gefunden"
+	Ui.spring(foot)
+	Ui.key(foot, "E").modulate.a = 1.0 if there else 0.0
+
+
+## Kachel mit Bild, Strichen und Haken. Leer heißt: nichts an diesem Platz.
+func _card(id: StringName, i: int) -> void:
+	var wardrobe := _game.wardrobe
+	var button := Button.new()
+	button.focus_mode = FOCUS_NONE
+	button.custom_minimum_size = CARD
+	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	Ui.dress(button, false)
+	button.pressed.connect(wear.bind(i))
+	_grid.add_child(button)
+	var there := id == &"" or wardrobe.has(id)
+	var picture: Control = PartPicture.new(id, 78, there) if id else Glyph.new(&"nichts", 30, Ui.MUTED)
+	picture.position = (Vector2(CARD.x, 90) - picture.custom_minimum_size) / 2.0
+	button.add_child(picture)
+	if id:
+		var mark := TierMark.new(Wearables.LIST[id].tier)
+		mark.position = Vector2((CARD.x - 40) / 2.0, 92)
+		mark.size = Vector2(40, 12)
+		button.add_child(mark)
+		button.tooltip_text = Wearables.LIST[id].name if there else ""
+	if id == &"" and not wardrobe.worn.has(slot) or id and wardrobe.is_worn(id):
+		var tick := Glyph.new(&"haken", 17, Ui.MONEY)
+		tick.position = Vector2(CARD.x - 24, 6)
+		button.add_child(tick)
+	elif id in wardrobe.fresh:
+		var star := Glyph.new(&"stern", 15)
+		star.position = Vector2(CARD.x - 22, 6)
+		button.add_child(star)
+	if i == picked:
+		Ui.ring(button)
 
 
 func _fill_look() -> void:

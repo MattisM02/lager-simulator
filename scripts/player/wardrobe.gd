@@ -30,6 +30,12 @@ func missing(tier: int) -> Array[StringName]:
 	return Wearables.of_tier(tier).filter(func(id: StringName) -> bool: return not has(id))
 
 
+func missing_ids() -> Array[StringName]:
+	var result: Array[StringName] = []
+	result.assign(Wearables.LIST.keys().filter(func(id: StringName) -> bool: return not has(id)))
+	return result
+
+
 func is_complete() -> bool:
 	return Wearables.LIST.keys().all(has)
 

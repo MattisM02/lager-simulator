@@ -37,6 +37,12 @@ for name, (top, bottom, left, right) in HEADS.items():
     middle = slice(int(len(path) * 0.38), int(len(path) * 0.62))
     ratios = [image[y + 8:y + 22, x].mean(axis=0) / image[y - 22:y - 8, x].mean(axis=0) for x, y in list(zip(range(l, r), path))[middle]]
     gain = np.median(ratios, axis=0)
+    # Im Haar ist der Schatten schwächer als auf der Haut: Stirn fest, daneben nach Augenmaß der Spalten
+    local = np.array([np.median([(image[y + 8:y + 22, x].mean() + 1) / (image[y - 22:y - 8, x].mean() + 1)
+            for x, y in list(zip(range(l, r), path))[max(i - 60, 0):i + 60:6]]) for i in range(0, len(path), 12)])
+    local = np.interp(np.arange(side), np.arange(l, r, 12)[:len(local)], np.clip(local, 1.0, 1.5))
+    skin = np.clip((0.2 - np.abs(np.arange(side) / side - 0.5)) / 0.04, 0, 1)
+    gain = gain[None, None, :] * skin[None, :, None] + (local * (1 - skin))[None, :, None]
     rows = np.arange(side)[:, None]
     line = np.interp(np.arange(side), np.arange(l, r), path)[None, :]
     above = line - rows
@@ -49,7 +55,7 @@ for name, (top, bottom, left, right) in HEADS.items():
         reach_up, reach_down = y - 13, y + 13
         share = np.linspace(0, 1, 27)[:, None]
         blend = fixed[reach_up - 4:reach_up + 1, x].mean(axis=0) * (1 - share) + fixed[reach_down:reach_down + 5, x].mean(axis=0) * share
-        soft_edge = np.clip((13 - np.abs(np.arange(-13, 14))) / 5.0, 0, 1)[:, None] * fade[0, x] * (0.85 if abs(x / side - 0.5) < 0.16 else 0.0)
+        soft_edge = np.clip((13 - np.abs(np.arange(-13, 14))) / 5.0, 0, 1)[:, None] * fade[0, x] * (0.85 if abs(x / side - 0.5) < 0.16 else 0.4)
         fixed[reach_up:reach_down + 1, x] = fixed[reach_up:reach_down + 1, x] * (1 - soft_edge) + blend * soft_edge
     Image.fromarray(np.clip(fixed, 0, 255).astype(np.uint8)).save(FOLDER + name + "_head_bare.jpg", quality=92)
-    print(name, "Kante bei", path.min(), path.max(), "Faktor", gain.round(3))
+    print(name, "Kante bei", path.min(), path.max(), "Faktor", gain[0, ::256].round(2).tolist())

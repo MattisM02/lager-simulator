@@ -998,8 +998,14 @@ const GOLDEN_PAUSE := Vector2i(2, 3)
 const GOLDEN_WHEN := Vector2(0.05, 0.35)
 ## So viele Paletten mehr als der größte gewöhnliche Auftrag der Lagerstufe, höchstens LANE_ROOM.
 const GOLDEN_MORE := 2
+## Länger als so viele Sekunden (gut anderthalb Schichten) soll keiner dauern: Wer langsamer packt, bekommt weniger Paletten,
+## aber nie unter GOLDEN_LEAST. Reicht es auch dafür nicht, kommt noch keiner.
+const GOLDEN_LONGEST := 960.0
+const GOLDEN_LEAST := 3
+## Zuschlag auf den Grundlohn jeder Palette, solange die gute Zeit läuft; ohne Serie, Ansporn und seltene Kunden gerechnet.
+const GOLDEN_PAY := 0.5
 ## Gute Zeit je Palette: das eigene gemerkte Tempo, aber nur in diesen Grenzen, dazu der Weg zur nächsten. Ohne gemerktes Tempo gilt z.
-const GOLDEN_PACE := Vector3(60.0, 200.0, 150.0)
+const GOLDEN_PACE := Vector3(60.0, 280.0, 150.0)
 const GOLDEN_WAY := 25.0
 const GOLDEN_COINS := 1
 ## Chance je Stufe: Karton, Holz, Kupfer, Silber, Gold. Was man schon hat, kommt nicht mehr.

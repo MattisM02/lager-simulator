@@ -93,6 +93,7 @@ func skip() -> void:
 func _pull() -> void:
 	# Erst merken, dann drehen: Auch wer mittendrin ausschaltet, hat sein Teil.
 	var chances := _game.wardrobe.chances()
+	var could := _game.wardrobe.missing_ids()
 	id = _game.wardrobe.pull(_game.rng)
 	var tier: int = Wearables.LIST[id].tier
 	step = Step.ROLLING
@@ -103,7 +104,7 @@ func _pull() -> void:
 	_hint("Überspringen")
 	_sounds.play(&"coin")
 	_machine.spin(tier)
-	_belt.run(tier, chances)
+	_belt.run(id, chances, could)
 
 
 func _show_ready() -> void:
@@ -119,7 +120,6 @@ func _show_ready() -> void:
 	var odds := Ui.row(_lines, 12)
 	var chances := wardrobe.chances()
 	for tier in Wearables.TIERS.size():
-		var all := Wearables.of_tier(tier).size()
 		var cell := Ui.column(odds, 3)
 		cell.size_flags_horizontal = SIZE_EXPAND_FILL
 		cell.modulate.a = 1.0 if chances[tier] > 0.0 else Ui.WAITING
@@ -127,10 +127,19 @@ func _show_ready() -> void:
 		mark.size_flags_horizontal = SIZE_SHRINK_CENTER
 		mark.custom_minimum_size = Vector2(40, 16)
 		cell.add_child(mark)
-		for line: Array in [[Wearables.TIERS[tier].name, Ui.SMALL, Ui.MUTED], [percent(chances[tier]), Ui.BODY, Ui.TEXT], ["%d/%d" % [all - wardrobe.missing(tier).size(), all], Ui.SMALL, Ui.MUTED]]:
-			var label := Ui.label(cell, line[1], line[2], Ui.BOLD if line[2] == Ui.TEXT else 400)
-			label.text = line[0]
-			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		mark.tooltip_text = Wearables.TIERS[tier].name
+		var label := Ui.label(cell, Ui.BODY, Ui.TEXT, Ui.BOLD)
+		label.text = percent(chances[tier])
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		# Was es gibt: Gefundenes im Bild, der Rest als Umriss
+		var pictures := GridContainer.new()
+		pictures.columns = 3
+		pictures.add_theme_constant_override("h_separation", 2)
+		pictures.add_theme_constant_override("v_separation", 2)
+		pictures.size_flags_horizontal = SIZE_SHRINK_CENTER
+		cell.add_child(pictures)
+		for each in Wearables.of_tier(tier):
+			pictures.add_child(PartPicture.new(each, 36, wardrobe.has(each)))
 	if wardrobe.is_complete():
 		_note("Alles gefunden")
 	elif wardrobe.coins == 0:
@@ -149,9 +158,11 @@ func _show_won() -> void:
 	figure.custom_minimum_size = Vector2(230, 250)
 	figure.look_at_slot(part.slot, true)
 	row.add_child(figure)
+	figure.size_flags_horizontal = SIZE_EXPAND_FILL
 	var texts := Ui.column(row, 6)
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	texts.custom_minimum_size.x = 250
+	texts.add_child(PartPicture.new(id, 110))
 	var head := Ui.row(texts, 9)
 	var mark := TierMark.new(part.tier)
 	mark.custom_minimum_size.x = 4 + 7 * int(part.tier)
@@ -162,7 +173,6 @@ func _show_won() -> void:
 	# Ohne feste Breite rechnet der Umbruch erst mit einem Buchstaben je Zeile, und das Fenster bleibt so hoch.
 	title.custom_minimum_size.x = 290
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Ui.label(texts, Ui.SMALL, Ui.MUTED).text = "Liegt im Spind"
 	_hint("Weiter")
 	_sounds.play(&"level" if part.tier >= 3 else &"goal")
 	if part.tier >= 3:

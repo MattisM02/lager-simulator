@@ -37,6 +37,26 @@ static func goal_for(size: int, pallet_time: float) -> float:
 	return ceilf(size * (each + Balance.GOLDEN_WAY) / 15.0) * 15.0
 
 
+## So viele Paletten sind bei diesem Tempo zu schaffen, 0 = noch keiner. Ohne Personal, das den Rest macht, eine weniger.
+static func size_for(level: int, pallet_time: float, helped: bool) -> int:
+	if pallet_time > Balance.GOLDEN_PACE.y:
+		return 0
+	for size in range(size_at(level) - (0 if helped else 1), Balance.GOLDEN_LEAST - 1, -1):
+		if goal_for(size, pallet_time) <= Balance.GOLDEN_LONGEST:
+			return size
+	return 0
+
+
+## Lohn für den ganzen Auftrag: was dasteht und ausgedacht ist, der Rest nach dem Schnitt davon.
+func pay_of(golden: Job) -> int:
+	var known: Array[Order] = golden.ahead.duplicate()
+	known.append_array(_game.orders.filter(func(order: Order) -> bool: return order.job == golden))
+	var sum := golden.amount()
+	for order in known:
+		sum += _game.reward_for(order, true)
+	return roundi(float(sum) * golden.size / maxi(known.size() + golden.staged.size(), 1))
+
+
 ## Nur während der Schicht: über Nacht steht die Uhr.
 func tick(delta: float) -> void:
 	var now := job()
@@ -64,11 +84,11 @@ func _when(number: int) -> float:
 
 ## Bringt einen, wenn an einem Tor Platz ist und eine Mischung bereitliegt.
 func call_in() -> Job:
-	var size := size_at(_game.progress.level)
+	var size := size_for(_game.progress.level, _game.progress.pallet_time, _game.progress.count(&"personal") > 0)
 	var only := _game.progress.variety.one_gate()
 	var lanes: Array = range(_game.served_lanes()) if only < 0 else [only]
 	lanes.sort_custom(func(one: int, other: int) -> bool: return _game.jobs.booked(one) < _game.jobs.booked(other))
-	if _game.jobs.booked(lanes[0]) + size > Balance.LANE_ROOM or not _game._has_mix():
+	if size == 0 or _game.jobs.booked(lanes[0]) + size > Balance.LANE_ROOM or not _game._has_mix():
 		return null
 	var made := _game.jobs.open_golden(lanes[0], size)
 	made.golden = true
@@ -82,7 +102,9 @@ func call_in() -> Job:
 func _run(now: Job, delta: float) -> void:
 	now.begun = now.begun or now.own or not now.staged.is_empty() \
 			or _game.orders.any(func(order: Order) -> bool: return order.job == now and order.seconds >= 0.0)
-	if not now.begun or now.is_whole():
+	# Fehlt die Ware für die nächste Palette, kann man nichts dafür.
+	var nothing := now.due and not _game.orders.any(func(order: Order) -> bool: return order.job == now)
+	if not now.begun or now.is_whole() or nothing:
 		return
 	now.left = maxf(now.left - delta, 0.0)
 	if now.left == 0.0:

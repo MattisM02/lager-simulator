@@ -488,7 +488,7 @@ func refresh() -> void:
 			_pictures.size()]
 	var factor := _game.reward_factor(true)
 	for order in orders:
-		now.append([order.number, order.packed, order.lane, _game.reward_for(order, true, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.job != null and order.job.golden, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare, JobRow.key(order)])
+		now.append([order.number, order.packed, order.lane, _pay(order, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.job != null and order.job.golden, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare, JobRow.key(order)])
 	if now != _shown:
 		_shown = now
 		_lay_out(orders, room, own, slim, board)
@@ -530,7 +530,7 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool, bo
 			move_child(_more, -1)
 		var card := _cards[i]
 		card.visible = true
-		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim or orders[i] != board and orders[i] != current and not JobRow.is_closing(orders[i]), _game.demand, orders[i] == board, orders[i] == current)
+		card.show_order(orders[i], _pay(orders[i]), _pictures, own, slim or orders[i] != board and orders[i] != current and not JobRow.is_closing(orders[i]), _game.demand, orders[i] == board, orders[i] == current)
 		var need := card.get_combined_minimum_size().y + gap
 		if card._slim and rows == (SLIM_MOST if slim else SLIM_HALL) or need + (footer if i < orders.size() - 1 else 0.0) > left:
 			break
@@ -545,3 +545,8 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool, bo
 		_cards[i].visible = i < fit
 	_more.visible = fit < orders.size()
 	_more_text.text = tr("+%d weitere") % (orders.size() - fit)
+
+
+## Beim goldenen Auftrag steht der Lohn für alle Paletten da, sonst der für diese.
+func _pay(order: Order, factor := 0.0) -> int:
+	return _game.golden.pay_of(order.job) if order.job and order.job.golden else _game.reward_for(order, true, factor)

@@ -953,7 +953,8 @@ func reward_factor(by_hand := false) -> float:
 
 ## Was dieser Auftrag jetzt einbringt. factor: reward_factor(), wenn man es für viele Aufträge auf einmal braucht.
 func reward_for(order: Order, by_hand := false, factor := 0.0) -> int:
-	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * (factor if factor > 0.0 else reward_factor(by_hand)) * order.size_factor() * order.share * (order.special if by_hand else 1.0)
+	var gold := order.reward * Balance.GOLDEN_PAY * progress.income_factor() * order.share if order.job and order.job.golden and by_hand else 0.0
+	return roundi(gold + (order.reward + _known_extra(order) + _demand_extra(order)) * (factor if factor > 0.0 else reward_factor(by_hand)) * order.size_factor() * order.share * (order.special if by_hand else 1.0)
 			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste * order.clean * order.practice * order.neat * order.bond * (1.0 - order.damage) if by_hand else 1.0))
 
 

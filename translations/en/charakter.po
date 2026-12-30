@@ -34,9 +34,6 @@ msgstr "Golden orders earn coins"
 msgid "Münze einwerfen"
 msgstr "Insert coin"
 
-msgid "Liegt im Spind"
-msgstr "It's in your locker"
-
 msgid "%s %%"
 msgstr "%s%%"
 

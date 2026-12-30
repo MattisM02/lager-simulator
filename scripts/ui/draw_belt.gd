@@ -4,15 +4,16 @@ extends Control
 
 signal stopped
 
-const HIGH := 132.0
-const PACK := Vector2(92, 74)
-const STEP := 112.0
+const HIGH := 158.0
+const PACK := Vector2(100, 100)
+const STEP := 118.0
 const COUNT := 34
 ## Das gezogene liegt so weit hinten; danach kommen noch ein paar, damit das Band nicht endet.
 const WINNER := 28
 const TIME := 3.6
 
 var _tiers: Array[int] = []
+var _parts: Array[Texture2D] = []
 var _at := 0.0
 var _run: Tween
 var _beeped := -1
@@ -23,14 +24,19 @@ func _init(sounds: Sounds) -> void:
 	_sounds = sounds
 	custom_minimum_size = Vector2(560, HIGH)
 	clip_contents = true
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
-## tier: was herauskommt. Die übrigen Pakete sind nach denselben Chancen gemischt, damit nichts mehr verspricht, als stimmt.
-func run(tier: int, chances: Array[float]) -> void:
+## won: was herauskommt, could: was noch fehlt. Die übrigen Pakete sind nach denselben Chancen gemischt, damit nichts mehr verspricht, als stimmt.
+func run(won: StringName, chances: Array[float], could: Array[StringName]) -> void:
 	_tiers.clear()
+	_parts.clear()
 	for i in COUNT:
-		_tiers.append(tier if i == WINNER else _roll(chances))
+		var tier: int = Wearables.LIST[won].tier if i == WINNER else _roll(chances)
+		_tiers.append(tier)
+		var like := could.filter(func(id: StringName) -> bool: return Wearables.LIST[id].tier == tier)
+		_parts.append(PartPicture.of(won if i == WINNER or like.is_empty() else like.pick_random()))
 	_at = 0.0
 	_beeped = -1
 	_run = create_tween()
@@ -81,9 +87,11 @@ func _draw() -> void:
 		var tint: Color = Wearables.TIERS[_tiers[i]].color
 		var box := Rect2(Vector2(x - PACK.x / 2.0, ground - PACK.y), PACK)
 		draw_rect(box, Color(tint * 0.62, 1.0))
-		draw_rect(Rect2(box.position, Vector2(PACK.x, 15)), Color(tint * 0.8, 1.0))
-		draw_rect(Rect2(box.position + Vector2(PACK.x / 2.0 - 7, 0), Vector2(14, 27)), Color(tint.lightened(0.35), 1.0))
-		TierMark.strokes(self, Rect2(box.position + Vector2(0, 40), Vector2(PACK.x, 22)), _tiers[i], Color(0.05, 0.05, 0.06), 5.0, 10.0)
+		draw_rect(Rect2(box.position, Vector2(PACK.x, 12)), Color(tint * 0.8, 1.0))
+		draw_rect(Rect2(box.position + Vector2(PACK.x / 2.0 - 7, 0), Vector2(14, 12)), Color(tint.lightened(0.35), 1.0))
+		if _parts[i]:
+			draw_texture_rect(_parts[i], Rect2(box.position + Vector2(16, 13), Vector2(68, 68)), false)
+		TierMark.strokes(self, Rect2(box.position + Vector2(0, 83), Vector2(PACK.x, 12)), _tiers[i], Color(0.05, 0.05, 0.06), 5.0, 10.0)
 	# Scanner: Bügel und roter Strich
 	draw_rect(Rect2(middle - 26, 0, 52, 12), Color(0.8, 0.82, 0.85))
 	draw_rect(Rect2(middle - 1, 12, 2, ground - 12), Color(1.0, 0.2, 0.15, 0.9))
