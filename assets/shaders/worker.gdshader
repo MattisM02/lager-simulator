@@ -503,7 +503,10 @@ void fragment() {
 			float grows = max(smoothstep(0.012, 0.026, rest.y) * smoothstep(1.625, 1.645, rest.z), smoothstep(1.738, 1.75, rest.z));
 			grows = max(grows, smoothstep(0.09, 0.105, rest.y)) * (1.0 - ear);
 			vec2 off = abs(vec2(abs(rest.x) - 0.036, rest.z - 1.706)) / vec2(0.024, 0.008);
-			float brows = (1.0 - smoothstep(0.7, 1.1, max(off.x, off.y))) * smoothstep(0.0, -0.05, rest.y) * (1.0 - smoothstep(0.12, 0.3, high));
+			// Haar ist, was dunkler ist als die Haut ringsum; bei dunkler Haut zählt sonst die ganze Fläche.
+			float around_here = dot(textureLod(colors, UV, 6.0).rgb, vec3(0.3, 0.55, 0.15));
+			float darker = 1.0 - smoothstep(0.45, 0.8, dot(texture(colors, UV).rgb, vec3(0.3, 0.55, 0.15)) / max(around_here, 0.001));
+			float brows = (1.0 - smoothstep(0.6, 1.1, length(off))) * smoothstep(0.0, -0.05, rest.y) * darker;
 			float gray = dot(color, vec3(0.3, 0.55, 0.15));
 			color = mix(color, hair_tint.rgb * (0.35 + 2.6 * gray), hair_tint.a * max(shaved ? 0.0 : grows, brows * 0.7));
 			if (cropped > 0.0) {
