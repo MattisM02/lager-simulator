@@ -15,6 +15,8 @@ const GIVE_UP := 60 * 300
 var _means_of: Dictionary
 ## So viel länger als der Bot braucht ein Mensch, siehe gold=.
 var _slower := 0.0
+## Der goldene Auftrag ist vorbei, mehr will gold= nicht wissen.
+var _gold_over := false
 var _loading := {}
 var _debug := 0.0
 var _money_was := 0
@@ -167,6 +169,7 @@ func _run() -> void:
 		print("GOLD %.2f h Stufe %d, Tempo %.0f s: %d Paletten in %.0f s, Lohn %d" % [_clock / 216000.0, _game.progress.level, _game.progress.pallet_time,
 				job.size, job.goal, _game.golden.pay_of(job)]))
 	_game.golden.ended.connect(func(job: Job, coins: int) -> void:
+		_gold_over = true
 		print("GOLD %.2f h Ende: %d Münzen, übrig %.0f von %.0f s" % [_clock / 216000.0, coins, job.left, job.goal]))
 	var pace := _game.progress.pallet_time
 	var paced := 0
@@ -179,7 +182,7 @@ func _run() -> void:
 	# Der Bot packt schneller als ein Mensch: Um so viel mehr läuft die Uhr, während er arbeitet. Verhältnis aus curve_model.
 	_slower = float(_means_of.order) / float(Model.PLAYERS[&"bot"].order) - 1.0 if until_gold >= 0 else 0.0
 	var gold_rest := 0
-	while _clock < hours * 3600.0 * 60.0:
+	while _clock < hours * 3600.0 * 60.0 and not (until_gold < 0 and _gold_over):
 		_clock += 1
 		if _game.progress.pallet_time != pace:
 			pace = _game.progress.pallet_time
@@ -199,6 +202,9 @@ func _run() -> void:
 			gold_done = gold.staged.size()
 			print("GOLD %.0f s: %d von %d steht, von Hand %d, übrig %.0f s, davon Pause bisher %.0f s" % [_clock / 60.0, gold_done, gold.size,
 					gold.staged.filter(func(order: Order) -> bool: return order.by_hand).size(), gold.left, gold_rest / 60.0])
+			if gold_done > 0:
+				var last: Order = gold.staged[-1]
+				print("GOLD   %s, Aufwand %d, %d Packungen, gepackt in %.0f s" % [last.kind(), last.effort(), last.lines.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0), last.seconds])
 		if _clock % 21600 == 0:
 			var file := FileAccess.open(_out + "/stand_%.1f.txt" % (_clock / 216000.0), FileAccess.WRITE)
 			file.store_string(var_to_str({"clock": _clock, "day": _game.day.number, "game": _game.to_save()}))

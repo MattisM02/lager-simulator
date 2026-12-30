@@ -156,7 +156,7 @@ void vertex() {
 	if (trim > 0.0) {
 		VERTEX -= NORMAL * 0.009 * trim * smoothstep(1.735, 1.775, rest.z);
 	}
-	if (cut > 0.0 && rest.y > cut) {
+	if (cut > 0.0 && rest.y > cut - 0.025 * step(rest.z, 1.62)) {
 		// In den Kopf hinein, ein discard würde alle Figuren bremsen.
 		VERTEX += vec3(0.0, cut - 0.04, 1.69) - rest;
 	}
@@ -200,6 +200,7 @@ void fragment() {
 	}
 	float blue = smoothstep(0.3, 0.55, strong) * step(color.r, color.b) * step(color.g, color.b);
 	float warm = smoothstep(0.12, 0.25, strong) * step(color.g, color.r) * (1.0 - orange);
+	float leather = warm;
 	if (girth > 0.05 && rest.z > 1.1) {
 		// Ohne Bändel bleibt auch ihr gemalter Schatten weg.
 		float knot = smoothstep(0.1, 0.08, abs(rest.x)) * smoothstep(1.135, 1.15, rest.z) * smoothstep(1.215, 1.2, rest.z) * smoothstep(-0.08, -0.1, rest.y);
@@ -398,10 +399,11 @@ void fragment() {
 			float back = rest.y - (raise > 0.0 ? 0.064 : 0.0);
 			float ear_here = smoothstep(0.066, 0.072, abs(rest.x)) * smoothstep(0.03, 0.018, back) * smoothstep(1.716, 1.704, rest.z);
 			float bare_here = max(smoothstep(0.004, 0.03, back) * smoothstep(1.6, 1.64, rest.z), smoothstep(1.725, 1.752, rest.z));
+			bare_here = max(bare_here, smoothstep(0.052, 0.06, abs(rest.x)) * smoothstep(1.7, 1.712, rest.z) * smoothstep(-0.075, -0.06, back));
 			bare_here = max(bare_here, smoothstep(0.08, 0.1, back) * smoothstep(1.57, 1.62, rest.z));
 			bare_here = max(bare_here, (1.0 - smoothstep(0.1, 0.25, high)) * max(smoothstep(1.712, 1.722, rest.z), smoothstep(0.05, 0.058, abs(rest.x)) * smoothstep(1.62, 1.64, rest.z))) * (1.0 - ear_here);
 			float speck_here = texture(stains, rest.xz * 46.0 + back * 31.0).r;
-			vec3 bald = textureLod(colors, scalp_at, 4.5).rgb * skin;
+			vec3 bald = textureLod(colors, scalp_at, 3.5).rgb * skin;
 			float shadow_here = smoothstep(1.735, 1.765, rest.z + 0.25 * smoothstep(0.0, 0.05, back)) * mix(0.2, 0.5, speck_here);
 			color = mix(color, mix(bald, hair_tint.rgb * 0.8, shadow_here), bare_here);
 			NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), bare_here * 0.85);
@@ -450,6 +452,8 @@ void fragment() {
 				hair *= 1.0 - open;
 			}
 		}
+		// Auch der gemalte Pony vor dem Haaransatz.
+		hair = airy && !shaved ? max(hair, (1.0 - smoothstep(0.08, 0.2, high)) * smoothstep(1.712, 1.725, rest.z)) : hair;
 		ROUGHNESS = mix(ROUGHNESS, mix(mix(0.36, 0.6, strand), 0.88, max(trim, pressed || airy ? 0.75 : 0.0)), hair);
 		SPECULAR = mix(SPECULAR, 0.2, airy ? hair : 0.0);
 		SPECULAR = mix(SPECULAR, 0.2, hair * trim);
@@ -473,7 +477,8 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, 0.85, jaw * clamp(beard - 1.0, 0.0, 1.0));
 	}
 	if (shoes.a > 0.0) {
-		float shoe = 1.0 - smoothstep(0.1, 0.108, rest.z);
+		// Zwei der drei Körper haben höhere Schuhe aus hellem Leder, der Stoff darüber ist blau.
+		float shoe = max(1.0 - smoothstep(0.1, 0.108, rest.z), leather * step(rest.z, 0.2));
 		float base = 1.0 - smoothstep(0.024, 0.029, rest.z);
 		// Zwei helle Streifen an der Seite, wie bei einem Laufschuh
 		float stripe = max(band(rest.y + 0.01 - rest.z * 0.5, 0.007), band(rest.y - 0.016 - rest.z * 0.5, 0.007)) * step(rest.z, 0.085);

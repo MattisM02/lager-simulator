@@ -380,7 +380,7 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 ## Wo im Bild des Kopfes die Stirn liegt.
 func _forehead() -> Vector2:
 	var mesh := _part_mesh(outfit.head, "head")
-	var from := Vector3(0.015, -0.3, 1.725) + (Vector3(0, 0.064, -0.073) if outfit.body[0] == "f" else Vector3.ZERO)
+	var from := Vector3(0.012, -0.3, 1.716) + (Vector3(0, 0.064, -0.073) if outfit.body[0] == "f" else Vector3.ZERO)
 	var hit := mesh.generate_triangle_mesh().intersect_ray(from, Vector3(0, 1, 0))
 	if hit.is_empty():
 		return Vector2(0.5, 0.5)

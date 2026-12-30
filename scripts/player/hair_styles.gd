@@ -49,7 +49,7 @@ static func _on(skin: Callable, way: Vector3) -> Vector3:
 
 ## Wächst hier Haar? Vorn endet es an der Stirn, seitlich über den Ohren, hinten im Nacken.
 static func _grows(way: Vector3) -> bool:
-	var least := remap(way.z, -0.35, 0.0, -0.6, 0.05) if way.z < 0.0 else remap(way.z, 0.0, 0.8, 0.05, 0.5)
+	var least := remap(way.z, -0.35, 0.0, -0.6, 0.05) if way.z < 0.0 else remap(way.z, 0.0, 0.8, 0.05, 0.4)
 	return way.y > clampf(least, -0.6, 0.55)
 
 
