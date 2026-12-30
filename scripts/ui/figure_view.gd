@@ -48,6 +48,7 @@ func _init(gear: Array, shown: Dictionary) -> void:
 		sun.light_energy = light[1]
 		sun.light_color = light[2]
 		_studio.add_child(sun)
+	avatar.hair_at_once = true
 	_studio.add_child(avatar)
 	avatar.ready.connect(func() -> void:
 		avatar.equip.callv(gear)

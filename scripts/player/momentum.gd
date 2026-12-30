@@ -68,6 +68,11 @@ func follow(at: Vector3, goes: float, spin: float, gear: float, loose: bool, ste
 	hips = Vector3(HIP_HIGH * _bank * BANK_HIPS, -most.z * absf(effort), most.y * absf(effort))
 
 
+## So weit ist der Körper zu sehen hinter der Figur. Wer etwas trägt, bleibt bei seinen Händen.
+func offset() -> Vector3:
+	return trail * _share
+
+
 ## Der Körper bleibt, wo die Figur ist (Ich-Sicht, Fahrzeug).
 func rest() -> void:
 	_at = Vector3.INF

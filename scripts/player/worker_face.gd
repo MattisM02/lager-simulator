@@ -9,8 +9,8 @@ const RANGE := 11.0
 const BLINK_EVERY := Vector2(1.8, 6.0)
 const BLINK_TIME := 0.2
 ## So weit fährt das obere Lid herunter und das untere hoch, in Metern.
-const LID_TOP := -0.0105
-const LID_BOTTOM := 0.0022
+const LID_TOP := -0.0132
+const LID_BOTTOM := 0.003
 ## Weiter als das drehen sich die Augen nicht, danach folgt der Kopf (Bogenmaß).
 const EYE_LIMIT := Vector2(0.42, 0.24)
 ## Wen man anschaut, sieht man höchstens so weit.
@@ -69,10 +69,10 @@ func update(delta: float, watch: Vector3) -> void:
 	var shut := smoothstep(0.0, 0.35, closing) * (1.0 - smoothstep(0.45, 1.0, closing))
 	var squint := 0.16 * float(mood.squint) + 0.1 * maxf(mood.smile, 0.0)
 	# Die Lider gehen mit, wenn man nach unten schaut.
-	var top := maxf(shut, clampf(squint - _gaze.y * 1.1, -0.1, 0.55))
+	var top := maxf(shut, clampf((squint - _gaze.y * 1.1) * 0.8, -0.08, 0.44))
 	for side: String in ["R", "L"]:
-		_shift(side + "EyeBlinkTop", Vector3(0, LID_TOP * top, 0.001 * top))
-		_shift(side + "EyeBlinkBottom", Vector3(0, LID_BOTTOM * maxf(shut, squint * 2.0), 0))
+		_shift(side + "EyeBlinkTop", Vector3(0, LID_TOP * top, 0.0016 * top))
+		_shift(side + "EyeBlinkBottom", Vector3(0, LID_BOTTOM * maxf(shut, squint * 1.5), 0))
 		_turn(side + "Eye", Vector3(-_gaze.y, _gaze.x, 0))
 		var out := 1.0 if side == "L" else -1.0
 		_shift(side + "MouthCorner", Vector3(out * 0.0055, 0.0075, -0.003) * float(mood.smile))

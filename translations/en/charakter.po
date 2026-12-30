@@ -289,6 +289,9 @@ msgstr "Bun"
 msgid "Irokese"
 msgstr "Mohawk"
 
+msgid "Tolle"
+msgstr "Quiff"
+
 msgid "Augen"
 msgstr "Eyes"
 
