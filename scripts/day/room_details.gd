@@ -21,6 +21,8 @@ var _floor := Entrance.FLOOR
 ## Eine Spiegelung für alle Räume: Sie zieht mit in den Raum, in dem man steht, und wird dort einmal aufgenommen.
 var _probe := ReflectionProbe.new()
 var _reflected: Room
+## Was die Leute aufhängen, liegen lassen und abnutzen
+var _deco := Deco.new(self)
 
 
 ## Ein eingerichteter Raum und von wo man hineinsieht.
@@ -66,6 +68,7 @@ func _ready() -> void:
 	_room(&"Toilet", Entrance.TOILET, Vector2(Entrance.HALLWAY_EAST, Entrance.TOILET_DOOR), _toilet)
 	_room(&"Larder", Entrance.LARDER, Vector2(Entrance.HALLWAY_EAST, Entrance.LARDER_DOOR), _larder)
 	StaffRooms.new(self).furnish()
+	_deco.outside()
 	_made.clear()
 	_build_probe()
 
@@ -78,6 +81,7 @@ func _room(title: StringName, area: Rect2, door_at: Vector2, fill: Callable, par
 	room.high = _floor + Entrance.ROOF
 	_geo = Geo.new()
 	fill.call()
+	_deco.decorate(title)
 	# Auf hellen Fliesen überstrahlt das Licht zarte Flecken.
 	_soil(area, door_at, 9, 0.6 if title in [&"Men", &"Women", &"Toilet", &"Kitchen"] else 0.38)
 	room.node = _finish(title, parent)
@@ -103,6 +107,11 @@ func _finish(title: StringName, parent: Node3D) -> MeshInstance3D:
 			thing.used.connect(_reflect)
 	_things.clear()
 	return node
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		DecoPrint.speak()
 
 
 func _process(_delta: float) -> void:

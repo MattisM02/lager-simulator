@@ -19,12 +19,23 @@ const VIEWS := {
 	"flur": [Vector3(26.9, 1.65, 47.0), Vector3(27.1, 1.4, 34.0), 75.0],
 	"flur_nord": [Vector3(27.0, 1.65, 24.0), Vector3(26.7, 1.2, 17.0), 75.0],
 	"flur_sued": [Vector3(26.9, 1.65, 31.0), Vector3(27.2, 1.4, 45.0), 75.0],
+	"flur_faecher": [Vector3(26.2, 1.65, 23.6), Vector3(29.3, 1.1, 20.8), 75.0],
+	"flur_kinder": [Vector3(26.4, 1.65, 28.9), Vector3(29.3, 1.45, 27.3), 75.0],
+	"flur_mannschaft": [Vector3(26.6, 1.65, 41.8), Vector3(29.3, 1.45, 43.4), 70.0],
+	"flur_telefon": [Vector3(26.3, 1.65, 47.9), Vector3(24.5, 1.4, 46.8), 70.0],
+	"flur_eimer": [Vector3(27.0, 1.65, 39.6), Vector3(24.9, 1.3, 36.8), 85.0],
+	"flur_post": [Vector3(26.4, 1.65, 51.0), Vector3(29.3, 1.2, 53.2), 80.0],
 	"vorraum": [Vector3(24.0, 1.65, 54.2), Vector3(20.2, 1.0, 52.9), 80.0],
 	"kantine": [Vector3(30.0, 1.65, 51.2), Vector3(37.0, 1.1, 48.0), 80.0],
 	"kantine_ost": [Vector3(41.2, 1.65, 52.6), Vector3(32.0, 1.0, 47.6), 80.0],
 	"automaten": [Vector3(32.6, 1.65, 49.0), Vector3(32.8, 1.1, 46.9), 80.0],
 	"kaffee": [Vector3(34.6, 1.65, 48.3), Vector3(34.7, 1.05, 46.9), 70.0],
 	"ausgabe": [Vector3(39.0, 1.65, 48.7), Vector3(40.0, 1.1, 46.8), 78.0],
+	"kantine_kicker": [Vector3(39.6, 1.65, 49.9), Vector3(41.2, 0.8, 51.6), 78.0],
+	"kantine_regal": [Vector3(31.6, 1.65, 52.4), Vector3(29.5, 1.35, 53.1), 70.0],
+	"kantine_tisch": [Vector3(38.2, 1.5, 48.6), Vector3(39.2, 0.7, 49.6), 70.0],
+	"kantine_karten": [Vector3(38.5, 1.45, 52.7), Vector3(39.5, 0.72, 53.6), 65.0],
+	"kuchen": [Vector3(35.4, 1.6, 45.3), Vector3(35.5, 0.95, 46.5), 62.0],
 	"kueche": [Vector3(30.2, 1.65, 45.6), Vector3(36.0, 1.0, 43.6), 80.0],
 	"kueche_ost": [Vector3(41.2, 1.65, 45.6), Vector3(35.0, 1.0, 44.0), 80.0],
 	"buero": [Vector3(23.3, 5.65, 51.0), Vector3(19.1, 4.9, 43.0), 80.0],
@@ -32,12 +43,17 @@ const VIEWS := {
 	"buero_ecke": [Vector3(19.9, 5.65, 47.6), Vector3(23.5, 4.9, 51.2), 78.0],
 	"schreibtisch": [Vector3(13.3, 5.6, 41.6), Vector3(11.0, 4.8, 40.8), 65.0],
 	"sofa": [Vector3(13.8, 5.6, 40.6), Vector3(16.0, 4.6, 37.4), 70.0],
+	"buero_mitte": [Vector3(18.6, 5.65, 43.6), Vector3(21.6, 4.4, 39.2), 78.0],
+	"buero_sims": [Vector3(17.9, 5.6, 42.9), Vector3(16.4, 4.8, 42.6), 60.0],
 	"darunter": [Vector3(20.9, 1.7, 37.6), Vector3(19.9, 1.0, 46.0), 80.0],
 	"darunter_west": [Vector3(20.5, 1.7, 39.6), Vector3(16.6, 0.2, 40.6), 70.0],
 	"darunter_bank": [Vector3(20.6, 1.65, 43.2), Vector3(20.0, 1.0, 46.0), 78.0],
 	"darunter_ost": [Vector3(18.0, 1.7, 41.0), Vector3(23.4, 0.7, 45.2), 78.0],
 	"treppe": [Vector3(9.6, -1.35, 55.8), Vector3(17.0, 0.4, 53.2), 78.0],
 	"podest": [Vector3(14.0, 0.6, 53.8), Vector3(19.4, 1.4, 53.4), 75.0],
+	"podest_tuer": [Vector3(17.0, 1.65, 53.6), Vector3(19.3, 1.1, 53.5), 85.0],
+	"raeder": [Vector3(14.0, -1.4, 58.2), Vector3(17.8, -2.5, 56.2), 75.0],
+	"streugut": [Vector3(12.6, -1.4, 56.2), Vector3(9.4, -2.6, 53.0), 75.0],
 	"becken_an": [Vector3(32.2, 1.6, 20.6), Vector3(29.6, 0.9, 19.6), 62.0],
 	"automat_an": [Vector3(31.7, 1.6, 48.4), Vector3(31.6, 1.0, 47.2), 72.0],
 	"kaffee_an": [Vector3(34.2, 1.6, 47.75), Vector3(34.1, 1.15, 47.0), 60.0],
@@ -47,6 +63,16 @@ const VIEWS := {
 	"buero_dunkel": [Vector3(23.3, 5.65, 51.0), Vector3(19.1, 4.9, 43.0), 80.0],
 	"halle": [Vector3(16.0, 1.7, 24.5), Vector3(30.0, 1.4, 24.5), 75.0],
 	"halle_buero": [Vector3(10.0, 1.7, 29.0), Vector3(19.0, 2.8, 40.0), 75.0],
+	"werkstatt": [Vector3(20.1, 1.65, 37.6), Vector3(19.4, 1.0, 46.0), 78.0],
+	"halle_hauptweg": [Vector3(17.0, 1.7, 15.5), Vector3(-30.0, 1.6, 15.5), 75.0],
+	"halle_sued": [Vector3(3.0, 1.7, 47.0), Vector3(-24.0, 1.6, 42.0), 75.0],
+	"halle_annahme": [Vector3(-26.0, 1.7, 20.0), Vector3(-39.0, 1.8, 32.0), 75.0],
+	"kuehle": [Vector3(-27.0, 1.7, -20.0), Vector3(-12.0, 1.6, -36.0), 78.0],
+	"kuehle_west": [Vector3(-8.0, 1.7, -21.0), Vector3(-39.0, 1.8, -31.0), 78.0],
+	"hof": [Vector3(-60.0, 0.4, 40.0), Vector3(-41.0, 1.2, 14.0), 75.0],
+	"hof_sued": [Vector3(-30.0, 0.4, 64.0), Vector3(0.0, 1.2, 53.0), 75.0],
+	"parkplatz": [Vector3(10.0, -1.35, 72.0), Vector3(17.5, -2.0, 56.0), 78.0],
+	"garten": [Vector3(48.0, 0.4, 58.0), Vector3(42.0, 0.8, 44.0), 78.0],
 	"oben": [Vector3(26.0, 32.0, 44.0), Vector3(26.0, 0.0, 38.0), 60.0],
 }
 
@@ -80,6 +106,8 @@ func _run() -> void:
 		camera.look_at(view[1])
 		camera.make_current()
 		game.set_process(title != "oben")
+		if title.begins_with("kuehle"):
+			game.hall.open_zone(&"kuehle")
 		game.hall.set_open(1.0 if title == "oben" else 0.0)
 		await create_timer(1.6).timeout
 		for thing: Usable in get_nodes_in_group(Usable.GROUP):

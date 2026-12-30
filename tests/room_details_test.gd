@@ -36,6 +36,8 @@ func test_room_details_leave_doors_and_ways_free() -> void:
 			Vector3(30.6, 0, Entrance.LARDER_DOOR), Vector3(40.5, 0, Entrance.TOILET_DOOR - 0.6), Vector3(Entrance.SERVING.x + 1.0, 0, Entrance.COUNTER - 1.0),
 			Vector3(21.9, 0, 44.0), Vector3(21.9, 0, 48.0), Vector3(Entrance.LANDING.get_center().x, 0, Entrance.FRONT_DOOR),
 			Office.FOOT, Office.LANDING, Office.DESK, Office.BOARD, Office.RADIO, Office.TROPHIES + Vector3.FORWARD * 0.8]
+	# Vor beiden Längsseiten des Tischkickers, vor Wertfächern und Postfächern, neben den Fahrrädern
+	spots.append_array([Vector3(41.0, 0, 50.4), Vector3(41.0, 0, 52.2), Vector3(28.5, 0, 20.2), Vector3(28.5, 0, 53.1), Vector3(14.8, Entrance.PARKING_Y, Entrance.CAR_SPOT.z)])
 	for x: float in Entrance.TABLES_X:
 		for z: float in Entrance.TABLES_Z:
 			spots.append(Vector3(x + 1.5, 0, z - 1.05))
@@ -73,6 +75,22 @@ func test_room_details_are_hidden_behind_closed_doors() -> void:
 	details._process(0.0)
 	check((details.get_node("Store") as Node3D).visible, "Durch die offene Tür ist der Lagerraum leer")
 	game.queue_free()
+
+
+## Zettel und Listen gibt es in beiden Sprachen, umgeschaltet wird ohne Neustart.
+func test_deco_prints_speak_both_languages() -> void:
+	var before := TranslationServer.get_locale()
+	for language: String in DecoPrint.PRINTS:
+		TranslationServer.set_locale(language)
+		DecoPrint.speak()
+		check(DecoPrint.material().albedo_texture.resource_path == DecoPrint.PRINTS[language], "Falsches Bild für %s" % language)
+	TranslationServer.set_locale(before)
+	DecoPrint.speak()
+	for item: String in DecoPrint.ITEMS:
+		var area: Rect2 = DecoPrint.ITEMS[item]
+		check(Rect2(0, 0, 1024, 1024).encloses(area), "%s liegt neben dem Bild" % item)
+		for other: String in DecoPrint.ITEMS:
+			check(other == item or not area.intersects(DecoPrint.ITEMS[other]), "%s überdeckt %s" % [item, other])
 
 
 func _open() -> Game:

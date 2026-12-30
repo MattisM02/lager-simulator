@@ -1,0 +1,323 @@
+class_name Deco
+extends RefCounted
+## Zweite Lage der Einrichtung: was die Leute aufhängen, liegen lassen und abnutzen. Reine Zierde.
+## RoomDetails ruft decorate() je Raum auf, alles landet in dessen Netz und ist nur in Raumnähe zu sehen.
+## Kein Teil steht auf Laufwegen; was am Boden mehr als eine Handbreit vorsteht, hat ein Hindernis.
+
+const FLOOR_LIFT := 0.0042
+
+var _by: RoomDetails
+var _dice := RandomNumberGenerator.new()
+
+
+func _init(details: RoomDetails) -> void:
+	_by = details
+
+
+func decorate(title: StringName) -> void:
+	# Je Raum eigene Würfel, so ändert ein neuer Raum die anderen nicht.
+	_dice.seed = title.hash()
+	match title:
+		&"Corridor": _corridor()
+		&"Canteen": _canteen()
+		&"Kitchen": _kitchen()
+		&"Office": _office()
+		&"Men": _men()
+		&"Women": _women()
+		&"Toilet": _toilet()
+
+
+# --- Bausteine ----------------------------------------------------------------------------------
+
+
+func _hang(item: String, high: float, x: float, z: float, yaw: float, y: float, tilt := 0.0, frame := false) -> void:
+	_by._put(DecoParts.framed.bind(item, high) if frame else DecoParts.taped.bind(item, high), x, z, yaw, y, Vector3(0, 0, tilt))
+
+
+## Speckige Stelle an der Wand, wo man anfasst oder anlehnt.
+func _smudge(x: float, y: float, z: float, yaw: float, size: Vector2, strength := 0.3) -> void:
+	_by._geo.sheet(Rooms.stain(Color(0.12, 0.09, 0.06), strength), size, RoomParts.at(x, _by._floor + y, z, Vector3(0, yaw, 0)) * Vector3(0, 0, 0.0025), Vector3(0, yaw, 0))
+
+
+## Was sich an einer viel benutzten Tür sammelt: Griffspuren neben der Klinke, Schuhspitzen darunter, grauer Tritt davor.
+func _door_wear(x: float, z: float, yaw: float, latch: float, strength: float) -> void:
+	var out := signf(sin(deg_to_rad(yaw)))
+	_smudge(x, 1.08, z + latch * 0.72, yaw, Vector2(0.3, 0.5), strength)
+	_smudge(x, 1.3, z + latch * 0.68, yaw, Vector2(0.16, 0.2), strength)
+	_smudge(x, 0.2, z + latch * 0.8, yaw, Vector2(0.45, 0.26), strength * 0.8)
+	_by._geo.sheet(Rooms.stain(Color(0.09, 0.085, 0.08), strength), Vector2(1.3, 1.1), Vector3(x + out * 0.55, _by._floor + FLOOR_LIFT, z), Vector3(-90, 0, 0))
+
+
+## Schuhspuren, die mit jedem Schritt schwächer werden.
+func _tracks(from: Vector2, to: Vector2, steps: int, strength: float) -> void:
+	var way := (to - from).normalized()
+	for i in steps:
+		var fade := ceili(3.0 * (1.0 - float(i) / steps)) / 3.0
+		var at := from.lerp(to, float(i) / maxi(steps - 1, 1)) + way.orthogonal() * (0.09 if i % 2 else -0.09)
+		_by._geo.sheet(Rooms.sole(snappedf(strength * fade, 0.01)), Vector2(0.11, 0.29), Vector3(at.x, _by._floor + FLOOR_LIFT + 0.0002, at.y), Vector3(-90, rad_to_deg(atan2(-way.x, -way.y)) + _dice.randf_range(-9, 9), 0))
+
+
+## Pfütze, spiegelt etwas.
+func _puddle(x: float, z: float, size: Vector2) -> void:
+	_by._geo.sheet(Rooms.stain(Color(0.05, 0.06, 0.07), 0.32), size, Vector3(x, _by._floor + FLOOR_LIFT, z), Vector3(-90, _dice.randf_range(0, 180), 0))
+
+
+## Rand, den eine Tasse hinterlässt.
+func _cup_ring(at: Vector3) -> void:
+	_by._geo.sheet(ring_stain(), Vector2(0.078, 0.078), at, Vector3(-90, _dice.randf_range(0, 360), 0))
+
+
+static var _ring: StandardMaterial3D
+
+
+static func ring_stain() -> StandardMaterial3D:
+	if _ring == null:
+		var fade := Gradient.new()
+		fade.offsets = [0.0, 0.72, 0.82, 0.9, 0.97]
+		fade.colors = [Color(1, 1, 1, 0.07), Color(1, 1, 1, 0.09), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.4), Color(1, 1, 1, 0)]
+		var spot := GradientTexture2D.new()
+		spot.gradient = fade
+		spot.fill = GradientTexture2D.FILL_RADIAL
+		spot.fill_from = Vector2(0.5, 0.5)
+		spot.fill_to = Vector2(1.0, 0.5)
+		_ring = StandardMaterial3D.new()
+		_ring.albedo_color = Color(0.22, 0.1, 0.04)
+		_ring.albedo_texture = spot
+		_ring.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_ring.roughness = 0.4
+	return _ring
+
+
+# --- Räume --------------------------------------------------------------------------------------
+
+
+func _corridor() -> void:
+	var area := Entrance.CORRIDOR
+	var west := area.position.x + 0.075
+	var east := area.end.x - 0.075
+	# Letzte Station vor der Halle: Wertfächer, Westen, Helme, Spiegel
+	var place := _by._put(DecoParts.safes, east, 20.2, -90.0)
+	_by._solid(place, DecoParts.SAFES)
+	_by._shade(place, 1.5, 0.6, 0.2)
+	RoomParts.pour(_by._geo, _by._part(RoomParts.helmet.bind(Color(0.9, 0.9, 0.88))), place * RoomParts.at(-0.35, DecoParts.SAFES.y, 0.15, Vector3(0, 25, 0)))
+	RoomParts.pour(_by._geo, _by._part(RoomParts.gloves.bind(2)), place * RoomParts.at(0.3, DecoParts.SAFES.y, 0.14, Vector3(0, 70, 0)))
+	var rail := _by._put(RoomParts.hook_rail.bind(1.5), east, 22.2, -90.0)
+	for part: Array in [[-0.65, RoomParts.VEST], [-0.21, RoomParts.VEST_YELLOW], [0.01, RoomParts.VEST], [0.45, RoomParts.VEST]]:
+		RoomParts.pour(_by._geo, _by._part(RoomParts.jacket.bind(part[1], true)), rail * RoomParts.at(part[0], 1.695, 0.085, Vector3(0, 0, _dice.randf_range(-3, 3))))
+	_by._put(RoomParts.tall_mirror, west, 21.5, 90.0)
+	_smudge(east, 1.1, 22.2, -90.0, Vector2(1.6, 0.9), 0.2)
+	# Bilder vom Tag der offenen Tür, von Kindern der Belegschaft
+	var z := 26.3
+	for part: Array in [["kind_stapler", 0.24, -2.0, 1.62], ["kind_katze", 0.24, 1.5, 1.58], ["kind_banane", 0.32, -1.0, 1.64], ["kind_lkw", 0.24, 3.0, 1.6], ["kind_haus", 0.24, -2.5, 1.61]]:
+		_hang(part[0], part[1], east, z, -90.0, part[3], part[2])
+		z += 0.62
+	# Neben dem Vorrat: Faltblätter, eine geflickte Stelle über den Schrammen des Wagens
+	_by._put(DecoParts.leaflets, east, 37.75, -90.0, 1.15)
+	_by._geo.box(Geo.material(Color(0.78, 0.76, 0.7), 0.95), Vector3(0.0016, 0.34, 0.46), Vector3(east - 0.0008, 1.32, 39.1), Vector3(1.5, 0, 0))
+	# Betriebsmannschaft: Foto, Bord mit Pokal, Wimpel der Gegner
+	_hang("mannschaft", 0.42, east, 43.2, -90.0, 1.92, 0.4, true)
+	_by._put(DecoParts.team_shelf, east, 43.2, -90.0, 1.32)
+	_by._put(DecoParts.pennant.bind(Color(0.08, 0.3, 0.55)), east, 42.62, -90.0, 2.05, Vector3(0, 0, -2))
+	_hang("turnier", 0.56, east, 49.42, -90.0, 1.6, -0.8)
+	# Post für die Verwaltung
+	place = _by._put(DecoParts.pigeonholes, east, 53.1, -90.0, 0.75)
+	_by._home._solid(Vector3(DecoParts.PIGEONS.z, DecoParts.PIGEONS.y, DecoParts.PIGEONS.x), place * Vector3(0, DecoParts.PIGEONS.y / 2, DecoParts.PIGEONS.z / 2))
+	RoomParts.pour(_by._geo, _by._part(RoomParts.carton.bind(Vector3(0.3, 0.22, 0.32), 1, "TEE")), place * RoomParts.at(-0.38, DecoParts.PIGEONS.y, 0.16, Vector3(0, 8, 0)))
+	# Haustelefon mit Liste, daneben ein Zettel
+	_by._put(DecoParts.phone, west, 47.0, 90.0, 1.42)
+	_hang("telefonliste", 0.3, west, 47.27, 90.0, 1.5, 0.8)
+	_hang("zettel", 0.085, west, 46.78, 90.0, 1.55, -5.0)
+	_hang("zettel_herz", 0.085, west, 46.66, 90.0, 1.47, 4.0)
+	_smudge(west, 1.35, 47.0, 90.0, Vector2(0.5, 0.45), 0.28)
+	# Die Decke ist undicht: Rand auf den Platten, Eimer darunter, Schild daneben
+	for part: Array in [[Vector2(1.0, 0.8), 0.55], [Vector2(0.55, 0.45), 0.5]]:
+		_by._geo.sheet(Rooms.stain(Color(0.42, 0.3, 0.14), part[1]), part[0], Vector3(west + 0.55, Entrance.CEILING - 0.004 - part[1] * 0.002, 37.2), Vector3(90, 20, 0))
+	place = _by._put(DecoParts.drip_bucket, west + 0.55, 37.2, 30.0)
+	_by._shade(place, 0.5, 0.5, 0.001)
+	_by._geo.sheet(Rooms.stain(Color(0.05, 0.06, 0.07), 0.4), Vector2(0.8, 0.6), Vector3(west + 0.6, FLOOR_LIFT, 37.25), Vector3(-90, 30, 0))
+	for at: float in [20.8, 29.0, 37.9, 46.0, 53.0]:
+		_by._put(DecoParts.smoke_alarm, Entrance.HALLWAY + 0.6, at, 0.0, Entrance.CEILING)
+	# Abnutzung: Türen nach Betrieb, Lehnen der Bänke, Handlauf
+	for part: Array in [[Entrance.MEN_DOOR, 0.34], [Entrance.WOMEN_DOOR, 0.24], [Entrance.TOILET_DOOR, 0.36], [Entrance.LARDER_DOOR, 0.18], [Entrance.KITCHEN_DOOR, 0.28]]:
+		_door_wear(east, part[0], -90.0, 1.0, part[1])
+	_door_wear(west, Entrance.STORE_DOOR, 90.0, 1.0, 0.22)
+	_smudge(east, 0.95, 33.3, -90.0, Vector2(1.9, 0.5), 0.22)
+	for at: float in [30.4, 33.0, 38.4, 42.6]:
+		_smudge(west, 0.98, at, 90.0, Vector2(1.7, 0.24), 0.2)
+
+
+## Tischplatte: Rooms._table legt sie bei 0,735 auf, 3 cm dick.
+const TABLE_TOP := 0.7505
+
+
+func _canteen() -> void:
+	var room := _by._inside(Entrance.CANTEEN)
+	var west := room.position.x + 0.005
+	var east := room.end.x
+	var south := room.end.y - 0.045
+	# Tischkicker im freien Streifen vor den Ostfenstern, gespielt wird von Norden und Süden
+	var place := _by._put(DecoParts.kicker, 41.0, 51.3)
+	_by._solid(place, DecoParts.KICKER, 0.001)
+	_by._shade(place, 1.6, 1.1, 0.001)
+	for side: float in [-1.0, 1.0]:
+		_by._geo.sheet(Rooms.stain(Color(0.09, 0.08, 0.07), 0.4), Vector2(1.5, 0.6), Vector3(41.0, FLOOR_LIFT, 51.3 + side * 0.68), Vector3(-90, 0, 0))
+	# Regal mit Spielen und Heften neben der Tür
+	_by._put(DecoParts.game_shelf, west, 53.0, 90.0, 1.2)
+	# Auf den Tischen: Servietten überall, dazu was von der letzten Pause blieb
+	for x in Entrance.TABLES_X:
+		for z in Entrance.TABLES_Z:
+			_by._put(DecoParts.napkins, x - 0.1, z + 0.06, _dice.randf_range(-15, 15), TABLE_TOP)
+			for i in _dice.randi_range(1, 2):
+				_cup_ring(Vector3(x + _dice.randf_range(-0.5, 0.5), TABLE_TOP + 0.0008 + i * 0.0002, z + _dice.randf_range(-0.32, 0.32)))
+	var tables_x := Entrance.TABLES_X
+	var tables_z := Entrance.TABLES_Z
+	_by._put(DecoParts.newspaper, tables_x[0] + 0.38, tables_z[0] + 0.2, 14.0, TABLE_TOP)
+	_by._put(DecoParts.card_game, tables_x[2] + 0.36, tables_z[2] - 0.02, 4.0, TABLE_TOP)
+	_by._put(DecoParts.lunchbox.bind(Color(0.1, 0.38, 0.5)), tables_x[1] - 0.42, tables_z[2] - 0.12, 12.0, TABLE_TOP)
+	_by._put(DecoParts.thermos.bind(Color(0.12, 0.3, 0.18)), tables_x[1] + 0.4, tables_z[0] - 0.24, -20.0, TABLE_TOP)
+	for at: Vector3 in [Vector3(tables_x[2] - 0.42, 0, tables_z[0] + 0.24), Vector3(tables_x[2] + 0.22, 0, tables_z[0] - 0.25), Vector3(tables_x[2] + 0.46, 0, tables_z[0] + 0.22)]:
+		_by._put(DecoParts.used_plate, at.x, at.z, _dice.randf_range(0, 360), TABLE_TOP)
+	# Geburtstag: Girlande über dem Fensterplatz, der Kuchen steht in der Küche
+	_by._put(DecoParts.garland.bind(3.0, 0.28), 40.2, south, 180.0, 2.62)
+	# Der Lack der Wand leidet unter den Lehnen, vor Kaffee und Ausgabe ist der Boden dunkel
+	_smudge(west, 0.95, 52.6, 90.0, Vector2(1.8, 0.35), 0.24)
+	_smudge(east, 0.8, 51.0, -90.0, Vector2(1.2, 0.3), 0.22)
+	for part: Array in [[34.0, 47.95, 1.6, 0.8, 0.42], [32.1, 48.2, 2.0, 0.8, 0.36], [39.8, 48.25, 3.6, 0.9, 0.4]]:
+		_by._geo.sheet(Rooms.stain(Color(0.08, 0.07, 0.06), part[4]), Vector2(part[2], part[3]), Vector3(part[0], FLOOR_LIFT, part[1]), Vector3(-90, 0, 0))
+	for i in 7:
+		var wide := _dice.randf_range(0.02, 0.05)
+		_by._geo.sheet(Rooms.stain(Color(0.16, 0.07, 0.03), 0.85), Vector2(wide, wide), Vector3(34.2 + _dice.randf_range(-0.5, 0.5), FLOOR_LIFT + 0.0003, 47.7 + _dice.randf_range(0, 0.7)), Vector3(-90, 0, 0))
+	for x: float in [33.0, 38.0]:
+		_by._put(DecoParts.smoke_alarm, x, 50.3, 0.0, Entrance.CEILING)
+
+
+func _kitchen() -> void:
+	var room := _by._inside(Entrance.KITCHEN)
+	var south := room.end.y - 0.005
+	# Der Geburtstagskuchen auf dem Tisch an der Durchreiche, daneben die ersten Teller
+	_by._put(DecoParts.cake.bind(5), 35.55, south - 0.38, 20.0, KitchenParts.WORKTOP + 0.001)
+
+
+func _office() -> void:
+	var west := Office.WEST + 0.085
+	var north := Office.NORTH + 0.085
+	var east := Office.EAST - 0.085
+	# Der Sims liegt an Mitte Wand und ist 30 cm tief, seine Oberkante:
+	var sill := Office.SILL - Office.FLOOR + 0.013
+	# Sitzecke: Teppich, Modelle auf dem Sims
+	_by._put(DecoParts.rug.bind(Vector2(2.7, 1.5), Color(0.3, 0.07, 0.06)), east - 1.8, north + 1.75, 1.5)
+	for part: Array in [[20.6, Color(0.08, 0.2, 0.6), 4.0], [21.0, Color(0.75, 0.08, 0.05), -3.0], [21.42, Color(0.95, 0.6, 0.05), 9.0]]:
+		_by._put(DecoParts.toy_truck.bind(part[1]), part[0], Office.NORTH + 0.11, part[2], sill)
+	# Vom Schreibtisch aus hat der Chef die Halle im Blick.
+	_by._put(DecoParts.binoculars, Office.WEST + 0.105, Office.DESK.z + 1.62, 24.0, sill)
+	_by._put(DecoParts.cactus, Office.WEST + 0.1, Office.DESK.z - 1.75, 0.0, sill)
+	# Puttmatte in der freien Mitte, der Schläger lehnt an der Wand
+	_by._put(DecoParts.putting_mat, 20.35, 40.6, 183.0)
+	_by._put(DecoParts.putter, east, 43.3, -90.0)
+	_hang("kind_haus", 0.22, east, 42.85, -90.0, 1.5, 2.0)
+	_hang("mannschaft", 0.34, east, 38.3, -90.0, 1.65, -0.6, true)
+	var place := _by._put(DecoParts.archive_boxes, east, 44.6, -90.0)
+	_by._solid(place, Vector3(0.8, 0.5, 0.36))
+	_by._shade(place, 1.0, 0.6, 0.2)
+	# Laufspuren im Teppichboden: Tür, Schreibtisch, Besprechung
+	for part: Array in [[Vector3(18.7, 0, 43.4), Vector2(1.1, 3.4), 12.0], [Vector3(20.6, 0, 46.2), Vector2(4.4, 1.0), 14.0], [Vector3(18.55, 0, 41.2), Vector2(1.2, 1.3), 0.0]]:
+		_by._geo.sheet(Rooms.stain(Color(0.06, 0.06, 0.06), 0.34), part[1], part[0] + Vector3.UP * (Office.FLOOR + 0.0034), Vector3(-90, part[2], 0))
+	_door_wear(west, Office.DOOR, 90.0, 1.0, 0.18)
+	_by._put(DecoParts.smoke_alarm, Office.MIDDLE.x, Office.MIDDLE.z - 2.6, 0.0, Office.CEILING - Office.FLOOR)
+
+
+## Gummimatte unter einer Bank, Maße wie in RoomDetails.
+func _mat(x: float, z: float, yaw: float, size: Vector2) -> void:
+	_by._put(DecoParts.rubber_mat.bind(size), x, z, yaw)
+
+
+func _men() -> void:
+	var room := _by._inside(Entrance.MEN)
+	var west := room.position.x
+	var north := room.position.y
+	var middle := west + 8.75
+	_mat(middle - 1.4, north + 7.75, 0.0, Vector2(4.0, 1.5))
+	_mat(middle + 2.3, north + 7.75, 0.0, Vector2(2.7, 1.5))
+	_mat(middle + 0.1, north + 3.0, 0.0, Vector2(4.0, 1.5))
+	_mat(west + 3.6, north + 4.3, 90.0, Vector2(3.4, 1.5))
+	# Handtücher landen auch mal daneben.
+	_by._put(DecoParts.hoop, west + 2.68, north, 0.0, 1.95)
+	_by._put(RoomParts.folded_towels.bind(1), west + 2.75, north + 0.95, 33.0)
+	_by._put(DecoParts.scales, west + 1.1, north + 0.62, 6.0)
+	_by._put(DecoParts.sock.bind(Color(0.12, 0.13, 0.16)), middle + 3.1, north + 6.75, 40.0)
+	# Vom Flur kommt der Dreck mit bis zu den Bänken.
+	_tracks(Vector2(west + 0.5, Entrance.MEN_DOOR), Vector2(west + 5.6, Entrance.MEN_DOOR + 0.05), 15, 0.4)
+	_tracks(Vector2(west + 0.9, Entrance.MEN_DOOR - 0.3), Vector2(west + 2.4, north + 5.2), 7, 0.3)
+	_puddle(west + 1.0, north + 4.4, Vector2(1.1, 0.7))
+	_puddle(west + 0.9, north + 2.6, Vector2(0.6, 0.5))
+	_door_wear(west, Entrance.MEN_DOOR, 90.0, 1.0, 0.26)
+
+
+func _women() -> void:
+	var room := _by._inside(Entrance.WOMEN)
+	var west := room.position.x
+	var north := room.position.y
+	var east := room.end.x
+	var south := room.end.y
+	_mat(west + 6.6, north + 3.4, 0.0, Vector2(3.4, 1.5))
+	_mat(west + 10.2, north + 3.4, 0.0, Vector2(2.8, 1.5))
+	_by._put(DecoParts.scales, east - 0.5, south - 0.55, 174.0)
+	_plant(west + 0.32, south - 1.15, 1, 0.9)
+	_hang("kind_banane", 0.26, west, north + 2.4, 90.0, 1.55, -1.5)
+	_tracks(Vector2(west + 0.5, Entrance.WOMEN_DOOR), Vector2(west + 4.7, Entrance.WOMEN_DOOR + 0.05), 12, 0.32)
+	_puddle(east - 3.2, south - 0.85, Vector2(1.0, 0.7))
+	_door_wear(west, Entrance.WOMEN_DOOR, 90.0, 1.0, 0.2)
+
+
+func _plant(x: float, z: float, kind: int, high: float) -> void:
+	var place := _by._put(OfficeParts.plant.bind(kind, high), x, z, 40.0)
+	_by._shade(place, 0.7, 0.7, 0.001)
+	_by._home._solid(Vector3(0.34, 0.6, 0.34), place.origin + Vector3.UP * 0.3)
+
+
+func _toilet() -> void:
+	var room := _by._inside(Entrance.TOILET)
+	var west := room.position.x
+	var north := room.position.y
+	var east := room.end.x
+	# Je Kabine wie in RoomDetails._toilet: 0,94 m breit, von der Ostwand aus gezählt
+	for i in 8:
+		var x := east - (8 - i) * 0.94
+		_by._put(DecoParts.brush, x + 0.83, north + 0.12, i * 50.0)
+		if i % 3 != 1:
+			_by._put(DecoParts.spare_rolls, x + 0.12, north + 0.12)
+	_tracks(Vector2(west + 0.5, Entrance.TOILET_DOOR), Vector2(west + 4.4, Entrance.TOILET_DOOR + 0.3), 11, 0.32)
+	_puddle(east - 7.9, room.end.y - 0.95, Vector2(1.3, 0.7))
+	_door_wear(west, Entrance.TOILET_DOOR, 90.0, 1.0, 0.3)
+
+
+# --- Draußen ------------------------------------------------------------------------------------
+
+
+## Podest, Fuß der Treppe und Gehweg vor den Buchten. Eigenes Netz am Eingang, wirft Schatten.
+func outside() -> void:
+	_dice.seed = &"Outside".hash()
+	_by._geo = Geo.new()
+	var wall := Entrance.PORCH.position.x - 0.12
+	_by._put(DecoParts.ash_bin, wall, 52.72, -90.0, 1.02)
+	_by._put(DecoParts.letterbox, wall, 54.5, -90.0, 1.25)
+	# Unter dem Ascher liegt, was danebenging.
+	for i in 9:
+		_by._geo.cylinder(RoomParts.white(), 0.0038, 0.026, Vector3(wall - _dice.randf_range(0.08, 0.6), 0.005, 52.72 + _dice.randf_range(-0.2, 0.25)), Vector3(90, _dice.randf_range(0, 180), 0), -1.0, 6)
+	_by._geo.sheet(Rooms.stain(Color(0.07, 0.065, 0.06), 0.4), Vector2(0.8, 0.6), Vector3(wall - 0.35, 0.004, 52.75), Vector3(-90, 0, 0))
+	_by._floor = Entrance.PARKING_Y + 0.03
+	# Streugut neben dem Treppenfuß
+	var place := _by._put(DecoParts.grit_box, 9.0, Entrance.PIT.position.y + 0.12, 0.0)
+	_by._solid(place, Vector3(0.9, 0.55, 0.64))
+	_by._shade(place, 1.2, 0.9, 0.35)
+	# Fahrräder zwischen Podest und eigenem Wagen, einer hat keinen Bügel mehr bekommen
+	_by._put(DecoParts.bike_rack.bind(3), 17.7, 56.25)
+	for part: Array in [[17.08, Color(0.08, 0.3, 0.22), true, 3.0], [18.58, Color(0.55, 0.08, 0.07), false, -3.0]]:
+		place = _by._put(DecoParts.bicycle.bind(part[1], part[2]), part[0], 56.3, 0.0, 0.0, Vector3(0, 0, part[3]))
+		_by._shade(place, 0.5, 1.7, 0.001)
+	_by._home._solid(Vector3(2.0, 1.0, 1.5), Vector3(17.75, _by._floor + 0.5, 56.3))
+	_by._floor = Entrance.FLOOR
+	var node := _by._finish(&"Outside", _by._home)
+	node.layers = 1
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	node.visibility_range_end = 45.0

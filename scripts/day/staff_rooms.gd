@@ -98,7 +98,6 @@ func _corridor() -> void:
 	_by._put(RoomParts.wet_sign, west + 0.35, 36.6, 70.0)
 	_picture("fluchtplan", 0.5, west, 45.2, 90.0, 1.65)
 	_picture("hausordnung", 0.66, west, 46.15, 90.0, 1.6)
-	_by._put(OfficeParts.first_aid, west, 47.1, 90.0, 1.5)
 	_picture("jahresplan", 0.6, west, 51.6, 90.0, 1.65)
 
 
