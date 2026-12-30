@@ -30,6 +30,8 @@ var _plans := 0
 ## Palette -> wo sie stand, bevor er sie holte.
 var _homes := {}
 var _returns := false
+## So oft holte er schon Ware, während fertige Aufträge warteten.
+var _between := 0
 ## Palette -> bis zu welchem Bild er sie liegen lässt.
 var _shuns := {}
 
@@ -97,17 +99,37 @@ func task() -> StringName:
 	return _works[0].task if _works else &""
 
 
-## Die dringendste Arbeit, und was gleich daneben auf denselben Weg wartet. Er beginnt mit der, die vorn steht.
+## Fertige Aufträge gehen vor: Dort kommt das Geld herein, und der Versandplatz darf nicht volllaufen. Staut sich die Annahme
+## oder fehlt den Packern etwas daraus, holt er dazwischen Ware.
 func _find_works(tasks: Array) -> bool:
 	_works.clear()
-	var found := _open(tasks)
-	if found.is_empty():
-		return false
-	var urgent := found[0]
-	found = found.filter(func(work: Flow.Work) -> bool:
-		return work.task == urgent.task and _far(work, urgent.pallet) < NEAR and (work.task != Flow.VERLADEN or _lane(work) == _lane(urgent)))
+	var kinds := {}
+	for work in _open(tasks):
+		kinds.get_or_add(work.task, []).append(work)
+	var waits := kinds.has(Flow.VERLADEN)
+	if not waits:
+		_between = 0
+		return kinds.has(Flow.HOLEN) and _gather(kinds[Flow.HOLEN], LongJack.PLACES)
+	if kinds.has(Flow.HOLEN) and _between < Balance.HAULER_FETCHES_BETWEEN:
+		var missing: Array = kinds[Flow.HOLEN].filter(_is_missing)
+		if (missing or game.free_inbound_slots().is_empty()) and _gather(missing if missing else kinds[Flow.HOLEN], Balance.HAULER_HURRIES):
+			_between += 1
+			return true
+	_between = 0
+	return _gather(kinds[Flow.VERLADEN], LongJack.PLACES)
+
+
+## Fehlt diese Ware in der Halle, und ein offener Auftrag braucht sie?
+func _is_missing(work: Flow.Work) -> bool:
+	return game.flow.gaps.any(func(gap: Dictionary) -> bool: return gap.state == &"fehlt" and work.pallet.crates.has(gap.good))
+
+
+## Die dringendste, und was gleich daneben auf denselben Weg wartet. Er beginnt mit der, die vorn steht.
+func _gather(found: Array, most: int) -> bool:
+	var urgent: Flow.Work = found[0]
+	found = found.filter(func(work: Flow.Work) -> bool: return _far(work, urgent.pallet) < NEAR)
 	var last: Node3D = jack
-	while found and _works.size() < LongJack.PLACES:
+	while found and _works.size() < most:
 		# Hinten in der Reihe kommt er erst heran, wenn vorn nichts mehr steht.
 		var open := found.filter(_is_open_in_front)
 		if open.is_empty():
@@ -121,13 +143,21 @@ func _find_works(tasks: Array) -> bool:
 	return not _works.is_empty()
 
 
-## Steht im Wareneingang nichts davor, was er nicht selbst gleich mitnimmt?
+## Kommt er an sie heran? In den Wareneingang fährt er nur von der Halle aus, an den Versandplatz von zwei Seiten.
 func _is_open_in_front(work: Flow.Work) -> bool:
-	if work.task != Flow.HOLEN:
-		return true
 	var at := work.pallet.global_position
-	return not game.get_tree().get_nodes_in_group("pallets").any(func(pallet: Pallet) -> bool:
-		return pallet.global_position.x > at.x + 0.8 and is_in_row(pallet.global_position, at) and not _works.any(func(mine: Flow.Work) -> bool: return mine.pallet == pallet))
+	if work.task == Flow.HOLEN:
+		return not _is_behind(at, Vector3.RIGHT)
+	return not _is_behind(at, Vector3.FORWARD) or not _is_behind(at, Vector3.BACK) \
+			and not Hall.columns().any(func(post: Vector2) -> bool: return absf(post.x - at.x) < 0.9 and post.y > at.z and post.y < at.z + 6.0)
+
+
+## Steht auf dieser Seite noch eine davor, die er nicht selbst gleich mitnimmt?
+func _is_behind(at: Vector3, out: Vector3) -> bool:
+	return game.get_tree().get_nodes_in_group("pallets").any(func(pallet: Pallet) -> bool:
+		var gap := pallet.global_position - at
+		return gap.dot(out) > 0.8 and gap.dot(out) < 5.0 and absf(gap.dot(out.cross(Vector3.UP))) < 0.8 and pallet.global_position.y < 0.5 \
+				and not _works.any(func(mine: Flow.Work) -> bool: return mine.pallet == pallet))
 
 
 ## Fährt er gerade in dieser Reihe des Wareneingangs, oder ist er dorthin unterwegs?
