@@ -1141,9 +1141,6 @@ func prompt(task := {}) -> String:
 		if seen >= 0:
 			return tr("E  %s zurücknehmen   ·   %s") % [Goods.title(pallet.crates[seen]), tr(hint.text)]
 		var name := Goods.title(hint.get("good", pallet.crates.back()))
-		if pallet.is_sorted():
-			# Der Auftrag zählt Packungen: So sieht man, wie viele der Umkarton bringt.
-			name = "%d× %s" % [take_count(pallet, pallet.crates.back(), hint.get("left", 0)), name]
 		return tr("E  %s zurücknehmen   ·   %s" if hint.back else "E  %s nehmen   ·   %s") % [name, tr(hint.text)]
 	if target:
 		return _lying_prompt(target, "E  %s nehmen")
