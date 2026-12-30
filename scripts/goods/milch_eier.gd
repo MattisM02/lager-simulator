@@ -11,4 +11,6 @@ const GOODS := {
 		"look": {"form": "tablett", "item": "dose", "grid": Vector3i(4, 1, 3), "low": 0.3, "board": Color(0.2, 0.42, 0.72), "paper": Color(0.97, 0.95, 0.88), "accent": Color(0.16, 0.36, 0.66), "motif": "kuh", "brand": "Kuhnigunde", "note": "12 × 340 g"}},
 	&"hafermilch": {"title": "Haferdrink", "size": Vector3(0.2, 0.24, 0.3), "weight": 6.4, "bears": 70.0, "buy": 1.7, "level": 16, "spill": [&"milch", 5.0, false],
 		"look": {"form": "folie", "item": "block", "grid": Vector3i(2, 1, 3), "paper": Color(0.86, 0.92, 0.9), "accent": Color(0.1, 0.36, 0.42), "motif": "aehre", "brand": "Halmhelene", "note": "6 × 1 l"}},
+	&"landmilch": {"title": "Landmilch", "size": Vector3(0.2, 0.28, 0.2), "weight": 7.4, "bears": 60.0, "buy": 1.6, "cool": 2, "spill": [&"milch", 6.0, false],
+		"look": {"form": "lose", "item": "kanne", "grid": Vector3i(1, 1, 1), "paper": Color(0.95, 0.95, 0.92), "accent": Color(0.2, 0.42, 0.24), "tint": Color(0.74, 0.76, 0.78), "cap": Color(0.66, 0.68, 0.7), "motif": "kuh", "brand": "Kuhnigunde", "note": "7 l"}},
 }

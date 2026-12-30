@@ -108,6 +108,9 @@ func _photos(good: StringName) -> Dictionary:
 	var result := {}
 	var views := {"vorn": [Basis.IDENTITY, Vector2(case.x, case.y), case.z], "seite": [Basis(Vector3.UP, PI / 2), Vector2(case.z, case.y), case.x],
 			"oben": [Basis(Vector3.RIGHT, -PI / 2), Vector2(case.x, case.z), case.y]}
+	if look.get("item") == "giesskanne":
+		# Von der Griffseite, sonst steht die Tülle vor der Kanne.
+		views.seite[0] = Basis(Vector3.UP, -PI / 2)
 	var shots := {}
 	for region: String in views:
 		var turn: Basis = views[region][0]

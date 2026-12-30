@@ -23,4 +23,12 @@ const GOODS := {
 		"look": {"form": "karton", "board": PackModels.KRAFT, "accent": Color(0.18, 0.4, 0.3), "motif": "stuhl", "brand": "Zeltmeister", "note": "4 Stück", "layout": "ecke"}},
 	&"kerzen": {"title": "Kerzen", "size": Vector3(0.3, 0.11, 0.2), "weight": 5.6, "bears": 55.0, "buy": 2.0, "level": 18,
 		"look": {"form": "karton", "board": Color(0.9, 0.84, 0.74), "accent": Color(0.56, 0.1, 0.16), "motif": "kerze", "brand": "Dochtdoris", "note": "24 × 4 Stück", "layout": "feld"}},
+	&"kakteen": {"title": "Kakteen", "size": Vector3(0.13333, 0.2, 0.15), "weight": 0.6, "bears": 3.0, "buy": 1.7, "level": 8, "trait": &"empfindlich",
+		"look": {"form": "lose", "item": "kaktus", "grid": Vector3i(1, 1, 1), "paper": Color(0.2, 0.42, 0.18), "accent": Color(0.96, 0.9, 0.8), "tint": Color(0.66, 0.32, 0.18), "cap": Color(0.9, 0.3, 0.5), "motif": "keimling", "brand": "Wurzelwilma", "note": "1 Stück"}},
+	&"wandfarbe": {"title": "Wandfarbe", "size": Vector3(0.2, 0.21, 0.2), "weight": 6.6, "bears": 60.0, "buy": 1.9, "level": 10, "spill": [&"milch", 4.0, false],
+		"look": {"form": "lose", "item": "eimer", "grid": Vector3i(1, 1, 1), "paper": Color(0.96, 0.96, 0.95), "accent": Color(0.88, 0.36, 0.1), "tint": Color(0.95, 0.95, 0.94), "cap": Color(0.88, 0.36, 0.1), "motif": "tropfen", "brand": "Rollo Bunt", "note": "5 l"}},
+	&"gartenzwerge": {"title": "Gartenzwerge", "size": Vector3(0.2, 0.36, 0.15), "weight": 2.4, "bears": 12.0, "buy": 2.1, "level": 14, "trait": &"empfindlich",
+		"look": {"form": "lose", "item": "zwerg", "grid": Vector3i(1, 1, 1), "paper": Color(0.14, 0.32, 0.6), "accent": Color(0.95, 0.8, 0.3), "tint": Color(0.14, 0.32, 0.6), "cap": Color(0.78, 0.08, 0.06), "motif": "blume", "brand": "Zipfelmoritz", "note": "1 Stück"}},
+	&"giesskannen": {"title": "Gießkannen", "size": Vector3(0.4, 0.3, 0.2), "weight": 0.9, "bears": 8.0, "buy": 1.5, "level": 19, "trait": &"sperrig",
+		"look": {"form": "lose", "item": "giesskanne", "grid": Vector3i(1, 1, 1), "paper": Color(0.2, 0.48, 0.3), "accent": Color(0.96, 0.9, 0.7), "tint": Color(0.2, 0.48, 0.3), "cap": Color(0.94, 0.76, 0.2), "motif": "tropfen", "brand": "Wurzelwilma", "note": "10 l"}},
 }

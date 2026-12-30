@@ -4,8 +4,9 @@ extends TestCase
 const NEEDED: Array[String] = ["title", "size", "weight", "bears", "buy", "look"]
 const MORE: Array[String] = ["sell", "slip", "level", "cool", "trait", "small", "spill", "case", "department"]
 const FORMS := {"karton": [], "regalkarton": ["item", "grid", "low", "board", "paper"], "tablett": ["item", "grid", "low", "board", "paper"], "folie": ["item", "grid", "paper"],
-	"sechser": ["item", "grid", "paper", "tint"], "weinkarton": ["item", "grid", "board", "tint", "cap"], "kasten": ["item", "grid", "low", "board", "paper"], "sack": ["paper"]}
-const ITEMS: Array[String] = ["dose", "glas", "flasche", "rolle", "block", "beutel", "flakon", "eier", "becher", "kanister"]
+	"sechser": ["item", "grid", "paper", "tint"], "weinkarton": ["item", "grid", "board", "tint", "cap"], "kasten": ["item", "grid", "low", "board", "paper"], "sack": ["paper"], "lose": ["item", "grid", "paper", "tint", "cap"]}
+const ITEMS: Array[String] = ["dose", "glas", "flasche", "rolle", "block", "beutel", "flakon", "eier", "becher", "kanister", "eimer", "fass", "kanne", "kaktus",
+	"zwerg", "styropor", "kiste", "giesskanne"]
 ## So viele Waren dürfen in Maß, Bauform und Inhalt gleich sein. Mehr wären nur Umfärbungen.
 const ALIKE := 3
 ## So viel darf ein eigener Verkaufspreis von der Formel abweichen.

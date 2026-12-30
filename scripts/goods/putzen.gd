@@ -17,4 +17,6 @@ const GOODS := {
 		"look": {"form": "karton", "board": PackModels.KRAFT, "accent": Color(0.62, 0.14, 0.1), "motif": "besen", "brand": "Kehrwieder", "note": "10 Stück", "layout": "stempel"}},
 	&"putzeimer": {"title": "Putzeimer", "size": Vector3(0.3, 0.34, 0.3), "weight": 3.2, "bears": 20.0, "buy": 1.5, "level": 23, "case": {"high": 1},
 		"look": {"form": "folie", "item": "becher", "grid": Vector3i(1, 1, 1), "paper": Color(0.16, 0.5, 0.78), "accent": Color(0.98, 0.82, 0.2), "tint": Color(0.16, 0.5, 0.78), "cap": Color(0.1, 0.38, 0.64), "motif": "eimer", "brand": "Kehrwieder", "note": "8 Stück"}},
+	&"bodenreiniger": {"title": "Bodenreiniger", "size": Vector3(0.2, 0.28, 0.15), "weight": 5.2, "bears": 50.0, "buy": 1.4, "level": 14, "spill": [&"wasser", 4.0, false],
+		"look": {"form": "lose", "item": "kanister", "grid": Vector3i(1, 1, 1), "paper": Color(0.96, 0.97, 0.98), "accent": Color(0.1, 0.32, 0.62), "tint": Color(0.16, 0.42, 0.74), "cap": Color(0.9, 0.9, 0.92), "motif": "blasen", "brand": "Wischhelga", "note": "5 l"}},
 }
