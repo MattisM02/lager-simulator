@@ -343,7 +343,7 @@ func _process(_delta: float) -> void:
 	# Der Lagerraum steht in der Halle, gehört aber zu den Räumen.
 	if open == 0.0 and _game.hall.room_rect().has_point(Vector2(at.x, at.z)) and not STORE.has_point(Vector2(at.x, at.z)):
 		near = _sees_passage(camera)
-	_inside.visible = near or open > 0.0 and at.y < 70.0 or _game.warm_up
+	_inside.visible = near and not _game.hall.is_shut_below(at) or open > 0.0 and at.y < 70.0 or _game.warm_up
 	# Von weit hinten in der Halle erkennt man durch die Öffnung nur noch Boden, Wände und Licht.
 	var things := _inside.get_node_or_null("Things") as Node3D
 	if things:

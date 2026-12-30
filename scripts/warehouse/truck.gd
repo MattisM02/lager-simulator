@@ -253,6 +253,8 @@ func _add_axle(parent: Node3D, wheels: Geo, at: Vector3) -> Node3D:
 	axle.rotation_order = EULER_ORDER_YXZ
 	parent.add_child(axle)
 	wheels.instance(axle, "Wheels", true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Reifen, Felge und Bremse sind von weitem eins.
+	Geo.far_twins(axle, 30.0)
 	_axles.append(axle)
 	return axle
 
