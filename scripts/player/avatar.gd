@@ -34,6 +34,7 @@ const GLOVES := Color(0.2, 0.3, 0.34)
 const SOIL := 0.55
 ## Haaransatz ohne Kopfbedeckung, Höhe in der Ruhepose (siehe worker.gdshader)
 const HAIRLINE := 1.722
+const BARE: Array[String] = ["m107", "f170"]
 ## Handgelenk in der Ruhepose, je Körper: m, f (siehe worker.gdshader)
 const WRIST := {"m": -0.362, "f": -0.468}
 ## Was jemand am Kopf oder am Gürtel trägt, sieht man nur von nahem.
@@ -456,8 +457,10 @@ func equip(shoes: int, harness: int, level: int) -> void:
 		var hat: Dictionary = Wearables.LIST[_worn[&"kopf"]] if _worn.has(&"kopf") else {}
 		_head_look.set_shader_parameter("pressed", hat.has("covers"))
 		_head_look.set_shader_parameter("press", hat.get("press", 0.02))
-		# Ohne Helm hat die Stirn einen Haaransatz statt der Kante, die sonst der Helm verdeckt.
-		_head_look.set_shader_parameter("hairline", outfit.get("hairline", HAIRLINE) if hat or not _works else 0.0)
+		# Manche Köpfe tragen den Schatten des Helms im Bild; ohne Helm nehmen sie das Bild ohne ihn (tools/helmet_shadow.py).
+		var head: String = outfit.get("head", "m107")
+		if head in BARE:
+			_head_look.set_shader_parameter("colors", load(FOLDER + head + ("_head_bare.jpg" if hat or not _works else "_head_color.jpg")))
 		_body_look.set_shader_parameter("gloves", _worn_color(&"haende", GLOVES))
 	if _works:
 		_body_look.set_shader_parameter("vest", _worn_color(&"weste", Color(0, 0, 0, 0)))

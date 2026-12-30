@@ -136,9 +136,6 @@ msgstr "Skin"
 msgid "Haarfarbe"
 msgstr "Hair colour"
 
-msgid "Haaransatz"
-msgstr "Hairline"
-
 msgid "Bart"
 msgstr "Beard"
 

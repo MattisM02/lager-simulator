@@ -8,7 +8,6 @@ const FACE := {
 	&"tone": {"name": "Haut", "colors": [Vector3(1.0, 1.0, 1.0), Vector3(1.1, 1.05, 1.02), Vector3(0.98, 0.88, 0.78), Vector3(0.82, 0.68, 0.56), Vector3(0.62, 0.47, 0.37), Vector3(0.44, 0.31, 0.24)]},
 	&"hair": {"name": "Haarfarbe", "colors": [Color(0, 0, 0, 0), Color(0.025, 0.02, 0.018, 0.92), Color(0.09, 0.045, 0.022, 0.9), Color(0.24, 0.12, 0.05, 0.9), Color(0.42, 0.14, 0.05, 0.88),
 			Color(0.62, 0.42, 0.18, 0.88), Color(0.5, 0.5, 0.5, 0.9), Color(0.85, 0.84, 0.8, 0.9), Color(0.04, 0.22, 0.42, 0.9), Color(0.45, 0.06, 0.24, 0.9)]},
-	&"hairline": {"name": "Haaransatz", "from": 1.712, "to": 1.752, "zero": 0.25},
 	&"beard": {"name": "Bart", "from": 0.0, "to": 2.0, "zero": 0.0},
 	&"age": {"name": "Alter", "from": 0.0, "to": 1.0, "zero": 0.0},
 	&"freckles": {"name": "Sommersprossen", "from": 0.0, "to": 1.0, "zero": 0.0},
@@ -24,7 +23,7 @@ const FACE := {
 const BODY := {
 	&"body": {"name": "Statur", "options": ["Schlank", "Kräftig", "Zierlich"]},
 	&"girth": {"name": "Bauch", "from": 0.0, "to": 0.075, "zero": 0.0},
-	&"bulk": {"name": "Schultern und Arme", "from": -0.006, "to": 0.018, "zero": 0.25},
+	&"bulk": {"name": "Schultern und Arme", "from": -0.006, "to": 0.01, "zero": 0.375},
 	&"helmet": {"name": "Helm", "colors": [Color(0, 0, 0, 0), Color(0.95, 0.95, 0.92), Color(0.98, 0.75, 0.05), Color(0.1, 0.3, 0.75), Color(0.1, 0.5, 0.2), Color(0.75, 0.06, 0.05), Color(0.06, 0.065, 0.075)]},
 	&"cloth": {"name": "Arbeitshose", "colors": [Color(0, 0, 0, 0), Color(0.09, 0.11, 0.17), Color(0.2, 0.21, 0.23), Color(0.16, 0.26, 0.13), Color(0.3, 0.06, 0.07), Color(0.25, 0.2, 0.13), Color(0.05, 0.3, 0.32)]},
 }
@@ -115,7 +114,7 @@ static func outfit(look: Dictionary) -> Dictionary:
 		"tone": tone, "skin": Color(tone.x, tone.y, tone.z), "hair": FACE[&"hair"].colors[chosen(&"hair", look)],
 		"mood": {}, "shape": {}, "soil": 0.45,
 	}
-	for id: StringName in [&"beard", &"age", &"freckles", &"girth", &"bulk", &"hairline"]:
+	for id: StringName in [&"beard", &"age", &"freckles", &"girth", &"bulk"]:
 		result[String(id)] = value(id, look)
 	for id: StringName in FACE:
 		if FACE[id].has("mood"):
