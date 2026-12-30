@@ -73,6 +73,8 @@ func refresh(game: Game, members: Array[CrewMember]) -> void:
 		var known: Array = _standing.get(vehicle, [])
 		if known and known[0] > 0 and vehicle.speed == 0.0 and known[1] == vehicle.global_transform and known[2] == vehicle.load_pallet:
 			block = known[3]
+			if block:
+				block.spin = 0.0
 			known[0] -= 1
 		else:
 			block = _of_vehicle(vehicle)
