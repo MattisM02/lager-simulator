@@ -258,7 +258,7 @@ func open() -> void:
 	visible = true
 	_earning = _game.report.per_minute() / 60.0
 	_shown = []
-	if [&"ameise_tempo", &"laufschritt"].any(func(id: StringName) -> bool: return _skills.tree.nodes.has(id) == _game.progress.lacks_jack(id)):
+	if _skills.tree.nodes.has(&"ameise_tempo") == _game.progress.lacks_jack(&"ameise_tempo"):
 		_build_skills()
 	_show_hint()
 	_skills.clear()

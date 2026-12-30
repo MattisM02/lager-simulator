@@ -38,8 +38,8 @@ var _left_pulls := false
 var _loosened := 0.0
 ## So lange kommt man schon nicht dorthin, wohin man will (s).
 var _blocked := 0.0
-## So viel schneller ist man, wenn man rennt; der Ausbau erhöht es.
-var run_factor: float = Balance.HAND_RUN[0]
+## So viel schneller als Gehen ist Rennen. Einzige Stelle, an der Schuhe das Tempo mit der Hand-Ameise erhöhen.
+var run_factor := Balance.HAND_RUN
 
 
 func _build() -> void:

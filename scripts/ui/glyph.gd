@@ -53,7 +53,7 @@ var _outline := Rect2()
 
 ## Knoten im Ausbaubaum, die ein vorhandenes Zeichen tragen.
 const SAME := {&"sichern": &"palette", &"leitstand": &"stapler", &"ameise_tempo": &"antrieb", &"stapler_tempo": &"antrieb", &"bt_tempo": &"antrieb", &"rad_tempo": &"antrieb",
-		&"ameise_hub": &"hydraulik", &"stapler_hub": &"hydraulik", &"bt_hub": &"hydraulik", &"sprint": &"schuhe", &"laufschritt": &"schuhe", &"ausdauer": &"uhr",
+		&"ameise_hub": &"hydraulik", &"stapler_hub": &"hydraulik", &"bt_hub": &"hydraulik", &"sprint": &"schuhe", &"ausdauer": &"uhr",
 		&"griff": &"hand", &"rutschen": &"rechts", &"ansporn": &"worte", &"ameise_antritt": &"pfeil", &"ameise_kurve": &"drehen", &"stapler_kurve": &"drehen",
 		&"stapler_last": &"palette", &"bt_zug": &"palette", &"bt_bremse": &"bremse"}
 

@@ -152,23 +152,19 @@ func test_handjack_walker_stays_out_of_walls() -> void:
 	Input.action_release("move_left")
 
 
-## Umschalt rennt, solange man zieht, und pumpt nicht nebenbei die Gabel hoch. Der Laufschritt macht jede Stufe schneller.
-func test_handjack_runs_and_the_jog_makes_it_faster() -> void:
+## Umschalt rennt, solange man zieht, und pumpt nicht nebenbei die Gabel hoch. Schuhe erhöhen später run_factor.
+func test_handjack_runs_a_little_faster_than_it_walks() -> void:
 	await _start()
-	check(not _game.progress.is_open(&"laufschritt"), "Laufschritt schon vor dem ersten Auftrag")
-	_game.progress.stats[&"shipped"] = 1
-	check(_game.progress.is_open(&"laufschritt") and not _game.progress.is_open(&"ameise_tempo"), "Laufschritt gibt es nicht nach dem ersten Auftrag")
 	var paces: Array[float] = []
-	for step in 5:
-		if step > 1:
-			_game.progress.add(&"laufschritt")
-			_game._tune(_jack)
+	# Gehen, rennen, rennen mit schnelleren Schuhen.
+	for factor: float in [1.0, Balance.HAND_RUN, 1.45]:
+		_jack.run_factor = factor
 		_place()
 		_player.rig.yaw = 0.0
 		_player.breath = 1.0
 		await physics_frames(60)
 		Input.action_press("move_forward")
-		if step > 0:
+		if factor > 1.0:
 			Input.action_press("sprint")
 			Input.action_press("fork_up")
 		await physics_frames(100)
@@ -177,9 +173,9 @@ func test_handjack_runs_and_the_jog_makes_it_faster() -> void:
 			Input.action_release(key)
 		check(_jack.fork_height < 0.02, "Die Gabel geht beim Rennen hoch: %.2f" % _jack.fork_height)
 		await physics_frames(40)
-	for step in 4:
-		check(absf(paces[step + 1] / paces[0] - Balance.HAND_RUN[step]) < 0.02, "Stufe %d: %.2f statt %.2f" % [step, paces[step + 1] / paces[0], Balance.HAND_RUN[step]])
-	check(paces[4] < Balance.WALK_SPEED, "So schnell wie ohne Gerät zu Fuß: %.2f" % paces[4])
+	check(absf(paces[1] / paces[0] - Balance.HAND_RUN) < 0.02, "Rennen: %.2f statt %.2f" % [paces[1] / paces[0], Balance.HAND_RUN])
+	check(absf(paces[2] / paces[0] - 1.45) < 0.02, "Mit Schuhen: %.2f statt 1,45" % (paces[2] / paces[0]))
+	check(paces[2] < Balance.WALK_SPEED, "So schnell wie ohne Gerät zu Fuß: %.2f" % paces[2])
 
 
 func test_handjack_wrists_stay_natural() -> void:

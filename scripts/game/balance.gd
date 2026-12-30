@@ -443,8 +443,8 @@ const HAND_JACK := {"price": 500, "forward": 1.6, "reverse": 1.1, "acceleration"
 ## figure: So viel Platz braucht die Figur ringsum (Halbmesser, m); aside: höchstens so weit rückt sie dafür zur Seite (m).
 const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.36), "pace": 2.8, "near_time": 1.5, "near_steer": 0.5, "near_room": 0.7, "grab": 0.3, "near_tilt": 0.8, "figure": 0.35, "aside": 0.45, "close": 0.45, "tilt": 3.5, "look": 0.25,
 	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36), "reach": Vector2(1.18, 1.46), "nimble": 2.4, "guide": 1.8, "round": 1.1, "straight": 0.35, "swaps": 0.12, "twists": 0.4, "hip": 0.08, "low": 1.22, "beside": 0.8, "gives_up": 0.4, "grazes": 0.02, "sideways": 0.25, "begins": 0.6, "stays": 0.1}
-## Rennen mit der Hand-Ameise: so viel schneller als Gehen, ohne Ausbau und nach jeder Stufe.
-const HAND_RUN: Array[float] = [1.2, 1.28, 1.37, 1.45]
+## Rennen mit der Hand-Ameise: so viel schneller als Gehen.
+const HAND_RUN := 1.2
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
 	"coasting": 2.1, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
 ## Lange Ameise: trägt zwei Paletten und liegt in allem zwischen Ameise und BT. Die Schere hebt bis TWIN_LIFT Meter.
@@ -697,9 +697,6 @@ const UPGRADES := {
 	&"griff": {"name": "Flinke Hände", "area": &"mobil", "base": 400, "growth": 2.0, "max": 3, "level": 6, "needs": {&"tragen": 1},
 			"words": "packen greifen reichweite weiter kisten hands grab pack reach"},
 	# Ameise
-	# by_hand: gibt es schon, bevor die erste Ameise da ist; danach drängt sich der Ausbau nicht mehr auf.
-	&"laufschritt": {"name": "Laufschritt", "area": &"ameise", "base": 30, "growth": 1.6, "max": 3, "level": 1, "by_hand": true,
-			"prices": [30, 48, 77], "words": "rennen hand-ameise laufen schneller jog run pallet jack faster"},
 	&"ameise_tempo": {"name": "Flotte Ameise", "area": &"ameise", "base": 600, "growth": 2.0, "max": 3, "level": 4,
 			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},
 	&"ameise_hub": {"name": "Schneller Hub", "area": &"ameise", "base": 500, "growth": 2.0, "max": 3, "level": 6, "needs": {&"ameise_tempo": 1},
