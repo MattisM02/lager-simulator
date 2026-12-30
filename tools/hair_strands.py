@@ -6,21 +6,21 @@ import numpy as np
 from PIL import Image
 
 SIZE, FINE = 256, 4
-#        Haare, Dicke (Bildpunkte), Büschel, Ansatz weich bis, Spitzen ab
-CARDS = [(260, 1.5, 9, 0.02, 0.80), (120, 1.4, 6, 0.06, 0.60), (46, 1.25, 4, 0.10, 0.42), (13, 1.1, 5, 0.04, 0.35)]
+#        Haare, Dicke (Bildpunkte), Büschel, Ansatz weich bis, Spitzen ab, so schnell wird ein Haar vor seinem Ende dünn
+CARDS = [(300, 1.6, 9, 0.02, 0.93, 0.06), (130, 1.5, 6, 0.06, 0.82, 0.12), (46, 1.25, 4, 0.10, 0.42, 0.22), (13, 1.1, 5, 0.04, 0.35, 0.22)]
 dice = np.random.default_rng(11)
 high, wide = SIZE * 2 * 2, SIZE * FINE
 sheet = np.zeros((SIZE * 2, SIZE * 4, 4), np.uint8)
 down = (np.arange(high) + 0.5) / high
 across = (np.arange(wide) + 0.5) / wide * SIZE
 
-for card, (count, thick, tufts, soft, ragged) in enumerate(CARDS):
+for card, (count, thick, tufts, soft, ragged, taper) in enumerate(CARDS):
     shade = np.full((high, wide), 0.25)
     top = np.zeros((high, wide))
     tone = np.full((high, wide), 0.5)
     cover = np.zeros((high, wide))
     centers = np.sort(dice.uniform(0.12, 0.88, tufts))
-    ends = dice.uniform(ragged + 0.05, 1.0, tufts)
+    ends = dice.uniform(min(ragged + 0.05, 0.98), 1.0, tufts)
     for i in range(count):
         level = i / count
         start = dice.uniform(0.05, 0.95)
@@ -30,9 +30,9 @@ for card, (count, thick, tufts, soft, ragged) in enumerate(CARDS):
         aim = start + (centers[tuft] - start) * pull
         sway = dice.uniform(-0.018, 0.018) * np.sin(down * dice.uniform(2, 7) + dice.uniform(0, 6))
         line = (start + (aim - start) * down ** 1.6 + sway) * SIZE
-        end = min(ends[tuft] * dice.uniform(0.86, 1.04), 0.995)
+        end = min(ends[tuft] * dice.uniform(0.86 if ragged < 0.6 else 0.95, 1.04), 0.995)
         begin = dice.uniform(0.0, soft)
-        width = thick * dice.uniform(0.7, 1.3) * np.clip((end - down) / 0.22, 0.0, 1.0) ** 0.6
+        width = thick * dice.uniform(0.7, 1.3) * np.clip((end - down) / taper, 0.0, 1.0) ** 0.6
         near = abs(across[None, :] - line[:, None])
         body = np.clip((width[:, None] - near) * 1.6, 0, 1) * ((down > begin) & (down < end))[:, None]
         round_ = np.clip(1 - (near / np.maximum(width, 0.01)[:, None]) ** 2, 0, 1)

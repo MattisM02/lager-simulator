@@ -10,10 +10,15 @@ uniform float gray : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 along;
 varying float card;
+varying vec3 place;
+// Kein Glanz direkt am Scheitel
+varying float sheen;
 
 void vertex() {
 	along = normalize((MODELVIEW_MATRIX * vec4(COLOR.rgb * 2.0 - 1.0, 0.0)).xyz);
 	card = COLOR.a;
+	sheen = smoothstep(0.08, 0.4, UV2.x);
+	place = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -24,17 +29,23 @@ void fragment() {
 	}
 	float base = 1.0 - card;
 	// Dunkles Haar ist nie ganz schwarz, sonst verschwinden die Strähnen.
-	vec3 color = tint + vec3(0.018, 0.014, 0.012) * (1.0 - smoothstep(0.0, 0.12, dot(tint, vec3(0.33))));
+	vec3 color = tint + vec3(0.032, 0.025, 0.021) * (1.0 - smoothstep(0.0, 0.12, dot(tint, vec3(0.33))));
 	color = mix(color, vec3(0.46, 0.45, 0.43), step(hair.b, gray));
 	color *= mix(0.4, 1.75, hair.r) * mix(0.84, 1.16, UV2.y);
 	// Am Ansatz dunkler, zu den Spitzen heller und etwas wärmer
-	color *= mix(0.62, 1.0, smoothstep(0.0, 0.3, UV2.x));
+	color *= mix(0.72, 1.0, smoothstep(0.0, 0.3, UV2.x));
 	color *= mix(vec3(1.0), vec3(1.3, 1.22, 1.12), smoothstep(0.45, 1.0, UV2.x) * card);
-	ALBEDO = color * mix(1.0, 0.7, base);
+	// Himmel und Decke geben auch ohne Lampe ein schwaches Glanzband, sonst ist dunkles Haar im Schatten eine Fläche.
+	float across = dot(along, normalize(normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz) + VIEW));
+	color += (tint * 0.5 + 0.022) * pow(max(1.0 - across * across, 0.0), 14.0) * smoothstep(0.1, 0.4, UV2.x) * hair.r;
+	ALBEDO = color * mix(1.0, 0.78, base);
 	ROUGHNESS = 0.5;
 	SPECULAR = 0.32 * mix(0.3, 1.0, hair.r);
 	AO = mix(0.55, 1.0, hair.g * card);
-	ALPHA = mix(hair.a, 1.0, base);
+	// Von der Kante gesehen zeigt eine Karte nur Zacken: Dann hält die Grundform den Umriss. Einzelne Härchen dürfen abstehen.
+	float flat_on = abs(dot(normalize(cross(dFdx(place), dFdy(place))), VIEW));
+	float wisp = step(0.75, UV.x);
+	ALPHA = mix(hair.a * mix(smoothstep(0.1, 0.34, flat_on), 1.0, wisp), 1.0, base);
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 }
 
@@ -51,6 +62,6 @@ void light() {
 	vec3 between = normalize(LIGHT + VIEW);
 	vec3 upper = normalize(along + NORMAL * 0.08);
 	vec3 lower = normalize(along - NORMAL * 0.12);
-	float lit = clamp(facing * 1.6 + 0.2, 0.0, 1.0) * ATTENUATION;
-	SPECULAR_LIGHT += LIGHT_COLOR / PI * lit * (band(upper, between, 90.0) * 0.045 + band(lower, between, 22.0) * (ALBEDO * 0.8 + 0.003));
+	float lit = clamp(facing * 1.6 + 0.2, 0.0, 1.0) * ATTENUATION * sheen;
+	SPECULAR_LIGHT += LIGHT_COLOR / PI * lit * (band(upper, between, 150.0) * 0.032 + band(lower, between, 22.0) * (ALBEDO * 0.8 + 0.003));
 }

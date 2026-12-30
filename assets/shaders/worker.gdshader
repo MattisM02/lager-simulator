@@ -72,6 +72,8 @@ uniform float hairline = 0.0;
 uniform float cropped = 0.0;
 // Kopf rasiert, mit Stoppeln. scalp_at: Stelle der Stirn im Bild, von dort kommt die Hautfarbe.
 uniform bool shaved = false;
+// Das Bild zeigt nackte Kopfhaut (tools/scalp.py), das Haar kommt ganz aus Strähnen.
+uniform bool scalp = false;
 // Unter dichten Locken: dunkler, kurz geschorener Grund mit eigenem Ansatz statt fast glatter Haut.
 uniform bool under_curls = false;
 uniform vec2 scalp_at = vec2(0.5);
@@ -387,7 +389,7 @@ void fragment() {
 			vec2 off = abs(vec2(abs(rest.x) - 0.036, rest.z - 1.706)) / vec2(0.024, 0.008);
 			float brows = (1.0 - smoothstep(0.7, 1.1, max(off.x, off.y))) * smoothstep(0.0, -0.05, rest.y) * (1.0 - smoothstep(0.12, 0.3, high));
 			float gray = dot(color, vec3(0.3, 0.55, 0.15));
-			color = mix(color, hair_tint.rgb * (0.35 + 2.6 * gray), hair_tint.a * max(shaved ? 0.0 : grows, brows * 0.7));
+			color = mix(color, hair_tint.rgb * (0.35 + 2.6 * gray), hair_tint.a * max(shaved || scalp ? 0.0 : grows, brows * 0.7));
 			if (cropped > 0.0) {
 				// Buschige graue Brauen, Haar für Haar.
 				vec2 bushy = abs(vec2(abs(rest.x) - 0.037, rest.z - 1.7065 + (abs(rest.x) - 0.037) * 0.05)) / vec2(0.028, 0.0085);
@@ -395,6 +397,12 @@ void fragment() {
 				float thick = (1.0 - smoothstep(0.55, 1.15, max(bushy.x, bushy.y) + (tuft - 0.5) * 0.9)) * smoothstep(0.0, -0.05, rest.y);
 				color = mix(color, hair_tint.rgb * mix(0.45, 1.5, tuft), thick * 0.85);
 			}
+		}
+		if (scalp) {
+			// Am Ansatz schimmern die Wurzeln durch: feine dunkle Punkte, zur Stirn hin weniger.
+			float edge = 1.742 - 0.055 * smoothstep(0.02, 0.066, abs(rest.x));
+			float roots = smoothstep(edge, edge + 0.014, rest.z) * smoothstep(0.35, 0.65, texture(stains, rest.xz * 46.0).r + texture(stains, rest.yz * 37.0).r - 0.5);
+			color = mix(color, hair_tint.rgb * 0.9 + 0.01, roots * 0.55);
 		}
 		if (shaved) {
 			// Der kleine Kopf sitzt weiter hinten.
