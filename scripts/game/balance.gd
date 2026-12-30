@@ -235,7 +235,7 @@ const JOB_SIZES: Array[Dictionary] = [
 	{"level": 9, "sizes": {3: 3, 4: 3, 5: 2, 6: 2}},
 ]
 ## So viel mehr zahlt jede Palette, je mehr der Auftrag hat; bezahlt wird alles auf einmal, wenn die letzte dasteht.
-const JOB_BONUS: Array[float] = [0.0, 0.0, 0.1, 0.15, 0.2, 0.25, 0.3]
+const JOB_BONUS: Array[float] = [0.0, 0.0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4]
 ## So viele Paletten verträgt eine Bahn, bereitgestellte und erwartete zusammen; darüber wird der nächste Auftrag kleiner.
 const LANE_ROOM := 8
 ## Sind alle Paletten da, aber nicht alle einwandfrei, kann man so viele Sekunden noch eine zurückholen.
@@ -1022,6 +1022,39 @@ const DRIVE_LET := 2.0
 const DRIVE_KIND := 0.01
 ## So lange vorher schlägt der Wegweiser den Auftrag vor: etwa so lange, wie man zum Packen braucht.
 const WINDOW_LEAD := 60.0
+
+# --- Goldener Auftrag und Automat (Golden, Wardrobe, Wearables) ---
+
+## Der erste kommt nach so vielen selbst verladenen Paletten, danach liegen so viele Tage dazwischen (von, bis).
+const GOLDEN_AFTER := 8
+const GOLDEN_PAUSE := Vector2i(2, 3)
+## Zu diesem Teil der Schicht kommt er (von, bis).
+const GOLDEN_WHEN := Vector2(0.05, 0.35)
+## So viele Paletten mehr als der größte gewöhnliche Auftrag der Lagerstufe, höchstens LANE_ROOM.
+const GOLDEN_MORE := 2
+## Länger als so viele Sekunden (gut anderthalb Schichten) soll keiner dauern: Wer langsamer packt, bekommt weniger Paletten,
+## aber nie unter GOLDEN_LEAST. Reicht es auch dafür nicht, kommt noch keiner.
+const GOLDEN_LONGEST := 960.0
+const GOLDEN_LEAST := 3
+## Zuschlag auf den Grundlohn jeder Palette, solange die gute Zeit läuft; ohne Serie, Ansporn und seltene Kunden gerechnet.
+const GOLDEN_PAY := 0.5
+## Gute Zeit je Palette: das eigene gemerkte Tempo, aber nur in diesen Grenzen, dazu der Weg zur nächsten. Ohne gemerktes Tempo gilt z.
+const GOLDEN_PACE := Vector3(60.0, 280.0, 150.0)
+const GOLDEN_WAY := 40.0
+## Zugabe auf das gemerkte Tempo: Einlagern und Umwege zählt es nicht mit. Im Langlauf brauchte der normale Bot 160 bis 180 s je Palette bei Tempo 100 bis 125.
+const GOLDEN_SPARE := 1.25
+const GOLDEN_COINS := 1
+## Chance je Stufe: Karton, Holz, Kupfer, Silber, Gold. Was man schon hat, kommt nicht mehr.
+const WEAR_CHANCES: Array[float] = [0.48, 0.27, 0.15, 0.075, 0.025]
+## Fundkiste: So lange kommt die Kiste und geht auf, so lange läuft das Band.
+const DRAW_CRATE_TIME := 1.9
+const DRAW_TIME := 7.0
+## Karten bis zur gezogenen. Mehr heißt schneller.
+const DRAW_CARDS := 44
+## Bremskurve: 1 läuft gleichmäßig, je größer, desto länger kriecht das Band am Ende.
+const DRAW_BRAKE := 3.0
+## Beim ruhigen Bild steht das Band gleich, so lange bis zum Ergebnis.
+const DRAW_SHORT := 0.6
 
 # --- Regen ---
 

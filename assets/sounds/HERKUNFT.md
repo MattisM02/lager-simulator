@@ -220,6 +220,12 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | ui_grip_1.wav | 426266 | Scannerton synthetisch |
 | ui_learn_1.wav | 386402 | – |
 | ui_level_1.wav | – | nur Synthese: Gong |
+| ui_tick_1.wav | – | nur Synthese: Ratsche |
+| ui_won_1_1.wav | – | nur Synthese: Gong |
+| ui_won_2_1.wav | – | nur Synthese: Gong |
+| ui_won_3_1.wav | – | nur Synthese: Gong |
+| ui_won_4_1.wav | – | nur Synthese: Gong |
+| ui_won_5_1.wav | – | nur Synthese: Gong |
 | ui_open_1.wav | 215476, 386402 | – |
 | ui_payout_1.wav | 215476, 400112, 400115 | Gong synthetisch |
 | ui_payout_less_1.wav | 215476, 400112 | Ton synthetisch |
