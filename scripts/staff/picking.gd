@@ -37,6 +37,10 @@ var _nearest := INF
 ## Wie oft er bei dieser Ware schon neu geplant hat, und wo er nicht noch einmal hält.
 var _plans := 0
 var _shuns: Array[Vector3] = []
+## So lange (s) ist bei dieser Ware schon jeder Halteplatz besetzt, und ob er nur deshalb zu Fuß geht.
+var _queued := 0.0
+var _walks_meanwhile := false
+var _comes_close := false
 ## So lange (s) wartet er schon auf einen Platz.
 var waits := 0.0
 
@@ -106,9 +110,21 @@ func _watch(delta: float) -> void:
 		if goods[_count] != goods[pallet.crates.size()]:
 			_plans = 0
 			_shuns.clear()
+			_walks_meanwhile = false
+			_comes_close = false
 		_count = pallet.crates.size()
+		_queued = 0.0
 		_nearest = INF
 		_idle = 0.0
+	if stuck == Duty.NO_SPACE and who.duty == null and _plans < 2:
+		# Er wartet nur, bis ein anderer fertig ist. Das ist kein Klemmen, bis zur Obergrenze.
+		_queued += delta
+		if _queued > Balance.CREW_QUEUES:
+			_queued = 0.0
+			_walks_meanwhile = true
+			_plans = 1
+			_replan()
+		return
 	_idle += delta
 	_checks -= delta
 	if _checks > 0.0:
@@ -251,7 +267,16 @@ func _pick(there: int) -> Duty:
 		stuck = Duty.NO_GOODS
 		return null
 	var walks := _plans > 1
-	var stop := {} if walks else _stop_beside(source)
+	var stop := {} if walks and not _walks_meanwhile else _stop_beside(source)
+	if walks and _walks_meanwhile and not stop.is_empty():
+		# Der Platz ist frei geworden: weiter mit dem Gerät.
+		_plans = 0
+		_walks_meanwhile = false
+		walks = false
+	if walks and _walks_meanwhile and not _comes_close and jack.position.distance_to(source.global_position) > Balance.CREW_WALKS_FAR:
+		# Nicht quer durch die Halle tragen: erst das Gerät in die Nähe, einmal je Ware.
+		_comes_close = true
+		return Duty.new(&"heran", order).mount(jack).drive(game.crew.free_floor(source.global_position, 3.0).origin)
 	if stop.is_empty() and not walks:
 		stuck = Duty.NO_SPACE
 		return null
@@ -270,6 +295,9 @@ func _pick(there: int) -> Duty:
 		duty.take(source, many, good).put(pallet, plan)
 		there += many
 		left -= many
+		if walks and _walks_meanwhile:
+			# Nach jedem Gang sieht er nach, ob der Platz inzwischen frei ist.
+			break
 	return duty
 
 

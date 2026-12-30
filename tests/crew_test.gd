@@ -995,6 +995,61 @@ func test_crew_notices_someone_who_only_shuffles_back_and_forth() -> void:
 	check(not member.errand.circles(), "Wer vorankommt, steht nicht im Stau")
 
 
+func test_picker_waits_for_a_taken_stop_and_drives_on_once_it_is_free() -> void:
+	await _start(2)
+	_send_player_away()
+	_game.orders.resize(2)
+	_game.orders[0].lines = {&"zitronen": 2} as Dictionary[StringName, int]
+	# Der andere packt nichts, er hält nur die Plätze an den Zitronen.
+	_game.orders[1].lines = {&"aepfel": 2} as Dictionary[StringName, int]
+	Picking.replanned.clear()
+	var picker: CrewMember = null
+	var other: CrewMember = null
+	for i in 60 * 60:
+		await _look(1)
+		for member in _game.crew.members():
+			if member.picking and member.picking.order == _game.orders[0]:
+				picker = member
+			elif member.picking and member.picking.order == _game.orders[1]:
+				other = member
+				other.picking._pause = INF
+		if picker and other and picker.picking.pallet and not picker.picking.goods.is_empty():
+			break
+	check(picker != null and other != null, "Es packen nicht beide")
+	if picker == null or other == null:
+		return
+	var picking := picker.picking
+	var source := picking._source(&"zitronen")
+	var held: Array[Vector3] = []
+	for i in 40:
+		var stop := picking._stop_beside(source)
+		if stop.is_empty():
+			break
+		held.append_array(stop.stands)
+		other.picking.claim.assign(held)
+	check(picking._stop_beside(source).is_empty(), "Nicht jeder Halteplatz besetzt")
+	picker.drop_duty()
+	for i in 60 * 20:
+		other.picking.claim.assign(held)
+		await _look(1)
+		if picking.stuck == Duty.NO_SPACE and picker.duty == null:
+			break
+	check(picking.stuck == Duty.NO_SPACE and picker.duty == null, "Wartet nicht auf den Platz: %s" % picking.stuck)
+	# Eine gute Minute Wartezeit, im Zeitraffer: Zu Fuß geht er deshalb noch nicht.
+	for i in 70:
+		picking._watch(1.0)
+	check(Picking.replanned.is_empty() and picking._plans == 0, "Geht zu Fuß los: %s" % [Picking.replanned])
+	held.clear()
+	other.picking.claim.clear()
+	var rode := false
+	for i in 60 * 90:
+		await _look(1)
+		rode = rode or picker.duty != null and picker.duty.kind == &"packen" and picker.errand.rides()
+		if is_instance_valid(picking.pallet) and picking.pallet.crates.size() == 2:
+			break
+	check(rode and picking.pallet.crates.size() == 2 and Picking.replanned.is_empty(), "Fährt nicht weiter: %s" % [Picking.replanned])
+
+
 func test_picker_who_cannot_reach_his_jack_packs_on_foot() -> void:
 	await _start(1)
 	_send_player_away()

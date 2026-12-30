@@ -853,6 +853,10 @@ const CREW_STALLS := 25.0
 ## So lange (s) darf ein Packer nichts auf seine Palette bringen und der Ware nicht näher kommen, obwohl sie da ist. Dann
 ## plant er neu: erst ein anderer Halteplatz, dann zu Fuß.
 const CREW_REPLANS := 45.0
+## So lange (s) wartet er auf einen Halteplatz, den gerade ein anderer hat. Danach geht er zu Fuß, aber nur, wenn sein Gerät
+## höchstens so weit (m) von der Ware steht; sonst fährt er es erst heran.
+const CREW_QUEUES := 120.0
+const CREW_WALKS_FAR := 10.0
 ## So lange (s) darf ein BT-Fahrer seinem Ziel nicht näher kommen. Dann setzt er neu an, beim zweiten Mal bringt er die Palette
 ## zurück und nimmt eine andere.
 const HAULER_REPLANS := 30.0
