@@ -8,7 +8,7 @@ const HIGHEST := -25.0
 const ARMS_HIGHEST := -15.0
 ## Kein Punkt liegt weiter als eine Armlänge von dem Knochen, dem er vor allem gehört.
 const ARM := 0.7
-## So stark (m/s) darf sich das Tempo des Auges beim Umsehen von Bild zu Bild ändern. Starr an der Maus waren es bis 1,9.
+## So stark (m/s) darf sich das Tempo des Auges beim Umsehen von Bild zu Bild ändern, bei 60 Bildern wie in der CI. Starr an der Maus waren es bis 1,9.
 const SOFT := 0.5
 const TORSO := ["Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2", "Bip01 Neck", "Bip01 Head", "Bip01 L Clavicle", "Bip01 R Clavicle"]
 const ARMS := ["Bip01 L UpperArm", "Bip01 R UpperArm"]
@@ -66,6 +66,34 @@ func test_own_body_stays_low_with_belly_and_thick_jacket() -> void:
 	await _ride_as(_look("m108", {"girth": 0.06, "bulk": 0.016}))
 
 
+## Wer mit einer Kiste vor dem Bauch nach unten schaut, hält sie weiter fest.
+func test_hands_stay_on_the_crate_when_looking_down() -> void:
+	await _start()
+	for outfit: Dictionary in [{}, Matze.LOOK.duplicate(), _look("f101", {"girth": -0.012, "bulk": -0.004})]:
+		if outfit:
+			_wear(outfit)
+		_player.rig.zoom = 0.0
+		_player.rig.zoom_target = 0.0
+		_player.global_position = FREE
+		_player.carry([&"aepfel"] as Array[StringName])
+		var level := 0.0
+		for pitch: float in [0.0, -0.6, -1.1, -1.53]:
+			_player.rig.pitch = pitch
+			await physics_frames(50)
+			await _player._avatar._rig.modification_processed
+			var skeleton: Skeleton3D = _player._avatar._rig.get_skeleton()
+			var off := 0.0
+			for i in 2:
+				var hand := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Hand" % ["L", "R"][i])).origin
+				off = maxf(off, hand.distance_to(_player._avatar._carry_hands[i].global_position))
+			if pitch == 0.0:
+				level = off
+			print("    Hände an der Kiste, %s, Blick %.2f: %.3f m" % [outfit.get("body", "Spielfigur"), pitch, off])
+			check(off < level + 0.02, "%s, Blick %.2f: Hände %.2f m von der Kiste, geradeaus %.2f m" % [outfit.get("body", "Spielfigur"), pitch, off, level])
+		_player.carry([] as Array[StringName])
+		await physics_frames(10)
+
+
 ## Umsehen in einem Zug: Das Auge wandert dabei, aber nie mit einem Ruck.
 func test_looking_around_moves_the_eye_softly() -> void:
 	await _start()
@@ -119,12 +147,16 @@ func _look(body: String, build: Dictionary) -> Dictionary:
 
 
 func _ride_as(outfit: Dictionary) -> void:
+	_wear(outfit)
+	await _ride(_vehicle("Ameise"), outfit)
+
+
+func _wear(outfit: Dictionary) -> void:
 	_player._avatar.hide()
 	var avatar := Avatar.new()
 	avatar.outfit = outfit
 	_player.add_child(avatar)
 	_player._avatar = avatar
-	await _ride(_vehicle("Ameise"), outfit)
 
 
 func _ride(vehicle: Vehicle, outfit := {}) -> void:
@@ -149,7 +181,10 @@ func _ride(vehicle: Vehicle, outfit := {}) -> void:
 			if vehicle.global_position.distance_to(FREE) > 5.0:
 				vehicle.global_position = FREE
 				vehicle.reset_physics_interpolation()
-			for i in 14:
+			# Nach Zeit, nicht nach Bildern: Erst dann ruht auch das Auge, gleich wie schnell das Spiel läuft.
+			var left := 0.6
+			while left > 0.0:
+				left -= get_process_delta_time()
 				_player.rig.yaw = lerpf(_player.rig.yaw, view.x, 0.3)
 				_player.rig.pitch = lerpf(_player.rig.pitch, view.y, 0.3)
 				await get_tree().process_frame

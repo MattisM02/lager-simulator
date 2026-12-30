@@ -774,7 +774,10 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	# Beim Blick nach unten rückt der Körper zurück, sonst sieht man in den Kragen.
 	_model.position.z = 0.13 + 0.2 * maxf(0.0, -pitch) if first_person else 0.0
 	# Mit Packungen im Arm bleibt er näher dran, sonst reichen die Hände nicht hin.
-	if first_person and hugs and carrying:
+	if first_person and carrying and not hugs:
+		# Eine Kiste hält er vor sich: Der Kopf beugt sich darüber, siehe Player._past_neck.
+		_model.position.z = HUG.x
+	elif first_person and carrying:
 		_model.position.z = HUG.x + HUG.y * maxf(0.0, -pitch)
 	# Lehnt sich das Auge zurück, geht der Körper halb mit; weiter reichen die Arme nicht.
 	if first_person and vehicle:

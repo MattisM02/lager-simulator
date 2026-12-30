@@ -16,8 +16,8 @@ const JUMP_VELOCITY := Balance.JUMP_VELOCITY
 const MOUSE_SENSITIVITY := 0.0022
 const MAX_PITCH := CameraRig.MAX_PITCH
 const BACK_REACH := 0.4
-## So weit bleibt das Auge beim Umsehen am Steuer vor dem eigenen Hals.
-const NECK_GAP := 0.14
+## So weit bleibt das Auge am Steuer vor dem eigenen Hals: geradeaus, beim Umsehen und senkrecht nach unten.
+const NECK_GAP := Vector3(0.07, 0.14, 0.34)
 ## So weit hebt man auf dem Rad beim Umsehen den Kopf.
 const OVER_BARS := 0.16
 const EYE_HEIGHT := 1.65
@@ -246,15 +246,18 @@ func _process(delta: float) -> void:
 	rig.follow(_climb(eye + here.basis * _craned + _past_load(here, delta), delta), vehicle, exclude, delta)
 
 
-## Wer sich am Steuer umsieht oder nach unten schaut, beugt den Kopf vor: Sonst blickt er in den eigenen Kragen.
+## Wer sich am Steuer umsieht oder mit einer Kiste vor dem Bauch nach unten schaut, beugt den Kopf vor: Sonst blickt er in den eigenen Kragen.
 ## Quer sitzend weicht stattdessen der Körper aus, siehe Avatar.
 func _past_neck(eye: Vector3, basis_now: Basis) -> Vector3:
 	var push := Vector3.ZERO
-	if vehicle and vehicle.seat_turn == 0.0 and rig.is_first_person():
+	var holds := vehicle == null and carried and not Goods.is_pack(carried[0])
+	if (holds or vehicle and vehicle.seat_turn == 0.0) and rig.is_first_person():
 		var gaze := -Vector3.BACK.rotated(Vector3.UP, rig.yaw)
-		var aside := absf(wrapf(rig.yaw, -PI, PI))
-		var wanted := maxf(smoothstep(0.1, 0.35, aside), smoothstep(0.3, 0.8, -rig.pitch))
-		push = gaze * clampf(NECK_GAP - (eye - _avatar.neck()).dot(basis_now * gaze), 0.0, 2.0 * NECK_GAP) * wanted
+		var aside := absf(wrapf(rig.yaw, -PI, PI)) if vehicle else 0.0
+		var gap := lerpf(NECK_GAP.x, NECK_GAP.y, maxf(smoothstep(0.1, 0.35, aside), smoothstep(0.3, 0.8, -rig.pitch)))
+		# Senkrecht nach unten reicht der Blick weiter zurück als bis zu den Füßen.
+		gap = lerpf(gap, NECK_GAP.z, smoothstep(0.5, 1.4, -rig.pitch))
+		push = gaze * clampf(gap - (eye - _avatar.neck()).dot(basis_now * gaze), 0.0, NECK_GAP.z)
 		if vehicle is Bicycle:
 			# Auf dem Rad halten die Hände den Körper weit vorn: Da reckt man sich zusätzlich über die eigene Schulter.
 			push.y = OVER_BARS * smoothstep(0.1, 0.8, aside)
