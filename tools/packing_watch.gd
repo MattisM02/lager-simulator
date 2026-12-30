@@ -373,7 +373,7 @@ func _check_racks() -> void:
 ## Luftlinie zum Ziel des Schritts, INF ohne Ziel.
 func _way_left(now: Array, from: Vector3) -> float:
 	var goal: Variant = now[1] if now.size() > 1 else null
-	if goal is Object:
+	if typeof(goal) == TYPE_OBJECT:
 		goal = goal.global_position if is_instance_valid(goal) and goal is Node3D else null
 	elif goal is Transform3D:
 		goal = goal.origin
@@ -384,7 +384,7 @@ func _way_left(now: Array, from: Vector3) -> float:
 func _matter(duty: Duty, index: int) -> String:
 	var now: Array = duty.steps[index]
 	var goal: Variant = now[1] if now.size() > 1 else null
-	if goal is Object:
+	if typeof(goal) == TYPE_OBJECT:
 		goal = goal.get_instance_id() if is_instance_valid(goal) else 0
 	elif goal is Transform3D:
 		goal = goal.origin.round()
