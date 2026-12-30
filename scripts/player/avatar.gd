@@ -6,8 +6,10 @@ const FOLDER := "res://assets/characters/worker/"
 ## Ab diesem Tempo wird aus Gehen Laufen.
 ## Mit den Augen im Kopf wirft sich der Rücken höchstens so weit (rad), sonst steht er bei einer Vollbremsung im Bild.
 const FIRST_SWAY := 0.04
+## So schnell (1/s) geht der Schritt im Sprung dem Aufsetzen entgegen.
+const AIR_STEP := 4.0
 ## Die ersten Schritte sind um so viel kürzer, und so lange (s) dauert es bis zur vollen Länge.
-const FIRST_STEPS := 0.66
+const FIRST_STEPS := 0.74
 const FIRST_TIME := 0.55
 ## So lange (s) gehen Bewegungen ineinander über: los und in den Lauf, und zurück in den Stand.
 const EASE := 0.22
@@ -997,6 +999,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_momentum.follow(global_position, speed, spin, _rig.mix.gear, not carrying and at_table == null, step)
 		speed = _momentum.speed
 	_rig.legs.carry = _momentum.hips
+	_momentum.lean *= 1.0 - flat
 	var clip := "worker/idle"
 	var pace := 1.0
 	_rig.legs.walks = false
@@ -1046,6 +1049,9 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 			_hold_cup()
 		_rig.legs.plants = leap.state == Leap.GROUND and flat < 0.5
 		if speed > (WALKS_FROM if steps_in_place else 0.2) and flat < 0.5:
+			if _going == 0.0 and flat > 0.0:
+				# Aus dem Rutschen geht es gleich im Lauf weiter, nicht mit Gehschritten.
+				_rig.mix.gear = 1.0
 			clip = _rig.mix.choose(speed, _style.gaits, _player, step, _going)
 			pace = _steps(speed, heads) * _player.get_animation(clip).length
 	if at_table:
@@ -1059,7 +1065,14 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_rig.legs.phase = _player.current_animation_position / _player.current_animation_length
 		_rig.mix.phase = _rig.legs.phase
 	# In der Luft läuft niemand weiter.
-	_player.speed_scale = pace * (1.0 - 0.9 * leap.weight) if vehicle == null else pace
+	var in_air := vehicle == null and leap.state == Leap.AIR
+	_rig.legs.flies = in_air or vehicle == null and flat > 0.0
+	_player.speed_scale = pace
+	if in_air and _rig.legs.walks:
+		# Bis zur Landung kommt der linke Fuß nach vorn, mit ihm geht es gleich weiter.
+		_player.speed_scale = maxf(0.98 - _rig.legs.phase, 0.0) * _player.current_animation_length * AIR_STEP
+	elif in_air:
+		_player.speed_scale = 0.1
 	_rig.look = clampf(wrapf(look, -PI, PI), -1.1, 1.1)
 	_rig.twist = 0.0
 	_rig.nod = clampf(-pitch, -0.35, 0.5) * 0.6

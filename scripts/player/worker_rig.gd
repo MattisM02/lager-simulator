@@ -49,7 +49,7 @@ var on_floor := true
 var legs := Legs.new()
 var mix := GaitMix.new()
 ## Weiter weg (m) sieht niemand die Füße. Das Prüfwerkzeug schaut trotzdem hin.
-const FEET_SEEN := 25.0
+const FEET_SEEN := 18.0
 ## Ab hier sind auch die Finger nur noch, wie sie die Aufnahme lässt.
 const FINGERS_SEEN := 12.0
 var _fine := true
@@ -139,6 +139,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var skeleton := get_skeleton()
 	var to_skeleton := skeleton.get_global_transform_interpolated().affine_inverse()
 	if mix.over and (steps_afar or _away(skeleton) < FEET_SEEN):
+		mix.own_eyes = hide_head
 		mix.apply(skeleton)
 	legs.lift = 0.0 if hide_head else GaitMix.KNEES * mix.sprints()
 	if hip.is_finite():

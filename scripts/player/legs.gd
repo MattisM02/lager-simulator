@@ -41,6 +41,12 @@ var shift := 0.0
 var carry := Vector3.ZERO
 ## So viel höher (m) kommt der Fuß im Schwung, damit das Knie steigt.
 var lift := 0.0
+## Im Sprung und im Rutschen hält der Boden die Füße nicht.
+var flies := false
+## So lange (s) dauert es, bis die Füße losgelassen haben.
+const LETS_GO := 0.22
+var _held := 0.0
+var _last: Array[Quaternion] = []
 
 var _fresh := true
 var _walked := false
@@ -86,9 +92,10 @@ func _still_down(foot: int) -> float:
 
 
 func apply(skeleton: Skeleton3D, delta: float) -> void:
-	if not walks and not plants:
-		rests()
+	if flies or not walks and not plants:
+		_let_go(skeleton, delta)
 		return
+	_held = 1.0
 	if _bones.is_empty():
 		for side: Array in BONES:
 			_bones.append(PackedInt32Array(side.map(func(bone: String) -> int: return skeleton.find_bone(bone))))
@@ -140,6 +147,25 @@ func apply(skeleton: Skeleton3D, delta: float) -> void:
 		if _rolled[i] > 0.002:
 			goals[i] = Transform3D(Basis(axis, _rolled[i]) * goals[i].basis, tread + lever.rotated(axis, _rolled[i]))
 		_reach(skeleton, _bones[i], goals[i], 1.0 if i == 0 else -1.0)
+	_last.clear()
+	for i in 6:
+		_last.append(skeleton.get_bone_pose_rotation(_bones[i / 3][i % 3]))
+
+
+## Sprung, Rutschen, Hinsetzen: Die Füße gehen weich von der letzten Stelle in die neue Haltung über.
+func _let_go(skeleton: Skeleton3D, delta: float) -> void:
+	_held = move_toward(_held, 0.0, delta / LETS_GO)
+	rests()
+	if _held <= 0.0 or _last.is_empty():
+		return
+	# Gelenk für Gelenk: Auf dem Weg nach vorn käme der Fuß der Hüfte so nah, dass das Knie umschlüge.
+	var left := smoothstep(0.0, 1.0, _held)
+	var root := skeleton.get_bone_global_pose(0)
+	root.origin += carry * left
+	skeleton.set_bone_global_pose(0, root)
+	for i in 6:
+		var bone := _bones[i / 3][i % 3]
+		skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(_last[i], left))
 
 
 ## Ist das Bein zu kurz, rollt der Fuß über den Ballen ab, statt vom Boden abzuheben. Gibt zurück, wie weit (rad).

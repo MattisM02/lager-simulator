@@ -26,6 +26,8 @@ var stands: Array = [Vector2(), Vector2()]
 var shift := 0.0
 ## 0 Gehen, 1 Joggen, 2 Sprint
 var gear := 0.0
+## In der Ich-Sicht bleiben Arme und Hüfte so ruhig wie in der Aufnahme.
+var own_eyes := false
 var _fades := 0.0
 ## Je Aufnahme: Knochen und Spur, einmal für alle Figuren
 static var _tracks := {}
@@ -40,8 +42,9 @@ func choose(speed: float, gaits: Array[StringName], player: AnimationPlayer, del
 		goal = 1.0 + minf((speed - PURE[1]) / (PURE[2] - PURE[1]), 1.0)
 	elif speed > PURE[0]:
 		goal = (speed - PURE[0]) / (PURE[1] - PURE[0])
+	var walked := gear < 1.0
 	gear = move_toward(gear, goal, SHIFTS * delta)
-	if going < SETTLES:
+	if going < SETTLES and walked:
 		# Losgelaufen wird mit Gehschritten. Solange das Stehen noch ausklingt, bleibt der langsame Gang darunter.
 		gear = minf(gear, 0.99)
 	var low := mini(int(gear), 1)
@@ -106,7 +109,7 @@ func apply(skeleton: Skeleton3D) -> void:
 			skeleton.set_bone_pose_position(bone, skeleton.get_bone_pose_position(bone).lerp(over.position_track_interpolate(track, at), weight))
 		else:
 			skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(over.rotation_track_interpolate(track, at), weight))
-	var more := sprints()
+	var more := 0.0 if own_eyes else sprints()
 	if more > 0.0:
 		_drive(skeleton, bones, more)
 
@@ -116,7 +119,7 @@ func _drive(skeleton: Skeleton3D, bones: PackedInt32Array, more: float) -> void:
 	if not _means.has(over):
 		var arms := {}
 		for track in bones.size():
-			if not skeleton.get_bone_name(bones[track]).ends_with("UpperArm"):
+			if skeleton.get_bone_name(bones[track]) not in ["Bip01 L UpperArm", "Bip01 R UpperArm"]:
 				continue
 			var mean := over.rotation_track_interpolate(track, 0.0)
 			for i in range(1, 12):
@@ -131,8 +134,8 @@ func _drive(skeleton: Skeleton3D, bones: PackedInt32Array, more: float) -> void:
 		var swing: Quaternion = (arms[bone] as Quaternion).inverse() * skeleton.get_bone_pose_rotation(bone)
 		if swing.w < 0.0:
 			swing = -swing
-		if swing.get_angle() > 0.001:
-			skeleton.set_bone_pose_rotation(bone, arms[bone] * Quaternion(swing.get_axis(), swing.get_angle() * (1.0 + ARMS * more)))
+		if swing.get_angle() > 0.01:
+			skeleton.set_bone_pose_rotation(bone, arms[bone] * Quaternion(swing.get_axis().normalized(), swing.get_angle() * (1.0 + ARMS * more)))
 	var root := skeleton.get_bone_pose_position(bones[0])
 	root.y += (root.y - float(_means[over][1])) * BOUNCE * more
 	skeleton.set_bone_pose_position(bones[0], root)

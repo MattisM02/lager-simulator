@@ -3,6 +3,7 @@ extends SceneTree
 ##   Messen und aufnehmen, ohne Fenster:  godot --headless --fixed-fps 60 --path . -s res://tools/motion_show.gd -- auf=<Datei> [nur=gehen,kurve] [person=1]
 ##   Filmen, mehrere Aufnahmen nebeneinander (etwa vorher und nachher), braucht ein Fenster:
 ##                                        godot --path . -s res://tools/motion_show.gd -- film=<Ordner> von=<Datei>,<Datei> [nur=…]
+##   Dasselbe groß und im Licht der Halle, nebeneinander von der Seite, schräg vorn und hinten: halle=<Ordner> statt film=
 ## Der Film ist eine Folge von Bildern mit 30 je Sekunde, dazu ein Kontaktblatt je Aufnahme.
 ## Gemessen wird am fertigen Skelett:
 ##   rutscht  Tempo des ruhigsten Punkts am Boden (Ferse oder Ballen eines Fußes), Mitte und 95 %, in cm/s
@@ -16,12 +17,15 @@ const COLUMNS := 12
 ## Bei jedem so vielten Bild wird aufgenommen.
 const EVERY := 2
 ## Länge in Sekunden
-const MOTIONS := {"stehen": 12.0, "gehen": 3.0, "rennen": 2.0, "sprint": 2.0, "bremsen": 2.5, "losrennen": 3.2, "rennkurve": 2.4, "anhalten": 4.0, "drehen": 3.0, "kurve": 3.0, "seitlich": 2.5, "buecken": 3.0}
+const MOTIONS := {"stehen": 12.0, "gehen": 3.0, "rennen": 2.0, "sprint": 2.0, "bremsen": 2.5, "losrennen": 3.2, "rennkurve": 2.4, "rutschen": 3.6, "anhalten": 4.0, "drehen": 3.0, "kurve": 3.0, "seitlich": 2.5, "buecken": 3.0}
 const WALK := 1.45
 ## So schnell läuft die Spielfigur, und so schnell sprintet sie.
 const RUN := 4.5
 const SPRINT := 6.3
 const BRAKE := 35.0
+## Freie Fläche in der Halle, und die Schilder über den beiden Aufnahmen
+const HALL := Vector3(-1.5, 0, 14.5)
+const NAMES := ["alt", "neu"]
 
 var _who: Avatar
 var _skeleton: Skeleton3D
@@ -39,11 +43,13 @@ func _initialize() -> void:
 func _run() -> void:
 	create_timer(220.0, true, false, true).timeout.connect(quit)
 	await process_frame
-	var values := {"nur": "", "person": "1", "auf": "", "film": "", "von": ""}
+	var values := {"nur": "", "person": "1", "auf": "", "film": "", "halle": "", "von": ""}
 	for arg in OS.get_cmdline_user_args():
 		values[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
 	var motions := MOTIONS.keys().filter(func(motion: String) -> bool: return values.nur == "" or motion in values.nur.split(","))
-	if values.film != "":
+	if values.halle != "":
+		await _film_hall(values.halle, values.von.split(","), motions, int(values.person))
+	elif values.film != "":
 		await _film(values.film, values.von.split(","), motions, int(values.person))
 	else:
 		await _record(values.auf, motions, int(values.person))
@@ -78,14 +84,8 @@ func _record(path: String, motions: Array, person: int) -> void:
 		FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD).store_var(takes)
 
 
-func _film(folder: String, paths: PackedStringArray, motions: Array, person: int) -> void:
-	DirAccess.make_dir_recursive_absolute(folder)
-	_stage()
-	var all := []
-	var sheets: Array[Image] = []
-	for path in paths:
-		all.append(FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD).get_var())
-		sheets.append(Image.create(CELL.x * COLUMNS, CELL.y * motions.size(), false, Image.FORMAT_RGB8))
+## Figuren, die nur zeigen, was aufgenommen wurde.
+func _puppets(all: Array, person: int) -> Array[Avatar]:
 	var people: Array[Avatar] = []
 	for take: Dictionary in all:
 		_make(take.get("person", person))
@@ -94,6 +94,73 @@ func _film(folder: String, paths: PackedStringArray, motions: Array, person: int
 		for modifier: SkeletonModifier3D in _skeleton.find_children("*", "SkeletonModifier3D", true, false):
 			modifier.active = false
 		people.append(_who)
+	return people
+
+
+func _show(who: Avatar, frame: Array, moved: Vector3) -> void:
+	who.transform = (frame[0] as Transform3D).translated(moved)
+	var skeleton: Skeleton3D = who.find_children("Skeleton3D", "Skeleton3D", true, false)[0]
+	for bone in skeleton.get_bone_count():
+		skeleton.set_bone_pose(bone, frame[1][bone])
+
+
+func _film_hall(folder: String, paths: PackedStringArray, motions: Array, person: int) -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	var game: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	game._saved = {}
+	(game.get_node("Player") as Player).capture_mouse = false
+	root.add_child(game)
+	(game.get_node("Hud") as CanvasLayer).hide()
+	(game.get_node("Player") as Node3D).hide()
+	for i in 200:
+		await process_frame
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	for member: Node3D in game.crew.members():
+		member.hide()
+	root.add_child(_camera)
+	_camera.fov = 32.0
+	_camera.make_current()
+	var all := paths.duplicate() as Array
+	all = all.map(func(path: String) -> Dictionary: return FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD).get_var())
+	var people := _puppets(all, person)
+	for n in people.size():
+		var sign := Label3D.new()
+		sign.text = NAMES[n] if people.size() == 2 else ""
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sign.font_size = 64
+		sign.pixel_size = 0.002
+		sign.position.y = 2.1
+		people[n].add_child(sign)
+	var number := 0
+	for motion: String in motions:
+		# Seite, schräg vorn, hinten: wo die Kamera steht und wie die Figuren zueinander stehen
+		for view: Array in [[Vector3(6.2, 1.3, 0), Vector3(0, 0, -1.7)], [Vector3(3.6, 1.5, -5.2), Vector3(-1.3, 0, 0.9)], [Vector3(0.6, 1.9, 6.4), Vector3(1.4, 0, 0)]]:
+			var ahead := Vector3.ZERO
+			var starts: Array = all.map(func(take: Dictionary) -> Vector3: return (take[motion][0][0] as Transform3D).origin * Vector3(1, 0, 1))
+			for i in (all[-1][motion] as Array).size():
+				for n in people.size():
+					var side: Vector3 = view[1] * (n - (people.size() - 1) * 0.5)
+					_show(people[n], all[n][motion][mini(i, all[n][motion].size() - 1)], HALL + side - starts[-1])
+				# Die Kamera folgt ruhig, in der Kurve bleibt sie in ihrer Richtung.
+				var middle: Vector3 = (all[-1][motion][i][0] as Transform3D).origin * Vector3(1, 0, 1) - starts[-1]
+				ahead = middle if i == 0 else ahead.lerp(middle, 0.35)
+				var at := HALL + ahead + Vector3(0, 0.95, 0)
+				_camera.look_at_from_position(at + view[0] - Vector3(0, 0.95, 0), at)
+				await process_frame
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_jpg(folder.path_join("b%04d.jpg" % number), 0.9)
+				number += 1
+
+
+func _film(folder: String, paths: PackedStringArray, motions: Array, person: int) -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	_stage()
+	var all := []
+	var sheets: Array[Image] = []
+	for path in paths:
+		all.append(FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD).get_var())
+		sheets.append(Image.create(CELL.x * COLUMNS, CELL.y * motions.size(), false, Image.FORMAT_RGB8))
+	var people := _puppets(all, person)
 	var number := 0
 	for row in motions.size():
 		var motion: String = motions[row]
@@ -155,6 +222,15 @@ func _pose(motion: String, t: float) -> void:
 			var top := 0.0 if t < 0.5 or t > 2.2 else RUN if t < 1.3 else SPRINT
 			_goes = move_toward(_goes, top, BRAKE / 60.0) if t > -1.4 else 0.0
 			_who.position.z -= _goes / 60.0
+		"rutschen":
+			# Sprint, rutschen, daraus springen, landen, weiter im Sprint: Zahlen wie bei der Spielfigur
+			_goes = SPRINT if t < 0.4 or t > 1.0 else lerpf(6.9, 5.0, (t - 0.4) / 0.6)
+			_who.position.z -= _goes / 60.0
+			_who.flat = move_toward(_who.flat, 1.0 if t > 0.4 and t < 1.0 else 0.0, 1.0 / 60.0 / 0.15)
+			_who.low = move_toward(_who.low, 1.0 if t > 0.4 and t < 1.0 else 0.0, 1.0 / 60.0 / 0.18)
+			var up := 4.2 - 9.8 * (t - 1.0)
+			_who.position.y = maxf(4.2 * (t - 1.0) - 4.9 * (t - 1.0) * (t - 1.0), 0.0) if t > 1.0 else 0.0
+			_who.leap.update(1.0 / 60.0, _who.position.y <= 0.0, Vector3(0, up if _who.position.y > 0.0 else 0.0, -_goes), _who.position.y)
 		"rennkurve":
 			var bend := PI * 0.75 * smoothstep(0.6, 1.8, t)
 			_who.rotation.y = bend
@@ -180,7 +256,7 @@ func _pose(motion: String, t: float) -> void:
 
 
 func _look_at_it(motion: String, slanted := false) -> void:
-	var at := _who.position + Vector3(0, 0.95, 0)
+	var at := _who.position * Vector3(1, 0, 1) + Vector3(0, 0.95, 0)
 	var from := Vector3(0, 0.8, -5) if motion in ["stehen", "seitlich", "drehen"] else Vector3(5, 0.8, 0)
 	_camera.look_at_from_position(at + (from.rotated(Vector3.UP, 0.95) if slanted else from), at)
 
