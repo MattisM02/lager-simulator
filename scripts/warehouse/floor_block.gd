@@ -69,19 +69,31 @@ static func _sign_mesh(medium: bool) -> ArrayMesh:
 
 static func _build_signs(level: int) -> ArrayMesh:
 	var geo := Geo.new()
+	var wires := SurfaceTool.new()
+	wires.begin(Mesh.PRIMITIVE_TRIANGLES)
 	Wear.build(level == 1, func() -> void:
-		var wire := Geo.material(Color(0.25, 0.26, 0.28), 0.5)
 		var blue := Geo.paint(Site.color("sign"))
 		for place in PER_LEVEL:
 			var x := (place - 1) * PLACE_STEP
 			var tilt: float = TILTS[level][place]
 			geo.box(blue, Vector3(0.014, SIGN_SIZE.y, SIGN_SIZE.x), Vector3(x, SIGN_Y, 0), Vector3(tilt, 0, 0), 0.004)
 			for side: float in [-1.0, 1.0]:
-				geo.rod(wire, 0.004, Vector3(x, SIGN_Y + SIGN_SIZE.y / 2 - side * 0.25 * sin(deg_to_rad(tilt)), side * 0.25), Vector3(x, Hall.HEIGHT - 0.1, side * 0.25), 4)
+				_wire(wires, Vector3(x, SIGN_Y + SIGN_SIZE.y / 2 - side * 0.25 * sin(deg_to_rad(tilt)), side * 0.25), Vector3(x, Hall.HEIGHT - 0.1, side * 0.25))
 		if level == 1:
 			for hit: Array in DENTS:
 				geo.dent(Vector3((hit[0] - 1) * PLACE_STEP + 0.007, SIGN_Y + hit[1], hit[2]), 0.09, Vector3(-hit[3], 0, 0)))
-	return geo.mesh()
+	var look := ShaderMaterial.new()
+	look.shader = load("res://assets/shaders/wire.gdshader")
+	wires.set_material(look)
+	return wires.commit(geo.mesh())
+
+
+## Ein Draht als flaches Band, das sich im Shader zum Auge dreht.
+static func _wire(tool: SurfaceTool, from: Vector3, to: Vector3) -> void:
+	for corner: Array in [[from, -1], [from, 1], [to, 1], [from, -1], [to, 1], [to, -1]]:
+		tool.set_normal(from.direction_to(to))
+		tool.set_uv(Vector2(corner[1], 0))
+		tool.add_vertex(corner[0])
 
 
 ## Eine schmale Leuchte über der Reihe, an denselben Drähten wie die Schilder.
