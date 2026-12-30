@@ -81,8 +81,12 @@ const MOST_GRIPS := 16
 ## Eine volle, ebene Lage bringt sofort so viel Trinkgeld (€, wächst mit dem Lohn).
 const LAYER_PAY := 4.0
 ## Beim Setzen hält man den Griff so, dass er nur bis hier reicht (m), aber höchstens so viel tiefer als sonst.
-const SET_VIEW := 1.0
-const SET_LOWEST := 0.38
+const SET_VIEW := 0.85
+const SET_LOWEST := 0.45
+## Dazu nimmt man ihn so weit (m) zur Seite.
+## Breites ab x (m) weicht aus, ab y ganz.
+const SET_ASIDE := 0.26
+const SET_WIDE := Vector2(0.35, 0.7)
 ## Beim Zielen auf die Palette ist der Griff in den Händen so durchsichtig, wenn er groß ist (über so vielen Metern).
 const SET_THROUGH := 0.36
 const SET_BULKY := 0.3
@@ -394,7 +398,7 @@ const LADEN_STEP := 0.15
 ## liegt (griff, seite, kante, ecke, unten, mitte, oben; &"" = frei). lean: Oberkörper zurück (rad), sway: Nachschwanken, bob: Wippen je Schritt.
 const HOLDS: Array[Dictionary] = [
 	{"id": &"kiste", "forms": ["obst"], "most": 2, "kg": 40.0, "wide": 1.0, "height": 0.95, "gap": 0.325, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.0, "sway": 1.0, "bob": 1.0},
-	{"id": &"kisten", "forms": ["obst"], "most": 4, "kg": 999.0, "wide": 1.0, "height": 0.92, "gap": 0.2, "side": 0.0, "left": &"ecke", "right": &"ecke", "lean": 0.1, "sway": 1.6, "bob": 1.5},
+	{"id": &"kisten", "forms": ["obst"], "most": 4, "kg": 999.0, "wide": 1.0, "height": 0.78, "gap": 0.2, "side": 0.0, "left": &"ecke", "right": &"ecke", "lean": 0.1, "sway": 1.6, "bob": 1.5},
 	{"id": &"kasten", "forms": ["kasten"], "most": 2, "kg": 45.0, "wide": 1.0, "height": 0.9, "gap": 0.24, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.05, "sway": 1.0, "bob": 1.2},
 	{"id": &"unterarme", "forms": ["sack"], "most": 2, "kg": 60.0, "wide": 1.0, "height": 1.04, "gap": 0.2, "side": 0.0, "left": &"unten", "right": &"unten", "lean": 0.08, "sway": 0.8, "bob": 1.4},
 	{"id": &"locker", "forms": [], "most": 1, "kg": 7.0, "wide": 0.42, "height": 1.04, "gap": 0.32, "side": 0.12, "left": &"", "right": &"mitte", "lean": 0.0, "sway": 0.6, "bob": 0.7},

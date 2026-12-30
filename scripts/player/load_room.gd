@@ -16,6 +16,7 @@ const LIFT_TOP := 1.62
 const PULL_RATE := 9.0
 const EASE_RATE := 3.0
 const LIFT_RATE := 1.7
+const ASIDE_RATE := 0.9
 ## Um so viel darf sie vom Nötigen abweichen, ehe sie nachzieht.
 const SLACK := 0.08
 ## So weit (s, m) schaut man voraus.
@@ -39,6 +40,8 @@ const LETS_GO := 0.6
 var pull := 0.0
 ## So viel höher als sonst (m). Negativ beim Setzen, damit man die Palette sieht.
 var raise := 0.0
+## So weit (m) rechts von der Mitte, ebenfalls beim Setzen.
+var aside := 0.0
 
 var _player: Player
 var _shape := CollisionShape3D.new()
@@ -184,7 +187,7 @@ func takes(places: Array[Transform3D], meshes: Array[Mesh]) -> bool:
 ## Wohin Teil i bei diesem Zug rückt. Zwei Kisten trägt man hintereinander, am Körper steht die zweite auf der ersten:
 ## erst hoch, dann heran. Das gilt für jede Drehung.
 func shift(i: int, drawn := pull) -> Vector3:
-	var result := Vector3(0, 0, drawn * maxf(-HUG - _far.end.z, 0.0))
+	var result := Vector3(aside, 0, drawn * maxf(-HUG - _far.end.z, 0.0))
 	if _boxes.size() != 2:
 		return result
 	var across := smoothstep(0.5, 1.0, drawn)
@@ -257,9 +260,10 @@ func _alone_free(at: Vector3) -> bool:
 
 
 ## Vor dem Laufen: Last wachsen lassen, heben oder senken und die feste Form setzen. down: so tief hielte man sie gern.
-func before_move(delta: float, down: float) -> void:
+func before_move(delta: float, down: float, right := 0.0) -> void:
 	_shape.disabled = is_empty() or _player.vehicle != null
 	if _shape.disabled:
+		aside = 0.0
 		return
 	_came = _player.global_position
 	_look_around()
@@ -271,6 +275,10 @@ func before_move(delta: float, down: float) -> void:
 	if _grown < 1.0:
 		_grow(delta, yaw)
 	_heave(delta, -down)
+	var before := aside
+	aside = move_toward(aside, right, ASIDE_RATE * delta)
+	if aside != before and not _free(_tight(_grown, raise), yaw, at):
+		aside = before
 	_place_shape()
 	# Eingeklemmt: Er will gehen, kommt aber nicht vom Fleck, und die Last hat nicht ganz Platz. Kommt der Körper allein
 	# weiter, hält sie ihn nicht länger fest, bis er frei steht.

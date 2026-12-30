@@ -5,6 +5,50 @@ var _game: Game
 var _player: Player
 
 
+## Beim Abstellen sieht man, wohin es geht: vier Obstkisten und eine große Einzelpackung, auf leere, halbvolle und fast volle Paletten.
+func test_the_landing_spot_stays_in_view() -> void:
+	await _start()
+	for case: Array in [[&"aepfel", 4, 0], [&"aepfel", 4, 12], [&"aepfel", 4, 24], [&"toilettenpapier", 1, 0], [&"toilettenpapier", 1, 3], [&"toilettenpapier", 1, 8]]:
+		var good: StringName = case[0]
+		var pallet := _supply(good, case[2])
+		_player.carry(_many(good, case[1]))
+		await physics_frames(5)
+		var size := Goods.unit_size(good, case[1]) if Goods.is_pack(good) else Vector3(0.8, 0, 0.6)
+		var spot := pallet.global_position + Vector3.UP * pallet.height()
+		if good == &"aepfel":
+			spot = pallet.grip_frame(4, true) * Vector3(0, -Goods.CRATE_SIZE.y / 2, 0)
+		_player.global_position = pallet.global_position + Vector3(0, 0, 1.9)
+		var way := spot - _player.global_position - Vector3.UP * 1.65
+		_player.rig.yaw = atan2(-way.x, -way.z)
+		_player.rig.pitch = atan2(way.y, Vector2(way.x, way.z).length())
+		await physics_frames(50)
+		check(_player._sets(), "%s auf %d: zielt nicht" % [good, case[2]])
+		var free := _seen_part(spot, size)
+		print("Sicht %s auf %d: %.2f, gesenkt %.2f, seitlich %.2f" % [good, case[2], free, _player.load_room.raise, _player.load_room.aside])
+		check(free > 0.6, "%s auf %d: nur %.0f %% vom Ziel zu sehen" % [good, case[2], free * 100.0])
+		_player.rig.pitch = 0.3
+		_player.rig.yaw += PI
+		await physics_frames(60)
+		check(absf(_player.load_room.aside) < 0.01, "%s: Last bleibt zur Seite" % good)
+		_player.carry([])
+		pallet.free()
+
+
+## Welcher Anteil der Fläche ist nicht von der Ware in den Händen verdeckt?
+func _seen_part(at: Vector3, size: Vector3) -> float:
+	var room := _player.load_room
+	var box := room.bounds()
+	box.position.y += room.raise
+	var held := Transform3D(Basis(Vector3.UP, _player._avatar.rotation.y), _player.global_position + Vector3.UP * _player.carry_height()).affine_inverse()
+	var eye := held * _player.rig.global_position
+	var free := 0
+	for x in 8:
+		for z in 8:
+			var point := at + Vector3(((x + 0.5) / 8 - 0.5) * size.x, 0, ((z + 0.5) / 8 - 0.5) * size.z)
+			free += int(box.intersects_segment(eye, held * point) == null)
+	return free / 64.0
+
+
 func _start(owned := {&"tragen": 1, &"vierergriff": 1}) -> void:
 	_game = add_scene("res://scenes/main.tscn")
 	_player = _game.player

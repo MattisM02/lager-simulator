@@ -138,6 +138,8 @@ var _grip_half := 0.29
 ## Haltung aus Balance.HOLDS und ihre Höhe, die weich nachläuft.
 var _pose := HoldPose.of([])
 var _high := HANDS_HEIGHT
+## Soll die Ware in der Hand auf die angesehene Palette?
+var _places := false
 ## So weit ist jede Packung noch von ihrem neuen Platz im Arm weg, wenn sich die Haltung ändert.
 var _settles: Array[Vector3] = []
 ## Bückt sich (0 bis 1), und wie tief es zum Griff hinuntergeht.
@@ -359,7 +361,7 @@ func _physics_process(delta: float) -> void:
 	velocity = Vector3(walk.x, velocity.y, walk.z)
 	var from := global_position
 	_turn_hand(delta)
-	load_room.before_move(delta, _lowered())
+	load_room.before_move(delta, _lowered(), _aside())
 	var fall := velocity.y
 	move_and_slide()
 	_leap(fall, delta)
@@ -465,9 +467,16 @@ func _lowered() -> float:
 	return clampf(_held_top() - Balance.SET_VIEW, 0.0, Balance.SET_LOWEST)
 
 
-## Zielt man gerade aus den eigenen Augen mit Regalware auf eine Palette?
+## So weit (m) nimmt man einen breiten Griff dabei nach rechts.
+func _aside() -> float:
+	if not _sets():
+		return 0.0
+	return Balance.SET_ASIDE * smoothstep(Balance.SET_WIDE.x, Balance.SET_WIDE.y, load_room.bounds().size.x)
+
+
+## Zielt man gerade aus den eigenen Augen mit Ware auf eine Palette, auf die sie soll?
 func _sets() -> bool:
-	return stacker.visible and carried and Goods.is_pack(carried[0]) and rig.is_first_person()
+	return (stacker.visible or _places) and not carried.is_empty() and vehicle == null and rig.is_first_person()
 
 
 ## Ein großer Griff wird beim Zielen durchsichtig, sonst verdeckt er die Palette.
@@ -1252,6 +1261,7 @@ func helper_in_reach() -> CrewMember:
 
 ## Rahmt die Kisten ein, um die es bei E gerade geht.
 func _show_mark() -> void:
+	_places = false
 	var pallet: Pallet = null
 	var target: Node3D = null
 	if not (in_menu or rig.is_plan() or aimed_upgrade() != &"" or helper_in_reach()):
@@ -1283,6 +1293,7 @@ func _show_mark() -> void:
 		mark.fade()
 		return
 	var puts := _should_put(pallet)
+	_places = puts
 	var seen := -1 if puts else _crate_seen(pallet)
 	if seen >= 0:
 		var there: Dictionary = crate_hint.call(pallet, false, pallet.crates[seen])
