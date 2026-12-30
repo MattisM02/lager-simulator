@@ -152,6 +152,34 @@ func test_handjack_walker_stays_out_of_walls() -> void:
 	Input.action_release("move_left")
 
 
+## Umschalt rennt, solange man zieht, und pumpt nicht nebenbei die Gabel hoch. Der Laufschritt macht jede Stufe schneller.
+func test_handjack_runs_and_the_jog_makes_it_faster() -> void:
+	await _start()
+	check(_game.progress.is_open(&"laufschritt") and not _game.progress.is_open(&"ameise_tempo"), "Laufschritt gibt es nicht von Anfang an")
+	var paces: Array[float] = []
+	for step in 5:
+		if step > 1:
+			_game.progress.add(&"laufschritt")
+			_game._tune(_jack)
+		_place()
+		_player.rig.yaw = 0.0
+		_player.breath = 1.0
+		await physics_frames(60)
+		Input.action_press("move_forward")
+		if step > 0:
+			Input.action_press("sprint")
+			Input.action_press("fork_up")
+		await physics_frames(100)
+		paces.append(_jack.speed)
+		for key: String in ["move_forward", "sprint", "fork_up"]:
+			Input.action_release(key)
+		check(_jack.fork_height < 0.02, "Die Gabel geht beim Rennen hoch: %.2f" % _jack.fork_height)
+		await physics_frames(40)
+	for step in 4:
+		check(absf(paces[step + 1] / paces[0] - Balance.HAND_RUN[step]) < 0.02, "Stufe %d: %.2f statt %.2f" % [step, paces[step + 1] / paces[0], Balance.HAND_RUN[step]])
+	check(paces[4] < Balance.WALK_SPEED, "So schnell wie ohne Gerät zu Fuß: %.2f" % paces[4])
+
+
 func test_handjack_wrists_stay_natural() -> void:
 	await _start()
 	var rig: WorkerRig = _player._avatar._rig

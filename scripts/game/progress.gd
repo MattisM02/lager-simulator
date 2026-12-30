@@ -166,7 +166,7 @@ func is_unlocked(id: StringName) -> bool:
 
 ## Ein Ausbau für die Ameise, die man noch nicht hat. Was schon gekauft ist, bleibt.
 func lacks_jack(id: StringName) -> bool:
-	return not has_jack and count(id) == 0 and entry(id).get("area", &"") == &"ameise"
+	return not has_jack and count(id) == 0 and entry(id).get("area", &"") == &"ameise" and not entry(id).has("by_hand")
 
 
 ## Vorgänger, die noch fehlen. Was man schon hat, darf man immer weiter ausbauen.
@@ -224,7 +224,7 @@ func best_buy(money: int, measured: float) -> StringName:
 func cheapest() -> StringName:
 	var best := &""
 	for id: StringName in UPGRADES:
-		if is_open(id) and (best == &"" or price(id) < price(best)):
+		if is_open(id) and not (has_jack and entry(id).has("by_hand")) and (best == &"" or price(id) < price(best)):
 			best = id
 	return best
 
@@ -301,6 +301,7 @@ func effect(id: StringName, at: int) -> String:
 		&"personal": return tr("%d eingestellt") % at
 		&"einkauf": return tr("–%d %% Einkaufspreis") % _percent(Balance.DISCOUNT_STEP * at) if at else tr("voller Einkaufspreis")
 		&"ameise_tempo", &"stapler_tempo", &"bt_tempo", &"rad_tempo": return tr("+%d %% Fahrtempo") % _percent(Balance.DRIVE_STEP * at)
+		&"laufschritt": return tr("+%d %% beim Rennen") % _percent(Balance.HAND_RUN[at] - 1.0)
 		&"sprint": return tr("+%d %% beim Rennen") % _percent(Balance.SPRINT_STEP * at)
 		&"ausdauer": return tr("%d s rennen") % roundi(Balance.BREATH * (1.0 + Balance.BREATH_STEP * at))
 		&"rutschen": return tr("+%d %% Rutschweite") % _percent(Balance.SLIDE_STEP * at)

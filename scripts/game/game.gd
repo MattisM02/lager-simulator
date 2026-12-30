@@ -780,6 +780,8 @@ func _tune(vehicle: Vehicle) -> void:
 	vehicle.grip_factor = 1.0 + Balance.GRIP_STEP * curves
 	vehicle.curve_loss = 1.0 - Balance.CURVE_STEP * curves
 	vehicle.load_share = 1.0 - Balance.LOAD_EASE * (progress.count(StringName(kind + "_last")) + progress.count(StringName(kind + "_zug")))
+	if vehicle is HandJack:
+		vehicle.run_factor = Balance.HAND_RUN[progress.count(&"laufschritt")]
 	Tuning.fit(vehicle, progress.count(StringName(kind + "_tempo")), progress.count(StringName(kind + "_hub")))
 
 

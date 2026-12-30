@@ -231,6 +231,9 @@ func _physics_process(delta: float) -> void:
 		lift = Input.get_axis("fork_down", "fork_up") if near else 0.0
 		if walks:
 			throttle = push_or_pull()
+			# Im Laufen heißt Umschalt rennen, pumpen kann man im Stehen und beim Schieben.
+			if Input.is_action_pressed("sprint") and driver.walk_wish() != Vector3.ZERO and throttle > -0.5:
+				lift = minf(lift, 0.0)
 		_freeing.watch(self, throttle, delta)
 	elif pilot:
 		var will := pilot.steer(delta)

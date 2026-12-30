@@ -695,6 +695,9 @@ const UPGRADES := {
 	&"griff": {"name": "Flinke Hände", "area": &"mobil", "base": 400, "growth": 2.0, "max": 3, "level": 6, "needs": {&"tragen": 1},
 			"words": "packen greifen reichweite weiter kisten hands grab pack reach"},
 	# Ameise
+	# by_hand: gibt es schon, bevor die erste Ameise da ist; danach drängt sich der Ausbau nicht mehr auf.
+	&"laufschritt": {"name": "Laufschritt", "area": &"ameise", "base": 30, "growth": 1.6, "max": 3, "level": 1, "by_hand": true,
+			"prices": [30, 48, 77], "words": "rennen hand-ameise laufen schneller jog run pallet jack faster"},
 	&"ameise_tempo": {"name": "Flotte Ameise", "area": &"ameise", "base": 600, "growth": 2.0, "max": 3, "level": 4,
 			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},
 	&"ameise_hub": {"name": "Schneller Hub", "area": &"ameise", "base": 500, "growth": 2.0, "max": 3, "level": 6, "needs": {&"ameise_tempo": 1},

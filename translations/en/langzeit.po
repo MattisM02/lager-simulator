@@ -259,6 +259,9 @@ msgstr "Forklift"
 msgid "Halle"
 msgstr "Building"
 
+msgid "Laufschritt"
+msgstr "Jog"
+
 msgid "Sprinter"
 msgstr "Sprinter"
 
