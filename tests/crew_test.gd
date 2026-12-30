@@ -539,6 +539,9 @@ func test_hauler_drives_around_someone_in_his_lane() -> void:
 func test_hauler_empties_a_full_inbound() -> void:
 	var member := await _hauler()
 	_send_player_away()
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if Flow.station_at(pallet.global_position) == Flow.ANNAHME:
+			pallet.free()
 	for slot in Report.INBOUND_SLOTS:
 		_game._spawn_inbound(&"aepfel", slot)
 	Hauling.replanned.clear()

@@ -1894,6 +1894,14 @@ func _deliver(delivery: Dictionary) -> void:
 	message.emit(tr("%s sind da") % Goods.title(good))
 
 
+## Ältere Spielstände wissen nicht, wer eine Palette gepackt hat. Fertige am Versandplatz sind vom Personal. Sortenreine hat
+## nur dann sicher der Spieler begonnen, wenn es noch niemanden sonst gibt.
+func _guess_owner(pallet: Pallet) -> void:
+	pallet.by_crew = Flow.station_at(pallet.global_position) == Flow.VERSAND or orders.any(func(order: Order) -> bool: return order.packed and order.matches(pallet))
+	if not pallet.by_crew and staff.pickers() == 0:
+		pallet.begun = _clock
+
+
 func _is_row_busy(slot: int) -> bool:
 	var at := Hall.inbound_slot(slot)
 	return crew != null and crew.haulers().any(func(member: CrewMember) -> bool: return member.hauling != null and member.hauling.uses_row(at)) \
@@ -2946,10 +2954,11 @@ func from_save(data: Dictionary) -> void:
 		var pallet := _add_pallet(entry[1], place)
 		# Ältere Spielstände kennen die Prämie noch nicht.
 		pallet.fresh = entry.size() > 2 and entry[2]
-		# Ältere wissen nicht, wer sie begonnen hat. Dort gilt wie damals: was nicht frisch ist, vielleicht der Spieler.
-		if entry[3] if entry.size() > 3 else not pallet.fresh:
-			pallet.begun = _clock
-		pallet.by_crew = entry.size() > 4 and entry[4]
+		if entry.size() > 4:
+			pallet.begun = _clock if entry[3] else -1.0
+			pallet.by_crew = entry[4]
+		elif not pallet.fresh:
+			_guess_owner(pallet)
 		placed.append(pallet)
 	jobs.from_save(data.get("jobs", []), placed)
 	_keep_goods()

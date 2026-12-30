@@ -215,6 +215,8 @@ func grab(pallet: Pallet, stays := false) -> void:
 	else:
 		_moves = _way_out()
 		if here and _moves:
+			# Beim Nachschieben der Gabel kommt er wieder ein Stück näher.
+			_moves[0][1] -= vehicle.basis.z * PLACE
 			var gone: Vector3 = _moves[0][1] - vehicle.position * Vector3(1, 0, 1)
 			(here[2] as Array)[1] += gone
 			(here[1] as Array)[1] = (here[1][1] as Transform3D).translated(gone)
@@ -310,7 +312,9 @@ func _ends(place: Transform3D, deep: float, pallet: Pallet = null) -> Array[Dict
 		var at := goal + out * RUN_UP
 		if grid.is_free(at):
 			at = _turning_place(at, out, atan2(back.x, back.z))
-			found.append({"at": at, "goal": goal, "yaw": atan2(back.x, back.z), "full": pallet != null and _is_barred(pallet, out, absf(deep) + RUN_UP)})
+			# Quer abgestellt kommt er nicht gerade von draußen heran: nur, wenn es anders nicht geht.
+			var tight := vehicle is LongJack and _is_at_inbound(at)
+			found.append({"at": at, "goal": goal, "yaw": atan2(back.x, back.z), "full": tight or pallet != null and _is_barred(pallet, out, absf(deep) + RUN_UP)})
 	found.sort_custom(func(one: Dictionary, other: Dictionary) -> bool:
 		if one.full != other.full:
 			return other.full
@@ -328,11 +332,15 @@ func _turning_place(at: Vector3, out: Vector3, yaw: float) -> Vector3:
 		var there := at + out * far
 		if far > 0.0 and _touches(yaw, [], there):
 			break
-		if Hall.INBOUND_AREA.grow(IN_FRONT).has_point(Vector2(there.x, there.z)):
+		if _is_at_inbound(there):
 			continue
 		if _turns_free(there, yaw):
 			return there
 	return at
+
+
+static func _is_at_inbound(at: Vector3) -> bool:
+	return Hall.INBOUND_AREA.grow(IN_FRONT).has_point(Vector2(at.x, at.z))
 
 
 ## Steht zwischen ihm und der Palette noch eine andere am Boden?
