@@ -55,6 +55,8 @@ func _record(path: String, motions: Array, person: int) -> void:
 	# Die Füße setzt nur, wer nah an der Kamera ist.
 	_stage()
 	for motion: String in motions:
+		# Eine neue Liste, sonst hinge der Vorlauf noch an der letzten Aufnahme.
+		_take = []
 		_make(person)
 		_watch = MotionWatch.new(_skeleton)
 		_watch.legs = _who._rig.legs
