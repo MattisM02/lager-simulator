@@ -2157,8 +2157,11 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 		_reward_storing(pallet)
 	if flow.take_back(pallet):
 		return
-	var lane := lane_at(pallet.global_position)
+	# Während die Gabel sinkt, rollt man oft noch ein Stück: Was eben noch als „Verladen“ dastand, zählt trotzdem.
+	var lane := lane_at(pallet.global_position, LANE_SLACK)
 	if lane < 0:
+		if pallet.promised >= 0.0 and _clock - pallet.promised < PROMISE:
+			message.emit("Zu weit gerollt: Palette auf die Ladebahn stellen")
 		return
 	var packed := flow.packed_order(pallet)
 	if packed:
@@ -2174,10 +2177,17 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 		message.emit(tr("Auftrag #%d: %s") % [here[0].number, here[0].difference(pallet)])
 
 
+## So weit (m) neben der Bahn abgesetzt gilt noch als abgegeben, wie auf den anderen Flächen, siehe Flow.station_at().
+const LANE_SLACK := 0.4
+## So lange (s) nach dem Hinweis „Verladen“ wird gemeldet, dass die Palette daneben steht.
+const PROMISE := 3.0
+
+
 ## Ladebahn, auf der dieser Punkt liegt, oder -1.
-static func lane_at(at: Vector3) -> int:
+## slack: so weit (m) darf er daneben liegen.
+static func lane_at(at: Vector3, slack := 0.0) -> int:
 	for lane in Hall.outbound_gates().size():
-		if Hall.outbound_lane(lane).has_point(Vector2(at.x, at.z)):
+		if Hall.outbound_lane(lane).grow(slack).has_point(Vector2(at.x, at.z)):
 			return lane
 	return -1
 
@@ -2226,6 +2236,7 @@ func drop_hint(vehicle: Vehicle) -> String:
 		if fitting:
 			appraise(fitting, pallet)
 			done.append(fitting)
+			pallet.promised = _clock
 		elif not many and finished_order(pallet):
 			# Fertig gepackt, nur am falschen Tor: nicht mit dem Auftrag vergleichen, der hier gerade wartet.
 			var right := finished_order(pallet)

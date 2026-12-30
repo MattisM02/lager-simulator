@@ -402,3 +402,9 @@ msgstr "+%d %% walking speed while carrying"
 
 msgid "+%s m Reichweite"
 msgstr "+%s m reach"
+
+msgid "Zu weit gerollt: Palette auf die Ladebahn stellen"
+msgstr "Rolled too far: put the pallet on the loading lane"
+
+msgid "Palette verrutscht: zurück auf die Ladebahn stellen"
+msgstr "Pallet shifted: put it back on the loading lane"
