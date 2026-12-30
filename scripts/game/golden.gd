@@ -34,7 +34,7 @@ static func size_at(level: int) -> int:
 static func goal_for(size: int, pallet_time: float) -> float:
 	var pace := Balance.GOLDEN_PACE
 	var each := clampf(pallet_time, pace.x, pace.y) if pallet_time > 0.0 else pace.z
-	return ceilf(size * (each + Balance.GOLDEN_WAY) / 15.0) * 15.0
+	return ceilf(size * (each * Balance.GOLDEN_SPARE + Balance.GOLDEN_WAY) / 15.0) * 15.0
 
 
 ## So viele Paletten sind bei diesem Tempo zu schaffen, 0 = noch keiner. Ohne Personal, das den Rest macht, eine weniger.

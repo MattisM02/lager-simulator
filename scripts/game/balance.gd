@@ -1014,6 +1014,8 @@ const GOLDEN_PAY := 0.5
 ## Gute Zeit je Palette: das eigene gemerkte Tempo, aber nur in diesen Grenzen, dazu der Weg zur nächsten. Ohne gemerktes Tempo gilt z.
 const GOLDEN_PACE := Vector3(60.0, 280.0, 150.0)
 const GOLDEN_WAY := 25.0
+## Zugabe auf das gemerkte Tempo: Einlagern und Umwege zählt es nicht mit. Im Langlauf brauchte der normale Bot 181 s je Palette bei Tempo 125.
+const GOLDEN_SPARE := 1.25
 const GOLDEN_COINS := 1
 ## Chance je Stufe: Karton, Holz, Kupfer, Silber, Gold. Was man schon hat, kommt nicht mehr.
 const WEAR_CHANCES: Array[float] = [0.48, 0.27, 0.15, 0.075, 0.025]
