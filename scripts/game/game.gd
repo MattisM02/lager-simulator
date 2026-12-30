@@ -172,6 +172,8 @@ var _staff_time := 0.0
 var _saved := {}
 ## Erst wenn der Stand ganz geladen ist, darf ein neuer an seine Stelle.
 var may_save := false
+## Beim Laden erstattet, siehe _give_back(): Lagerplätze und Paletten. Sie fehlen zu Recht.
+var _given_back := Vector2i.ZERO
 ## Der letzte Versuch zu schreiben schlug fehl, zum Beispiel weil die Platte voll ist.
 static var write_failed := false
 var _backed_up := true
@@ -346,7 +348,7 @@ func _ready() -> void:
 	Confetti.rain(self, Vector3(0, -30, 0), 1.0, 4).name = "WarmUp"
 	# Bricht hier oben etwas ab, bleibt es dabei: Gesichert wird nur, was ganz geladen ist.
 	OS.remove_logger(guard)
-	may_save = _backed_up and (fresh_start or not guard.has_slipped() and SaveGuard.missing(before, to_save()) == &"")
+	may_save = _backed_up and (fresh_start or not guard.has_slipped() and SaveGuard.missing(before, to_save(), _given_back) == &"")
 	if not may_save:
 		_save_timer = 0.0
 
@@ -2944,6 +2946,9 @@ func from_save(data: Dictionary) -> void:
 		taken.append(Vector2(place.origin.x, place.origin.z))
 	var moved := false
 	var back := 0
+	# Der geladene Stand bleibt, wie er war: Daran prüft SaveGuard, ob etwas fehlt.
+	data = data.duplicate()
+	data.pallets = data.pallets.duplicate()
 	for entry: Array in in_the_way:
 		var from: Vector3 = entry[1].origin
 		var spot := ($Planner as Planner).nearest_free(entry[0], from, entry[1].basis.get_euler().y, taken)
@@ -3092,8 +3097,12 @@ func _clear_turning(data: Dictionary) -> bool:
 ## einem anderen. Gemischte Paletten gehören vielleicht zu einem Auftrag und kommen auf freien Boden (pallets). Gibt den Betrag zurück.
 func _give_back(entry: Array, pallets: Array, taken: Array[Vector2]) -> int:
 	var sum: float = Planner.ITEMS[entry[0]].price
+	_given_back.x += 1
 	for crates: Variant in entry[2]:
-		if crates == null or crates.is_empty():
+		if crates == null:
+			continue
+		if crates.is_empty():
+			_given_back.y += 1
 			continue
 		if crates.any(func(good: StringName) -> bool: return good != crates[0]):
 			var spot := ($Planner as Planner).clear_spot(entry[1].origin, taken)
@@ -3101,6 +3110,7 @@ func _give_back(entry: Array, pallets: Array, taken: Array[Vector2]) -> int:
 			pallets.append([Transform3D(Basis.IDENTITY, spot), crates])
 		else:
 			sum += Goods.buy(crates[0]) * crates.size()
+			_given_back.y += 1
 	return roundi(sum)
 
 

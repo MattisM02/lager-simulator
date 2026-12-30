@@ -3709,6 +3709,7 @@ func test_old_saves_pay_for_racks_without_a_place() -> void:
 		_game.message.connect(func(text: String) -> void: told.append(text))
 		add_child(_game)
 		await physics_frames(5)
+		check(_game.may_save, "%s: Lässt sich nicht sichern" % turn)
 		var back := roundi(Planner.ITEMS[&"regal"].price + Goods.buy(&"mehl") * 2)
 		check(_game.money == money + back, "%s: %d € statt %d €" % [turn, _game.money, money + back])
 		check(told.any(func(text: String) -> bool: return "erstattet" in text) == (turn == "alt"), "%s: Meldungen %s" % [turn, told])
