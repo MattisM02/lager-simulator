@@ -277,6 +277,17 @@ func step_aside(at: Vector3) -> void:
 	_lets_pass = Balance.CREW_MEETS.lets_pass
 
 
+## Kann er jetzt beiseite treten? Mitten im Griff nicht, an der Tür auch nicht.
+func can_step_aside() -> bool:
+	return _lets_pass <= 0.0 and _wait <= 0.0 and not grip.is_busy() and not errand.reaches() and not errand.is_climbing() and not Entrance.covers(position)
+
+
+## Bleibt kurz stehen und geht danach denselben Weg weiter.
+func hold(seconds: float) -> void:
+	_wait = maxf(_wait, seconds)
+	gait.waits()
+
+
 ## Sucht gerade einen anderen Weg, weil es hier nicht weitergeht?
 func needs_way() -> bool:
 	return wants.is_finite() and _wait <= 0.0 and _lets_pass <= 0.0 or gait.wants_way

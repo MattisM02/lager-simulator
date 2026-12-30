@@ -824,6 +824,11 @@ const CREW_TRIES := 4
 ## lets_pass = so lange (s) lässt man ihn vorbei, wenn man zur Seite getreten ist.
 ## tries = so oft versucht man einen anderen Weg zum Gerät, bis man an eine andere Seite geht.
 const CREW_MEETS := {"near": 1.3, "apart": 0.65, "tries": 2, "lets_pass": 2.5}
+## Vorfahrt: Wer die höhere Zahl hat, fährt zuerst (bt = sitzt auf einem BT, loaded = hat Ware auf der Gabel); bei Gleichstand
+## die niedrigere Nummer im Team. sees = so viele Sekunden vor einem BT machen die anderen seine Spur frei, 0 = gar nicht; mindestens
+## least Meter. near = so viel (m) vom eigenen Weg schauen sie dafür voraus, spare = so viele Sekunden vor ihm muss man vorbei sein, um noch zu gehen.
+## waits = länger (s) wartet niemand am Stück, danach gilt es so lange (rest) nicht.
+const CREW_RIGHT_OF_WAY := {"bt": 4.0, "loaded": 2.0, "sees": 3.0, "least": 6.0, "near": 2.5, "spare": 1.0, "waits": 8.0, "rest": 6.0}
 ## Kommt man der Ware so viele Sekunden nicht näher, gibt man sie frei und plant neu.
 const CREW_GIVES_UP := 20.0
 ## Ist neben der Ware kein Platz zum Stehen, wartet man so lange (s), bis der Kollege fertig ist.

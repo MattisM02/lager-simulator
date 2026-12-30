@@ -71,6 +71,8 @@ var _creep := Vector3.ZERO
 var _held := 0.0
 ## So lange (s) wartet er schon vor dem Wendeplatz.
 var _queued := 0.0
+## So lange (s) wartet er noch, bis ein BT vorbei ist.
+var _holds := 0.0
 var _held_at := Vector3.ZERO
 var _box := BoxShape3D.new()
 var _query := PhysicsShapeQueryParameters3D.new()
@@ -491,9 +493,19 @@ func _drive(goal: Vector3, delta: float) -> void:
 		if _trail.size() > BACK * (10 if vehicle is LongJack else 3):
 			_trail.pop_front()
 	if vehicle.position.distance_to(goal) < 0.04:
+		if _is_aside():
+			_holds = Balance.CREW_MEETS.lets_pass
+			_tries = 0
 		_speed = 0.0
 		_way.clear()
 		_moves.pop_front()
+		return
+	_holds -= delta
+	if _holds > 0.0 and not _is_aside():
+		# Auch das ist kein Klemmen: Er fährt danach auf seinem Weg weiter.
+		_held = 0.0
+		_blocked = 0.0
+		_brake(delta)
 		return
 	if waits_for_turn(goal):
 		# Das ist kein Klemmen: Weg und Versuche fangen danach frisch an.
@@ -505,7 +517,11 @@ func _drive(goal: Vector3, delta: float) -> void:
 		return
 	if _way.is_empty():
 		if not _find_way(goal):
-			result = Duty.NO_WAY
+			if _is_aside():
+				_moves.pop_front()
+				_tries = 0
+			else:
+				result = Duty.NO_WAY
 		return
 	if _is_blocked(delta):
 		return
@@ -763,13 +779,59 @@ func _comes_towards(thing: Node3D) -> CrewMember:
 	return null
 
 
-## Feste Vorfahrt: erst das größere Gerät, dann wer beladen ist, dann die Reihenfolge im Team.
+## Feste Vorfahrt, siehe RightOfWay.
 func goes_before(other: StaffDrive) -> bool:
-	return _rank() > other._rank()
+	return RightOfWay.rank(self) > RightOfWay.rank(other)
 
 
-func _rank() -> float:
-	return (4.0 if vehicle is LongJack else 0.0) + (2.0 if cargo() else 0.0) - who.get_index() / 1000.0
+## Die nächsten Meter seines Wegs. Leer, wenn er rangiert, zurücksetzt oder selbst wartet.
+func lane(far: float) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	if not is_driving() or _way.is_empty() or _retreat > 0 or is_queued():
+		return result
+	result.append(vehicle.position)
+	for next in _way:
+		var gap := result[-1].distance_to(next)
+		if gap > 0.01:
+			result.append(result[-1].move_toward(next, far))
+		far -= gap
+		if far <= 0.0:
+			break
+	return result
+
+
+## Fährt er gerade eine Strecke, statt zu rangieren oder schon beiseite zu fahren?
+func is_driving() -> bool:
+	return result == &"" and not _moves.is_empty() and _moves[0][0] == Move.DRIVE and not _is_aside()
+
+
+func _is_aside() -> bool:
+	return not _moves.is_empty() and _moves[0][0] == Move.DRIVE and _moves[0].size() > 2
+
+
+func next_way() -> PackedVector3Array:
+	return _way
+
+
+## Wartet kurz, bis der BT vorbei ist.
+func hold(seconds: float) -> void:
+	_holds = maxf(_holds, seconds)
+
+
+func has_room_at(at: Vector3, yaw: float) -> bool:
+	var way := at - vehicle.position
+	return grid.is_free(at) and not grid.is_cut(PackedVector3Array([at]), vehicle.position) \
+			and _touches(atan2(-way.x, -way.z), [], at).is_empty() and _touches(yaw, [], at).is_empty()
+
+
+## Fährt aus der Spur eines BT und danach weiter, wohin er wollte.
+func pull_over(at: Vector3, yaw: float) -> void:
+	_moves.push_front([Move.LIFT, vehicle.fork_height, yaw])
+	_moves.push_front([Move.DRIVE, at, &"beiseite"])
+	_way.clear()
+	_creep = Vector3.ZERO
+	_retreat = 0
+	_tries = 0
 
 
 ## Fährt er gerade ungefähr in diese Richtung?

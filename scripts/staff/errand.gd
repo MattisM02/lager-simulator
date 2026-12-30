@@ -63,6 +63,10 @@ func rides() -> bool:
 	return _mounted
 
 
+func is_climbing() -> bool:
+	return _climbs != 0
+
+
 ## Hände an einem freien Handgriff.
 func reaches() -> bool:
 	return _duty != null and _begun and not _walks and not _duty.step().is_empty() and _duty.step()[0] == Duty.Step.USE and _ending == &""

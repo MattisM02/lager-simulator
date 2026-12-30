@@ -1190,6 +1190,147 @@ func test_hauler_and_picker_pass_each_other_head_on() -> void:
 	check(there.reason == Duty.DONE and back.reason == Duty.DONE and seconds < 30, "Nach %d s: BT %s bei %s, Packer %s bei %s" % [seconds, there.reason, hauler.jack.position, back.reason, picker.jack.position])
 
 
+## Ein beladener BT fährt nach Westen durch die Obstgasse bei z = 2,5 und hat dabei Gegenverkehr. So lange (s) steht er, wie nah es
+## wurde, und wie weit neben seiner Spur der andere war, als er bis auf 4 m heran war.
+func _drives_against(other: Node3D, begins: Callable) -> Array[float]:
+	var hauler := _game.crew.haulers()[0]
+	hauler.drop_duty()
+	hauler.hauling._pause = INF
+	hauler.jack.position = Vector3(-1, 0, 2.5)
+	hauler.jack.rotation.y = PI / 2
+	hauler.position = Vector3(0, 0, 1)
+	await physics_frames(5)
+	hauler.jack.grab(_pallet(hauler.jack.global_transform * Vector3(0, 0, BtModel.LOADS[-1]), 12))
+	var there := Duty.new(&"probe").mount(hauler.jack).drive(Vector3(-25, 0, 2.5))
+	var stood := other.global_position
+	begins.call()
+	for i in 60 * 10:
+		await _look(1)
+		if other is HandJack and _game.crew.members()[0].errand.drive._way:
+			_game.crew.members()[0].errand.drive._way = PackedVector3Array([Vector3(-3, 0, 2.5)])
+		if other.global_position.distance_to(stood) > 0.4:
+			break
+	hauler.give(there)
+	for i in 60 * 10:
+		await _look(1)
+		if hauler.jack.speed > 0.1:
+			break
+	# Beide wollen geradeaus durch dieselbe Spur.
+	hauler.errand.drive._way = PackedVector3Array([Vector3(-25, 0, 2.5)])
+	var stands := 0
+	var close := INF
+	var beside := INF
+	for i in 60 * 40:
+		await _look(1)
+		if there.is_over():
+			break
+		# Am Ziel bremst er ohnehin.
+		stands += int(absf(hauler.jack.speed) < 0.2 and hauler.jack.position.x > -23.0)
+		close = minf(close, hauler.jack.position.distance_to(other.global_position))
+		if is_inf(beside) and hauler.jack.position.distance_to(other.global_position) < 4.0:
+			beside = absf(other.global_position.z - 2.5)
+	#DBG
+	check(there.reason == Duty.DONE, "Der BT kommt nicht an: %s bei %s" % [there.reason, hauler.jack.position])
+	return [stands / 60.0, close, beside] as Array[float]
+
+
+func _with_hauler() -> CrewMember:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_bt"] = 1
+	_game.progress.changed.emit()
+	for i in 1200:
+		await _look(1)
+		if _game.crew.haulers() and _game.crew.haulers()[0].jack and _game.crew.haulers()[0].hauling and _game.crew.members()[0].jack:
+			break
+	var picker := _game.crew.members()[0]
+	picker.drop_duty()
+	picker.picking._pause = INF
+	return picker
+
+
+## Vorfahrt: Wer zu Fuß entgegenkommt, macht Platz, bevor der BT halten muss.
+func test_walker_makes_way_for_a_hauler() -> void:
+	var walker := await _with_hauler()
+	if walker.errand.rides():
+		walker.give(Duty.new(&"probe").dismount())
+		await _look(120)
+	walker.jack.position = Vector3(-30, 0, 6)
+	walker.position = Vector3(-12, 0, 2.5)
+	var back := Duty.new(&"probe").go(Vector3(-3, 0, 2.5))
+	var met := await _drives_against(walker, func() -> void: walker.give(back))
+	check(met[0] < 0.5, "Der BT steht %.1f s" % met[0])
+	check(met[2] > 0.9, "Steht noch %.1f m neben der Spur, als der BT kommt" % met[2])
+	check(met[1] > 0.7, "Nur %.2f m Abstand" % met[1])
+	for i in 60 * 20:
+		await _look(1)
+		if back.is_over():
+			break
+	check(back.reason == Duty.DONE, "Zu Fuß kommt er nicht an: %s bei %s" % [back.reason, walker.position])
+
+
+## Auch wer eine Palette zieht, fährt für den BT beiseite.
+func test_loaded_hand_jack_makes_way_for_a_hauler() -> void:
+	var picker := await _with_hauler()
+	picker.jack.position = Vector3(-14, 0, 2.5)
+	picker.jack.rotation.y = -PI / 2
+	picker.position = Vector3(-12.2, 0, 2.5)
+	await physics_frames(5)
+	if picker.jack.load_pallet == null:
+		picker.jack.grab(_pallet(picker.jack.global_transform * Vector3(0, 0, picker.jack.load_z), 12))
+	var back := Duty.new(&"probe").mount(picker.jack).drive(Vector3(-3, 0, 2.5))
+	var met := await _drives_against(picker.jack, func() -> void: picker.give(back))
+	check(met[0] < 0.5, "Der BT steht %.1f s" % met[0])
+	for i in 60 * 30:
+		await _look(1)
+		if back.is_over():
+			break
+	check(back.reason == Duty.DONE, "Die Hand-Ameise kommt nicht an: %s bei %s" % [back.reason, picker.jack.position])
+
+
+func test_stower_makes_way_for_a_hauler() -> void:
+	var picker := await _with_hauler()
+	picker.jack.position = Vector3(-30, 0, 6)
+	picker.position = Vector3(-30, 0, 8)
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 600:
+		await _look(1)
+		if _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	stower.truck.position = Vector3(-14, 0, 2.5)
+	stower.truck.rotation.y = -PI / 2
+	var met := await _drives_against(stower.truck, func() -> void:
+		stower._way = PackedVector3Array([Vector3(-3, 0, 2.5)])
+		stower._steps.assign([[Stower.Step.DRIVE, Vector3(-3, 0, 2.5)]]))
+	check(met[0] < 0.5, "Der BT steht %.1f s" % met[0])
+
+
+## Zwei BT: beladen vor leer, bei Gleichstand die niedrigere Nummer. Beide kommen an.
+func test_two_haulers_know_who_goes_first() -> void:
+	var both := await _two_haulers()
+	for i in 2:
+		both[i].jack.position = Vector3(-2 - 18 * i, 0, 2.5)
+		both[i].jack.rotation.y = PI / 2 * (1 - 2 * i)
+		both[i].position = both[i].jack.position + Vector3(1 - 2 * i, 0, -1.5)
+	await physics_frames(5)
+	var first := both[0].errand.drive
+	var second := both[1].errand.drive
+	var duties: Array[Duty] = [Duty.new(&"probe").mount(both[0].jack).drive(Vector3(-25, 0, 2.5)), Duty.new(&"probe").mount(both[1].jack).drive(Vector3(1, 0, 2.5))]
+	for i in 2:
+		both[i].give(duties[i])
+	await _look(120)
+	check(first.goes_before(second) and not second.goes_before(first), "Leer hat die niedrigere Nummer nicht Vorfahrt")
+	both[1].jack.grab(_pallet(both[1].jack.global_transform * Vector3(0, 0, BtModel.LOADS[-1]), 12))
+	check(second.goes_before(first) and not first.goes_before(second), "Beladen hat nicht Vorfahrt vor leer")
+	for i in 60 * 40:
+		await _look(1)
+		if duties.all(func(one: Duty) -> bool: return one.is_over()):
+			break
+	check(duties.all(func(one: Duty) -> bool: return one.reason == Duty.DONE), "Nicht beide kommen an: %s bei %s" % [duties.map(func(one: Duty) -> StringName: return one.reason), both.map(func(one: CrewMember) -> Vector3: return one.jack.position)])
+
+
 ## Voller Wareneingang: Er holt vorn zuerst, dreht erst draußen, und der Lkw lädt nichts in die Reihe, in der er fährt.
 func test_hauler_empties_a_full_inbound() -> void:
 	var member := await _hauler()

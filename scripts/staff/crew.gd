@@ -64,6 +64,7 @@ const KNOWS := 15
 ## Was im Weg ist, für alle zusammen, und wer als Nächstes einen Weg bekommt.
 var _around := Surroundings.new()
 var _jam_rest := 0.0
+var _right_of_way: RightOfWay
 var _turn := 0
 ## Wo Fahrzeuge durchkommen. Wird laufend neu abgetastet, solange jemand vom Personal fährt.
 var _lanes := WalkGrid.new(Vector3(1.4, 1.2, 1.4), Layers.SOLID | Layers.LOOSE, 200)
@@ -86,6 +87,7 @@ var arrive_at := Vector3.INF
 
 
 func _ready() -> void:
+	_right_of_way = RightOfWay.new(self, _game)
 	_grid.avoid = _around
 	_grid.roomy = true
 	add_child(_grid)
@@ -282,6 +284,7 @@ func _run(delta: float) -> void:
 	else:
 		_find_a_way()
 	_watch_jams(delta)
+	_right_of_way.watch(delta)
 	_watch_lanes()
 	for i in _members.size():
 		var member := _members[i]

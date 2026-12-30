@@ -63,6 +63,8 @@ var _way := PackedVector3Array()
 var _scanned := false
 var _pause := 0.0
 var _blocked := 0.0
+## So lange (s) wartet er noch, bis ein BT vorbei ist.
+var _holds := 0.0
 var _full := false
 ## Wo die Palette stand, als er losfuhr. Schiebt sie jemand weg, plant er neu.
 var _from: Vector3
@@ -541,6 +543,9 @@ func _drive(goal: Vector3, delta: float) -> void:
 	if gap.length() < 0.05:
 		_way.remove_at(0)
 		return
+	_holds -= delta
+	if _holds > 0.0:
+		return
 	if not _is_way_clear():
 		_blocked += delta
 		if _blocked > Balance.STOWER.patience:
@@ -584,6 +589,29 @@ func _turn_to(yaw: float, delta: float) -> bool:
 func _set_fork(height: float) -> void:
 	truck.fork_height = height
 	truck.fork.position.y = height
+
+
+## Fährt er gerade eine Strecke, statt zu rangieren?
+func is_driving() -> bool:
+	return not _steps.is_empty() and _steps[0][0] == Step.DRIVE and not _way.is_empty()
+
+
+## Wartet kurz, siehe RightOfWay.
+func hold(seconds: float) -> void:
+	_holds = maxf(_holds, seconds)
+
+
+func has_room_at(at: Vector3) -> bool:
+	var steps := ceili(truck.position.distance_to(at) / 0.4)
+	# Die erste Probe liegt noch bei ihm selbst.
+	return range(2, steps + 1).all(func(i: int) -> bool: return _grid.is_free(truck.position.lerp(at, float(i) / steps))) and not _is_taken(at, ROOM + Vector3(0.4, 0, 0.4), MASK)
+
+
+## Macht einem BT die Spur frei und überlegt danach neu, womit er weitermacht.
+func pull_over(at: Vector3, yaw: float) -> void:
+	_way = PackedVector3Array([at])
+	_steps = [[Step.DRIVE, at], [Step.LIFT, truck.fork_height, yaw]]
+	_pause = maxf(_pause, Balance.CREW_MEETS.lets_pass)
 
 
 ## Steht auf den nächsten Metern des Wegs jemand oder etwas?
