@@ -210,6 +210,8 @@ var _worth_seeing := 0.0
 ## Richtige Griffe in Folge und die Zeit, die der nächste noch hat.
 var grips := 0
 var grip_left := 0.0
+## So viel Zeit gab der letzte Druck.
+var grip_span := GRIP_TIME
 ## So viele Paletten sind in dieser Tour schon eingelagert.
 var tour := 0
 var tour_left := 0.0
@@ -423,9 +425,7 @@ func _process(delta: float) -> void:
 		_run_shift(delta)
 	report.tick(delta, maxi(staff.pickers() - Report.packing(self), 0))
 	_run_wing(delta)
-	grip_left = maxf(grip_left - delta, 0.0)
-	if grip_left == 0.0:
-		grips = 0
+	_fade_grips(delta)
 	if tour > 0:
 		tour_left = maxf(tour_left - delta, 0.0)
 		if tour_left == 0.0:
@@ -1089,6 +1089,7 @@ func _apply_upgrades() -> void:
 	player.slide_factor = progress.slide_factor()
 	player.laden_factor = progress.laden_factor()
 	player.longer_arm = progress.longer_arm()
+	player.fruit_grip = progress.fruit_grip()
 	player.equip(progress.count(&"schuhe"), progress.count(&"tragen"), progress.level)
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		_tune(vehicle)
@@ -1479,9 +1480,9 @@ func count_by_hand(order: Order, pallet: Pallet) -> void:
 	if order.counted or order.flaws.has("missing") or order.flaws.has("wrong"):
 		return
 	_count_streak(order)
-	var record: bool = progress.haste(order.effort(), order.seconds) == Progress.HASTE[0]
+	var record: bool = progress.haste(order.effort(), order.seconds, order.is_stacked()) == Progress.HASTE[0]
 	quirk_watch.settle(order, pallet)
-	progress.note_time(order.effort(), order.seconds)
+	progress.note_time(order.effort(), order.seconds, order.is_stacked())
 	if record:
 		Confetti.rain(self, pallet.global_position + Vector3.UP * 4.5, 6.0, 140)
 		message.emit(tr("Neue Bestzeit: %s") % Order.clock(order.seconds))
@@ -1540,7 +1541,7 @@ func receipt_steps(order: Order, amount: int) -> Array[String]:
 	if order.rush > 0.0:
 		steps.append(tr("Eilauftrag  %s") % Ui.times(RUSH_FACTOR))
 	if order.haste > 1.0:
-		steps.append("%s  %s" % [tr(progress.haste(order.effort(), order.seconds).get("name", "")), Ui.times(order.haste)])
+		steps.append("%s  %s" % [tr(progress.haste(order.effort(), order.seconds, order.is_stacked()).get("name", "")), Ui.times(order.haste)])
 	if order.clean > 1.0:
 		steps.append(tr("Saubere Fahrt  %s") % Ui.times(order.clean))
 	if order.neat > 1.0:
@@ -2039,6 +2040,12 @@ func _tip(base: float) -> int:
 	return amount
 
 
+func _fade_grips(delta: float) -> void:
+	grip_left = maxf(grip_left - delta, 0.0)
+	if grip_left == 0.0:
+		grips = 0
+
+
 func tip_amount(base: float) -> int:
 	return maxi(roundi(base * progress.income_factor()), 1)
 
@@ -2113,7 +2120,8 @@ func _reward_storing(pallet: Pallet) -> void:
 	storing_paid.emit("%s  +%s" % [title, Ui.euro(amount)])
 
 
-## Zahlt für eine neue richtige Kiste, mit jedem Griff in Folge mehr. 0, wenn sie schon zählte.
+## Zahlt für neue richtige Ware, mit jedem Griff in Folge mehr. 0, wenn sie schon zählte. Jede Obstkiste zählt als Griff,
+## auch wenn vier auf einmal kommen: Sonst kostete der Vierergriff Geld.
 func _reward_grip(order: Order, pallet: Pallet) -> int:
 	var right := 0
 	var there := pallet.contents()
@@ -2121,12 +2129,17 @@ func _reward_grip(order: Order, pallet: Pallet) -> int:
 		right += mini(order.lines[good], there.get(good, 0))
 	if right <= order.gripped:
 		return 0
+	var steps := 1 if Goods.is_pack(pallet.crates.back()) else right - order.gripped
 	progress.stats[&"gripped"] += right - order.gripped
 	order.gripped = right
-	grips = mini(grips + 1, MAX_GRIPS)
-	grip_left = GRIP_TIME
+	var pay := 0
+	for i in steps:
+		grips = mini(grips + 1, MAX_GRIPS)
+		pay += _tip(GRIP_PAY * grips)
+	grip_span = GRIP_TIME * steps
+	grip_left = grip_span
 	gripped.emit(grips)
-	return _tip(GRIP_PAY * grips)
+	return pay
 
 
 ## Zählt die Meter jeder Palette auf der Gabel. Wer weit genug kam, ohne anzustoßen, sieht den Zuschlag.
@@ -2301,12 +2314,12 @@ func drop_hint(vehicle: Vehicle) -> String:
 func _ship(order: Order, pallet: Pallet) -> void:
 	appraise(order, pallet)
 	var again := order.counted
-	var first := progress.pace == 0.0 and order.seconds >= 0.0
-	var record: bool = progress.haste(order.effort(), order.seconds) == Progress.HASTE[0]
+	var first := (progress.shelf_pace if order.is_stacked() else progress.pace) == 0.0 and order.seconds >= 0.0
+	var record: bool = progress.haste(order.effort(), order.seconds, order.is_stacked()) == Progress.HASTE[0]
 	_settle_order(order, pallet.global_position, true)
 	if not again:
 		quirk_watch.settle(order, pallet)
-		progress.note_time(order.effort(), order.seconds)
+		progress.note_time(order.effort(), order.seconds, order.is_stacked())
 	if record:
 		Confetti.rain(self, pallet.global_position + Vector3.UP * 4.5, 6.0, 140)
 		message.emit(tr("Neue Bestzeit: %s") % Order.clock(order.seconds))
@@ -2326,7 +2339,7 @@ func appraise(order: Order, pallet: Pallet) -> void:
 ## Die Uhr des Auftrags läuft seit der ersten Kiste, die man selbst auf die Palette gestellt hat.
 func _time(order: Order, pallet: Pallet) -> void:
 	order.seconds = _clock - pallet.begun if pallet.begun >= 0.0 else -1.0
-	order.haste = progress.haste(order.effort(), order.seconds).get("factor", 1.0)
+	order.haste = progress.haste(order.effort(), order.seconds, order.is_stacked()).get("factor", 1.0)
 	if order.haste > 1.0:
 		order.haste *= progress.variety.effect(&"haste")
 	order.clean = Progress.CLEAN_FACTOR * progress.variety.effect(&"clean") if pallet.rides_clean() else 1.0
@@ -2676,7 +2689,7 @@ func _celebrate(level: int) -> void:
 
 
 ## Was die nächste Kiste für den eigenen Auftrag bedeutet: {text, tone, back}.
-## tone: 1 gebraucht, 0 egal, -1 falsch. left: so viele fehlen noch. back: Man nähme sie von der eigenen Palette zurück.
+## tone: 1 gebraucht, 0 egal, -1 falsch. left: so viele fehlen noch oder sind zu viel. back: Man nähme sie von der eigenen Palette zurück.
 ## seen: die angesehene Ware, wenn man genau die nähme.
 func crate_hint(pallet: Pallet, puts: bool, seen := &"") -> Dictionary:
 	var work := Guide.own_work(self)
@@ -2695,9 +2708,9 @@ func crate_hint(pallet: Pallet, puts: bool, seen := &"") -> Dictionary:
 			for wrong: StringName in contents:
 				var extra: int = contents[wrong] - order.lines.get(wrong, 0)
 				if extra > 0 and wrong != good:
-					return {"text": "zu viel" if order.lines.has(wrong) else "nicht bestellt", "tone": 1, "back": true, "good": wrong}
-		# Ein Umkarton bringt mehrere Packungen auf einmal.
-		var then := there + (player.carried.size() if puts else 0)
+					return {"text": "zu viel" if order.lines.has(wrong) else "nicht bestellt", "tone": 1, "back": true, "good": wrong, "left": extra}
+		# Ein Griff bringt oft mehrere auf einmal.
+		var then := there + (player.put_count(pallet) if puts else 0)
 		var over := then > wanted
 		var text := Goods.share_text(good, then, wanted)
 		if puts and wanted > 0 and not over and _comes_early(work, good):
@@ -2709,6 +2722,8 @@ func crate_hint(pallet: Pallet, puts: bool, seen := &"") -> Dictionary:
 		var hint_here := {"text": text, "tone": (-1 if puts else 1) if over else int(puts), "back": not puts, "own": true}
 		if order.is_stacked():
 			hint_here["lines"] = order.lines
+		elif over and not puts:
+			hint_here["left"] = then - wanted
 		return hint_here
 	if puts:
 		# Fremde Ware auf einer Vorratspalette wäre ein Durcheinander.
@@ -2759,13 +2774,14 @@ func is_spare(good: StringName) -> bool:
 	return work.have.get(good, 0) > (work.order as Order).lines.get(good, 0)
 
 
-## In älteren Ständen hatte man mehr in der Hand. Ein Umkarton oder eine Kiste bleibt, der Rest kommt zurück zu seiner
+## In älteren Ständen hatte man mehr in der Hand. Ein Umkarton oder ein Griff Kisten bleibt, der Rest kommt zurück zu seiner
 ## Ware; wo kein Platz ist, steht er neben einem am Boden.
 func _carry_one(crates: Array, hurt: Dictionary) -> void:
 	var rest: Array[StringName] = []
 	rest.assign(crates)
+	player.fruit_grip = progress.fruit_grip()
 	var kept: Array[StringName] = []
-	while rest and (kept.is_empty() or rest[-1] == kept[0] and kept.size() < Goods.unit(kept[0])):
+	while rest and (kept.is_empty() or rest[-1] == kept[0] and kept.size() < player.unit_of(kept[0])):
 		kept.append(rest.pop_back())
 	player.carry(kept)
 	if kept and hurt.get(kept[0], 0) > 0:

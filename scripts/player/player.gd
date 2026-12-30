@@ -83,6 +83,8 @@ var breath_time := Balance.BREATH
 ## So viel schneller geht man mit Ware in der Hand, und so viele Meter weiter reicht der Arm (Tragegurt, Flinke Hände).
 var laden_factor := 1.0
 var longer_arm := 0.0
+## So viele Obstkisten nimmt ein Griff (Vierergriff).
+var fruit_grip := 1
 ## Solange ein Menü offen ist, steuert die Tastatur die Figur nicht und die Maus ist frei.
 var in_menu := false:
 	set(value):
@@ -403,8 +405,9 @@ func _physics_process(delta: float) -> void:
 		_carry_nodes[i].transform = Transform3D(Basis(Vector3.UP, _avatar.rotation.y), Vector3.UP * carry_height()).translated_local(_heft + load_room.offset(i) + (_settles[i] if i < _settles.size() else Vector3.ZERO)) * _carry_places[i]
 	_see_through(delta)
 	if not _carry_nodes.is_empty():
-		# Zum Wurf ausgeholt: die oberste kommt hoch und zurück.
-		_carry_nodes[-1].position += throwing.lift().rotated(Vector3.UP, _avatar.rotation.y) * (1.0 - load_room.pull)
+		# Zum Wurf ausgeholt: Die Last kommt hoch und zurück.
+		for node in _carry_nodes:
+			node.position += throwing.lift().rotated(Vector3.UP, _avatar.rotation.y) * (1.0 - load_room.pull)
 	# So weit ist die unterste noch von ihrem Platz in den Armen weg.
 	var lag := Vector3.ZERO
 	for i in _settles.size():
@@ -724,7 +727,7 @@ func interact() -> void:
 
 ## Nimmt das eine angesehene Teil vom Boden, je Druck eines: zu Fuß in die Hände, am Steuer gleich auf die eigene Palette.
 func _pick_up(thing: Node3D) -> void:
-	if thing is Fallen and not Tidy.is_broken(thing):
+	if thing is Fallen and Goods.is_pack(thing.good) and not Tidy.is_broken(thing):
 		_pick_up_heap(thing)
 		return
 	Pad.rumble(0.35, 0.09)
@@ -734,6 +737,7 @@ func _pick_up(thing: Node3D) -> void:
 	if broken:
 		tidy.toss_in(thing)
 		return
+	var things := gather(thing)
 	var many: int = thing.count if thing is LooseCrate else 1
 	var good: StringName = thing.take()
 	if vehicle:
@@ -746,8 +750,27 @@ func _pick_up(thing: Node3D) -> void:
 	_grab_from.clear()
 	_grab = 0.0
 	_grab_from.append(from)
-	_fill_hands(good, many)
+	for other: Node3D in things.slice(1):
+		_grab_from.append(other.frame().orthonormalized())
+		other.take()
+	_fill_hands(good, many + things.size() - 1)
 	_show_carried()
+
+
+## Was ein Griff nach thing vom Boden mitnimmt: Heile Obstkisten derselben Sorte daneben kommen mit, thing zuerst. Am Steuer nur thing.
+func gather(thing: Node3D) -> Array[Node3D]:
+	var result: Array[Node3D] = [thing]
+	if vehicle or Goods.is_pack(thing.good) or Tidy.is_broken(thing):
+		return result
+	var left: int = good_hint.call(thing.good).get("left", fruit_grip)
+	var near := get_tree().get_nodes_in_group("lying").filter(func(other: Node3D) -> bool:
+		return other != thing and other.good == thing.good and not Tidy.is_broken(other) and not (other is LooseCrate and other.flying) \
+				and other.global_position.distance_to(thing.global_position) < Balance.GATHER)
+	near.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+		return a.global_position.distance_squared_to(thing.global_position) < b.global_position.distance_squared_to(thing.global_position))
+	for other: Node3D in near.slice(0, maxi(mini(fruit_grip, left) - 1, 0)):
+		result.append(other)
+	return result
 
 
 ## Stellt die Einheit aus den Händen vor die Füße, egal wo man steht.
@@ -768,11 +791,11 @@ func throw_crate(swing: float) -> void:
 		return
 	Pad.rumble(lerpf(0.25, 0.7, swing), lerpf(0.07, 0.14, swing))
 	var push := throwing.push(swing, Goods.unit_kilo(carried.back(), carried.size()))
-	var crate := _let_go(Vector3.ZERO)
-	crate.linear_velocity = Vector3.ZERO
-	crate.launch(push, Basis(Vector3.UP, rig.yaw).x * -Assist.THROW_SPIN * swing * randf_range(0.3, 1.0))
+	for crate in _let_go(Vector3.ZERO):
+		crate.linear_velocity = Vector3.ZERO
+		crate.launch(push, Basis(Vector3.UP, rig.yaw).x * -Assist.THROW_SPIN * swing * randf_range(0.3, 1.0))
 	throwing.kick(swing)
-	Noises.play(get_parent(), &"crate", crate.global_position, -10.0, 1.2)
+	Noises.play(get_parent(), &"crate", global_position + Vector3.UP, -10.0, 1.2)
 
 
 ## Mitte der obersten Kiste in den Händen.
@@ -780,18 +803,26 @@ func top_crate() -> Vector3:
 	return _carry_nodes[-1].global_position + Vector3.UP * 0.12 if _carry_nodes else eye()
 
 
-func _let_go(push: Vector3) -> LooseCrate:
-	var at := _carry_nodes[-1].global_transform.orthonormalized()
-	if not _has_room(at):
+## Ein Umkarton bleibt ganz, Obstkisten fallen einzeln.
+func _let_go(push: Vector3) -> Array[LooseCrate]:
+	var places: Array[Transform3D] = []
+	var middle := Vector3.ZERO
+	for node in _carry_nodes:
+		places.append(node.global_transform.orthonormalized())
+		middle += node.global_position / _carry_nodes.size()
+	if not places.all(_has_room):
 		# Vor der Wand oder einem Regal: genau dort, wo man selbst steht.
-		at.origin = Vector3(global_position.x, maxf(at.origin.y, global_position.y + 0.1), global_position.z)
-	var good: StringName = carried.back()
-	var many := carried.size()
+		for i in places.size():
+			var at := places[i].origin + global_position - middle
+			places[i].origin = Vector3(at.x, maxf(places[i].origin.y, global_position.y + 0.1), at.z)
+	var units := Goods.units(carried)
 	_empty_hands()
-	var crate := LooseCrate.drop(get_parent(), good, at, Vector3(velocity.x, 0, velocity.z) * 0.5 + push, many)
+	var result: Array[LooseCrate] = []
+	for i in units.size():
+		result.append(LooseCrate.drop(get_parent(), units[i][0], places[i], Vector3(velocity.x, 0, velocity.z) * 0.5 + push, units[i][1]))
 	_grab = 1.0
 	_show_carried()
-	return crate
+	return result
 
 
 ## Regalware kommt ordentlich auf den Boden.
@@ -836,7 +867,12 @@ func _look_width() -> float:
 	return Assist.LOOK_WIDTH if Assist.aims() else Assist.LOOK_WIDTH_EXACT
 
 
-## Man trägt immer genau eine Einheit: Karton, Tray, Kiste oder Kasten.
+## So viele Packungen oder Kisten nimmt ein Griff höchstens.
+func unit_of(good: StringName) -> int:
+	return Goods.unit(good) if Goods.is_pack(good) else fruit_grip
+
+
+## Man trägt immer genau eine Einheit: Karton, Tray, Kiste oder Kasten, mit dem Vierergriff bis zu vier Obstkisten.
 func has_free_hands() -> bool:
 	return carried.is_empty()
 
@@ -969,9 +1005,16 @@ func _take_crate(pallet: Pallet) -> void:
 	var i := _crate_seen(pallet)
 	Pad.rumble(0.35, 0.09)
 	Noises.play(get_parent(), &"crate", pallet.global_position + Vector3.UP * 0.6)
-	_grab_from = [pallet.global_transform * pallet._place_of(i)] as Array[Transform3D]
+	var left: int = crate_hint.call(pallet, false, pallet.crates[i]).get("left", 0)
+	# Mehrere kommen von oben, eine einzelne genau dort heraus, wohin man schaut.
+	_take_fruit(pallet, pallet.crates[i], left, i if take_count(pallet, pallet.crates[i], left) == 1 else -1)
+
+
+func _take_fruit(pallet: Pallet, good: StringName, left: int, seen := -1) -> void:
+	var many := take_count(pallet, good, left)
+	_grab_from = pallet.take_crates(good, many, seen)
 	_grab = 0.0
-	carried.append(pallet.take_seen(i))
+	_fill_hands(good, many)
 	_show_carried()
 
 
@@ -996,10 +1039,17 @@ func _receive(good: StringName, many: int, broken: int, from: Transform3D) -> vo
 	_show_carried()
 
 
-## So viel nimmt ein Griff von dieser Vorratspalette: einen vollen Umkarton. Fehlt dem Auftrag weniger (left), einen kleineren.
-static func take_count(pallet: Pallet, good: StringName, left := 0) -> int:
-	var many := mini(Goods.unit(good), pallet.crates.count(good))
+## So viel nimmt ein Griff von dieser Palette: einen vollen Umkarton oder so viele Obstkisten, wie man tragen kann.
+## Fehlt dem Auftrag weniger (left), weniger.
+func take_count(pallet: Pallet, good: StringName, left := 0) -> int:
+	var many := mini(unit_of(good), pallet.crates.count(good))
 	return mini(many, left) if left > 0 else many
+
+
+## So viel aus der Hand stellt ein Druck auf diese Palette. Obst macht nur die angefangene Lage voll, der Rest bleibt in der Hand.
+func put_count(pallet: Pallet) -> int:
+	var many := mini(carried.size(), pallet.capacity() - pallet.crates.size())
+	return many if Goods.is_pack(carried.back()) else mini(many, Pallet.LAYER - pallet.crates.size() % Pallet.LAYER)
 
 
 func _move_crate(pallet: Pallet, puts: bool) -> void:
@@ -1012,28 +1062,27 @@ func _move_crate(pallet: Pallet, puts: bool) -> void:
 		Noises.play(get_parent(), &"crate" if not puts else &"crate_wood" if pallet.crates.is_empty() else &"crate_put",
 				pallet.global_position + Vector3.UP * 0.6)
 	if puts:
-		var from: Array[Transform3D] = [_carry_nodes[-1].global_transform]
-		# Ist fast kein Platz mehr, bleibt der Rest in der Hand.
-		var many := mini(carried.size(), pallet.capacity() - pallet.crates.size())
+		var many := put_count(pallet)
+		var from: Array[Transform3D] = []
+		for node in _carry_nodes.slice(-1 if Goods.is_pack(good) else -many):
+			from.append(node.global_transform)
 		if pallet.add_crates(good, many):
 			carried.resize(carried.size() - many)
 			# Eingedrücktes tauscht man am Lagerplatz gegen heile Ware.
 			hurt.clear()
 			pallet.fly_in(from)
-			_put_from = from[0].origin
+			_put_from = from[-1].origin
 			_put_to = pallet.top_place().origin
 			_put = 0.0
 			packed.emit(pallet)
 	else:
-		_grab_from.clear()
-		_grab = 0.0
+		# Falsches kommt heraus, wo auch immer es steckt.
 		var wrong: StringName = hint.get("good", &"")
-		if wrong:
-			# Falsches kommt heraus, wo auch immer es steckt; was darüber steht, rutscht nach.
-			_grab_from.append(pallet.place_of(wrong))
-			pallet.remove_crate(wrong)
-			carried.append(wrong)
+		if wrong or not Goods.is_pack(good):
+			_take_fruit(pallet, wrong if wrong else good, hint.get("left", 0))
 		else:
+			_grab_from.clear()
+			_grab = 0.0
 			_grab_from.append(pallet.global_transform * pallet._place_of(pallet.crates.size() - 1))
 			var many := take_count(pallet, good, hint.get("left", 0))
 			_fill_hands(good, many)
@@ -1133,14 +1182,15 @@ func prompt(task := {}) -> String:
 			var there: Dictionary = crate_hint.call(pallet, true)
 			unwanted = there.tone < 0
 			if _is_home(pallet, carried.back()):
-				return tr("E  %s zurücklegen") % Goods.title(carried.back())
-			return tr("E  %s abstellen   ·   %s") % [Goods.title(carried.back()), tr(there.text)]
+				return tr("E  %s zurücklegen") % _named(carried.back(), put_count(pallet))
+			return tr("E  %s abstellen   ·   %s") % [_named(carried.back(), put_count(pallet)), tr(there.text)]
 		var seen := _crate_seen(pallet)
 		var hint: Dictionary = crate_hint.call(pallet, false, pallet.crates[seen]) if seen >= 0 else crate_hint.call(pallet, false)
 		unwanted = hint.tone < 0
 		if seen >= 0:
-			return tr("E  %s zurücknehmen   ·   %s") % [Goods.title(pallet.crates[seen]), tr(hint.text)]
-		var name := Goods.title(hint.get("good", pallet.crates.back()))
+			return tr("E  %s zurücknehmen   ·   %s") % [_named(pallet.crates[seen], take_count(pallet, pallet.crates[seen], hint.get("left", 0))), tr(hint.text)]
+		var good: StringName = hint.get("good", pallet.crates.back())
+		var name := _named(good, take_count(pallet, good, hint.get("left", 0)))
 		return tr("E  %s zurücknehmen   ·   %s" if hint.back else "E  %s nehmen   ·   %s") % [name, tr(hint.text)]
 	if target:
 		return _lying_prompt(target, "E  %s nehmen")
@@ -1153,12 +1203,17 @@ func prompt(task := {}) -> String:
 	return ""
 
 
+## „4× Äpfel“, wenn ein Druck mehrere Obstkisten bewegt.
+func _named(good: StringName, many: int) -> String:
+	return Goods.title(good) if many < 2 or Goods.is_pack(good) else "%d× %s" % [many, Goods.title(good)]
+
+
 func _lying_prompt(thing: Node3D, verb: String) -> String:
 	if Tidy.is_broken(thing):
 		return tr("E  %s einsammeln   ·   kaputt") % Goods.title(thing.good)
 	var hint: Dictionary = good_hint.call(thing.good)
 	unwanted = hint.tone < 0
-	return tr(verb) % Goods.title(thing.good) + ("   ·   " + tr(hint.text) if hint.text else "")
+	return tr(verb) % _named(thing.good, gather(thing).size()) + ("   ·   " + tr(hint.text) if hint.text else "")
 
 
 ## Steht man mit vollen Händen vor einem Fahrzeug, auf das man so nicht kann?
@@ -1231,7 +1286,12 @@ func _show_mark() -> void:
 	var puts := _should_put(pallet)
 	var seen := -1 if puts else _crate_seen(pallet)
 	if seen >= 0:
-		var wrong: bool = crate_hint.call(pallet, false, pallet.crates[seen]).tone > 0
+		var there: Dictionary = crate_hint.call(pallet, false, pallet.crates[seen])
+		var wrong: bool = there.tone > 0
+		var taken := take_count(pallet, pallet.crates[seen], there.get("left", 0))
+		if taken > 1 and pallet.crates.slice(-taken).count(pallet.crates[seen]) == taken:
+			mark.show_at(pallet.grip_frame(taken, false), -1 if wrong else 0)
+			return
 		mark.show_at((pallet.global_transform * pallet._place_of(seen)).translated_local(Vector3.UP * Goods.CRATE_SIZE.y / 2), -1 if wrong else 0)
 		return
 	var hint: Dictionary = crate_hint.call(pallet, puts)
@@ -1243,8 +1303,8 @@ func _show_mark() -> void:
 		mark.show_at(pallet.place_of(hint.good).translated_local(Vector3.UP * Goods.CRATE_SIZE.y / 2), -1)
 		return
 	var many := 1
-	if pallet.is_sorted():
-		many = mini(carried.size(), pallet.capacity() - pallet.crates.size()) if puts else take_count(pallet, pallet.crates[0], hint.get("left", 0))
+	if pallet.stack == null:
+		many = put_count(pallet) if puts else take_count(pallet, pallet.crates[-1], hint.get("left", 0))
 	mark.show_at(pallet.grip_frame(maxi(many, 1), puts), hint.tone)
 
 

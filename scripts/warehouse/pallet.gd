@@ -493,16 +493,28 @@ func crate_seen(from: Vector3, gaze: Vector3, reach: float) -> int:
 	return best
 
 
+## Nimmt many Obstkisten derselben Ware und nennt, wo sie standen: zuerst die an Stelle seen, sonst von oben. Was darüber
+## steht, rutscht nach.
+func take_crates(good: StringName, many: int, seen := -1) -> Array[Transform3D]:
+	var from: Array[Transform3D] = []
+	for n in many:
+		var i := seen if n == 0 and seen >= 0 else crates.rfind(good)
+		from.append(global_transform * _place_of(i))
+		if n == 0 and seen >= 0:
+			_lift(i)
+		else:
+			crates.remove_at(i)
+	_refresh()
+	return from
+
+
 ## Nimmt genau diese Obstkiste heraus. Was in ihrer Säule darüber stand, rutscht nach; die letzte Kiste füllt die Lücke oben.
-func take_seen(i: int) -> StringName:
-	var good := crates[i]
+func _lift(i: int) -> void:
 	while i + LAYER < crates.size():
 		crates[i] = crates[i + LAYER]
 		i += LAYER
 	crates[i] = crates[-1]
 	crates.pop_back()
-	_refresh()
-	return good
 
 
 ## worst null: Alles kippt. Sonst: Gibt der Block nach, fällt er mit allem, was auf ihm steht. Ist er nur überladen, bleibt er selbst eingedrückt stehen.
@@ -711,12 +723,7 @@ func fly_in(from: Array[Transform3D]) -> void:
 		_flight.chain().tween_callback(_show_packs)
 		return
 	# So lange fehlen sie im Stapel.
-	_near_crates.visible = first > 0
-	if first > 0:
-		_near_crates.mesh = stack_mesh(_variant, first, false)
-	var open := maxi(crates.size() - 4, 0)
-	for i in range(maxi(first, open), crates.size()):
-		_near_loads[i - open].hide()
+	_show_first(first)
 	_flight.chain().tween_callback(_show_near)
 
 
@@ -899,11 +906,9 @@ func _refresh() -> void:
 	for i: int in _far_loads:
 		_far_loads[i].visible = i < shown
 	_far_crates.visible = not crates.is_empty()
-	_shadow.visible = not crates.is_empty()
 	_far_wood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if crates.size() >= 4 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if not crates.is_empty():
 		_far_crates.mesh = far_stack_mesh(_variant, crates.size())
-		_shadow.mesh = shadow_mesh(crates.size())
 	_fit()
 
 
@@ -975,11 +980,18 @@ func _fit() -> void:
 func _show_near() -> void:
 	for node in _flying:
 		node.hide()
-	_near_crates.visible = not crates.is_empty()
-	if not crates.is_empty():
-		_near_crates.mesh = stack_mesh(_variant, crates.size(), false)
-	var open := maxi(crates.size() - 4, 0)
-	for i in range(open, crates.size()):
+	_show_first(crates.size())
+
+
+## Aus der Nähe nur die ersten count Kisten, die obersten vier davon mit Ware.
+func _show_first(count: int) -> void:
+	_near_crates.visible = count > 0
+	_shadow.visible = count > 0
+	if count > 0:
+		_near_crates.mesh = stack_mesh(_variant, count, false)
+		_shadow.mesh = shadow_mesh(count)
+	var open := maxi(count - 4, 0)
+	for i in range(open, count):
 		if _near_loads.size() <= i - open:
 			var node := MeshInstance3D.new()
 			node.layers = Layers.INDOOR
@@ -992,7 +1004,7 @@ func _show_near() -> void:
 		node.transform = crate_place(_variant, i)[0]
 		node.reset_physics_interpolation()
 	for i in _near_loads.size():
-		_near_loads[i].visible = i < crates.size() - open
+		_near_loads[i].visible = i < count - open
 
 
 ## Knoten für diese Ware mit einem gemeinsamen Netz.

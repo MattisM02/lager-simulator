@@ -26,7 +26,7 @@ func test_one_pack_is_held_differently_than_many() -> void:
 func test_hands_touch_and_nothing_pokes_through() -> void:
 	Goods.level = 30
 	for good: StringName in Goods.all():
-		for count: int in [1, 2, 3, Goods.unit(good), Goods.unit(good) * 2]:
+		for count: int in [1, 2, 3, 4, Goods.unit(good), Goods.unit(good) * 2]:
 			var goods := _many(good, count)
 			var pose := HoldPose.of(goods)
 			var name := "%d %s (%s)" % [count, good, pose.id]
@@ -37,7 +37,7 @@ func test_hands_touch_and_nothing_pokes_through() -> void:
 				meshes.append(Goods.unit_mesh(unit[0], unit[1]))
 			var all := LoadRoom.around(places, meshes)
 			var held := HoldPose.box(goods, pose)
-			check(all.position.y > -0.02 and held.position.y - pose.layer * Goods.CRATE_SIZE.y < 0.03 and all.grow(0.03).encloses(held), "%s: hängt neben den Händen" % name)
+			check(all.position.y > -0.02 and held.position.y < 0.03 and all.grow(0.03).encloses(held), "%s: hängt neben den Händen" % name)
 			check(all.end.z < -0.15, "%s: steckt %.2f im Bauch" % [name, all.end.z])
 			var top: float = pose.height + all.end.y
 			check(top < Player.EYE_HEIGHT - 0.1, "%s: %.2f m hoch vor den Augen" % [name, top])

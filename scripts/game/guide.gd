@@ -412,7 +412,7 @@ static func _too_far(game: Game, carrier: Vehicle, where: Pallet, order: Order) 
 	for good: StringName in order.lines:
 		var source := _on_way(player, game.sources_of(good), where)
 		if source and order.lines[good] > there.get(good, 0):
-			var trips := ceili(float(order.lines[good] - there.get(good, 0)) / Goods.unit(good))
+			var trips := ceili(float(order.lines[good] - there.get(good, 0)) / player.unit_of(good))
 			saved += trips * (pallet.global_position.distance_to(source.global_position) - where.global_position.distance_to(source.global_position))
 	return saved > Balance.RIDE_WORTH
 

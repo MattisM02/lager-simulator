@@ -374,6 +374,7 @@ const INBOUND_SPARE := 2
 # --- Selbst packen und fahren ---
 
 ## So lange zählt der nächste Griff noch zur Folge; je Griff gibt es so viele Euro mehr.
+## Bringt ein Druck vier Obstkisten, sind das vier Griffe mit viermal so viel Zeit.
 const GRIP_TIME := 9.0
 const MAX_GRIPS := 10
 const GRIP_PAY := 1.0
@@ -403,15 +404,15 @@ const JUMP_LOADED := 0.25
 const LEAP := {"dip": 0.13, "push": 0.2, "tuck": 0.27, "tuck_run": 0.2, "split": 0.75, "reach": 0.24, "toes": 0.55,
 	"arms_back": 0.7, "arms_up": 1.7, "follow": 13.0, "sprint": 4.5,
 	"soft_from": 1.4, "depth": 0.05, "deepest": 0.36, "give": 0.1, "rise": 0.22, "camera": 0.35}
-## Man trägt immer genau eine Verpackungseinheit. Mit jeder Stufe Tragegurt geht man mit ihr in der Hand so viel schneller.
+## Man trägt immer genau eine Verpackungseinheit, mit dem Vierergriff bis zu vier Obstkisten (UPGRADES.vierergriff). Mit jeder Stufe Tragegurt geht man mit ihr in der Hand so viel schneller.
 const LADEN_STEP := 0.15
 ## Haltungen beim Tragen (siehe HoldPose), die erste passende gilt. Passt, wenn die Form stimmt ([] = jede), höchstens most
 ## Packungen mit zusammen höchstens kg und wide m Breite je Packung.
 ## height: Höhe des Bodens der Ware, gap: Abstand vor der Körpermitte, side: Versatz nach rechts (m). left, right: wo die Hand
-## liegt (griff, seite, kante, unten, mitte, oben; &"" = frei). lean: Oberkörper zurück (rad), sway: Nachschwanken, bob: Wippen je Schritt.
+## liegt (griff, seite, kante, ecke, unten, mitte, oben; &"" = frei). lean: Oberkörper zurück (rad), sway: Nachschwanken, bob: Wippen je Schritt.
 const HOLDS: Array[Dictionary] = [
 	{"id": &"kiste", "forms": ["obst"], "most": 2, "kg": 40.0, "wide": 1.0, "height": 0.95, "gap": 0.325, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.0, "sway": 1.0, "bob": 1.0},
-	{"id": &"kisten", "forms": ["obst"], "most": 99, "kg": 999.0, "wide": 1.0, "height": 0.95, "gap": 0.325, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.1, "sway": 1.6, "bob": 1.5},
+	{"id": &"kisten", "forms": ["obst"], "most": 4, "kg": 999.0, "wide": 1.0, "height": 0.92, "gap": 0.2, "side": 0.0, "left": &"ecke", "right": &"ecke", "lean": 0.1, "sway": 1.6, "bob": 1.5},
 	{"id": &"kasten", "forms": ["kasten"], "most": 2, "kg": 45.0, "wide": 1.0, "height": 0.9, "gap": 0.24, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.05, "sway": 1.0, "bob": 1.2},
 	{"id": &"unterarme", "forms": ["sack"], "most": 2, "kg": 60.0, "wide": 1.0, "height": 1.04, "gap": 0.2, "side": 0.0, "left": &"unten", "right": &"unten", "lean": 0.08, "sway": 0.8, "bob": 1.4},
 	{"id": &"locker", "forms": [], "most": 1, "kg": 7.0, "wide": 0.42, "height": 1.04, "gap": 0.32, "side": 0.12, "left": &"", "right": &"mitte", "lean": 0.0, "sway": 0.6, "bob": 0.7},
@@ -419,12 +420,12 @@ const HOLDS: Array[Dictionary] = [
 	{"id": &"gestapelt", "forms": [], "most": 1, "kg": 21.0, "wide": 1.0, "height": 0.94, "gap": 0.22, "side": 0.0, "left": &"kante", "right": &"seite", "lean": 0.04, "sway": 1.0, "bob": 1.1},
 	{"id": &"brust", "forms": [], "most": 999, "kg": 9999.0, "wide": 9.0, "height": 0.9, "gap": 0.19, "side": 0.0, "left": &"kante", "right": &"kante", "lean": 0.11, "sway": 1.8, "bob": 1.7},
 ]
-## Höher (m über dem Boden) ragt die Ware nicht: Obstkisten hängen dafür tiefer, höchstens bis HOLD_LOWEST, und man greift eine
-## höhere Lage. Regalware wird kleiner gezeigt (HoldPose.MOST_HIGH).
+## Höher (m über dem Boden) ragt die Ware nicht: Obstkisten hängen dafür tiefer. Regalware wird kleiner gezeigt (HoldPose.MOST_HIGH).
 const HOLD_TOP := 1.5
-const HOLD_LOWEST := 0.5
 ## Darf es eng werden, rückt die Haltung so schnell nach (1/s), etwa wenn eine Packung dazukommt.
 const HOLD_EASE := 9.0
+## Vom Boden kommt mit dem Vierergriff mit, was so nah (m) bei der angesehenen Kiste liegt.
+const GATHER := 1.2
 ## Bücken: Unter dieser Höhe (m) geht man in die Knie, so weit bei Dingen am Boden und so schnell wieder hoch (1/s).
 const STOOP_FROM := 0.75
 const STOOP_MOST := 0.75
@@ -707,6 +708,9 @@ const UPGRADES := {
 			"words": "rutschen ducken gleiten slide crouch glide"},
 	&"griff": {"name": "Flinke Hände", "area": &"mobil", "base": 400, "growth": 2.0, "max": 3, "level": 6, "needs": {&"tragen": 1},
 			"words": "packen greifen reichweite weiter kisten hands grab pack reach"},
+	# crates: so viele Obstkisten nimmt man damit auf einmal. Das Personal nimmt weiter eine.
+	&"vierergriff": {"name": "Vierergriff", "area": &"mobil", "base": 900, "growth": 1.0, "max": 1, "level": 4, "needs": {&"tragen": 1}, "crates": 4,
+			"words": "obst kisten vier tragen packen fruit crates four carry stack"},
 	# Ameise
 	&"ameise_tempo": {"name": "Flotte Ameise", "area": &"ameise", "base": 600, "growth": 2.0, "max": 3, "level": 4,
 			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},

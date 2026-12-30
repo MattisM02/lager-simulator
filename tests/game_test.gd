@@ -629,7 +629,7 @@ func test_whole_packing_marks_the_crate_that_counts() -> void:
 	await _frames(40)
 	check(not _player.mark.visible, "Rahmen um eine Kiste, die richtig steht")
 	own.add_crate(&"aepfel")
-	check(_game.crate_hint(own, false) == {"text": "zu viel", "tone": 1, "back": true, "own": true}, "Zu viel: %s" % _game.crate_hint(own, false))
+	check(_game.crate_hint(own, false) == {"text": "zu viel", "tone": 1, "back": true, "own": true, "left": 1}, "Zu viel: %s" % _game.crate_hint(own, false))
 	await physics_frames(3)
 	_player.rig.toggle_plan()
 	await _frames(60)
