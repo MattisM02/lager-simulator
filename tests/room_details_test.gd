@@ -37,7 +37,7 @@ func test_room_details_leave_doors_and_ways_free() -> void:
 			Vector3(21.9, 0, 44.0), Vector3(21.9, 0, 48.0), Vector3(Entrance.LANDING.get_center().x, 0, Entrance.FRONT_DOOR),
 			Office.FOOT, Office.LANDING, Office.DESK, Office.BOARD, Office.RADIO, Office.TROPHIES + Vector3.FORWARD * 0.8]
 	# Vor beiden Längsseiten des Tischkickers, vor Wertfächern und Postfächern, neben den Fahrrädern
-	spots.append_array([Vector3(41.0, 0, 50.4), Vector3(41.0, 0, 52.2), Vector3(28.5, 0, 20.2), Vector3(27.6, 0, 32.35), Vector3(25.1, 0, 32.4), Vector3(28.5, 0, 53.1), Vector3(14.8, Entrance.PARKING_Y, Entrance.CAR_SPOT.z)])
+	spots.append_array([Vector3(41.0, 0, 49.4), Vector3(41.0, 0, 51.2), Vector3(28.5, 0, 20.2), Vector3(27.6, 0, 32.35), Vector3(25.1, 0, 32.4), Vector3(28.5, 0, 53.1), Vector3(14.8, Entrance.PARKING_Y, Entrance.CAR_SPOT.z)])
 	for x: float in Entrance.TABLES_X:
 		for z: float in Entrance.TABLES_Z:
 			spots.append(Vector3(x + 1.5, 0, z - 1.05))
@@ -58,7 +58,7 @@ func test_every_way_leads_past_the_furniture() -> void:
 	walker.collision_mask = Layers.WORLD
 	var shape := CollisionShape3D.new()
 	var person := CapsuleShape3D.new()
-	person.radius = 0.28
+	person.radius = 0.3
 	person.height = 1.7
 	shape.shape = person
 	shape.position.y = 0.86
@@ -71,7 +71,7 @@ func test_every_way_leads_past_the_furniture() -> void:
 			Entrance.WOMEN_LOCKER + Vector3.BACK * 0.35, Office.LANDING, Office.DESK, Office.BOARD, Office.RADIO]
 	var starts: Array[Vector3] = goals.duplicate()
 	starts.append_array(Entrance.CREW_START)
-	starts.append(Entrance.CREW_WAY[0])
+	starts.append_array([Entrance.CREW_WAY[0], Vector3(34.4, 0, 52.45)])
 	# Man kann von überall im Flur loslaufen, auch dicht an der Wand.
 	for z in range(ceili(Entrance.NORTH + 1.0), floori(Entrance.SOUTH - 1.0), 4):
 		for side: float in [-1.2, 0.0, 1.2]:
@@ -102,8 +102,7 @@ func test_every_way_leads_past_the_furniture() -> void:
 	for text: String in stuck.values():
 		check(false, text)
 	check(walked > 200, "Nur %d Wege geschafft" % walked)
-	# Das Personal geht aus der Kantine einen festen Weg, zwischen den Tischen sind dort 60 cm Platz.
-	person.radius = 0.24
+	# Das Personal geht aus der Kantine einen festen Weg.
 	for i in Entrance.CREW_WAY.size() - 1:
 		for step in 20:
 			var at := Entrance.CREW_WAY[i].lerp(Entrance.CREW_WAY[i + 1], step / 20.0)

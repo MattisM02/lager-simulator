@@ -105,11 +105,11 @@ const HALL_SPOT := Vector3(22.6, 0, HALL_DOOR)
 
 ## Tische der Kantine in Spalten und Reihen; an den ersten stehen die Leute (siehe Rooms._canteen).
 const TABLES_X: Array[float] = [32.9, 36.0, 39.1]
-const TABLES_Z: Array[float] = [49.3, 51.4, 53.5]
-const CANTEEN_TABLES: Array[Vector3] = [Vector3(TABLES_X[0], FLOOR, TABLES_Z[1]), Vector3(TABLES_X[1], FLOOR, TABLES_Z[1]), Vector3(TABLES_X[0], FLOOR, TABLES_Z[2]),
-		Vector3(TABLES_X[1], FLOOR, TABLES_Z[0])]
+const TABLES_Z: Array[float] = [49.1, 52.1]
+const CANTEEN_TABLES: Array[Vector3] = [Vector3(TABLES_X[0], FLOOR, TABLES_Z[0]), Vector3(TABLES_X[1], FLOOR, TABLES_Z[0]), Vector3(TABLES_X[0], FLOOR, TABLES_Z[1]),
+		Vector3(TABLES_X[1], FLOOR, TABLES_Z[1])]
 ## Weg des Personals von dort ins Lager.
-const CREW_WAY: Array[Vector3] = [Vector3(34.45, FLOOR, 50.35), Vector3(30.4, FLOOR, 50.5), Vector3(HALLWAY + 0.4, FLOOR, 50.2), Vector3(HALLWAY, FLOOR, HALL_DOOR + 0.8),
+const CREW_WAY: Array[Vector3] = [Vector3(34.45, FLOOR, 50.6), Vector3(30.4, FLOOR, 50.6), Vector3(HALLWAY + 0.4, FLOOR, 50.2), Vector3(HALLWAY, FLOOR, HALL_DOOR + 0.8),
 		Vector3(WEST + 0.8, FLOOR, HALL_DOOR), HALL_SPOT]
 
 ## Wo das Team am Morgen losläuft: verteilt im Flur, der Letzte steht noch an der Pinnwand.

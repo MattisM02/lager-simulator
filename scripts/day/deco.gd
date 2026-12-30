@@ -253,15 +253,13 @@ func _canteen() -> void:
 	_paint(false, Entrance.CANTEEN_DOOR + 1.35, Entrance.SOUTH - 0.1, Entrance.HALLWAY_EAST + 0.07, CREAM, FOREST)
 	for x: float in Entrance.TABLES_X:
 		for z: float in Entrance.TABLES_Z:
-			# In der mittleren Reihe hängen schon die großen Deckenfelder.
-			if not is_equal_approx(z, Entrance.TABLES_Z[1]) or is_equal_approx(x, Entrance.TABLES_X[1]):
-				_by._put(DecoParts.pendant.bind(1.05, FOREST), x, z, 0.0, Entrance.CEILING)
+			_by._put(DecoParts.pendant.bind(1.05, FOREST), x, z, 0.0, Entrance.CEILING)
 	# Tischkicker im freien Streifen vor den Ostfenstern, gespielt wird von Norden und Süden
-	var place := _by._put(DecoParts.kicker, 41.0, 51.3)
+	var place := _by._put(DecoParts.kicker, 41.0, 50.3)
 	_by._solid(place, DecoParts.KICKER, 0.001)
 	_by._shade(place, 1.6, 1.1, 0.001)
 	for side: float in [-1.0, 1.0]:
-		_by._geo.sheet(Rooms.stain(Color(0.09, 0.08, 0.07), 0.4), Vector2(1.5, 0.6), Vector3(41.0, FLOOR_LIFT, 51.3 + side * 0.68), Vector3(-90, 0, 0))
+		_by._geo.sheet(Rooms.stain(Color(0.09, 0.08, 0.07), 0.4), Vector2(1.5, 0.6), Vector3(41.0, FLOOR_LIFT, 50.3 + side * 0.68), Vector3(-90, 0, 0))
 	# Regal mit Spielen und Heften neben der Tür
 	_by._put(DecoParts.game_shelf, west, 53.0, 90.0, 1.2)
 	# Auf den Tischen: Servietten überall, dazu was von der letzten Pause blieb
@@ -273,8 +271,8 @@ func _canteen() -> void:
 	var tables_x := Entrance.TABLES_X
 	var tables_z := Entrance.TABLES_Z
 	_by._put(DecoParts.newspaper, tables_x[0] + 0.38, tables_z[0] + 0.2, 14.0, TABLE_TOP)
-	_by._put(DecoParts.card_game, tables_x[2] + 0.36, tables_z[2] - 0.02, 4.0, TABLE_TOP)
-	_by._put(DecoParts.lunchbox.bind(Color(0.1, 0.38, 0.5)), tables_x[1] - 0.42, tables_z[2] - 0.12, 12.0, TABLE_TOP)
+	_by._put(DecoParts.card_game, tables_x[2] + 0.36, tables_z[1] - 0.02, 4.0, TABLE_TOP)
+	_by._put(DecoParts.lunchbox.bind(Color(0.1, 0.38, 0.5)), tables_x[1] - 0.42, tables_z[1] - 0.12, 12.0, TABLE_TOP)
 	_by._put(DecoParts.thermos.bind(Color(0.12, 0.3, 0.18)), tables_x[1] + 0.4, tables_z[0] - 0.24, -20.0, TABLE_TOP)
 	for at: Vector3 in [Vector3(tables_x[2] - 0.42, 0, tables_z[0] + 0.24), Vector3(tables_x[2] + 0.22, 0, tables_z[0] - 0.25), Vector3(tables_x[2] + 0.46, 0, tables_z[0] + 0.22)]:
 		_by._put(DecoParts.used_plate, at.x, at.z, _dice.randf_range(0, 360), TABLE_TOP)
@@ -282,7 +280,7 @@ func _canteen() -> void:
 	_by._put(DecoParts.garland.bind(3.0, 0.28), 40.2, south, 180.0, 2.62)
 	# Der Lack der Wand leidet unter den Lehnen, vor Kaffee und Ausgabe ist der Boden dunkel
 	_smudge(west, 0.95, 52.6, 90.0, Vector2(1.8, 0.35), 0.24)
-	_smudge(east, 0.8, 51.0, -90.0, Vector2(1.2, 0.3), 0.22)
+	_smudge(east, 0.8, 50.0, -90.0, Vector2(1.2, 0.3), 0.22)
 	for part: Array in [[34.0, 47.95, 1.6, 0.8, 0.42], [32.1, 48.2, 2.0, 0.8, 0.36], [39.8, 48.25, 3.6, 0.9, 0.4]]:
 		_by._geo.sheet(Rooms.stain(Color(0.08, 0.07, 0.06), part[4]), Vector2(part[2], part[3]), Vector3(part[0], FLOOR_LIFT, part[1]), Vector3(-90, 0, 0))
 	for i in 7:
@@ -400,7 +398,7 @@ func _women() -> void:
 func _plant(x: float, z: float, kind: int, high: float) -> void:
 	var place := _by._put(OfficeParts.plant.bind(kind, high), x, z, 40.0)
 	_by._shade(place, 0.7, 0.7, 0.001)
-	_by._home._solid(Vector3(0.34, 0.6, 0.34), place.origin + Vector3.UP * 0.3)
+	_by._home._solid(Vector3(0.3, 0.6, 0.3), place.origin + Vector3.UP * 0.3)
 
 
 func _toilet() -> void:

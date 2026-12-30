@@ -85,7 +85,7 @@ func _corridor() -> void:
 	var stand := _by._put(OfficeParts.umbrella_stand, east - 0.2, 34.42, -90.0)
 	_by._shade(stand, 0.45, 0.45, 0.001)
 	_cooler(east, 35.35, -90.0)
-	_plant(east - 0.3, 42.0, 1, 1.2)
+	_plant(east - 0.22, 42.0, 1, 1.2)
 	_by._put(OfficeParts.extinguisher, west, 35.0, 90.0)
 	_picture("unfallfrei", 0.62, west, 27.6, 90.0, 1.7)
 	_picture("see", 0.62, west, 30.6, 90.0, 1.7, true)
