@@ -478,6 +478,65 @@ func test_slides_never_through_closed_gates() -> void:
 				await _stand(Vector3(0, 0.02, 0))
 
 
+## Der Schatten unter den Füßen bleibt auf der Fläche: im Sprung, im Sprung aus dem Rutschen, über einer Kante, auf Rampe und Kiste.
+func test_the_shadow_stays_on_the_ground() -> void:
+	await _start()
+	_player.rig.zoom_target = 0.25
+	var shade: MeshInstance3D = _player.find_children("FootShade", "MeshInstance3D", true, false)[0]
+	var look: ShaderMaterial = shade.material_override
+	for slides: bool in [false, true]:
+		await _stand()
+		_run(true)
+		await physics_frames(15)
+		if slides:
+			_duck(true)
+			await physics_frames(8)
+			_on_ground(shade, HIGH.y, "Rutschen")
+		_key(KEY_SPACE, true)
+		var highest := 0.0
+		var last := 0.0
+		for i in 60:
+			await physics_frames(1)
+			await get_tree().process_frame
+			_on_ground(shade, HIGH.y, "Sprung, Rutschen %s" % slides)
+			var height: float = look.get_shader_parameter("height")
+			check(absf(height - last) < 0.2, "Schatten springt von %.2f auf %.2f" % [last, height])
+			last = height
+			highest = maxf(highest, height)
+		check(highest > 0.7, "Schatten kennt die Höhe nicht: %.2f" % highest)
+		_key(KEY_SPACE, false)
+		_let_go()
+	# Über eine 1 m hohe Kante hinaus.
+	var step := _block(HIGH + Vector3(0, 0.5, 0), Vector3(4, 1, 4))
+	await _stand(HIGH + Vector3(0, 1.02, 1))
+	_run(true)
+	for i in 60:
+		await physics_frames(1)
+		await get_tree().process_frame
+		var z := _player.global_position.z
+		if absf(z + 2.0) > 0.25:
+			_on_ground(shade, HIGH.y + (1.0 if z > -2.0 else 0.0), "Kante bei %.2f" % z)
+	_let_go()
+	step.free()
+	# Auf einer Rampe liegt er schräg an.
+	var ramp := _block(HIGH, Vector3(6, 0.4, 12))
+	ramp.rotation.x = 0.25
+	await _stand(HIGH + Vector3(0, 0.5, 0))
+	await physics_frames(30)
+	await get_tree().process_frame
+	var up := shade.get_global_transform_interpolated().basis.y.normalized()
+	check(up.angle_to(ramp.global_basis.y) < 0.02, "liegt nicht an der Rampe an: %s" % up)
+	var above := (shade.get_global_transform_interpolated().origin - ramp.global_position).dot(ramp.global_basis.y) - 0.2
+	check(above > 0.0 and above < 0.02, "%.3f m über der Rampe" % above)
+
+
+func _on_ground(shade: MeshInstance3D, ground: float, what: String) -> void:
+	# process_frame kommt vor _process: So steht er, wie ihn dieses Bild zeigt.
+	_player._avatar._rig._process(0.0)
+	var off := shade.get_global_transform_interpolated().origin.y - ground
+	check(shade.visible and off > 0.0 and off < 0.02, "%s: Schatten %.3f m über dem Boden, sichtbar %s" % [what, off, shade.visible])
+
+
 func _start() -> void:
 	_game = add_scene("res://scenes/main.tscn")
 	_player = _game.get_node("Player")
