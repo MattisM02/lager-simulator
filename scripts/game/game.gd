@@ -2771,7 +2771,7 @@ func settle(crate: LooseCrate) -> void:
 
 ## Nach jedem Griff zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
 func _show_packed(pallet: Pallet) -> void:
-	if pallet.begun < 0.0 and (pallet.by_crew or (pallet.stack.pieces.size() == 1 if pallet.stack else pallet.crates.size() == 1)):
+	if pallet.begun < 0.0 and (pallet.by_crew or pallet.was_empty):
 		pallet.begun = _clock
 	pallet.by_crew = false
 	var work := Guide.own_work(self)
