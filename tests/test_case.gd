@@ -69,6 +69,8 @@ func check_fits(part: Control) -> void:
 	for label: Label in labels:
 		if not label.is_visible_in_tree() or label.text == "":
 			continue
+		if _is_beside_the_tree(label):
+			continue
 		var rect := label.get_global_rect()
 		var wide := label.get_theme_font("font").get_string_size(seen(label), HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
 		wide += label.get_theme_stylebox("normal").get_minimum_size().x
@@ -81,6 +83,14 @@ func check_fits(part: Control) -> void:
 			frame = frame.get_parent_control()
 		if frame:
 			check(frame.get_global_rect().grow(1).encloses(rect), "„%s“ ragt aus seinem Rahmen: %s in %s" % [seen(label), rect, frame.get_global_rect()])
+
+
+## Zeigt der Baum der Ausbauten nur einen Bereich, liegen die anderen daneben und lassen sich heranschieben.
+func _is_beside_the_tree(part: Control) -> bool:
+	var above := part.get_parent()
+	while above and not above is SkillTree:
+		above = above.get_parent()
+	return above is SkillTree and not (above as SkillTree).shows_all() and not (above as SkillTree).get_global_rect().encloses(part.get_global_rect())
 
 
 ## Was in einer Rollfläche gerade außerhalb liegt, ist nicht zu sehen und lässt sich herbeirollen.
