@@ -11,6 +11,8 @@ var coins := 0
 var owned: Array[StringName] = []
 ## Platz -> Teil, siehe Wearables.SLOTS.
 var worn := {}
+## Gesicht und Körper, siehe Looks.
+var look := {}
 ## Gewonnen, aber am Spind noch nicht angesehen.
 var fresh: Array[StringName] = []
 
@@ -88,6 +90,11 @@ func is_worn(id: StringName) -> bool:
 	return worn.get(Wearables.LIST[id].slot, &"") == id
 
 
+func restyle(to: Dictionary) -> void:
+	look = to
+	changed.emit()
+
+
 ## Am Spind angesehen.
 func note_seen() -> void:
 	fresh.clear()
@@ -95,11 +102,11 @@ func note_seen() -> void:
 
 ## Alles, was man von der Figur sieht: klein genug, um es Mitspielern zu schicken. Avatar.wear() versteht es.
 func shown() -> Dictionary:
-	return {"worn": worn.duplicate()}
+	return {"worn": worn.duplicate(), "look": look.duplicate()}
 
 
 func to_save() -> Dictionary:
-	return {"coins": coins, "owned": owned.duplicate(), "worn": worn.duplicate(), "fresh": fresh.duplicate()}
+	return {"coins": coins, "owned": owned.duplicate(), "worn": worn.duplicate(), "fresh": fresh.duplicate(), "look": look.duplicate()}
 
 
 ## Kennt diese Fassung ein Teil nicht, bleibt es im Besitz und wird nur nicht getragen.
@@ -107,6 +114,7 @@ func from_save(data: Dictionary) -> void:
 	coins = maxi(data.get("coins", 0), 0)
 	owned.assign(data.get("owned", []))
 	fresh.assign((data.get("fresh", []) as Array).filter(func(id: Variant) -> bool: return Wearables.LIST.has(id)))
+	look = Looks.checked(data.get("look", {}))
 	worn = {}
 	var kept: Dictionary = data.get("worn", {})
 	for slot: Variant in kept:

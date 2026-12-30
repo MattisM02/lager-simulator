@@ -5,6 +5,8 @@ extends SubViewportContainer
 ## Platz am Körper -> [Höhe, Abstand, Drehung in Grad].
 const VIEWS := {
 	&"": [0.93, 3.1, 25.0],
+	&"face": [1.62, 1.0, 24.0],
+	&"body": [0.93, 3.1, 25.0],
 	&"kopf": [1.62, 1.25, 28.0],
 	&"gesicht": [1.62, 1.05, 18.0],
 	&"weste": [1.25, 1.9, 22.0],

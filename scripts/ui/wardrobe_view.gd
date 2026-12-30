@@ -1,21 +1,30 @@
 class_name WardrobeView
 extends Control
-## Am Spind: links die Plätze am Körper, in der Mitte die Figur zum Drehen, rechts die Teile für den gewählten Platz.
+## Am Spind: oben Teile, Gesicht oder Körper. Bei den Teilen links die Plätze am Körper, in der Mitte die Figur zum Drehen,
+## rechts die Teile für den gewählten Platz. Bei Gesicht und Körper rechts eine Zeile je Einstellung aus Looks.
 
 signal toggled
 
 const TILE := Vector2(300, 44)
+const LINE := Vector2(400, 31)
+enum Page { PARTS, FACE, BODY }
+const PAGES: Array[String] = ["Teile", "Gesicht", "Körper"]
+## Auswahl in der Reiterzeile über der Liste.
+const TABS := -1
 const WAITS := 0.2
 
 var is_open := false
 var slot := &"kopf"
-## Zeile rechts: 0 = nichts, danach die Teile.
+var page := Page.PARTS
+## Zeile rechts: bei den Teilen 0 = nichts, danach die Teile; TABS = die Reiter darüber.
 var picked := 0
 
 var _game: Game
 var _sounds: Sounds
 var _panel: PanelContainer
 var _count: Label
+var _tabs: HBoxContainer
+var _rng := RandomNumberGenerator.new()
 var _slots: VBoxContainer
 var _parts: VBoxContainer
 var _middle: MarginContainer
@@ -36,15 +45,17 @@ func _init(game: Game, sounds: Sounds) -> void:
 	var top := Ui.row(lines, 10)
 	top.add_child(Glyph.new(&"spind", 24))
 	Ui.label(top, Ui.TITLE, Ui.TEXT, Ui.BOLD).text = "Spind"
+	_tabs = Ui.row(top, 6)
 	Ui.spring(top)
 	_count = Ui.label(top, Ui.BODY, Ui.MUTED, Ui.BOLD)
 	var row := Ui.row(lines, 16)
+	row.custom_minimum_size.x = 860
 	_slots = Ui.column(row, 6)
 	_middle = MarginContainer.new()
-	_middle.custom_minimum_size = Vector2(330, 460)
+	_middle.custom_minimum_size = Vector2(330, 540)
+	_middle.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(_middle)
 	_parts = Ui.column(row, 6)
-	_parts.custom_minimum_size.x = TILE.x
 	hide()
 	game.day.locker_used.connect(open)
 
@@ -53,11 +64,14 @@ func open() -> void:
 	is_open = true
 	_waited = 0.0
 	if not _game.wardrobe.fresh.is_empty():
+		page = Page.PARTS
 		slot = Wearables.LIST[_game.wardrobe.fresh[-1]].slot
 	_figure = FigureView.new(_game.player.gear(), _game.wardrobe.shown())
 	_middle.add_child(_figure)
-	_figure.look_at_slot(slot, true)
-	_pick_worn()
+	_figure.look_at_slot(_view(), true)
+	picked = 0
+	if page == Page.PARTS:
+		_pick_worn()
 	_fill()
 	show()
 	_panel.modulate.a = 0.0
@@ -86,16 +100,16 @@ func take_key(event: InputEvent) -> bool:
 	if event.is_action_pressed("ui_cancel"):
 		close()
 	elif event.is_action_pressed("move_left") or event.is_action_pressed("ui_left"):
-		_choose_slot(_step_slot(-1))
+		_sideways(-1)
 	elif event.is_action_pressed("move_right") or event.is_action_pressed("ui_right"):
-		_choose_slot(_step_slot(1))
+		_sideways(1)
 	elif event.is_action_pressed("move_forward") or event.is_action_pressed("ui_up"):
 		_pick(picked - 1)
 	elif event.is_action_pressed("move_back") or event.is_action_pressed("ui_down"):
 		_pick(picked + 1)
 	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
 		if _waited >= WAITS:
-			wear(picked)
+			_press()
 	else:
 		return false
 	return true
@@ -119,6 +133,62 @@ func wear(line: int) -> void:
 	_fill()
 
 
+func turn_to(which: Page) -> void:
+	page = which
+	_figure.look_at_slot(_view())
+	_sounds.play(&"pick")
+	if picked != TABS:
+		picked = 0
+		if page == Page.PARTS:
+			_pick_worn()
+	_fill()
+
+
+## Einstellungen dieser Seite, die letzte Zeile würfelt.
+func rows() -> Array:
+	return (Looks.FACE if page == Page.FACE else Looks.BODY).keys()
+
+
+func change(id: StringName, way: int) -> void:
+	var look := _game.wardrobe.look
+	var count := Looks.count(id, look)
+	var to := Looks.chosen(id, look) + way
+	_restyle(Looks.change(look, id, clampi(to, 0, count - 1) if Looks.is_slider(id) else wrapi(to, 0, count)))
+
+
+func _restyle(look: Dictionary) -> void:
+	_game.wardrobe.restyle(look)
+	_figure.avatar.wear(_game.wardrobe.shown())
+	_sounds.play(&"pick")
+	_fill()
+
+
+func _view() -> StringName:
+	return slot if page == Page.PARTS else &"face" if page == Page.FACE else &"body"
+
+
+func _sideways(way: int) -> void:
+	if picked == TABS:
+		turn_to(wrapi(page + way, 0, PAGES.size()) as Page)
+	elif page == Page.PARTS:
+		_choose_slot(_step_slot(way))
+	elif picked < rows().size():
+		change(rows()[picked], way)
+
+
+func _press() -> void:
+	if picked == TABS:
+		_pick(0)
+	elif page == Page.PARTS:
+		wear(picked)
+	elif picked == rows().size():
+		_restyle(Looks.random(_rng))
+	elif picked == rows().size() + 1:
+		_restyle({})
+	else:
+		change(rows()[picked], 1)
+
+
 func _step_slot(way: int) -> StringName:
 	var all := Wearables.SLOTS.keys()
 	return all[wrapi(all.find(slot) + way, 0, all.size())]
@@ -137,17 +207,34 @@ func _pick_worn() -> void:
 
 
 func _pick(line: int) -> void:
-	picked = wrapi(line, 0, Wearables.of_slot(slot).size() + 1)
+	var count := Wearables.of_slot(slot).size() + 1 if page == Page.PARTS else rows().size() + 2
+	picked = wrapi(line, TABS, count)
 	_fill()
 
 
 func _fill() -> void:
 	var wardrobe := _game.wardrobe
 	_count.text = "%d/%d" % [Wearables.LIST.keys().filter(wardrobe.has).size(), Wearables.LIST.size()]
-	for list: Node in [_slots, _parts]:
+	for list: Node in [_tabs, _slots, _parts]:
 		for old in list.get_children():
 			list.remove_child(old)
 			old.queue_free()
+	for i in PAGES.size():
+		var tab := Button.new()
+		tab.text = PAGES[i]
+		tab.focus_mode = FOCUS_NONE
+		tab.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		Ui.dress_tab(tab, i == page)
+		tab.pressed.connect(turn_to.bind(i))
+		_tabs.add_child(tab)
+		if i == page and picked == TABS:
+			Ui.ring(tab)
+	_slots.visible = page == Page.PARTS
+	_parts.custom_minimum_size.x = TILE.x if page == Page.PARTS else LINE.x
+	_parts.add_theme_constant_override("separation", 6 if page == Page.PARTS else 3)
+	if page != Page.PARTS:
+		_fill_look()
+		return
 	for each: StringName in Wearables.SLOTS:
 		var button := _tile(_slots, each == slot, _choose_slot.bind(each))
 		button.custom_minimum_size.x = 160
@@ -173,6 +260,79 @@ func _fill() -> void:
 			button.tooltip_text = Wearables.TIERS[Wearables.LIST[id].tier].name
 		# Die Taste steht am Knopf, den sie drückt; ihr Platz bleibt sonst leer, damit nichts wandert.
 		Ui.key(line, "E").modulate.a = 1.0 if i == picked and there else 0.0
+
+
+func _fill_look() -> void:
+	var look := _game.wardrobe.look
+	var ids := rows()
+	for i in ids.size():
+		var id: StringName = ids[i]
+		var row: Dictionary = Looks.all()[id]
+		var button := _tile(_parts, i == picked, change.bind(id, 1))
+		button.custom_minimum_size = LINE
+		var line: HBoxContainer = button.get_child(0)
+		var title := Ui.label(line, Ui.SMALL, Ui.TEXT)
+		title.text = row.name
+		title.custom_minimum_size.x = 145
+		_arrow(line, "‹", change.bind(id, -1))
+		var at := Looks.chosen(id, look)
+		if row.has("from"):
+			var meter := Meter.new(6)
+			meter.size_flags_horizontal = SIZE_EXPAND_FILL
+			meter.size_flags_vertical = SIZE_SHRINK_CENTER
+			line.add_child(meter)
+			meter.show_value(at / float(Looks.STEPS), false)
+		else:
+			var value := Ui.label(line, Ui.SMALL, Ui.TEXT, Ui.BOLD)
+			value.size_flags_horizontal = SIZE_EXPAND_FILL
+			value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			value.text = row.options[at] if row.has("options") else "%d/%d" % [at + 1, Looks.count(id, look)]
+			if row.has("colors"):
+				value.hide()
+				line.add_child(_swatches(row.colors, at))
+		_arrow(line, "›", change.bind(id, 1))
+	for i in 2:
+		var button := _tile(_parts, picked == ids.size() + i, _restyle_by.bind(i))
+		button.custom_minimum_size = LINE
+		var line: HBoxContainer = button.get_child(0)
+		Ui.label(line, Ui.SMALL, Ui.TEXT, Ui.BOLD).text = ["Würfeln", "Zurücksetzen"][i]
+		Ui.spring(line)
+		Ui.key(line, "E").modulate.a = 1.0 if picked == ids.size() + i else 0.0
+
+
+func _restyle_by(which: int) -> void:
+	_restyle(Looks.random(_rng) if which == 0 else {})
+
+
+func _arrow(line: Node, sign: String, press: Callable) -> void:
+	var button := Button.new()
+	button.text = sign
+	button.flat = true
+	button.focus_mode = FOCUS_NONE
+	button.custom_minimum_size = Vector2(28, 0)
+	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	button.pressed.connect(press)
+	line.add_child(button)
+
+
+## Farbfelder nebeneinander, das gewählte ist größer und hat einen Rand. Das erste ohne Farbe heißt: wie immer.
+func _swatches(colors: Array, at: int) -> Control:
+	var field := Control.new()
+	field.size_flags_horizontal = SIZE_EXPAND_FILL
+	field.mouse_filter = MOUSE_FILTER_IGNORE
+	field.draw.connect(func() -> void:
+		var step := minf(field.size.x / colors.size(), 24.0)
+		var start := (field.size.x - step * colors.size()) / 2.0 + step / 2.0
+		for i in colors.size():
+			var middle := Vector2(start + i * step, field.size.y / 2.0)
+			var tint: Color = colors[i] if colors[i] is Color else Color(colors[i].x * 0.8, colors[i].y * 0.62, colors[i].z * 0.52)
+			if i == at:
+				field.draw_circle(middle, 10.0, Ui.TEXT, true, -1.0, true)
+			if tint.a == 0.0:
+				field.draw_circle(middle, 6.0, Ui.MUTED, false, 2.0, true)
+			else:
+				field.draw_circle(middle, 7.5, Color(tint.lightened(0.08), 1.0), true, -1.0, true))
+	return field
 
 
 func _tile(parent: Node, on: bool, press: Callable) -> Button:

@@ -92,6 +92,20 @@ static var _posed := {}
 
 
 func _ready() -> void:
+	_build()
+	for side: float in [-1.0, 1.0]:
+		var hand := PalmRest.new()
+		hand.transform = Transform3D(Basis(Vector3(0, 0, side), Vector3(side, 0, 0), Vector3(0, -1, 0)) * Basis(), Vector3(side * 0.29, 1.03, -0.46))
+		add_child(hand)
+		_carry_hands.append(hand)
+		var high := Node3D.new()
+		add_child(high)
+		_cheer_hands.append(high)
+	add_to_group("avatars")
+
+
+## Figur, Kopf und Kleidung nach outfit.
+func _build() -> void:
 	var body: String = outfit.get("body", "m107")
 	var woman := body.begins_with("f")
 	_model = (load(FOLDER + ("woman.scn" if woman else "worker.fbx")) as PackedScene).instantiate()
@@ -114,6 +128,7 @@ func _ready() -> void:
 			old.free()
 		_wear(body, "body", body)
 		_wear(outfit.head, "head", outfit.head)
+		_hollow_looks = [_body_look, _head_look]
 		_wear("f101" if woman else "m107", "helmet", "m107")
 		if outfit.has("hat"):
 			(_model.get_node("Skeleton3D").get_child(-1) as MeshInstance3D).hide()
@@ -125,19 +140,12 @@ func _ready() -> void:
 	_model.get_node("Skeleton3D").add_child(_rig)
 	if not outfit.is_empty():
 		_rig.smaller = 0.068 if woman else 0.0
-		_rig.stance = WorkerStance.new()
-		_rig.stance.name = outfit.get("habit", &"")
+		# Die Spielfigur steht so, wie man sie steuert.
+		if not _own:
+			_rig.stance = WorkerStance.new()
+			_rig.stance.name = outfit.get("habit", &"")
 		_rig.face = WorkerFace.new(_model.get_node("Skeleton3D"))
 		_rig.face.mood.merge(outfit.get("mood", {}), true)
-	for side: float in [-1.0, 1.0]:
-		var hand := PalmRest.new()
-		hand.transform = Transform3D(Basis(Vector3(0, 0, side), Vector3(side, 0, 0), Vector3(0, -1, 0)) * Basis(), Vector3(side * 0.29, 1.03, -0.46))
-		add_child(hand)
-		_carry_hands.append(hand)
-		var high := Node3D.new()
-		add_child(high)
-		_cheer_hands.append(high)
-	add_to_group("avatars")
 	for item: StringName in outfit.get("gear", []):
 		_add_gear(item)
 	_player.play("worker/idle")
@@ -375,6 +383,8 @@ var _mark := -1
 
 ## Was am Spind gewählt ist, siehe Wardrobe.shown(): Platz -> Teil. Teile am Körper wechseln sofort, Farben setzt equip().
 var _worn := {}
+## Spielfigur mit eigenem Gesicht, siehe Looks.
+var _own := false
 var _worn_gear: Array[BoneAttachment3D] = []
 
 
@@ -383,12 +393,27 @@ func wear(look: Dictionary) -> void:
 	for holder in _worn_gear:
 		holder.free()
 	_worn_gear.clear()
+	var fresh := Looks.outfit(look.get("look", {}))
+	if fresh != outfit:
+		_restyle(fresh)
 	for slot: StringName in _worn:
 		var part: Dictionary = Wearables.LIST[_worn[slot]]
 		if part.has("gear"):
 			var tint: Color = part.get("color", Color.WHITE)
 			_worn_gear.append(_add_gear(part.gear, {"hat": part.gear if slot == &"kopf" else &"", "hat_color": tint, "helmet": tint}))
 	equip.callv(_gear)
+
+
+## Anderes Gesicht oder anderer Körper: Die Figur wird neu gebaut, die Haltung kommt mit dem nächsten update().
+func _restyle(fresh: Dictionary) -> void:
+	outfit = fresh
+	_own = not fresh.is_empty()
+	remove_child(_model)
+	_model.free()
+	_hollow = false
+	_build()
+	if _mark >= 0:
+		mark_player(_mark)
 
 
 ## Farbe des getragenen Teils an diesem Platz, sonst otherwise.
@@ -424,15 +449,15 @@ func equip(shoes: int, harness: int, level: int) -> void:
 	_gear = [shoes, harness, level]
 	_body_look.set_shader_parameter("vest", Color(0, 0, 0, 0) if _works else outfit.get("jacket", HOME_JACKET))
 	_body_look.set_shader_parameter("plain", not _works)
-	_body_look.set_shader_parameter("cloth", Color(0, 0, 0, 0) if _works else outfit.get("jacket", HOME_CLOTH))
+	_body_look.set_shader_parameter("cloth", outfit.get("cloth", Color(0, 0, 0, 0)) if _works and _own else Color(0, 0, 0, 0) if _works else outfit.get("jacket", HOME_CLOTH))
 	_body_look.set_shader_parameter("legs", Color(0, 0, 0, 0) if _works else outfit.get("trousers", Color(0, 0, 0, 0)))
 	_helmet_look.set_shader_parameter("stowed", not _works or _worn.has(&"kopf"))
-	if outfit.is_empty():
+	if outfit.is_empty() or _own:
 		var hat: Dictionary = Wearables.LIST[_worn[&"kopf"]] if _worn.has(&"kopf") else {}
 		_head_look.set_shader_parameter("pressed", hat.has("covers"))
 		_head_look.set_shader_parameter("press", hat.get("press", 0.02))
 		# Ohne Helm hat die Stirn einen Haaransatz statt der Kante, die sonst der Helm verdeckt.
-		_head_look.set_shader_parameter("hairline", HAIRLINE if hat or not _works else 0.0)
+		_head_look.set_shader_parameter("hairline", outfit.get("hairline", HAIRLINE) if hat or not _works else 0.0)
 		_body_look.set_shader_parameter("gloves", _worn_color(&"haende", GLOVES))
 	if _works:
 		_body_look.set_shader_parameter("vest", _worn_color(&"weste", Color(0, 0, 0, 0)))
@@ -449,7 +474,7 @@ func equip(shoes: int, harness: int, level: int) -> void:
 	_body_look.set_shader_parameter("sole", GLOW_SOLE if shoes >= GLOW_FROM else Color(0.88, 0.88, 0.86))
 	_body_look.set_shader_parameter("sole_glow", 1.6 if shoes >= GLOW_FROM else 0.0)
 	_body_look.set_shader_parameter("harness", harness)
-	_helmet_look.set_shader_parameter("vest", Color(1.0, 0.68, 0.12) if level >= GOLD_HELMET else Color(0, 0, 0, 0))
+	_helmet_look.set_shader_parameter("vest", outfit.helmet if _own and outfit.helmet.a > 0.0 else Color(1.0, 0.68, 0.12) if level >= GOLD_HELMET else Color(0, 0, 0, 0))
 	_helmet_look.set_shader_parameter("rough", 0.18 if level >= GOLD_HELMET else 0.35)
 
 
@@ -642,13 +667,15 @@ static func files(look: Dictionary) -> Array[String]:
 ## Alle Teile hängen am selben Skelett, darum passt jeder Kopf auf jeden Körper derselben Größe.
 func _wear(person: String, part: String, look: String) -> void:
 	var piece := MeshInstance3D.new()
-	var source: Mesh = load(FOLDER + "parts/%s_%s.res" % [person, part])
+	var source := _part_mesh(person, part)
 	# Über einem Bauch stünden die Bändel der Weste in der Luft.
 	var loose: bool = part == "body" and person == "m107" and outfit.get("girth", 0.0) > 0.05
-	var key := source.resource_path + ("untied" if loose else "")
+	var key := person + part + ("untied" if loose else "")
 	if not _posed.has(key):
 		_posed[key] = _with_rest_pose(source, TIES if loose else AABB())
 	piece.mesh = _posed[key]
+	if part == "head" and outfit.get("shape", {}):
+		piece.mesh = HeadShape.apply(piece.mesh, outfit.shape)
 	piece.skin = source.get_meta("skin")
 	piece.extra_cull_margin = 1.0
 	var material := _material(look, part)
@@ -658,8 +685,25 @@ func _wear(person: String, part: String, look: String) -> void:
 		_body_look = material
 	elif part == "helmet":
 		_helmet_look = material
+	else:
+		_head_look = material
 	_model.get_node("Skeleton3D").add_child(piece)
 	piece.skeleton = NodePath("..")
+
+
+## Der Kopf der Spielfigur steckt nur in ihrem ganzen Netz.
+static func _part_mesh(person: String, part: String) -> Mesh:
+	if person != "m107" or part != "head":
+		return load(FOLDER + "parts/%s_%s.res" % [person, part])
+	if not _posed.has("m107_whole"):
+		var model := (load(FOLDER + "worker.fbx") as PackedScene).instantiate()
+		var whole: MeshInstance3D = model.find_children("*", "MeshInstance3D", true, false)[0]
+		var head := ArrayMesh.new()
+		head.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, whole.mesh.surface_get_arrays(1))
+		head.set_meta("skin", whole.skin)
+		_posed["m107_whole"] = head
+		model.free()
+	return _posed["m107_whole"]
 
 
 func _material(look: String, part: String) -> ShaderMaterial:
@@ -676,7 +720,7 @@ func _material(look: String, part: String) -> ShaderMaterial:
 	if body:
 		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 		material.set_shader_parameter("wrist", WRIST[look[0]])
-		material.set_shader_parameter("gloves", GLOVES if outfit.is_empty() else outfit.get("gloves", Color(0, 0, 0, 0)))
+		material.set_shader_parameter("gloves", GLOVES if outfit.is_empty() or _own else outfit.get("gloves", Color(0, 0, 0, 0)))
 		material.set_shader_parameter("soil", outfit.get("soil", SOIL))
 		material.set_shader_parameter("girth", outfit.get("girth", 0.0))
 		for feature: String in ["bulk", "worn"]:
@@ -692,7 +736,7 @@ func _material(look: String, part: String) -> ShaderMaterial:
 		material.set_shader_parameter("skin", outfit.get("tone", Vector3.ONE))
 		material.set_shader_parameter("hair_tint", outfit.get("hair", Color(0, 0, 0, 0)))
 		material.set_shader_parameter("hairline", outfit.get("hairline", HAIRLINE) if outfit.get("hat", &"") == &"ohne" or outfit.has("cropped") else 0.0)
-	material.set_shader_parameter("pressed", part == "head" and not outfit.is_empty() and outfit.get("hat", &"") != &"ohne")
+	material.set_shader_parameter("pressed", part == "head" and not outfit.is_empty() and not _own and outfit.get("hat", &"") != &"ohne")
 	if outfit.is_empty() or part == "head":
 		return material
 	material.set_shader_parameter("vest", outfit.helmet if part == "helmet" else outfit.vest)

@@ -38,7 +38,7 @@ func _ready() -> void:
 	_flap.position = Vector3(0, 0.58, SIZE.z + 0.004)
 	add_child(_flap)
 	_show(Geo.new().box(RoomParts.dark(), Vector3(0.5, 0.26, 0.014), Vector3(0, -0.13, 0), Vector3.ZERO, 0.004), _flap)
-	Geo.sign_text(self, "FUNDKISTE", Vector3(0, 1.72, SIZE.z + 0.012), 0.085, Color(1.0, 0.86, 0.55))
+	Geo.sign_text(self, "FUNDKISTE", Vector3(0, 1.72, SIZE.z + 0.012), Lettering.NOTICE, Color(1.0, 0.86, 0.55))
 
 
 ## Bei Mitspielern hat jeder seine eigenen Münzen: Das Ding fragt nie den Host.

@@ -124,3 +124,78 @@ msgstr "Packing tape crown"
 msgid "GOLDENER AUFTRAG"
 msgstr "GOLDEN ORDER"
 
+msgid "Teile"
+msgstr "Items"
+
+msgid "Körper"
+msgstr "Body"
+
+msgid "Haut"
+msgstr "Skin"
+
+msgid "Haarfarbe"
+msgstr "Hair colour"
+
+msgid "Haaransatz"
+msgstr "Hairline"
+
+msgid "Bart"
+msgstr "Beard"
+
+msgid "Alter"
+msgstr "Age"
+
+msgid "Sommersprossen"
+msgstr "Freckles"
+
+msgid "Mund"
+msgstr "Mouth"
+
+msgid "Brauen"
+msgstr "Brows"
+
+msgid "Nase"
+msgstr "Nose"
+
+msgid "Nasenbreite"
+msgstr "Nose width"
+
+msgid "Kiefer"
+msgstr "Jaw"
+
+msgid "Kinn"
+msgstr "Chin"
+
+msgid "Wangen"
+msgstr "Cheeks"
+
+msgid "Ohren"
+msgstr "Ears"
+
+msgid "Statur"
+msgstr "Build"
+
+msgid "Schlank"
+msgstr "Slim"
+
+msgid "Kräftig"
+msgstr "Sturdy"
+
+msgid "Zierlich"
+msgstr "Petite"
+
+msgid "Bauch"
+msgstr "Belly"
+
+msgid "Schultern und Arme"
+msgstr "Shoulders and arms"
+
+msgid "Helm"
+msgstr "Helmet"
+
+msgid "Arbeitshose"
+msgstr "Work trousers"
+
+msgid "Würfeln"
+msgstr "Random"
+

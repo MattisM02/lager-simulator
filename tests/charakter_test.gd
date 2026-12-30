@@ -71,12 +71,10 @@ func test_golden_in_time_gives_one_coin() -> void:
 	check(_game.wardrobe.coins == 1, "%d Münzen" % _game.wardrobe.coins)
 	check(_game.golden.job() == null and _game.golden.next_day > _game.day.number, "Es bleibt golden")
 	check(job not in _game.jobs.list, "Der Auftrag bleibt offen")
-	# Mehr als ein Lkw fasst: Der Rest wartet auf den nächsten und fährt dann auch mit.
-	for i in 90:
+	# Mehr als ein Lkw fasst: Er fährt voll ab, der Rest wartet am Tor auf den nächsten.
+	for i in 12:
 		await physics_frames(60)
-		if _game._waiting[job.lane].is_empty():
-			break
-	check(_game._waiting[job.lane].is_empty(), "%d Paletten kommen nie weg" % _game._waiting[job.lane].size())
+	check(_game.truck_at(job.lane).loads == Truck.CAPACITY and _game._waiting[job.lane].size() == 2, "%d im Lkw, %d warten" % [_game.truck_at(job.lane).loads, _game._waiting[job.lane].size()])
 
 
 func test_golden_too_late_is_an_ordinary_order() -> void:
@@ -206,3 +204,46 @@ func test_draw_and_locker_views_work_by_key() -> void:
 	check(_game.wardrobe.is_worn(_game.wardrobe.owned[0]), "Anziehen geht nicht")
 	hud._wardrobe.close()
 	check(not _game.player.in_menu and _game.wardrobe.fresh.is_empty(), "Spind bleibt offen")
+
+
+func test_looks_keep_only_what_differs() -> void:
+	check(Looks.outfit({}).is_empty(), "Ohne Änderung ist es eine andere Figur")
+	for id: StringName in Looks.all():
+		var changed := Looks.change({}, id, Looks.standard(id) + (1 if Looks.standard(id) < 4 else -1))
+		check(changed.size() == 1, "%s ändert nichts" % id)
+		check(Looks.change(changed, id, Looks.standard(id)).is_empty(), "%s bleibt nach dem Zurückstellen" % id)
+	check(Looks.checked({"unsinn": 3, &"nose": "x", &"head": 99, &"body": 2}) == {&"head": 3, &"body": 2}, "Ungültiges kommt durch: %s" % [Looks.checked({"unsinn": 3, &"nose": "x", &"head": 99, &"body": 2})])
+	var rng := RandomNumberGenerator.new()
+	for i in 50:
+		var look := Looks.random(rng)
+		check(Looks.checked(look) == look, "Gewürfeltes ist ungültig: %s" % [look])
+
+
+func test_figure_changes_face_and_body_and_back() -> void:
+	await _start()
+	var avatar: Avatar = _game.player._avatar
+	_game.wardrobe.owned.append(&"kopfhoerer")
+	_game.wardrobe.put_on(&"kopfhoerer")
+	for body in 3:
+		var look := Looks.change({}, &"body", body)
+		for head in Looks.count(&"head", look):
+			_game.wardrobe.restyle(Looks.change(Looks.change(Looks.change(look, &"head", head), &"nose", 8), &"jaw", 0))
+			await physics_frames(2)
+			check(avatar.outfit.head == Looks.HEADS[body == 2][head] and avatar._worn_gear.size() == 1, "Kopf %d auf Körper %d" % [head, body])
+	_game.wardrobe.restyle({})
+	await physics_frames(2)
+	check(avatar.outfit.is_empty() and avatar._worn_gear.size() == 1, "Zurück geht nicht")
+
+
+func test_locker_edits_face_by_key() -> void:
+	await _start()
+	var view: WardrobeView = (_game.get_node("Hud") as Hud)._wardrobe
+	_game.day.locker_used.emit()
+	view.turn_to(WardrobeView.Page.FACE)
+	view.picked = view.rows().find(&"nose")
+	view._sideways(1)
+	check(_game.wardrobe.look == {&"nose": 5}, "Regler: %s" % [_game.wardrobe.look])
+	view.picked = view.rows().size() + 1
+	view._press()
+	check(_game.wardrobe.look.is_empty(), "Zurücksetzen geht nicht")
+	view.close()
