@@ -18,7 +18,7 @@ const GOODS := {
 	&"regenschirme": {"title": "Regenschirme", "size": Vector3(0.8, 0.14, 0.15), "weight": 5.6, "bears": 45.0, "buy": 1.8, "level": 23, "trait": &"sperrig",
 		"look": {"form": "karton", "board": Color(0.2, 0.32, 0.46), "accent": Color(0.95, 0.76, 0.24), "motif": "schirm", "brand": "Trockenfuß", "note": "20 Stück", "layout": "streifen"}},
 	&"ledlampen": {"title": "LED-Lampen", "size": Vector3(0.2, 0.17, 0.3), "weight": 1.4, "bears": 10.0, "buy": 1.9, "level": 24, "trait": &"empfindlich",
-		"look": {"form": "regalkarton", "item": "block", "grid": Vector3i(3, 1, 4), "low": 0.4, "board": Color(0.95, 0.95, 0.95), "paper": Color(0.93, 0.95, 0.97), "accent": Color(0.1, 0.5, 0.56), "motif": "birne", "brand": "Lumenius", "note": "24 Stück", "layout": "rahmen"}},
+		"look": {"form": "regalkarton", "item": "block", "grid": Vector3i(3, 1, 4), "low": 0.4, "board": Color(0.95, 0.95, 0.95), "paper": Color(0.93, 0.95, 0.97), "accent": Color(0.1, 0.5, 0.56), "motif": "birne", "brand": "Funzelfred", "note": "24 Stück", "layout": "rahmen"}},
 	&"campingstuehle": {"title": "Campingstühle", "size": Vector3(0.8, 0.21, 0.3), "weight": 13.6, "bears": 70.0, "buy": 2.0, "level": 25, "trait": &"sperrig",
 		"look": {"form": "karton", "board": PackModels.KRAFT, "accent": Color(0.18, 0.4, 0.3), "motif": "stuhl", "brand": "Zeltmeister", "note": "4 Stück", "layout": "ecke"}},
 	&"kerzen": {"title": "Kerzen", "size": Vector3(0.3, 0.11, 0.2), "weight": 5.6, "bears": 55.0, "buy": 2.0, "level": 18,
