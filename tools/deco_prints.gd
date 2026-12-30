@@ -334,6 +334,46 @@ class Notes extends RoomSheet.Sheet:
 		_left(_say("in der", "in the"), Vector2(10, 38), 20, 70, PEN)
 		_left(_say("Küche", "kitchen"), Vector2(10, 58), 24, 70, PEN)
 
+	## Fünf Striche, der letzte quer
+	func _tally(at: Vector2, count: int, color: Color) -> void:
+		for i in count:
+			var x := at.x + (i / 5) * 24 + (i % 5) * 4.5
+			if i % 5 == 4:
+				draw_line(Vector2(x - 20, at.y + 13), Vector2(x + 1, at.y + 2), color, 1.8, true)
+			else:
+				draw_line(Vector2(x, at.y + dice.randf_range(-1, 1)), Vector2(x + dice.randf_range(-1, 1), at.y + 15), color, 1.8, true)
+
+	func _strichliste(size: Vector2) -> void:
+		_sheet(size)
+		_text(_say("KAFFEEKASSE", "COFFEE FUND"), Rect2(8, 10, size.x - 16, 22), INK)
+		for row in 7:
+			var y := 44 + row * 28
+			draw_line(Vector2(8, y + 22), Vector2(size.x - 8, y + 22), Color(0.72, 0.72, 0.7), 1.0)
+			_left(["Alma", "Bruno", "Cem", "Dana", "Edda", "Falk", "Bodo"][row], Vector2(10, y + 1), 18, 52, INK)
+			_tally(Vector2(68, y + 2), [7, 12, 4, 9, 2, 6, 20][row], PEN)
+
+	func _kicker(size: Vector2) -> void:
+		_sheet(size, Color(0.93, 0.9, 0.82))
+		_left(_say("Früh", "Early"), Vector2(14, 14), 28, 90, CRAYON[0], bold)
+		_left(_say("Spät", "Late"), Vector2(134, 14), 28, 90, CRAYON[1], bold)
+		draw_line(Vector2(124, 10), Vector2(124, size.y - 10), INK, 2.0)
+		for row in 3:
+			_tally(Vector2(14, 52 + row * 24), [20, 20, 3][row], INK)
+			_tally(Vector2(134, 52 + row * 24), [20, 20, 4][row], INK)
+
+	func _handschuh(size: Vector2) -> void:
+		_sheet(size, Color(1.0, 0.9, 0.35))
+		_left(_say("Wem fehlt", "Whose is"), Vector2(10, 14), 24, 100, PEN)
+		_left(_say("der linke?", "this one?"), Vector2(10, 44), 24, 100, PEN)
+
+	func _messlatte(size: Vector2) -> void:
+		_sheet(size, Color(0.98, 0.86, 0.4))
+		for i in 31:
+			var y := size.y - 2 - i * 10.0
+			draw_line(Vector2(0, y), Vector2(14 if i % 5 == 0 else 7, y), INK, 1.4)
+		for part: Array in [[96, 0], [131, 1], [158, 2], [214, 4]]:
+			draw_line(Vector2(12, part[0]), Vector2(size.x - 2, part[0] + 1), CRAYON[part[1]], 3.0, true)
+
 	func _faltblatt(size: Vector2) -> void:
 		_sheet(size, Color(0.1, 0.42, 0.36))
 		_text(_say("RÜCKEN", "BACK"), Rect2(10, 12, size.x - 20, 20), Color.WHITE)

@@ -201,6 +201,16 @@ func _corridor() -> void:
 	for part: Array in [["kind_stapler", 0.32, -2.0, 1.66], ["kind_katze", 0.32, 1.5, 1.61], ["kind_banane", 0.42, -1.0, 1.67], ["kind_lkw", 0.32, 3.0, 1.63], ["kind_haus", 0.32, -2.5, 1.65]]:
 		_hang(part[0], part[1], east, z, -90.0, part[3], part[2])
 		z += 0.68
+	# Die Messlatte vom selben Tag hängt noch, jemand hat die Größen angestrichen.
+	_hang("messlatte", 1.1, east, 29.62, -90.0, 1.05, 0.6)
+	# Ein Handschuh sucht seinen Zwilling.
+	_hang("handschuh", 0.09, west, 40.8, 90.0, 1.62, 3.0)
+	_by._put(DecoParts.lost_glove, west, 40.78, 90.0, 1.5)
+	# Jemand war mit vollem Becher von der Kantine zum Telefon unterwegs.
+	for i in 13:
+		var wide := _dice.randf_range(0.03, 0.075)
+		var on_way := Vector2(28.7, 50.3).lerp(Vector2(25.2, 47.2), (i + _dice.randf() * 0.7) / 13.0)
+		_by._geo.sheet(Rooms.stain(Color(0.16, 0.07, 0.03), 0.8), Vector2(wide, wide), Vector3(on_way.x, FLOOR_LIFT + 0.0003, on_way.y + _dice.randf_range(-0.09, 0.09)), Vector3(-90, 0, 0))
 	# Neben dem Vorrat: Faltblätter, eine geflickte Stelle über den Schrammen des Wagens
 	_by._put(DecoParts.leaflets, east, 37.75, -90.0, 1.15)
 	_by._geo.box(Geo.material(Color(0.78, 0.76, 0.7), 0.95), Vector3(0.0016, 0.34, 0.46), Vector3(east - 0.0008, 1.32, 39.1), Vector3(1.5, 0, 0))
@@ -213,6 +223,7 @@ func _corridor() -> void:
 	place = _by._put(DecoParts.pigeonholes, east, 53.1, -90.0, 0.75)
 	_by._home._solid(Vector3(DecoParts.PIGEONS.z, DecoParts.PIGEONS.y, DecoParts.PIGEONS.x), place * Vector3(0, DecoParts.PIGEONS.y / 2, DecoParts.PIGEONS.z / 2))
 	RoomParts.pour(_by._geo, _by._part(RoomParts.carton.bind(Vector3(0.3, 0.22, 0.32), 1, "TEE")), place * RoomParts.at(-0.38, DecoParts.PIGEONS.y, 0.16, Vector3(0, 8, 0)))
+	RoomParts.pour(_by._geo, _by._part(DecoParts.lone_mug.bind(Color(0.1, 0.3, 0.5))), place * RoomParts.at(0.36, DecoParts.PIGEONS.y, 0.2, Vector3(0, 130, 0)))
 	# Haustelefon mit Liste, daneben ein Zettel
 	_by._put(DecoParts.phone, west, 47.0, 90.0, 1.42)
 	_hang("telefonliste", 0.3, west, 47.27, 90.0, 1.5, 0.8)
@@ -276,6 +287,9 @@ func _canteen() -> void:
 	_by._put(DecoParts.thermos.bind(Color(0.12, 0.3, 0.18)), tables_x[1] + 0.4, tables_z[0] - 0.24, -20.0, TABLE_TOP)
 	for at: Vector3 in [Vector3(tables_x[2] - 0.42, 0, tables_z[0] + 0.24), Vector3(tables_x[2] + 0.22, 0, tables_z[0] - 0.25), Vector3(tables_x[2] + 0.46, 0, tables_z[0] + 0.22)]:
 		_by._put(DecoParts.used_plate, at.x, at.z, _dice.randf_range(0, 360), TABLE_TOP)
+	# Kaffeekasse mit Strichliste neben der Maschine, der ewige Stand am Kicker
+	_hang("strichliste", 0.3, 35.0, Entrance.COUNTER + 0.065, 0.0, 1.62, -1.0)
+	_hang("kicker", 0.2, 40.5, south, 180.0, 1.6, 1.5)
 	# Geburtstag: Girlande über dem Fensterplatz, der Kuchen steht in der Küche
 	_by._put(DecoParts.garland.bind(3.0, 0.28), 40.2, south, 180.0, 2.62)
 	# Der Lack der Wand leidet unter den Lehnen, vor Kaffee und Ausgabe ist der Boden dunkel

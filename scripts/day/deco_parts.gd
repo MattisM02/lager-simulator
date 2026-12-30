@@ -821,6 +821,28 @@ static func coffee_table() -> Geo:
 	return geo
 
 
+## Einzelner Arbeitshandschuh an einem Nagel, Finger nach unten, Rückseite bei z = 0.
+static func lost_glove() -> Geo:
+	var geo := Geo.new()
+	var cloth := RoomParts.cloth(Color(0.55, 0.42, 0.15))
+	var dark := RoomParts.cloth(Color(0.18, 0.2, 0.22))
+	geo.cylinder(RoomParts.steel(), 0.003, 0.03, Vector3(0, 0, 0.015), Vector3(90, 0, 0), -1.0, 6)
+	geo.box(dark, Vector3(0.095, 0.06, 0.024), Vector3(0, -0.02, 0.016), Vector3.ZERO, 0.01)
+	geo.box(cloth, Vector3(0.1, 0.11, 0.026), Vector3(0, -0.095, 0.017), Vector3.ZERO, 0.012)
+	for i in 4:
+		var long: float = [0.066, 0.08, 0.076, 0.056][i]
+		geo.box(cloth, Vector3(0.021, long, 0.02), Vector3(-0.037 + i * 0.0245, -0.143 - long / 2, 0.018), Vector3(4 + i, 0, -3 + i * 2), 0.009)
+	geo.box(cloth, Vector3(0.022, 0.075, 0.02), Vector3(0.062, -0.125, 0.018), Vector3(0, 0, 28), 0.009)
+	return geo
+
+
+## Kaffeebecher, der irgendwo stehen blieb.
+static func lone_mug(color: Color) -> Geo:
+	var geo := Geo.new()
+	OfficeParts.mug(geo, Vector3.ZERO, color)
+	return geo
+
+
 ## Schmale Polsterbank an der Wand, Rückseite bei z = 0, nur 36 cm tief.
 static func wall_bench(length: float, color: Color) -> Geo:
 	var geo := Geo.new()
