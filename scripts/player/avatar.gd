@@ -405,7 +405,10 @@ func _ear(lower: Vector3) -> Vector3:
 
 ## Der Kopf in der Ruhepose, um etwas genau auf die Haut zu setzen.
 func _head_shape() -> TriangleMesh:
-	return _part_mesh(outfit.get("head", "m107"), "head").generate_triangle_mesh()
+	var mesh := _part_mesh(outfit.get("head", "m107"), "head")
+	if outfit.get("shape", {}):
+		mesh = HeadShape.apply(_with_rest_pose(mesh), outfit.shape)
+	return mesh.generate_triangle_mesh()
 
 
 ## Wo ein Strahl von from aus die Haut trifft, in den Achsen von _add_gear.

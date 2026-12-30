@@ -23,5 +23,5 @@ mit `tools/bake_people.gd`, die Texturen sind auf 1024 (Köpfe) bzw. 2048 Bildpu
 | sf003, sf004 | Military_Female_01, _02 | Kopf |
 | f170 | Security_Female_01 | Kopf |
 
-`m107_head_bare.jpg` und `f170_head_bare.jpg` sind dieselben Bilder ohne den hineingemalten Helmschatten, für Köpfe ohne Helm
+`m107_head_bare.jpg`, `m101_head_bare.jpg`, `m102_head_bare.jpg` und `f170_head_bare.jpg` sind dieselben Bilder ohne den hineingemalten Helmschatten, für Köpfe ohne Helm
 (`tools/helmet_shadow.py`).

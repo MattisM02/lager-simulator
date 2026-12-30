@@ -10,7 +10,7 @@ const WITH: Array[StringName] = [&"strickmuetze", &"kappe", &"sonnenbrille", &"s
 
 var _camera := Camera3D.new()
 var _avatar := Avatar.new()
-var _sheet := Image.create(2700, 1200, false, Image.FORMAT_RGB8)
+var _sheet := Image.create(2700, 1500, false, Image.FORMAT_RGB8)
 var _at := 0
 
 
@@ -45,6 +45,12 @@ func _run() -> void:
 	await _shoot({"look": {&"bare": 1}, "worn": {&"ohr": &"einzelhoerer"}}, 40.0, 0.7)
 	await _shoot({"look": {&"bare": 1}, "worn": {&"ohr": &"einzelhoerer"}}, -90.0, 0.7)
 	await _shoot({"look": {&"bare": 1}, "worn": {&"ohr": &"einzelhoerer"}}, 0.0, 0.7)
+	await _shoot({"look": {}, "worn": {&"ohr": &"einzelhoerer"}}, 60.0, 2.2)
+	# Bart und Kiefer ganz breit, von der Seite und von schräg vorn
+	for body: int in [0, 2]:
+		for head in Looks.HEADS[body == 2].size():
+			var look := {&"body": body, &"head": head, &"bare": 1, &"beard": 8, &"jaw": 8, &"cheeks": 8, &"wide": 8, &"ears": 8 if head % 2 else 0}
+			await _shoot({"look": look, "worn": {&"ohr": &"einzelhoerer"}}, 50.0, 0.34)
 	for hat: String in HATS:
 		await _shoot({"look": HATS[hat], "worn": {&"ohr": &"einzelhoerer"}}, 70.0, 0.6)
 	await _shoot({"look": {&"body": 2, &"head": 1, &"bare": 1, &"hairdo": 3}, "worn": {&"ohr": &"einzelhoerer"}}, 70.0, 0.6)

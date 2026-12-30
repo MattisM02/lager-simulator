@@ -64,7 +64,7 @@ static func build(item: StringName, geo: Geo, tint: Color, skin: Callable, ear :
 		&"obstschale": _fruit_bowl(geo)
 		&"propeller": _propeller(geo)
 		&"rote_nase": _red_nose(geo, skin)
-		&"einzelhoerer": _ear_bud(geo, ear)
+		&"einzelhoerer": _ear_bud(geo, ear, skin)
 		&"sternbrille": _star_glasses(geo)
 		&"zylinder": _top_hat(geo)
 		&"feuerloescher": _extinguisher(geo)
@@ -538,16 +538,30 @@ const EARS := {
 }
 
 
-## Einzelner Funkhörer in der rechten Ohrmuschel: goldener Kiesel mit feinem Lichtring.
-static func _ear_bud(geo: Geo, ear: Vector3) -> void:
-	var gold := _gold(0.2)
-	var turn := Vector3(0, 0, 90)
-	geo.sphere(Geo.material(Color(0.04, 0.04, 0.05), 0.8), 0.006, ear + Vector3(-0.001, 0, 0), Vector3(1.2, 1, 1), 16)
-	geo.sphere(gold, 0.0086, ear + Vector3(-0.005, 0, 0), Vector3(0.75, 1.08, 1), 28)
-	geo.sphere(gold, 0.0082, ear + Vector3(-0.0085, 0, 0), Vector3(0.45, 1, 1), 28)
-	geo.ring(Geo.material(Color(0.0, 0.62, 0.55), 0.4, 0.0, 1.6), 0.0044, 0.0007, ear + Vector3(-0.0117, 0, 0), turn)
-	# Der kleine Bügel hält ihn oben in der Muschel.
-	geo.hose(gold, 0.0017, [ear + Vector3(-0.0075, 0.007, -0.003), ear + Vector3(-0.008, 0.012, -0.0055), ear + Vector3(-0.0075, 0.0155, -0.0045)] as Array[Vector3], 5, 8)
+## Einzelner weißer Funkhörer in der rechten Ohrmuschel: runder Kopf, kurzer Stiel nach unten und leicht nach vorn.
+static func _ear_bud(geo: Geo, ear: Vector3, skin: Callable) -> void:
+	# Ein Hauch Eigenlicht, sonst ist Weiß im Schatten des Helms grau.
+	var white := Geo.material(Color(0.93, 0.93, 0.94), 0.1, 0.0, 0.12)
+	var dark := Geo.material(Color(0.03, 0.03, 0.035), 0.5)
+	var slope := Vector3(0, -0.031, 0.009)
+	var top := ear + Vector3(-0.0075, -0.001, 0.003)
+	# Der Stiel hängt frei vor Ohrläppchen und Kiefer, so weit draußen wie nötig.
+	var out := top.x
+	for i in 9:
+		for aside: float in [-0.003, 0.0, 0.003]:
+			var hit: Vector3 = skin.call(top + slope * (0.2 + i * 0.1) + Vector3(-0.2, 0, aside), Vector3.RIGHT)
+			if hit.x < -0.04 and hit.x > -0.115:
+				out = minf(out, hit.x - 0.0041)
+	top.x = maxf(out, ear.x - 0.017)
+	var end := top + slope
+	geo.sphere(white, 0.0084, ear + Vector3(-0.0045, 0.0005, 0), Vector3(0.85, 1.04, 1), 28)
+	geo.hose(white, 0.0046, [ear + Vector3(-0.006, 0, 0.0005), Vector3(top.x, top.y, top.z), top + slope * 0.25] as Array[Vector3], 6, 14)
+	geo.rod(white, 0.0036, top + slope * 0.1, end, 18)
+	geo.sphere(white, 0.0036, end, Vector3.ONE, 18)
+	# Gitter: drei kleine Schlitze oben am Kopf
+	for i in 3:
+		var at := ear + Vector3(-0.0112, 0.0042 - i * 0.0018, -0.0022)
+		geo.rod(dark, 0.0005, at + Vector3(0, 0, -0.0019), at + Vector3(0, 0, 0.0014), 6)
 
 
 ## Rote Schaumstoffnase, vorn auf der Nasenspitze.
