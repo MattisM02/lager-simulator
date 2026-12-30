@@ -52,7 +52,8 @@ func _init(gear: Array, shown: Dictionary) -> void:
 	_studio.add_child(avatar)
 	avatar.ready.connect(func() -> void:
 		avatar.equip.callv(gear)
-		avatar.wear(shown))
+		avatar.wear(shown)
+		avatar.keeps_hair = Avatar.thrifty)
 
 
 func look_at_slot(slot: StringName, at_once := false) -> void:
