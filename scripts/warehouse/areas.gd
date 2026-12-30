@@ -26,7 +26,7 @@ const OUTBOUND := Rect2(-39.2, -3.5, 10.0, 15.0)
 ## Bereitstellplatz „Sonstige ab“ für Reserve: in Gang 1, westlich vom Mittelweg. Die Säulen stehen neben dem Raster.
 const STAGING := Rect2(4.0, -8.5, 6.4, 6.0)
 ## Versandstellplatz: Hier stellen Kommissionierer fertige Aufträge ab, der BT bringt sie zu den Toren im Westen.
-const SHIPPING := Rect2(4.0, 4.0, 8.0, 4.0)
+const SHIPPING := Rect2(4.0, 4.0, 6.4, 4.0)
 ## Dazwischen dreht der BT mit seiner langen Gabel, auch wenn beide voll sind. Hier steht nie etwas.
 const TURNING := Rect2(4.0, -2.5, 8.0, 6.5)
 ## Raster der Paletten auf beiden Flächen (x, z), ab der Ecke mit den kleinsten Werten.

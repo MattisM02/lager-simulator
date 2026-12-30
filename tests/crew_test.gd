@@ -475,6 +475,138 @@ func test_picker_reaches_the_last_slot_of_the_aisle() -> void:
 	check(absf(angle_difference(jack.rotation.y, PI / 2)) < 0.1, "Schaut nach %.2f" % jack.rotation.y)
 
 
+## Zwischen zwei Regalen Rücken an Rücken holt niemand Ware. Wer doch einmal im Regal steht, geht heraus und packt weiter.
+func test_picker_inside_a_rack_walks_out_and_packs_on() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.money = 100000
+	_game.buy_upgrade(&"gang")
+	await physics_frames(120)
+	var member := await _only_one(Vector3(16, 0, 4.0))
+	var racks := get_tree().get_nodes_in_group("racks").filter(func(rack: Rack) -> bool: return rack.global_position.z > 0.0 and rack.slots[0] != null)
+	check(not racks.is_empty(), "Kein Regal mit Ware")
+	if racks.is_empty():
+		return
+	var rack: Rack = racks[-1]
+	var source := rack.slots[0] as Pallet
+	var behind := rack.global_position - Vector3(0, 0, 0.96)
+	check(not member.errand._is_open(Vector3(source.global_position.x, 0, behind.z), source), "Der Spalt hinter dem Regal gilt als frei")
+	var jack := _game.crew._jack_of(member)
+	jack.position = Vector3(source.global_position.x - 1.5, 0, 2.95)
+	jack.rotation.y = PI / 2
+	await physics_frames(30)
+	var target := Pallet.create()
+	jack.grab(target)
+	# Im leeren Fach daneben.
+	if rack.slots[1] != null:
+		(rack.slots[1] as Pallet).free()
+		rack.slots[1] = null
+	member.position = rack.slot_transform(1).origin * Vector3(1, 0, 1) - Vector3(0, 0, 0.3)
+	member.gait.go(PackedVector3Array([member.position]))
+	_watch = CrewWatch.new(_game)
+	# Ohne Aufgabe bleibt er nicht darin stehen.
+	for i in 60 * 10:
+		await _look(1)
+		if not Planner.area_of(rack).has_point(Vector2(member.position.x, member.position.z)):
+			break
+	check(member.position.z > rack.global_position.z + 0.5, "Steht ohne Aufgabe noch bei %s" % member.position)
+	member.position = rack.slot_transform(1).origin * Vector3(1, 0, 1) - Vector3(0, 0, 0.3)
+	member.gait.go(PackedVector3Array([member.position]))
+	_watch = CrewWatch.new(_game)
+	member.give(Duty.new(&"packen").mount(jack).take(source, 1, source.crates[-1]).put(target, null))
+	var out := INF
+	for i in 60 * 45:
+		await _look(1)
+		if out == INF and not Planner.area_of(rack).has_point(Vector2(member.position.x, member.position.z)):
+			out = i / 60.0
+		if member.duty == null:
+			break
+	check(out <= 10.0, "Kommt erst nach %.1f s heraus" % out)
+	check(target.crates.size() == 1, "Packt nicht weiter, steht bei %s" % member.position)
+	check(_watch.total(["sprung"]) == 0, "Springt: %s" % [_watch.events.slice(0, 3)])
+
+
+## Auch aus einem vollen Regal kommt er heraus, und das Regal darf dabei verschwinden.
+func test_picker_leaves_even_a_full_rack_or_a_sold_one() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.money = 100000
+	_game.buy_upgrade(&"gang")
+	await physics_frames(120)
+	var member := await _only_one(Vector3(16, 0, 4.0))
+	var racks := get_tree().get_nodes_in_group("racks").filter(func(rack: Rack) -> bool: return rack.global_position.z > 0.0)
+	check(not racks.is_empty(), "Kein Regal")
+	if racks.is_empty():
+		return
+	var rack: Rack = racks[-1]
+	for index in 3:
+		if rack.slots[index] == null:
+			var pallet := Pallet.create()
+			_game.hall.add_child(pallet)
+			pallet.global_transform = rack.slot_transform(index)
+			rack.put(pallet, index)
+	# Einmal mitten in der Ware, einmal im Spalt dahinter.
+	for deep: float in [-0.3, -1.0]:
+		member.position = rack.global_position * Vector3(1, 0, 1) + Vector3(0, 0, deep)
+		member.gait.stop()
+		for i in 60 * 10:
+			await _look(1)
+			if not member.gait._outlet.is_finite() and i > 30:
+				break
+		check(not member.gait.is_between_racks(member.position) and get_tree().get_nodes_in_group("racks").all(func(other: Rack) -> bool: return not Planner.area_of(other).has_point(Vector2(member.position.x, member.position.z))), "Steht nach 10 s noch bei %s, von %.1f aus" % [member.position, deep])
+	for index in rack.slots.size():
+		if rack.slots[index] != null:
+			rack.slots[index].free()
+			rack.slots[index] = null
+	member.position = rack.global_position * Vector3(1, 0, 1) + Vector3(0, 0, -0.3)
+	member.gait.stop()
+	await _look(20)
+	check(member.gait._outlet.is_finite(), "Geht gar nicht heraus")
+	rack.free()
+	await _look(30)
+	check(member.gait._motion.exclude_bodies.is_empty(), "Stößt nicht mehr an")
+	check(not member.gait._outlet.is_finite(), "Will aus einem Regal, das es nicht mehr gibt")
+	member.rest(Vector3(16, 0, 3.0))
+	for i in 60 * 15:
+		await _look(1)
+		if member.is_resting():
+			break
+	check(member.position.distance_to(Vector3(16, member.position.y, 3.0)) < 1.0, "Kommt danach nicht an, steht bei %s" % member.position)
+
+
+## Speichern, Laden und Feierabend, während jemand gerade aus dem Regal geht.
+func test_picker_leaves_a_rack_while_saving_and_at_the_end_of_the_day() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.money = 100000
+	_game.buy_upgrade(&"gang")
+	await physics_frames(120)
+	var member := await _only_one(Vector3(16, 0, 4.0))
+	var rack: Rack = get_tree().get_nodes_in_group("racks").filter(func(one: Rack) -> bool: return one.global_position.z > 0.0)[-1]
+	member.position = rack.global_position * Vector3(1, 0, 1) + Vector3(0, 0, -0.3)
+	member.gait.stop()
+	await _look(20)
+	check(member.gait._outlet.is_finite(), "Geht gar nicht heraus")
+	var pallets := get_tree().get_nodes_in_group("pallets").size()
+	var save := _game.to_save()
+	check(_game.may_save, "Speichern gesperrt")
+	_game.day.running = true
+	_game.day._stamp_out()
+	await _look(60 * 6)
+	var at := Vector2(member.position.x, member.position.z)
+	check(_game.day.phase == Day.Phase.EVENING and not Planner.area_of(rack).has_point(at) and not member.gait.is_between_racks(member.position), "Steht nach Feierabend noch bei %s" % at)
+	check(member.gait._motion.exclude_bodies.is_empty(), "Kollision ist noch ausgesetzt")
+	check(member.errand.rides() or not member.gait._outlet.is_finite(), "Geht noch immer heraus, steht bei %s" % at)
+	_game.free()
+	_game = load("res://scenes/main.tscn").instantiate()
+	_game._saved = save
+	add_child(_game)
+	await physics_frames(60)
+	check(_game.may_save and get_tree().get_nodes_in_group("pallets").size() == pallets, "Nach dem Laden %d statt %d Paletten" % [get_tree().get_nodes_in_group("pallets").size(), pallets])
+	for person in _game.crew.members():
+		check(not get_tree().get_nodes_in_group("racks").any(func(one: Rack) -> bool: return Planner.area_of(one).has_point(Vector2(person.position.x, person.position.z))), "%s beginnt im Regal" % person.nickname)
+
+
 ## Das Auffangnetz: Kommt sein Gerät nirgends mehr an, plant er neu und holt die Ware am Ende zu Fuß.
 func test_picker_who_never_arrives_walks_in_the_end() -> void:
 	await _start(1)

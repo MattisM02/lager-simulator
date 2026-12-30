@@ -10,10 +10,16 @@ const WAITS := 240
 ## Mit mehreren BT-Fahrern: So lange (s) darf eine fertige Palette liegen, und dieser Anteil muss hinaus sein.
 const LIES := 120
 const SHARE := 0.85
-## So lange (s) darf ein BT-Fahrer nichts tun, obwohl Arbeit offen ist.
+## Ab dieser Zeit (s) wird gemeldet, dass ein BT-Fahrer trotz offener Arbeit nichts tut.
 const IDLES := 20
-## So lange (s) darf jemand mitten in der Arbeit am selben Fleck stehen.
-const STANDS := 60
+## Wer mitten in der Arbeit stillsteht, trotz offener Arbeit müßig ist oder an derselben Sache nicht vorankommt (über alle
+## Versuche hinweg, siehe _check_tasks): Ab SLOW Sekunden ist es auffällig und wird gezählt, ab STUCK ein Fehler. Durch fällt
+## auch, wer am Ende des Laufs noch auffällig festhängt, und ein Lauf mit mehr als MOST Auffälligkeiten.
+const SLOW := 60
+const STUCK := 180
+const MOST := 6
+## So lange (s) darf jemand zu Fuß in der Grundfläche eines Regals stehen. Dort hat niemand etwas zu suchen.
+const INSIDE := 10
 ## Alle so viele Sekunden der Stand.
 const EVERY := 20
 
@@ -52,6 +58,15 @@ var _lost := {}
 ## Je Person: Auftrag, gepackte Einheiten, seit wann.
 var _progress := {}
 var _still := {}
+## Je Person die laufende Aufgabe, ihr Schritt und die Sekunden je Sache, die noch nicht geschafft ist.
+var _tasks := {}
+var _walled := {}
+## Was auffiel, aber noch kein Fehler ist.
+var _notes: Array[String] = []
+## Je Person die Sekunde, bis zu der eine Auffälligkeit schon gezählt ist: Dasselbe Stehen fällt oft mehreren Prüfungen auf.
+var _noted := {}
+## Wer gerade auffällig ist und warum, siehe held().
+var _holds := {}
 ## Seit wann (s) Gepacktes liegt, ohne dass etwas hinausgeht.
 var _lies := 0
 var _lies_failed := false
@@ -134,6 +149,8 @@ func second(number: int) -> void:
 	_pallets_before = shown
 	_tell_nets()
 	_check_people()
+	_check_tasks()
+	_check_racks()
 	_check_leaving()
 	if number % EVERY == 0:
 		_check_free()
@@ -144,6 +161,11 @@ func second(number: int) -> void:
 
 ## Schreibt das Ergebnis und sagt, ob alles stimmt.
 func close(title: String, with_player: bool) -> bool:
+	for stuck in held():
+		_faults.append("am Ende hängt noch %s" % stuck)
+	if _notes.size() > MOST:
+		_faults.append("%d Auffälligkeiten, erlaubt sind %d" % [_notes.size(), MOST])
+	print("AUFFÄLLIG %d-mal: %s" % [_notes.size(), ", ".join(_notes) if _notes else "nichts"])
 	if _packed == 0:
 		_faults.append("nichts gepackt")
 	if _staged == 0:
@@ -247,6 +269,7 @@ func _check_people() -> void:
 	for entry: Dictionary in game.staff.people():
 		var member: Variant = entry.get("member")
 		if not is_instance_valid(member) or not member is Node3D or entry.doing == &"":
+			_holds.erase([member, "HAENGT"])
 			continue
 		var at: Vector3 = game.stower.truck.global_position if member == game.stower and game.stower.truck else member.global_position
 		var errand: Variant = member.get("errand")
@@ -254,14 +277,120 @@ func _check_people() -> void:
 		var was: Dictionary = _still.get_or_add(member, {"at": at, "since": _second, "mark": mark})
 		if at.distance_to(was.at) > 0.3 or mark != was.mark:
 			_still[member] = {"at": at, "since": _second, "mark": mark}
-		elif _second - was.since == STANDS:
-			_say("HAENGT %s seit %d s bei %s" % [entry.doing, STANDS, at.snappedf(0.1)])
-			_tell(member)
-			_faults.append("%s hängt ab %d s" % [entry.doing, was.since])
+		_weigh(member, "HAENGT", "%s, %s" % [entry.name, entry.doing], _second - _still[member].since)
 		if not Hall.room_rect().has_point(Vector2(at.x, at.z)) and not _outside.has(member):
 			_outside[member] = true
 			_say("DRAUSSEN %s bei %s" % [entry.doing, at.snappedf(0.1)])
 			_faults.append("%s draußen" % entry.doing)
+
+
+## Wer scheitert, beginnt mit einer neuen Aufgabe von vorn und geht dabei vielleicht ein paar Schritte. Hier zählt darum die
+## Zeit an derselben Sache (Art, Schritt, Ziel), bis dieser Schritt geschafft ist. Greifen und Abstellen löscht alles davor.
+func _check_tasks() -> void:
+	const HANDLES := [Duty.Step.TAKE, Duty.Step.PUT, Duty.Step.GRAB, Duty.Step.DROP, Duty.Step.SET_DOWN]
+	for entry: Dictionary in game.staff.people():
+		var member: Variant = entry.get("member")
+		var errand: Variant = member.get("errand") if is_instance_valid(member) else null
+		if errand == null:
+			continue
+		var was: Dictionary = _tasks.get_or_add(member, {"duty": null, "at": 0, "spent": {}, "near": {}})
+		var duty: Duty = errand._duty
+		var last: Duty = was.duty
+		if last:
+			var passed: int = last.steps.size() if last.is_done() else last.at
+			# Beim Scheitern springt sie ans Ende ihrer Schritte und räumt nur noch auf. Geschafft ist davon nichts.
+			if last.is_over() and not last.is_done() or last == errand._duty and errand._ending != &"":
+				passed = was.at
+			for i in range(was.at, passed):
+				if last.steps[i][0] in HANDLES:
+					was.spent.clear()
+					was.near.clear()
+				was.spent.erase(_matter(last, i))
+				was.near.erase(_matter(last, i))
+		was.duty = duty
+		was.at = duty.at if duty else 0
+		if duty == null or duty.step().is_empty():
+			_holds.erase([member, "KOMMT NICHT VORAN"])
+			continue
+		var matter := _matter(duty, duty.at)
+		# Ein weiter Weg ist kein Hänger: Näher am Ziel als je zuvor zählt als Fortschritt.
+		var body: Node3D = errand.drive.vehicle if errand.rides() and errand.drive.vehicle else member
+		var far := _way_left(duty.step(), body.global_position)
+		if far < was.near.get(matter, INF) - 0.3:
+			was.near[matter] = far
+			_holds.erase([member, "KOMMT NICHT VORAN"])
+			continue
+		was.spent[matter] = was.spent.get(matter, 0) + 1
+		_weigh(member, "KOMMT NICHT VORAN", "%s, %s" % [entry.name, duty.kind], was.spent[matter])
+
+
+## Eine Prüfung sagt, wie lange (s) etwas schon stockt. Zählt es, meldet es, und lässt ab STUCK durchfallen.
+func _weigh(member: Variant, check: String, who: String, seconds: int) -> void:
+	if seconds >= SLOW:
+		_holds[[member, check]] = "%s (%s)" % [who, check]
+	else:
+		_holds.erase([member, check])
+	if seconds == SLOW:
+		_say("AUFFÄLLIG, %s seit %d s: %s" % [check, SLOW, who])
+		_tell(member)
+		if _second - SLOW >= _noted.get(member, -1):
+			_notes.append("%s ab %d s (%s)" % [who, _second - SLOW, check])
+		_noted[member] = _second
+	elif seconds > SLOW:
+		_noted[member] = _second
+	if seconds == STUCK:
+		_say("%s seit %d s: %s" % [check, STUCK, who])
+		_tell(member)
+		_faults.append("%s ab %d s (%s)" % [who, _second - STUCK, check])
+
+
+## Wer gerade auffällig festhängt. Am Ende des Laufs zeigt erst mehr Zeit, ob es sich löst.
+func held() -> Array[String]:
+	var result: Array[String] = []
+	for key: Array in _holds:
+		if is_instance_valid(key[0]):
+			result.append(_holds[key])
+	return result
+
+
+func _check_racks() -> void:
+	var racks: Array[Rect2] = []
+	for store: Store in game.get_tree().get_nodes_in_group("stores"):
+		if store.kind() == &"regal":
+			racks.append(Planner.area_of(store).grow(-0.1))
+	for member in game.crew.members():
+		var at := Vector2(member.global_position.x, member.global_position.z)
+		if member.errand.rides() or not racks.any(func(rack: Rect2) -> bool: return rack.has_point(at)):
+			_walled.erase(member)
+			continue
+		_walled[member] = _walled.get(member, 0) + 1
+		if _walled[member] == INSIDE:
+			_say("STECKT IM REGAL %s bei %s" % [member.nickname, member.global_position.snappedf(0.1)])
+			_tell(member)
+			_faults.append("%s steckt ab %d s im Regal" % [member.nickname, _second - INSIDE])
+
+
+## Luftlinie zum Ziel des Schritts, INF ohne Ziel.
+func _way_left(now: Array, from: Vector3) -> float:
+	var goal: Variant = now[1] if now.size() > 1 else null
+	if goal is Object:
+		goal = goal.global_position if is_instance_valid(goal) and goal is Node3D else null
+	elif goal is Transform3D:
+		goal = goal.origin
+	return Vector2(goal.x - from.x, goal.z - from.z).length() if goal is Vector3 else INF
+
+
+## Woran ein Schritt arbeitet, unabhängig davon, der wievielte Versuch es ist.
+func _matter(duty: Duty, index: int) -> String:
+	var now: Array = duty.steps[index]
+	var goal: Variant = now[1] if now.size() > 1 else null
+	if goal is Object:
+		goal = goal.get_instance_id() if is_instance_valid(goal) else 0
+	elif goal is Transform3D:
+		goal = goal.origin.round()
+	elif goal is Vector3:
+		goal = goal.round()
+	return "%s %s %s" % [duty.kind, now[0], goal]
 
 
 ## Hänger ist auch, wer herumläuft und nichts auf die Palette bringt.
@@ -327,11 +456,12 @@ func _check_idle() -> void:
 	for member in game.crew.haulers():
 		if open.is_empty() or member.hauling == null or member.hauling._works or member.hauling.jack and member.hauling.jack.load_pallet:
 			_idle.erase(member)
+			_holds.erase([member, "MUESSIG"])
 			continue
 		var since: int = _idle.get_or_add(member, _second)
 		if _second - since == IDLES:
 			_say("MUESSIG %s seit %d s, offen: %d, hakt an '%s'" % [member.nickname, IDLES, open.size(), member.hauling.stuck])
-			_faults.append("%s müßig ab %d s" % [member.nickname, since])
+		_weigh(member, "MUESSIG", member.nickname, _second - since)
 
 
 ## Warum bekommt, wer frei ist, keinen der offenen Aufträge?

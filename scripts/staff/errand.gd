@@ -28,6 +28,9 @@ var _climb_from := Transform3D.IDENTITY
 var _climbs := 0
 var _mounted := false
 var _tries := 0
+## So nah kam sie der Ware schon, und so lange geht es nicht weiter.
+var _nearest := INF
+var _stalls := 0.0
 ## Stellen am Gerät, die er nicht erreicht hat: Beim nächsten Mal geht er an eine andere Seite.
 var _shut: Array[Vector3] = []
 var _mount_at := Vector3.INF
@@ -141,6 +144,8 @@ func _next() -> void:
 	_flows = false
 	_walks = false
 	_tries = 0
+	_nearest = INF
+	_stalls = 0.0
 
 
 func _done() -> void:
@@ -230,7 +235,7 @@ func step(delta: float) -> void:
 		Duty.Step.GO:
 			_do_go(now[1], now[2])
 		Duty.Step.TAKE, Duty.Step.PUT:
-			_do_crates(now)
+			_do_crates(now, delta)
 		Duty.Step.WAIT:
 			_left = _left - delta if _begun else float(now[1])
 			_begun = true
@@ -288,7 +293,7 @@ func _do_go(to: Vector3, at: Vector3) -> void:
 		_done()
 
 
-func _do_crates(now: Array) -> void:
+func _do_crates(now: Array, delta: float) -> void:
 	var pallet: Pallet = now[1] if is_instance_valid(now[1]) else null
 	if pallet == null or not pallet.is_inside_tree():
 		if _ending:
@@ -317,6 +322,14 @@ func _do_crates(now: Array) -> void:
 		_done()
 		return
 	look = pallet.global_position
+	if who.position.distance_to(look) < _nearest - 0.3:
+		_nearest = who.position.distance_to(look)
+		_stalls = 0.0
+	_stalls += delta
+	if _stalls > Balance.CREW_GIVES_UP:
+		# Sie kommt nicht heran: Platz und Ware gehören wieder den Kollegen.
+		_give_up(Duty.NO_WAY)
+		return
 	if not _walks:
 		_from = pallet if takes else _from
 		var spot := stand_beside(pallet)
@@ -370,6 +383,9 @@ func _is_open(at: Vector3, pallet: Pallet) -> bool:
 		var inside := pallet.rack.to_local(at).abs()
 		if inside.z < pallet.rack.depth() / 2 + 0.1:
 			return false
+		# Rücken an Rücken bleibt hinter einem Regal nur ein Spalt: Dort kommt niemand hin, ohne durch das Regal zu steigen.
+		if who.gait.is_between_racks(at):
+			return false
 	var spot := Surroundings.flat(at)
 	for block in who.around.blocks:
 		if block.thing != pallet and block.gap(spot) < Balance.CREW_BODY:
@@ -420,14 +436,17 @@ func _is_shut(at: Vector3) -> bool:
 func _beside(vehicle: Vehicle) -> Vector3:
 	var best := Vector3.INF
 	var least := INF
+	var seat := vehicle.seat
 	if vehicle is HandJack:
-		var at := vehicle.to_global(vehicle.seat)
+		# Nicht, wo zuletzt jemand stand: Das kann im Regal gewesen sein, und dann käme keiner mehr an die Deichsel.
+		seat = (vehicle as HandJack).stand()
+		var at := vehicle.to_global(seat)
 		at.y = Hall.ground_at(at)
 		var stand := Surroundings.flat(at)
 		if not _is_shut(at) and who.grid.is_free(at) and not who.around.blocks.any(func(block: Surroundings.Block) -> bool: return block.thing != vehicle and block.gap(stand) < Balance.CREW_BODY):
 			return at
 	for offset: Vector3 in [Vector3(-1.05, 0, 0), Vector3(1.05, 0, 0), Vector3(0, 0, 1.9), Vector3(0, 0, -1.9)]:
-		var at := vehicle.global_transform * (offset + Vector3(vehicle.seat.x, 0, vehicle.seat.z) * 0.6)
+		var at := vehicle.global_transform * (offset + Vector3(seat.x, 0, seat.z) * 0.6)
 		at.y = Hall.ground_at(at)
 		var spot := Surroundings.flat(at)
 		if who.around.blocks.any(func(block: Surroundings.Block) -> bool: return block.gap(spot) < Balance.CREW_BODY + 0.02) or not who.grid.is_free(at) or _is_shut(at):

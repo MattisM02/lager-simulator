@@ -22,6 +22,10 @@ var near := false
 ## Wie weit sie schon herangekommen ist, 0 bis 1.
 var nearness := 0.0
 var _tight := 0.0
+## Der Platz an der Deichsel; seat weicht davon ab, wo Wand oder Regal im Weg sind (siehe _step_aside).
+var _spot := Vector3.ZERO
+var _aside := Vector3.ZERO
+var _figure := CylinderShape3D.new()
 
 
 func _build() -> void:
@@ -53,7 +57,8 @@ func _build() -> void:
 	_head.position = _fit_head(_head.shape, 0.0)
 	_walker = Geo.collider(self, Walk.body, Vector3.ZERO, "Walker")
 	_walker.disabled = true
-	seat = _goal()
+	_spot = _goal()
+	seat = _spot
 
 
 func is_led() -> bool:
@@ -69,6 +74,11 @@ func _goal(swing := steer) -> Vector3:
 	var at := HandJackModel.handle(swing, _lean_goal())
 	var beside: Vector3 = Walk.push if _to_fork else Walk.pull
 	return (at + Basis(Vector3.UP, swing) * beside) * Vector3(1, 0, 1)
+
+
+## Wo man die losgelassene Deichsel greift.
+func stand() -> Vector3:
+	return _goal()
 
 
 ## Das Personal lässt los. Sein Platz an der Deichsel ist sofort wieder frei, sonst schöbe er ihn selbst zur Seite.
@@ -151,18 +161,20 @@ func _animate(delta: float) -> void:
 	if led and not _led:
 		# Wer zugreift, geht das letzte Stück zur Deichsel, statt zu springen.
 		if driver:
-			seat = (global_transform.affine_inverse() * driver.global_position) * Vector3(1, 0, 1)
+			_spot = (global_transform.affine_inverse() * driver.global_position) * Vector3(1, 0, 1)
 		elif is_instance_valid(worker):
-			seat = (global_transform.affine_inverse() * (worker as Node3D).global_position) * Vector3(1, 0, 1)
+			_spot = (global_transform.affine_inverse() * (worker as Node3D).global_position) * Vector3(1, 0, 1)
 		walker_turn = PI if _to_fork else 0.0
 	_led = led
 	if led:
 		_face(delta)
 		var last := seat
-		seat = seat.move_toward(_goal(), maxf(Balance.CREW_AT_THE_DRAWBAR - absf(speed) * 0.5, 0.8) * delta if staffed else maxf(Walk.pace * delta, seat.distance_to(_goal()) * 0.12))
+		_spot = _spot.move_toward(_goal(), maxf(Balance.CREW_AT_THE_DRAWBAR - absf(speed) * 0.5, 0.8) * delta if staffed else maxf(Walk.pace * delta, _spot.distance_to(_goal()) * 0.12))
+		_aside = _aside.move_toward(_step_aside() if driver else Vector3.ZERO, Walk.pace * delta)
+		seat = _spot + _aside
 		_pace(last, delta)
-	var close := led and seat.distance_to(_goal()) < Walk.close
-	_walker.position = _middle(seat)
+	var close := led and _spot.distance_to(_goal()) < Walk.close
+	_walker.position = _middle(_spot)
 	_walker.disabled = not close
 	# Wer sich umdreht, lässt so lange los: Sonst verdreht es den Arm.
 	var faces := absf(angle_difference(walker_turn, steer + (PI if _to_fork else 0.0))) < Walk.grab
@@ -190,6 +202,30 @@ func _face(delta: float) -> void:
 	if _tight > 0.0:
 		_to_fork = true
 	walker_turn = rotate_toward(walker_turn, steer + (PI if _to_fork else 0.0), delta * Walk.turn)
+
+
+## So weit rückt man vom Platz an der Deichsel weg, um nicht in Wand, Regal oder Palette zu stehen. Das Fahrzeug merkt davon nichts.
+func _step_aside() -> Vector3:
+	_figure.radius = Walk.figure
+	_figure.height = 1.4
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _figure
+	query.collision_mask = Layers.SOLID
+	query.exclude = [get_rid()]
+	var out := Vector3.ZERO
+	for turn in 4:
+		query.transform = Transform3D(Basis.IDENTITY, to_global(_spot + Vector3.UP * 0.9) + out)
+		# Paare: Punkt in der Figur, Punkt am Hindernis
+		var points := get_world_3d().direct_space_state.collide_shape(query, 4)
+		var push := Vector3.ZERO
+		for i in range(0, points.size(), 2):
+			var way := (points[i + 1] - points[i]) * Vector3(1, 0, 1)
+			if way.length() > push.length():
+				push = way
+		if push.length() < 0.005:
+			break
+		out += push
+	return (global_basis.inverse() * out).limit_length(Walk.aside)
 
 
 ## Tempo der Füße über dem Boden, in Blickrichtung des Körpers.
