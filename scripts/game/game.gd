@@ -1898,7 +1898,8 @@ func _deliver(delivery: Dictionary) -> void:
 ## nur dann sicher der Spieler begonnen, wenn es noch niemanden sonst gibt.
 func _guess_owner(pallet: Pallet) -> void:
 	pallet.by_crew = Flow.station_at(pallet.global_position) == Flow.VERSAND or orders.any(func(order: Order) -> bool: return order.packed and order.matches(pallet))
-	if not pallet.by_crew and staff.pickers() == 0:
+	# Das Personal selbst ist hier noch nicht geladen.
+	if not pallet.by_crew and Staffing.PICKERS.all(func(post: StringName) -> bool: return progress.count(post) == 0):
 		pallet.begun = _clock
 
 
