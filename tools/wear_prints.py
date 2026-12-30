@@ -1,0 +1,97 @@
+"""Malt assets/textures/wear_prints.png: die Etiketten auf den Dosen und Fläschchen der Spaßhelme (FunHelmets).
+
+Aufruf im Projektordner: python tools/wear_prints.py
+Erfundene Marken im Stil der Waren. Jedes Etikett legt sich zweimal um sein Gefäß, vorn und hinten; die Ränder links und
+rechts gehen deshalb ineinander über. Die Ausschnitte stehen in FunHelmets.PRINTS_*.
+"""
+import pathlib
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+FONTS = ROOT / "assets" / "fonts"
+SIZE = (1024, 512)
+# Gemalt wird doppelt so groß und dann verkleinert: glatte Kanten.
+ZOOM = 2
+
+CREAM = (243, 232, 204)
+AMBER = (236, 160, 28)
+INK = (26, 22, 18)
+WHITE = (250, 248, 242)
+
+
+def font(name, size):
+    return ImageFont.truetype(str(FONTS / name), size * ZOOM)
+
+
+def fitted(draw, text, name, wide, most):
+    """Größte Schrift, mit der text in die Breite wide passt."""
+    size = most
+    while size > 8 and draw.textlength(text, font=font(name, size)) > wide * ZOOM:
+        size -= 1
+    return font(name, size)
+
+
+def centred(draw, text, face, middle, top, fill):
+    left, upper, right, lower = draw.textbbox((0, 0), text, font=face)
+    draw.text((middle * ZOOM - (left + right) / 2, top * ZOOM - upper), text, font=face, fill=fill)
+    return (lower - upper) / ZOOM
+
+
+def box(draw, x0, y0, x1, y1, fill):
+    draw.rectangle([x0 * ZOOM, y0 * ZOOM, x1 * ZOOM - 1, y1 * ZOOM - 1], fill=fill)
+
+
+def badger(draw, cx, cy, r):
+    """Dachskopf von vorn: weißes Gesicht, zwei schwarze Streifen über die Augen, schwarze Nase."""
+    def oval(x, y, rx, ry, fill):
+        draw.ellipse([(cx + x - rx) * ZOOM, (cy + y - ry) * ZOOM, (cx + x + rx) * ZOOM, (cy + y + ry) * ZOOM], fill=fill)
+
+    def shape(points, fill):
+        draw.polygon([((cx + x * r) * ZOOM, (cy + y * r) * ZOOM) for x, y in points], fill=fill)
+
+    for side in (-1, 1):
+        oval(side * r * 0.72, -r * 0.74, r * 0.26, r * 0.26, INK)
+        oval(side * r * 0.72, -r * 0.74, r * 0.12, r * 0.12, WHITE)
+    # Kopf: oben breit, zur Schnauze schmal
+    shape([(-0.92, -0.45), (-0.6, -0.86), (0, -0.98), (0.6, -0.86), (0.92, -0.45), (0.74, 0.2), (0.3, 0.86), (0, 0.98),
+           (-0.3, 0.86), (-0.74, 0.2)], INK)
+    shape([(-0.8, -0.44), (-0.52, -0.76), (0, -0.86), (0.52, -0.76), (0.8, -0.44), (0.64, 0.16), (0.24, 0.76), (0, 0.86),
+           (-0.24, 0.76), (-0.64, 0.16)], WHITE)
+    for side in (-1, 1):
+        shape([(side * 0.2, -0.84), (side * 0.56, -0.74), (side * 0.6, -0.1), (side * 0.3, 0.52), (side * 0.12, 0.5),
+               (side * 0.2, -0.1)], INK)
+        oval(side * r * 0.39, -r * 0.14, r * 0.07, r * 0.07, WHITE)
+    oval(0, r * 0.62, r * 0.2, r * 0.15, INK)
+
+
+def beer(sheet, left, wide, high):
+    """Dosenbier „Dosendachs“."""
+    draw = ImageDraw.Draw(sheet)
+    box(draw, left, 0, left + wide, high, CREAM)
+    for top, bottom in ((0, 74), (high - 74, high)):
+        box(draw, left, top, left + wide, bottom, AMBER)
+    for at in (74, high - 80):
+        box(draw, left, at, left + wide, at + 6, INK)
+    for at in (14, high - 20):
+        box(draw, left, at, left + wide, at + 6, WHITE)
+    middle = left + wide / 2
+    centred(draw, "SEIT  FEIERABEND", font("Barlow-Bold.ttf", 19), middle, 36, INK)
+    badger(draw, middle, 190, 92)
+    face = fitted(draw, "DOSENDACHS", "Barlow-Black.ttf", wide - 44, 80)
+    tall = centred(draw, "DOSENDACHS", face, middle, 300, INK)
+    box(draw, middle - 72, 318 + tall, middle + 72, 364 + tall, INK)
+    centred(draw, "HELL", font("Barlow-Black.ttf", 34), middle, 327 + tall, AMBER)
+    centred(draw, "0,5 l  ·  frisch vom Stapel", font("Barlow-Medium.ttf", 17), middle, high - 50, INK)
+
+
+def main():
+    sheet = Image.new("RGB", (SIZE[0] * ZOOM, SIZE[1] * ZOOM), (128, 128, 128))
+    beer(sheet, 0, 384, 512)
+    sheet = sheet.resize(SIZE, Image.LANCZOS)
+    target = ROOT / "assets" / "textures" / "wear_prints.png"
+    sheet.save(target, optimize=True)
+    print(target, target.stat().st_size, "Bytes")
+
+
+if __name__ == "__main__":
+    main()

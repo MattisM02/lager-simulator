@@ -32,6 +32,7 @@ const BONES := {
 	&"obstkiste": "Bip01 Spine2",
 	&"kartonfluegel": "Bip01 Spine2",
 	&"sackkarre": "Bip01 Spine2",
+	&"bierhelm": "Bip01 Head",
 }
 
 
@@ -78,6 +79,7 @@ static func build(item: StringName, geo: Geo, tint: Color, skin: Callable, ear :
 		&"abroller": _dispenser(geo)
 		&"kartonfluegel": _wings(geo)
 		&"sackkarre": _hand_truck(geo)
+		&"bierhelm": FunHelmets.build(item, geo, tint, skin)
 
 
 static func _headphones(geo: Geo, tint: Color) -> void:
