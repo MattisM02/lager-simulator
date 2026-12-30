@@ -4,6 +4,7 @@ extends "res://tools/benchmark.gd"
 ## alt: Ordner mit den früheren Dateien aus assets/shaders, etwa aus git show. Ohne ihn gibt es nur den jetzigen Stand.
 ## werte_alt.cfg darin (Abschnitt environment) stellt für das alte Bild auch Werte der Umgebung zurück.
 ## teile: statt der Bilder, wie viel jeder Teil des Bildes kostet (Zeit ohne ihn, jeweils einzeln abgeschaltet).
+## sonden: wie viel länger die Bilder dauern, während eine Spiegelungs-Sonde neu aufgenommen wird. standort=3: anderer Standort.
 ## uhr=18: andere Tageszeit statt Mittag.
 ## einzeln: misst zusätzlich den neuen Stand mit je einer alten Gruppe, das zeigt, was der Schritt kostet.
 ## Bilder heißen <Blick>_alt.jpg und <Blick>_neu.jpg.
@@ -18,6 +19,7 @@ const VIEWS := {
 	"decke": [Vector3(0, 1.7, 30), Vector3(-10, 9.0, 5)],
 	"ware": [Vector3(11.8, 1.6, 7.5), Vector3(13.1, 0.8, 5.0)],
 	"hof": [Vector3(-62, 1.8, 16), Vector3(-40, 2.0, 10)],
+	"front": [Vector3(-62, 0.9, 3.5), Vector3(-56, 0.7, 3.5)],
 	"laster": [Vector3(-55, 1.7, 14), Vector3(-51.5, 1.5, 9)],
 	"kuehl": [Vector3(-8, 1.7, -21), Vector3(-30, 1.6, -36)],
 }
@@ -41,6 +43,7 @@ var _old_values := ConfigFile.new()
 var _views: Array = VIEWS.keys()
 var _time := true
 var _parts := false
+var _mirrors := false
 var _clock := NOON
 var _single := false
 var _eye := Camera3D.new()
@@ -57,6 +60,7 @@ func _scenes() -> void:
 			"ordner": _folder = value
 			"blick": _views = Array(value.split(","))
 			"uhr": _clock = float(value) * 60.0
+			"sonden": _mirrors = true
 			"teile": _parts = true
 			"einzeln": _single = true
 			"ohne_zeit": _time = false
@@ -83,6 +87,9 @@ func _scenes() -> void:
 	Engine.max_fps = 0
 	if _time:
 		await _probe()
+	if _mirrors:
+		await _capture()
+		return
 	if _parts:
 		await _split()
 		return
@@ -254,3 +261,26 @@ func _look(title: String) -> void:
 	var at: Vector3 = things[0].global_position
 	print("%s: %s bei %s" % [title, things[0].name, at])
 	_eye.look_at_from_position(at + view[1], at + view[2])
+
+
+## Eine Sonde nach der anderen wird angestoßen wie im Spiel. Godot zeichnet ihre sechs Seiten in einem Bild; welches
+## der nächsten drei das ist, schwankt. Darum zählt je Durchgang das längste und über alle Durchgänge der kürzeste Wert
+## (fremde Last macht nur langsamer) und der mittlere.
+func _capture() -> void:
+	const ROUNDS := 40
+	_look("hof")
+	var probes := get_nodes_in_group("sky_probes") + get_nodes_in_group("hall_probe")
+	for probe: ReflectionProbe in [null] + probes:
+		var worst: Array[float] = []
+		for turn in ROUNDS:
+			await _frames_pass(8)
+			if probe:
+				probe.position.y += 0.01 if turn % 2 == 0 else -0.01
+			var longest := 0.0
+			for i in 3:
+				var start := Time.get_ticks_usec()
+				await process_frame
+				longest = maxf(longest, (Time.get_ticks_usec() - start) / 1000.0)
+			worst.append(longest)
+		worst.sort()
+		print("GPU Sonde %s: %.1f ms, mittel %.1f" % [probe.global_position.round() if probe else "keine", worst[0], worst[ROUNDS / 2]])

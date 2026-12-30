@@ -531,7 +531,9 @@ func _build_probe() -> void:
 	probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 	probe.box_projection = true
 	probe.intensity = 0.8
+	probe.cull_mask = Layers.MIRRORED
 	probe.add_to_group("hall_probe")
+	Layers.mirror(self)
 	_content.add_child(probe)
 
 
@@ -1494,6 +1496,7 @@ func _build_outside() -> void:
 	yard.position = Vector3(0, 10, FRONT - 50.1)
 	yard.origin_offset = Vector3(0, -6, 30)
 	yard.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	yard.cull_mask = Layers.MIRRORED | Layers.OUTSIDE
 	yard.add_to_group("sky_probes")
 	_content.add_child(yard)
 

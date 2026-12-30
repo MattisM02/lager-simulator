@@ -31,3 +31,16 @@ const OUTSIDE := OUTDOOR | TREES
 ## Die Abendsonne selbst. In der Halle fällt sie in den kleinen Rückspiegeln kaum auf, ihr Schatten
 ## kostet dort aber bis zu 800 Zeichenaufrufe.
 const EVENING := 512
+## Große Bauteile zusätzlich zu ihrer eigenen Ebene. Eine Spiegelung zeichnet alle sechs Seiten in einem Bild:
+## Mit den tausend kleinen Dingen der Halle kostete das bis zu 9 ms, und erkennen konnte man sie nicht.
+const MIRRORED := 1024
+const MIRRORED_FROM := 8.0
+
+
+## Merkt die großen Teile unter node für die Spiegelungen vor.
+static func mirror(node: Node) -> void:
+	for thing: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false):
+		if thing.layers & 1:
+			var size := (thing.global_transform.basis * thing.get_aabb().size).abs()
+			if size[size.max_axis_index()] >= MIRRORED_FROM:
+				thing.layers |= MIRRORED
