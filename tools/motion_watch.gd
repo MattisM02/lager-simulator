@@ -46,7 +46,8 @@ func width(what: String) -> float:
 
 ## Im Signal skeleton_updated aufrufen, dort steht die fertige Haltung.
 func measure(delta: float) -> void:
-	var world := _skeleton.global_transform
+	# So wird die Figur gezeichnet, und danach setzen die Beine ihre Füße. Die Lage im Rechentakt eilt voraus.
+	var world := _skeleton.get_global_transform_interpolated()
 	var calmest := INF
 	for i in FEET.size():
 		var bone: String = FEET[i]

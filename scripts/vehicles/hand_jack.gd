@@ -52,6 +52,8 @@ var _both := false
 var _spin := 0.0
 ## Hält das Personal gerade, und bei welchem Einschlag zuletzt?
 var _grips := false
+## Etwas schiebt die Person gerade weg: Wand, Regal oder jemand anderes.
+var _hemmed := false
 ## Der haltende Arm ist fast gestreckt: Dann hebt man den Griff an.
 var _strains := false
 ## Kommt man nicht weiter, zwängt man sich dichter am Gerät vorbei, 0 bis 1.
@@ -273,6 +275,7 @@ func _follow(brake: bool, delta: float) -> void:
 		# Wer steht, tritt an den Griff heran. Beim nächsten Losgehen macht man so den ersten Schritt vor dem Gerät.
 		at = Drawbar.place(joint, steer, move_toward(Drawbar.length(joint, at), minf(Pose.stands, Drawbar.length(joint, at)), Pose.steps_in * delta))
 	var stands := _clear_of_walls(global_transform * at)
+	_hemmed = stands.distance_to(global_transform * at) > 0.01
 	_stand = Vector3(stands.x, global_position.y, stands.z)
 	var went := (_stand - before) / delta
 	_blocked = _blocked + delta if wish and went.length() < pace * 0.3 else 0.0
@@ -290,7 +293,7 @@ func _closest() -> float:
 	# Man geht nie innen am Griff vorbei, sonst läge er hinter dem Rücken: Näher kommt man erst, wenn die Deichsel steiler steht.
 	var grip := HandJackModel.LONG * sin(_tilt_now) - HandJackModel.PIVOT.z
 	# Im Bogen kürzt die Person auf der Sehne ab. Darum führt der kleine Zuschlag sie weich wieder nach außen.
-	var outward := 0.0 if _to_fork and _faces_jack() else float(Pose.outward) * (1.0 - _tight)
+	var outward := 0.0 if _to_fork and _faces_jack() or _hemmed else float(Pose.outward) * (1.0 - _tight)
 	near_by = maxf(near_by, minf(far + outward, grip + (Pose.gap as Vector4).x))
 	return near_by if _to_fork else clampf(far, near_by, maxf(near_by, (Walk.reach as Vector2).x))
 
