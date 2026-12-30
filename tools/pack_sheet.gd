@@ -5,7 +5,7 @@ extends "res://tools/pack_motifs.gd"
 
 const LAYOUTS: Array[String] = ["streifen", "ecke", "stempel", "feld", "rahmen"]
 ## Runde Ware ohne Umkarton
-const ROUND: Array[String] = ["eimer", "fass", "kanne", "kaktus", "zwerg", "giesskanne"]
+const ROUND: Array[String] = ["eimer", "fass", "kanne", "kaktus", "zwerg"]
 const LIGHT := Color(0.97, 0.96, 0.93)
 const BLACK := Color(0.1, 0.09, 0.09)
 
@@ -260,9 +260,9 @@ func _panel(wide: Vector2) -> void:
 	if label and look.get("item") in ROUND:
 		# Die Schrift bleibt vorn auf der Rundung, wo das Foto von vorn sie noch gerade sieht.
 		draw_rect(Rect2(0, wide.y * 0.6, wide.x, wide.y * 0.4), accent)
-		_place = _place.translated_local(Vector2(wide.x * 0.23, 0))
+		_place = _place.translated_local(Vector2(wide.x * (0.24 if look.item == "fass" else 0.33 if look.item == "zwerg" else 0.29), 0))
 		draw_set_transform_matrix(_place)
-		wide.x *= 0.54
+		wide.x *= 0.52 if look.item == "fass" else 0.34 if look.item == "zwerg" else 0.42
 		tall = true
 	var unit := minf(wide.x, wide.y)
 	if label or look.form in ["sechser", "sack", "karton"]:
