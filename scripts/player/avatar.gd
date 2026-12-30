@@ -12,6 +12,8 @@ const RUN_SLACK := 0.12
 const SPRINT_FROM := 5.2
 ## So lange (s) gehen Bewegungen ineinander über: los und in den Lauf, und zurück in den Stand.
 const EASE := 0.22
+## So viel (rad je rad/s) sind Kopf und Schultern beim Drehen voraus.
+const LEADS := Vector2(0.2, 0.09)
 const EASE_OUT := 0.35
 ## So hoch über der Unterkante einer Kiste sitzt der Griff.
 const GRIP_UP := 0.08
@@ -1059,7 +1061,12 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	else:
 		var delta := maxf(get_process_delta_time(), 0.001)
 		var push := clampf((speed - _pace) / delta, -8.0, 8.0)
-		var bank := clampf(angle_difference(_heading, rotation.y) / delta, -4.0, 4.0) * speed
+		var spin := clampf(angle_difference(_heading, rotation.y) / delta, -4.0, 4.0)
+		var bank := spin * speed
+		if not first_person:
+			# Wer sich dreht, schaut zuerst hin, dann kommen die Schultern, zuletzt Becken und Füße.
+			_rig.look = clampf(_rig.look + spin * LEADS.x, -1.1, 1.1)
+			_rig.twist = spin * LEADS.y
 		_rig.sway = Vector2(0.02 * push + 0.018 * speed, clampf(-0.014 * bank, -0.16, 0.16))
 		var stance: Vector3 = outfit.get("stance", Vector3.ZERO)
 		_rig.sway += Vector2(stance.x, stance.y)

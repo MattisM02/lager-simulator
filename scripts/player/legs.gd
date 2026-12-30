@@ -16,6 +16,9 @@ const TURN_MOST := 0.6
 ## Damit ein Fuß stehen bleiben kann, sinkt die Hüfte höchstens so weit (m), im Gehen und im Stehen.
 const DROP_WALK := 0.04
 const DROP_STAND := 0.03
+## Anteil der Richtung zur Seite, den die Hüften übernehmen, und wie weit sie sich höchstens drehen (rad).
+const HIPS_SHARE := 0.6
+const HIPS_MOST := 0.95
 const PUSH_OFF := 0.25
 ## So weit (rad) rollt ein Fuß dafür zusätzlich über den Ballen ab.
 const ROLL_MOST := 0.6
@@ -53,6 +56,7 @@ var _was := Transform3D()
 var _drop := 0.0
 var _rolled: Array[float] = [0.0, 0.0]
 var _side := 0.0
+var _hips := 0.0
 var _bones: Array[PackedInt32Array] = []
 ## Je Fuß die Querachse, um die er abrollt, im Raum seines Knochens.
 var _across: Array[Vector3] = []
@@ -61,6 +65,7 @@ var _across: Array[Vector3] = []
 func rests() -> void:
 	_fresh = true
 	_drop = 0.0
+	_hips = 0.0
 
 
 ## Steht dieser Fuß jetzt laut Aufnahme?
@@ -91,6 +96,7 @@ func apply(skeleton: Skeleton3D, delta: float) -> void:
 	var moved := world.origin - _was.origin
 	var spun := _between(_was.basis, world.basis)
 	_was = world
+	_turn_hips(skeleton, delta)
 	var goals: Array[Transform3D] = []
 	var balls: Array[Vector3] = []
 	for i in 2:
@@ -98,9 +104,12 @@ func apply(skeleton: Skeleton3D, delta: float) -> void:
 		var pose := skeleton.get_bone_global_pose(bones[2])
 		var ball := pose.affine_inverse() * skeleton.get_bone_global_pose(bones[3]).origin
 		if walks:
-			var along := pose.origin.z * stretch
-			pose.origin.x += way.x * along
-			pose.origin.z = way.y * along
+			# Zerlegt entlang und quer zu den gedrehten Hüften, damit die Beine nicht kreuzen.
+			var ahead := Vector3(sin(_hips), 0.0, cos(_hips))
+			var along := _flat(pose.origin).dot(ahead)
+			var side := Vector3(ahead.z, 0.0, -ahead.x)
+			var across := _flat(pose.origin).dot(side)
+			pose.origin = side * across + Vector3(way.x, 0.0, way.y) * along * stretch + Vector3.UP * pose.origin.y
 		var home := world * pose
 		if _fresh:
 			_shown[i] = home
@@ -144,6 +153,22 @@ func _roll(skeleton: Skeleton3D, bones: PackedInt32Array, tread: Vector3, lever:
 			break
 		rolled = clampf(rolled + clampf(short / gain, -0.25, 0.25), 0.0, ROLL_MOST)
 	return rolled
+
+
+## Wer zur Seite geht, dreht die Hüften ein Stück dorthin; Brust und Blick bleiben, wo sie waren.
+func _turn_hips(skeleton: Skeleton3D, delta: float) -> void:
+	var goal := clampf(atan2(way.x, way.y) * HIPS_SHARE, -HIPS_MOST, HIPS_MOST) if walks else 0.0
+	_hips = lerpf(_hips, goal, 1.0 - exp(-8.0 * delta))
+	if absf(_hips) < 0.01:
+		return
+	var by := Basis(Vector3.UP, _hips)
+	var root := skeleton.get_bone_global_pose(0)
+	skeleton.set_bone_global_pose(0, Transform3D(by * root.basis, by * root.origin))
+	# Die Oberschenkel hängen am untersten Wirbel, zurück dreht sich deshalb erst der Rücken darüber.
+	for bone: String in ["Bip01 Spine1", "Bip01 Spine2"]:
+		var index := skeleton.find_bone(bone)
+		var pose := skeleton.get_bone_global_pose(index)
+		skeleton.set_bone_global_pose(index, Transform3D(Basis(Vector3.UP, -_hips * 0.5) * pose.basis, pose.origin))
 
 
 func _walk(i: int, home: Transform3D, ball: Vector3, delta: float) -> Transform3D:
@@ -230,7 +255,7 @@ func _sink(skeleton: Skeleton3D, goals: Array[Transform3D], delta: float) -> voi
 	_side = lerpf(_side, shift * sin(phase * TAU) if walks else 0.0, 1.0 - exp(-18.0 * delta))
 	if _drop > 0.001 or absf(_side) > 0.001:
 		var root := skeleton.get_bone_global_pose(0)
-		root.origin += Vector3(_side, -_drop, 0.0)
+		root.origin += Vector3(_side * cos(_hips), -_drop, -_side * sin(_hips))
 		skeleton.set_bone_global_pose(0, root)
 
 

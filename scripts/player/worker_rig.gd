@@ -158,10 +158,6 @@ func _process_modification_with_delta(delta: float) -> void:
 		_squat(skeleton, smoothstep(0.0, 1.0, low))
 	var away := 0.0 if steps_afar else _away(skeleton)
 	_fine = away < FINGERS_SEEN
-	if away < FEET_SEEN:
-		legs.apply(skeleton, delta)
-	else:
-		legs.rests()
 	var soft := 1.0 - exp(-9.0 * delta)
 	_look = lerpf(_look, look if absf(look) > 0.05 else _toward_watcher(to_skeleton), soft if absf(look) > 0.05 else soft * 0.35)
 	_sway = _sway.lerp(sway, soft)
@@ -171,6 +167,11 @@ func _process_modification_with_delta(delta: float) -> void:
 	_turn(skeleton, "Bip01 Spine", bend)
 	_turn(skeleton, "Bip01 Spine1", bend)
 	_turn(skeleton, "Bip01 Neck", Basis.from_euler(Vector3(-_sway.x * 0.5, _look * 0.4, -_sway.y * 0.5)))
+	# Zuletzt die Füße: Die Oberschenkel hängen am untersten Wirbel, jede Neigung des Rumpfs nähme sie sonst mit.
+	if away < FEET_SEEN:
+		legs.apply(skeleton, delta)
+	else:
+		legs.rests()
 	var calm := Vector3.ZERO
 	if face and at_ease:
 		# Niemand hält den Kopf ganz still. Jede Person hat ihren eigenen Takt.
