@@ -104,6 +104,19 @@ func _run() -> void:
 	quit()
 
 
+## Bildzeiten über zwei Sekunden: Mittel und schlimmstes Bild. Nur zum Vergleich zweier Ansichten im selben Lauf.
+func _pace(what: String) -> void:
+	var times: Array[float] = []
+	var last := Time.get_ticks_usec()
+	while times.reduce(func(sum: float, one: float) -> float: return sum + one, 0.0) < 2000.0:
+		await process_frame
+		var now := Time.get_ticks_usec()
+		times.append((now - last) / 1000.0)
+		last = now
+	times.sort()
+	print("%s: Mitte %.1f ms, 95 %% unter %.1f ms, schlimmstes %.1f ms" % [what, times[times.size() / 2], times[int(times.size() * 0.95)], times[-1]])
+
+
 ## Spätes Spiel: lange Beträge, Eilauftrag, alle Seiten im Laden, Planung mit ganzen Sätzen.
 func _large() -> void:
 	var progress := _game.progress
@@ -142,9 +155,22 @@ func _large() -> void:
 	Goods.level = 30
 	_game.progress.changed.emit()
 	await _wait(3.0)
+	await _pace("Planung")
+	var begun := Time.get_ticks_usec()
 	_hud._open_sheet()
+	for i in 2:
+		await process_frame
+	print("Bestellansicht offen nach %.1f ms" % ((Time.get_ticks_usec() - begun) / 1000.0))
+	await _shot("k_waren_sofort")
 	await _wait(3.0)
 	await _shot("k_waren")
+	await _pace("Bestellansicht")
+	Pad.active = true
+	for way: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.DOWN]:
+		_hud._sheet.step(way)
+	await _wait(0.4)
+	await _shot("k_waren_gamepad")
+	Pad.active = false
 	_hud._sheet.close()
 	_player.rig.toggle_plan()
 	await _wait(1.0)

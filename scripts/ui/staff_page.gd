@@ -101,7 +101,10 @@ class Row extends PanelContainer:
 		minus.text = "−"
 		minus.add_theme_color_override("font_color", Ui.TEXT)
 		minus.add_theme_color_override("font_disabled_color", Ui.FAINT)
-		plus.custom_minimum_size = Vector2(130, 40)
+		plus.custom_minimum_size = Vector2(140, 40)
+		plus.draw.connect(_draw_mover)
+		plus.mouse_entered.connect(heads.queue_redraw)
+		plus.mouse_exited.connect(heads.queue_redraw)
 		# Wen Minus trifft, steht da, bevor man drückt.
 		minus.mouse_entered.connect(func() -> void: _hover(-1 if minus.disabled or lifted == 0 else people.size() - 1))
 		minus.mouse_exited.connect(_hover.bind(-1))
@@ -155,7 +158,7 @@ class Row extends PanelContainer:
 			if people[i].get("up", false) or named.is_empty() and i in [hover, ringed]:
 				named = people[i]
 		_about.visible = post.level == 0
-		_about.text = tr("−%s am Tag") % Ui.euro(post.wage)
+		_about.text = tr("−%s am Tag") % Ui.euro(post.wage * post.count) if post.count > 0 else tr("%s je Person") % Ui.euro(post.wage)
 		if named:
 			_about.text = named.get("name", "")
 			if named.get("idle", false) and WAIT_WORDS.has(named.waits):
@@ -188,18 +191,34 @@ class Row extends PanelContainer:
 		if lift == 1 and not locked and not full:
 			# Kostet der Wechsel einen Aufpreis, steht er dabei.
 			var cost: int = to.get("move_price", 0)
-			plus.text = "→" if cost == 0 else "→  " + Ui.euro(cost)
+			# Davor steht die Person, siehe _draw_mover.
+			plus.text = "      →" if cost == 0 else "      →  " + Ui.euro(cost)
 			plus.disabled = money < cost
 		elif lift >= 0:
 			plus.disabled = true
 		heads.mouse_default_cursor_shape = CURSOR_POINTING_HAND if to.count > 0 and not to.has("fixed") else CURSOR_ARROW
 		heads.queue_redraw()
+		plus.queue_redraw()
+
+	## Wer umgeteilt wird, steht auf dem Knopf, der es tut.
+	func _draw_mover() -> void:
+		if not _takes():
+			return
+		plus.draw_set_transform(Vector2(12, (plus.size.y - HEAD_HIGH) / 2))
+		_figure(plus, 0, Ui.INK if not plus.disabled else Ui.FAINT)
+		plus.draw_set_transform(Vector2.ZERO)
+
+	## Der Herausgehobene könnte in diese Zeile.
+	func _takes() -> bool:
+		return lifted == 1 and post.level == 0 and post.count < post.most
 
 	func _draw_heads() -> void:
 		if post.is_empty() or post.level > 0:
 			return
 		var big := Vector2.ONE * zoom()
 		var top := (heads.size.y - HEAD_HIGH * big.y) / 2
+		# Zeigt man auf den Knopf, steht die Person schon an ihrem neuen Platz.
+		var coming := _takes() and not plus.disabled and (_rings[plus].visible or plus.is_hovered())
 		if post.most > HEADS:
 			heads.draw_set_transform(Vector2(0, top), 0, big)
 			_head(0, Ui.TEXT)
@@ -212,13 +231,16 @@ class Row extends PanelContainer:
 			heads.draw_set_transform(Vector2(0, top - (4 if up else 0)), 0, big)
 			# Wer gerade nicht gemeint ist, tritt zurück.
 			var faint := 0.45 if lifted == 0 and not up else 1.0
-			_head(i * HEAD, Color(1, 1, 1, 0.14) if i >= post.count else Color(Ui.ACCENT if one.get("idle", false) else Ui.TEXT, faint))
+			_head(i * HEAD, Color(Ui.ACCENT, 0.75) if coming and i == post.count else Color(1, 1, 1, 0.14) if i >= post.count else Color(Ui.ACCENT if one.get("idle", false) else Ui.TEXT, faint))
 			if up or i == ringed or i == hover and one:
 				heads.draw_style_box(Ui.box(Color.TRANSPARENT, 6, 0, Color(1, 1, 1, 1.0 if up or i == ringed else 0.4), 2), Rect2(i * HEAD - 3, -2, HEAD, 30))
 
 	func _head(x: float, color: Color) -> void:
-		heads.draw_circle(Vector2(x + 9, 8), 5.0, color, true, -1.0, true)
-		heads.draw_style_box(Ui.box(color, 5), Rect2(x + 1, 15, 16, 9))
+		_figure(heads, x, color)
+
+	func _figure(on: Control, x: float, color: Color) -> void:
+		on.draw_circle(Vector2(x + 9, 8), 5.0, color, true, -1.0, true)
+		on.draw_style_box(Ui.box(color, 5), Rect2(x + 1, 15, 16, 9))
 
 
 func _init() -> void:

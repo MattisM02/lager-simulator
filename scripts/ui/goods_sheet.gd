@@ -49,7 +49,7 @@ var _columns := 1
 var _tile := PlanBar.TILE
 ## Für diese Stelle beim Rollen stehen die Kacheln da, -1: neu nachsehen.
 var _built_at := -1.0
-## So viele Mikrosekunden je Bild dürfen neue Kacheln kosten; der Rest folgt im nächsten. Sonst ruckt es beim Öffnen und Rollen.
+## Was im Bild ist, steht sofort da. Kacheln knapp außerhalb dürfen je Bild so viele Mikrosekunden kosten, damit das Rollen nicht ruckt.
 var build_time := 5000
 ## Wofür die Anordnung gilt: Kommt eine Ware dazu oder ändert sich die Breite, ordnet sie sich neu.
 var _made_for := []
@@ -156,9 +156,6 @@ func close() -> void:
 		return
 	is_open = false
 	visible = false
-	for tile: PlanBar.Tile in _tiles.values():
-		tile.queue_free()
-	_tiles.clear()
 	closed.emit()
 
 
@@ -219,7 +216,8 @@ func _build_around(from: float) -> void:
 		var at := _spots[good]
 		var shown := at.y + 2 * _tile.y > from and at.y - _tile.y < from + _scroll.size.y
 		if shown and not _tiles.has(good):
-			if Time.get_ticks_usec() - begun > build_time:
+			var seen := at.y + _tile.y > from and at.y < from + _scroll.size.y
+			if not seen and Time.get_ticks_usec() - begun > build_time:
 				_built_at = -1.0
 				continue
 			_build(good)
@@ -299,7 +297,7 @@ func _arrange() -> void:
 				break
 	_none.visible = _spots.is_empty()
 	for good: StringName in _tiles.keys():
-		if not _spots.has(good) or _tiles[good].disabled == _bar.supply.has(good) or not _tiles[good].size.is_equal_approx(_tile):
+		if good == FOLD or not _spots.has(good) or _tiles[good].disabled == _bar.supply.has(good) or not _tiles[good].size.is_equal_approx(_tile):
 			_tiles[good].queue_free()
 			_tiles.erase(good)
 

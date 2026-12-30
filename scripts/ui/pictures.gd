@@ -7,6 +7,10 @@ const SIDE := 128
 
 ## Ware -> Bild ihrer Kiste oder ihres Umkartons: das, was man in die Hand nimmt.
 var goods := {}
+## Schon verteilte, noch leere Bilder: Die Kachel steht sofort da, die Aufnahme folgt.
+var _asked: Array[StringName] = []
+## So viele Aufnahmen je Bild, damit nichts stockt.
+const PER_FRAME := 2
 
 
 func _init() -> void:
@@ -14,32 +18,41 @@ func _init() -> void:
 		_take(good)
 
 
-## Neu ins Sortiment Gekommenes bekommt sein Bild, zwei je Bild, damit nichts stockt.
+## Erst, was gerade jemand sehen will, dann neu ins Sortiment Gekommenes.
 func _process(_delta: float) -> void:
 	var taken := 0
+	while _asked and taken < PER_FRAME:
+		_take(_asked.pop_front())
+		taken += 1
+	if taken == PER_FRAME:
+		return
 	for good: StringName in Goods.listed():
 		if not goods.has(good):
 			_take(good)
 			taken += 1
-			if taken == 2:
+			if taken == PER_FRAME:
 				return
 
 
-## Bild einer Ware, auch einer gesperrten. Es entsteht erst, wenn es jemand sehen will.
+## Bild einer Ware, auch einer gesperrten. Es entsteht erst, wenn es jemand sehen will, und ist bis dahin durchsichtig.
 func of_good(good: StringName) -> Texture2D:
 	if not goods.has(good):
-		_take(good)
+		goods[good] = _blank()
+		_asked.append(good)
 	return goods[good]
+
+
+func _blank() -> ImageTexture:
+	return ImageTexture.create_from_image(Image.create_empty(SIDE, SIDE, true, Image.FORMAT_RGBA8))
 
 
 func _take(good: StringName) -> void:
 	var crate := MeshInstance3D.new()
 	crate.mesh = Goods.unit_mesh(good, Goods.unit(good))
 	var shot := of([crate], Vector3(0.5, 0.45, 0.9) if Goods.is_pack(good) else Vector3(0.7, 1.1, 0.9))
-	var blank := Image.create_empty(SIDE, SIDE, true, Image.FORMAT_RGBA8)
-	var picture := ImageTexture.create_from_image(blank)
-	goods[good] = picture
-	_keep(shot, picture)
+	if not goods.has(good):
+		goods[good] = _blank()
+	_keep(shot, goods[good])
 
 
 ## Aus der Aufnahme wird ein festes Bild mit kleineren Fassungen: So ist es auch auf 18 Punkten scharf statt pixelig,

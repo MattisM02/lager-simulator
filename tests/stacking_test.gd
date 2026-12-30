@@ -812,7 +812,7 @@ func test_every_good_can_be_ordered() -> void:
 		await physics_frames(2)
 		check(window.grow(1.0).encloses(sheet._tiles[good].get_global_rect()), "%s lässt sich nicht herbeirollen" % good)
 	sheet.cancel()
-	check(not sheet.is_open and sheet._tiles.is_empty() and not _player.in_menu, "Esc schließt sie nicht")
+	check(not sheet.is_open and not _player.in_menu, "Esc schließt sie nicht")
 
 
 ## Wer sucht, findet deutsch, englisch und mit Tippfehler; Enter bestellt den ersten Treffer.

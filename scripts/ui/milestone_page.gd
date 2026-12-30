@@ -21,17 +21,17 @@ class Card extends PanelContainer:
 		var body := Ui.row(self, 14)
 		_tile = Ui.panel(body, Ui.box(Color(Ui.ACCENT, 0.14), 10, 9))
 		_tile.size_flags_vertical = SIZE_SHRINK_CENTER
-		_tile.add_child(Glyph.new(ICONS[id], 34))
+		_tile.add_child(Glyph.new(ICONS[id], 44))
 		var lines := Ui.column(body, 8)
 		lines.size_flags_horizontal = SIZE_EXPAND_FILL
 		lines.alignment = BoxContainer.ALIGNMENT_CENTER
 		var top := Ui.row(lines, 10)
-		_name = Ui.label(top, Ui.BODY, Ui.TEXT, Ui.BOLD)
+		_name = Ui.label(top, Ui.TITLE, Ui.TEXT, Ui.BOLD)
 		_name.text = Progress.MILESTONES[id].name
-		_tier = Ui.label(top, Ui.SMALL, Ui.ACCENT, Ui.BOLD)
+		_tier = Ui.label(top, Ui.BODY, Ui.ACCENT, Ui.BOLD)
 		Ui.spring(top)
-		_value = Ui.label(top, Ui.SMALL, Ui.MUTED)
-		_meter = Meter.new(8)
+		_value = Ui.label(top, Ui.BODY, Ui.MUTED)
+		_meter = Meter.new(12)
 		lines.add_child(_meter)
 
 	func refresh(progress: Progress) -> void:

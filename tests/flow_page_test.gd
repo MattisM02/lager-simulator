@@ -165,7 +165,7 @@ func test_flow_staff_page_moves_people() -> void:
 	hud._shop._show_page(Shop.STAFF)
 	var money := _game.money
 	page.take(0)
-	check(page._rows[&"stapler"].plus.text == "→" and page._rows[&"hand"].plus.disabled, "Kein Pfeil: %s" % page._rows[&"stapler"].plus.text)
+	check(page._rows[&"stapler"].plus.text.strip_edges() == "→" and page._rows[&"hand"].plus.disabled, "Kein Pfeil: %s" % page._rows[&"stapler"].plus.text)
 	page._rows[&"stapler"].plus.pressed.emit()
 	check(staff.counts == {&"hand": 1, &"stapler": 1} and _game.money == money and page.taken.is_empty(), "Umteilen: %s" % staff.counts)
 	page.take(0)
