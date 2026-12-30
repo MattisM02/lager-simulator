@@ -67,6 +67,36 @@ func test_errors_while_loading_are_noticed() -> void:
 	check(guard.has_slipped(), "Abbruch bleibt unbemerkt")
 
 
+## Wird nicht gesichert, steht das bleibend da, auch über der Pause, in beiden Sprachen.
+func test_the_player_sees_that_nothing_is_saved() -> void:
+	var game: Game = add_scene("res://scenes/main.tscn")
+	var hud: Hud = game.get_node("Hud")
+	await physics_frames(5)
+	check(game.may_save and not hud._save_warning.visible, "Warnt ohne Grund: %s" % game.save_trouble())
+	game.may_save = false
+	await physics_frames(60 * 6)
+	check(hud._save_warning.is_visible_in_tree() and hud._save_warning._text.text == game.save_trouble(), "Gesperrt, aber keine Warnung")
+	hud._pause.open()
+	await physics_frames(5)
+	check(hud._save_warning.is_visible_in_tree(), "Pause verdeckt die Warnung")
+	hud._pause.close()
+	game.may_save = true
+	await physics_frames(5)
+	check(not hud._save_warning.visible, "Warnung bleibt stehen")
+	var english: Translation = load("res://translations/en/oberflaeche.po")
+	# Dort liegt ein Ordner: Die fertige Datei lässt sich nicht an ihren Platz schieben.
+	DirAccess.make_dir_absolute(PATH)
+	Game._write_file({"money": 1}, PATH)
+	DirAccess.remove_absolute(PATH)
+	await physics_frames(5)
+	check(hud._save_warning.is_visible_in_tree(), "Schreiben schlägt fehl, aber keine Warnung")
+	check(english.get_message(game.save_trouble()) != &"", "Fehlgeschlagen: nicht übersetzt")
+	game.may_save = false
+	check(english.get_message(game.save_trouble()) != &"", "Gesperrt: nicht übersetzt")
+	Game._write_file({"money": 1}, PATH)
+	check(not Game.write_failed, "Gelungenes Schreiben zählt nicht")
+
+
 func test_a_new_edition_keeps_a_copy_of_the_old_save() -> void:
 	var old := {"version": Game.SAVE_VERSION, "money": 1234}
 	Game._write_file(old, PATH)

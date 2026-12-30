@@ -172,6 +172,8 @@ var _staff_time := 0.0
 var _saved := {}
 ## Erst wenn der Stand ganz geladen ist, darf ein neuer an seine Stelle.
 var may_save := false
+## Der letzte Versuch zu schreiben schlug fehl, zum Beispiel weil die Platte voll ist.
+static var write_failed := false
 var _backed_up := true
 ## Beim Start lag ein Spielstand vor.
 var loaded := false
@@ -499,8 +501,6 @@ func _process(delta: float) -> void:
 		if _keeps_save():
 			if may_save:
 				_save_aside(to_save())
-			else:
-				message.emit("Spielstand unvollständig geladen: Der alte bleibt, gesichert wird nicht")
 
 
 ## Was nur in der Schicht läuft: Aufträge, Fristen, Personal. Vor dem Stempeln und danach ruht es, nichts verfällt.
@@ -1883,7 +1883,8 @@ func _deliver(delivery: Dictionary) -> void:
 	var truck := hall.trucks[Hall.INBOUND_GATES.find(_inbound_gate(slot))]
 	if not truck.has_room():
 		message.emit(tr("%s kommen mit dem nächsten Lkw") % Goods.title(good))
-	while not truck.has_room():
+	# Und nie in die Reihe, aus der gerade jemand etwas holt: Er käme nicht mehr heraus.
+	while not truck.has_room() or _is_row_busy(slot):
 		await get_tree().physics_frame
 		if delivery not in _coming:
 			return
@@ -1891,6 +1892,21 @@ func _deliver(delivery: Dictionary) -> void:
 	truck.unload()
 	_roll_in(_spawn_inbound(good, slot), slot)
 	message.emit(tr("%s sind da") % Goods.title(good))
+
+
+## Ältere Spielstände wissen nicht, wer eine Palette gepackt hat. Fertige am Versandplatz sind vom Personal. Sortenreine hat
+## nur dann sicher der Spieler begonnen, wenn es noch niemanden sonst gibt.
+func _guess_owner(pallet: Pallet) -> void:
+	pallet.by_crew = Flow.station_at(pallet.global_position) == Flow.VERSAND or orders.any(func(order: Order) -> bool: return order.packed and order.matches(pallet))
+	# Das Personal selbst ist hier noch nicht geladen.
+	if not pallet.by_crew and Staffing.PICKERS.all(func(post: StringName) -> bool: return progress.count(post) == 0):
+		pallet.begun = _clock
+
+
+func _is_row_busy(slot: int) -> bool:
+	var at := Hall.inbound_slot(slot)
+	return crew != null and crew.haulers().any(func(member: CrewMember) -> bool: return member.hauling != null and member.hauling.uses_row(at)) \
+			or get_tree().get_nodes_in_group("vehicles").any(func(vehicle: Vehicle) -> bool: return Hauling.is_in_row(vehicle.global_position, at))
 
 
 func _spawn_inbound(good: StringName, slot := 0) -> Pallet:
@@ -2771,7 +2787,7 @@ func settle(crate: LooseCrate) -> void:
 
 ## Nach jedem Griff zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
 func _show_packed(pallet: Pallet) -> void:
-	if pallet.begun < 0.0 and (pallet.by_crew or (pallet.stack.pieces.size() == 1 if pallet.stack else pallet.crates.size() == 1)):
+	if pallet.begun < 0.0 and (pallet.by_crew or pallet.was_empty):
 		pallet.begun = _clock
 	pallet.by_crew = false
 	var work := Guide.own_work(self)
@@ -2936,9 +2952,11 @@ func from_save(data: Dictionary) -> void:
 		var pallet := _add_pallet(entry[1], place)
 		# Ältere Spielstände kennen die Prämie noch nicht.
 		pallet.fresh = entry.size() > 2 and entry[2]
-		if entry.size() > 3 and entry[3]:
-			pallet.begun = _clock
-		pallet.by_crew = entry.size() > 4 and entry[4]
+		if entry.size() > 4:
+			pallet.begun = _clock if entry[3] else -1.0
+			pallet.by_crew = entry[4]
+		elif not pallet.fresh:
+			_guess_owner(pallet)
 		placed.append(pallet)
 	jobs.from_save(data.get("jobs", []), placed)
 	_keep_goods()
@@ -3150,6 +3168,15 @@ func save_game() -> void:
 	_write_save(to_save())
 
 
+## Warum Fortschritt gerade verloren ginge, sonst "". Die Oberfläche zeigt es, solange es so ist, siehe SaveWarning.
+func save_trouble() -> String:
+	if not may_save:
+		return "Speichern gesperrt: Der Spielstand wurde nicht vollständig geladen. Neuer Fortschritt geht beim Beenden verloren, dein alter Stand bleibt erhalten."
+	if write_failed:
+		return "Speichern fehlgeschlagen: Ist auf der Festplatte noch Platz? Neuer Fortschritt geht sonst beim Beenden verloren."
+	return ""
+
+
 ## Sichert, ohne das Bild anzuhalten. Der Stand ist eine Kopie, das Spiel darf weiterlaufen.
 func _save_aside(data: Dictionary, path := SAVE_PATH) -> void:
 	if not may_save:
@@ -3187,10 +3214,11 @@ static func _write_file(data: Dictionary, path: String) -> void:
 	var fresh := path + ".neu"
 	var file := FileAccess.open(fresh, FileAccess.WRITE)
 	if file == null or not file.store_var(data):
+		write_failed = true
 		push_warning("Spielstand nicht geschrieben: %s" % error_string(FileAccess.get_open_error()))
 		return
 	file.close()
-	DirAccess.rename_absolute(fresh, path)
+	write_failed = DirAccess.rename_absolute(fresh, path) != OK
 
 
 ## Der letzte Spielstand oder leer.

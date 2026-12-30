@@ -827,7 +827,8 @@ func _steer_to(point: Vector3, back: bool) -> void:
 		_move(ways[0], ways[1])
 		return
 	# Einmal entschieden, bleibt er dabei: Sonst wechselt er an der Grenze ständig die Richtung.
-	var other := not back and absf(off) > (1.6 if _other else 2.2)
+	# Mit Last fährt er früher rückwärts: Zum Wenden ist im Obstgang wenig Platz.
+	var other := not back and absf(off) > ((1.2 if _other else 1.6) if vehicle.load_pallet else 1.6 if _other else 2.2)
 	_other = other
 	var turn := &"left" if off > 0.0 else &"right"
 	if back != other:
