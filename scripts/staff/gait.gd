@@ -102,6 +102,9 @@ func waits() -> void:
 
 func stop() -> void:
 	way.clear()
+	# Danach steigt er vielleicht auf und läuft erst viel später weiter: dann neu nachsehen.
+	_looks_in = 0.0
+	_outlet = Vector3.INF
 	wants_way = false
 
 
@@ -156,15 +159,17 @@ func _steps_out(delta: float) -> bool:
 	_looks_in -= delta
 	if _looks_in <= 0.0:
 		_looks_in = 0.25
+		var was_in := _outlet.is_finite()
 		_find_outlet()
+		if was_in and not _outlet.is_finite():
+			_plan_anew()
 	if not _outlet.is_finite() or not is_instance_valid(_caught):
 		return false
 	var to := Surroundings.flat(_outlet - who.position)
 	if to.length() < 0.08:
 		_outlet = Vector3.INF
 		_velocity = Vector2.ZERO
-		# Der alte Weg begann drinnen.
-		wants_way = not way.is_empty()
+		_plan_anew()
 		return false
 	# Im Spalt erst bis vor das Fach, dann gerade hindurch.
 	var inside := _caught.to_local(who.global_position)
@@ -183,6 +188,13 @@ func _steps_out(delta: float) -> bool:
 	speed = Surroundings.flat(who.position - before).length() / maxf(delta, 0.0001)
 	_turn(delta, Vector3.INF, 0.0)
 	return true
+
+
+## Der alte Weg begann im Regal und führte gleich wieder hinein: Von draußen sucht er einen neuen zum selben Ziel.
+func _plan_anew() -> void:
+	if way:
+		who.set("wants", way[-1])
+		way.clear()
 
 
 ## Durch ein leeres Fach hinaus, nie in den Spalt zum Regal dahinter. Ist keines leer, durch das mit der wenigsten Ware.

@@ -574,6 +574,39 @@ func test_picker_leaves_even_a_full_rack_or_a_sold_one() -> void:
 	check(member.position.distance_to(Vector3(16, member.position.y, 3.0)) < 1.0, "Kommt danach nicht an, steht bei %s" % member.position)
 
 
+## Speichern, Laden und Feierabend, während jemand gerade aus dem Regal geht.
+func test_picker_leaves_a_rack_while_saving_and_at_the_end_of_the_day() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.money = 100000
+	_game.buy_upgrade(&"gang")
+	await physics_frames(120)
+	var member := await _only_one(Vector3(16, 0, 4.0))
+	var rack: Rack = get_tree().get_nodes_in_group("racks").filter(func(one: Rack) -> bool: return one.global_position.z > 0.0)[-1]
+	member.position = rack.global_position * Vector3(1, 0, 1) + Vector3(0, 0, -0.3)
+	member.gait.stop()
+	await _look(20)
+	check(member.gait._outlet.is_finite(), "Geht gar nicht heraus")
+	var pallets := get_tree().get_nodes_in_group("pallets").size()
+	var save := _game.to_save()
+	check(_game.may_save, "Speichern gesperrt")
+	_game.day.running = true
+	_game.day._stamp_out()
+	await _look(60 * 6)
+	var at := Vector2(member.position.x, member.position.z)
+	check(_game.day.phase == Day.Phase.EVENING and not Planner.area_of(rack).has_point(at) and not member.gait.is_between_racks(member.position), "Steht nach Feierabend noch bei %s" % at)
+	check(member.gait._motion.exclude_bodies.is_empty(), "Kollision ist noch ausgesetzt")
+	check(member.errand.rides() or not member.gait._outlet.is_finite(), "Geht noch immer heraus, steht bei %s" % at)
+	_game.free()
+	_game = load("res://scenes/main.tscn").instantiate()
+	_game._saved = save
+	add_child(_game)
+	await physics_frames(60)
+	check(_game.may_save and get_tree().get_nodes_in_group("pallets").size() == pallets, "Nach dem Laden %d statt %d Paletten" % [get_tree().get_nodes_in_group("pallets").size(), pallets])
+	for person in _game.crew.members():
+		check(not get_tree().get_nodes_in_group("racks").any(func(one: Rack) -> bool: return Planner.area_of(one).has_point(Vector2(person.position.x, person.position.z))), "%s beginnt im Regal" % person.nickname)
+
+
 ## Das Auffangnetz: Kommt sein Gerät nirgends mehr an, plant er neu und holt die Ware am Ende zu Fuß.
 func test_picker_who_never_arrives_walks_in_the_end() -> void:
 	await _start(1)
