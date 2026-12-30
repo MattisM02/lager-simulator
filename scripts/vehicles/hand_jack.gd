@@ -52,6 +52,10 @@ var _both := false
 var _spin := 0.0
 ## Hält das Personal gerade, und bei welchem Einschlag zuletzt?
 var _grips := false
+## Ab 1 halten beide Hände fest, vorher greift eine noch hin.
+var _firm := 0.0
+## So weit reicht der Arm gerade (m).
+var _arm := 0.4
 var _swung := 0.0
 var _loosened := 0.0
 var _thumb := 0.0
@@ -194,6 +198,9 @@ func _follow(brake: bool, delta: float) -> void:
 	_pushes = wish != Vector3.ZERO and fits
 	var pace := (max_reverse if _pushes else max_forward) * lerpf(Balance.LOAD_SPEED.x, Balance.LOAD_SPEED.y, heavy) * drive_factor \
 			* (run_factor if driver.sprinting and not _pushes else 1.0) * remap(clampf(fork_height, raised.x, raised.y), raised.x, raised.y, 1.0, Balance.RAISED_PACE)
+	if _to_fork and not _pushes and not driver.rig.is_in_eyes():
+		# Rückwärts geht niemand so schnell wie vorwärts.
+		pace = minf(pace, Pose.back_pace)
 	var rush: float = (acceleration * start_factor if wish else braking) * lerpf(1.0, Balance.LOAD_START, heavy) * Walk.nimble
 	if not _pushes and contact.stuck and at.distance_to(joint) > Walk.reach.y:
 		# Das Gerät hängt am gestreckten Arm. Wer zur Seite will, tritt zügig um den Griff herum.
@@ -202,7 +209,12 @@ func _follow(brake: bool, delta: float) -> void:
 		if absf(share) > Walk.sideways * wish.length():
 			wish = round * signf(share) * wish.length()
 	_walk = _walk.move_toward(wish * pace, rush * delta)
-	if _pushes:
+	if _pushes and _to_fork and not _faces_jack():
+		# Erst umdrehen, dann schieben. So lange bremst das Gerät.
+		_walk = Vector3.ZERO
+		_drawn = move_toward(_drawn, 0.0, braking * delta)
+		at = Drawbar.place(joint, steer, Drawbar.length(joint, at))
+	elif _pushes:
 		_drawn = -minf(_walk.length(), pace)
 		var off := (from.basis.z).signed_angle_to(wish, Vector3.UP)
 		var goal := Drawbar.push_swing(off, Walk.guide, max_steer)
@@ -241,7 +253,7 @@ func _follow(brake: bool, delta: float) -> void:
 	at = Drawbar.hold(joint, global_transform.affine_inverse() * (to_global(at) if _pushes else _stand + _walk * delta), Walk.reach if _pushes else Vector2(_closest(), (Walk.reach as Vector2).y), max_steer)
 	if _pushes or held_up:
 		at = Drawbar.place(joint, steer, Drawbar.length(joint, at))
-	elif _still > Pose.waits and _to_fork and not driver.rig.is_first_person():
+	elif wish == Vector3.ZERO and _still > Pose.waits and _to_fork and not driver.rig.is_in_eyes():
 		# Wer steht, tritt an den Griff heran. Beim nächsten Losgehen macht man so den ersten Schritt vor dem Gerät.
 		at = Drawbar.place(joint, steer, move_toward(Drawbar.length(joint, at), minf(Pose.stands, Drawbar.length(joint, at)), Pose.steps_in * delta))
 	var stands := _clear_of_walls(global_transform * at)
@@ -258,9 +270,9 @@ func _closest() -> float:
 	return near_by if _to_fork else clampf(Drawbar.length(HandJackModel.JOINT, _spot), near_by, (Walk.reach as Vector2).x)
 
 
-## Schiebt die Person aus Wänden, Regalen und Paletten heraus.
+## Schiebt die Person aus Wänden, Regalen, Paletten und anderen Leuten heraus.
 func _clear_of_walls(place: Vector3) -> Vector3:
-	return place + _out_of(place, Layers.SOLID | Layers.LOOSE)
+	return place + _out_of(place, Layers.SOLID | Layers.LOOSE | Layers.STAFF)
 
 
 ## Man geht nicht durch Wände: Steht dort etwas, schwenkt die Deichsel nicht weiter.
@@ -356,13 +368,22 @@ func _animate(delta: float) -> void:
 				_spot = hinge + (_spot - hinge).rotated(Vector3.UP, steer - _swung)
 			_spot = _spot.move_toward(_goal(), maxf(Balance.CREW_AT_THE_DRAWBAR - absf(speed) * 0.5, 0.8) * delta if staffed else maxf(Walk.pace * delta, _spot.distance_to(_goal()) * 0.12))
 		# Gezogen geht man neben der Deichsel, der Arm liegt schräg nach hinten.
-		var beside := Vector3(0.0 if _to_fork else _side() * float(Pose.beside), 0, 0)
+		# Beim Umdrehen bleibt man daneben, sonst ginge der Griff durch den Bauch.
+		var beside := Vector3(0.0 if _to_fork and _faces_jack() else _side() * float(Pose.beside), 0, 0)
 		if staffed and not _to_fork:
 			beside.x -= (Walk.pull as Vector3).x
 		beside = Basis(Vector3.UP, steer) * beside
+		if driver:
+			beside *= _room_beside(beside)
 		_aside = _aside.move_toward(beside, float(Pose.sidles) * delta)
 		_aside += _step_aside(_spot + _aside)
+		# Zieht eine Hand hinter dem Rücken, reicht sie weiter, als wenn beide vor dem Bauch greifen.
+		var gap: Vector4 = Pose.gap
+		_arm = move_toward(_arm, gap.z if _to_fork else gap.w if _swaps else gap.y, Pose.sidles * delta)
+		_aside += _off_the_grip(_spot + _aside)
 		seat = _spot + _aside
+		# Auf der Auffahrt steht man höher oder tiefer als das Gerät.
+		seat.y = Hall.ground_at(to_global(seat)) - global_position.y
 		_pace(last, delta)
 	var close := led and (_joined if driver else _spot.distance_to(_goal()) < Walk.close)
 	_grips = close
@@ -374,7 +395,8 @@ func _animate(delta: float) -> void:
 	# Auch beim Personal springt der Daumen nicht von einem Anschlag zum anderen.
 	_thumb = move_toward(_thumb, wish if close else 0.0, Balance.THUMB_BACK * delta)
 	model.point(steer, _tilt_now, _thumb)
-	_loosened = move_toward(_loosened, 0.0 if _to_fork else 1.0, Pose.settles * delta)
+	# Die Deichsel steigt erst, wenn man ihr zugewandt ist. Vorher zöge sie den Ellbogen hinter dem Rücken hoch.
+	_loosened = move_toward(_loosened, 0.0 if _to_fork and _faces_jack() else 1.0, Pose.settles * delta)
 	model.loosen(smoothstep(0.0, 1.0, _loosened))
 	model.press(0 if _to_fork or _left_pulls else 1, lifting, delta)
 
@@ -384,18 +406,24 @@ func _side() -> float:
 	return 1.0 if _left_pulls != _swaps else -1.0
 
 
+## Schaut man schon zum Gerät, soweit es zum Greifen mit beiden Händen nötig ist?
+func _faces_jack(slack := 0.0) -> bool:
+	return absf(angle_difference(walker_turn, steer + PI)) < Pose.joins + slack
+
+
 ## [links, rechts]. Jede Hand hat ihr Ende des Bügels und behält es, auch wenn der Körper sich umdreht. Zum Gerät hin halten beide.
 func _held() -> Array[Node3D]:
 	var result: Array[Node3D] = [model.grips[1], model.grips[0]]
 	if _to_fork:
-		# Die zweite Hand kommt erst dazu, wenn man sich dem Griff zugewandt hat.
-		if absf(angle_difference(walker_turn, steer + PI)) > Pose.joins and not (_both and absf(angle_difference(walker_turn, steer + PI)) < Pose.joins + 0.3):
+		# Die zweite Hand kommt erst dazu, wenn man sich dem Griff zugewandt hat und er hoch genug ist.
+		if not _both and _tilt_now > Pose.raised or not _faces_jack(0.3 if _both else 0.0):
 			result[1 if _left_pulls else 0] = null
 	else:
 		var across := (Basis(Vector3.UP, -steer) * _aside).x
-		if not _swaps or absf(across) > Pose.overlap:
+		if not _swaps or absf(across) > Pose.overlap and across * _side() < 0.0:
 			result[1 if _left_pulls else 0] = null
 	_both = result[0] != null and result[1] != null
+	_firm = _firm + get_physics_process_delta_time() * Balance.HAND_REACHES if _both else 0.0
 	return result
 
 
@@ -407,7 +435,7 @@ func _face(delta: float) -> void:
 	var way := NAN
 	if driver:
 		_still = 0.0 if _walk.length() > 0.2 else _still + delta
-		if driver.rig.is_first_person():
+		if driver.rig.is_in_eyes():
 			way = angle_difference(global_rotation.y, driver.rig.yaw)
 			var away := cos(way - steer)
 			if absf(away) > Walk.look:
@@ -419,9 +447,10 @@ func _face(delta: float) -> void:
 				_backed = 0.0
 			elif _to_fork:
 				# Losgegangen wird rückwärts, mit beiden Händen. Erst nach einem Schritt dreht man sich um, langsam rangiert nie.
-				way += PI
 				_backed += _walk.length() * delta
 				_to_fork = _backed < Pose.backs or _walk.length() < Pose.slow or _tilt_now < Pose.lowered
+				if _to_fork:
+					way += PI
 			elif Drawbar.length(HandJackModel.JOINT, _spot) < Pose.close:
 				# Dicht davor führt man die steile Deichsel mit beiden Händen vor der Brust.
 				_to_fork = true
@@ -448,10 +477,10 @@ func _face(delta: float) -> void:
 	var left := angle_difference(walker_turn, steer + (PI if _to_fork else 0.0) + goal)
 	# Man dreht sich immer von der haltenden Hand weg. So bleibt sie am Griff, statt sich um den Körper zu wickeln.
 	var free := (1.0 if _left_pulls else -1.0) * (1.0 if _to_fork else -1.0)
-	if absf(left) > PI * 0.6 and signf(left) != free and not (driver and driver.rig.is_first_person()):
+	if absf(left) > PI * 0.6 and signf(left) != free and not (driver and driver.rig.is_in_eyes()):
 		left += free * TAU
 	# In der Ich-Ansicht folgt der Körper dem Blick und darf nicht nachhinken.
-	var most: float = Walk.turn if driver and driver.rig.is_first_person() else Pose.turn
+	var most: float = Walk.turn if driver and driver.rig.is_in_eyes() else Pose.turn
 	_spin = move_toward(_spin, clampf(left * 9.0, -most, most), Pose.turns * delta)
 	walker_turn = wrapf(walker_turn + (left if absf(left) < absf(_spin * delta) else _spin * delta), -PI, PI)
 
@@ -460,21 +489,46 @@ func _face(delta: float) -> void:
 func _choose_hand(off: float, turns_round: bool) -> void:
 	if turns_round and not _to_fork:
 		_swaps = false
-		if driver.rig.is_first_person():
+		if _firm < 1.0:
+			# Nur eine Hand hält schon fest: Die lässt jetzt nicht los.
+			pass
+		elif driver.rig.is_in_eyes():
 			_left_pulls = angle_difference(walker_turn, steer) < 0.0
 		elif absf(off) > 0.2:
 			_left_pulls = off > 0.0
 	elif not _to_fork and not _swaps:
 		_wrong = _wrong + get_physics_process_delta_time() if absf(off) > Walk.swaps and _left_pulls != (off > 0.0) else 0.0
 		_swaps = _wrong > Pose.puts_up
-	if _swaps and (Basis(Vector3.UP, -steer) * _aside).x * _side() > 0.0:
+	if _swaps and _firm >= 1.0 and (Basis(Vector3.UP, -steer) * _aside).x * _side() > 0.0:
 		_swaps = false
 		_left_pulls = not _left_pulls
 
 
 ## So weit rückt man vom Platz an der Deichsel weg, um nicht in Wand, Regal oder Palette zu stehen. Das Fahrzeug merkt davon nichts.
 func _step_aside(from: Vector3) -> Vector3:
-	return (global_basis.inverse() * _out_of(to_global(from), Layers.SOLID)).limit_length(Walk.aside)
+	return (global_basis.inverse() * _out_of(to_global(from), _blockers())).limit_length(float(Walk.aside) * (0.3 if driver else 1.0))
+
+
+func _blockers() -> int:
+	return Layers.SOLID | (Layers.STAFF if driver else 0)
+
+
+## Wie viel vom Schritt neben die Deichsel (0 bis 1) hier Platz hat.
+func _room_beside(beside: Vector3) -> float:
+	for part: float in [1.0, 0.75, 0.5, 0.25]:
+		if _out_of(to_global(_spot + beside * part), _blockers()).length() < 0.02:
+			return part
+	return 0.0
+
+
+## Der Griff stößt nie in den Bauch und bleibt immer in Reichweite, auch wenn eine Wand die Person an ihn drängt.
+func _off_the_grip(from: Vector3) -> Vector3:
+	# Auf der Schräge kippt der Griff mit dem Gerät. Darum zählt, wo er wirklich ist.
+	var grip := to_local((model.grips[0].global_position + model.grips[1].global_position) / 2.0) * Vector3(1, 0, 1)
+	var off := (from - grip) * Vector3(1, 0, 1)
+	if off.length() < 0.02:
+		off = Basis(Vector3.UP, steer) * Vector3(0, 0, -0.02)
+	return off.normalized() * clampf(off.length(), (Pose.gap as Vector4).x, _arm) - off
 
 
 func _out_of(place: Vector3, mask: int) -> Vector3:
@@ -502,7 +556,7 @@ func _out_of(place: Vector3, mask: int) -> Vector3:
 
 ## Tempo der Füße über dem Boden, in Blickrichtung des Körpers.
 func _pace(last: Vector3, delta: float) -> void:
-	var over := (seat - last) / maxf(delta, 0.001)
+	var over := (seat - last) * Vector3(1, 0, 1) / maxf(delta, 0.001)
 	var yaw := speed * tan(steer) / wheelbase
 	over += Vector3(0, 0, -speed) + Vector3(yaw * (seat.z - axle_z), 0, -yaw * seat.x)
 	var facing := Basis(Vector3.UP, -walker_turn) * over
