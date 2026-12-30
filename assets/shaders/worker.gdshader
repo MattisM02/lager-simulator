@@ -456,7 +456,7 @@ void fragment() {
 			float over = asin(clamp(from.y / length(from), -1.0, 1.0)) - mix(hair_line[left], hair_line[left + 1], slot - float(left));
 			float dense = smoothstep(-0.06, 0.08, over);
 			// Der Scheitel (HairStyles._bob_path): eine schmale Linie Haut
-			dense *= mix(1.0, 0.55, smoothstep(0.012, 0.005, abs(from.x / length(from) + 0.16)) * smoothstep(0.0, 0.05, over) * step(0.0, from.z + 0.05));
+			dense *= mix(1.0, 0.92, smoothstep(0.011, 0.004, abs(from.x / length(from) + 0.16)) * smoothstep(0.1, 0.22, over) * step(0.0, from.z + 0.05));
 			float ink = 0.0;
 			for (int layer = 0; layer < 2; layer++) {
 				// Schräg nach hinten gekämmte Striche
@@ -478,7 +478,10 @@ void fragment() {
 			// Das Haar wirft einen weichen Schatten auf die Haut davor.
 			color *= mix(vec3(1.0), vec3(0.74, 0.63, 0.58), smoothstep(-0.16, 0.03, over) * (shaved ? 0.0 : 1.0));
 			// Der Grund ist dunkler als die Striche: Wo keine Strähne liegt, wirkt es tief statt flach.
-			color = mix(color, (hair_tint.rgb * 0.85 + 0.008) * mix(0.7, 1.0, ink), max(ink * 0.85, dense * dense * 0.92));
+			color = mix(color, (hair_tint.rgb * 0.85 + 0.016) * mix(0.75, 1.0, ink), max(ink * 0.85, dense * dense * 0.92));
+			// Durch Haar scheint kein Licht wie durch Haut, sonst wird Schwarz rötlich.
+			SSS_STRENGTH *= 1.0 - dense;
+			BACKLIGHT *= 1.0 - dense;
 			// Das Relief zeigt noch das alte gemalte Haar.
 			NORMAL_MAP_DEPTH *= 1.0 - smoothstep(-0.22, -0.08, over);
 			SPECULAR *= mix(1.0, shaved ? 0.9 : 0.35, smoothstep(-0.05, 0.05, over));
