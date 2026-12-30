@@ -83,6 +83,8 @@ var at_ease := false
 ## So viel kleiner ist das Skelett (Frauen).
 var smaller := 0.0
 
+const ARM: Array[StringName] = [&"UpperArm", &"Forearm", &"Hand"]
+
 ## Wie fest jede Hand zufasst, [links, rechts].
 var _weights: Array[float] = [0.0, 0.0]
 ## Wie Ellbogen, Unterarm und Handgelenk im vorigen und in diesem Bild standen: Von dort drehen sie sich höchstens mit
@@ -464,7 +466,7 @@ func _grasp(skeleton: Skeleton3D, side: String, tube: Dictionary, weight: float)
 	var knuckle := frame.origin - palm * (thick + PALM_THICK) + around * KNUCKLE_AHEAD
 	var wrist := knuckle - turned * (rest.basis.inverse() * (knuckles - rest.origin))
 	_stretch(skeleton, side, wrist, weight)
-	var arm := ["UpperArm", "Forearm", "Hand"].map(func(part: String) -> int: return skeleton.find_bone("Bip01 %s %s" % [side, part]))
+	var arm := ARM.map(func(part: StringName) -> int: return skeleton.find_bone("Bip01 %s %s" % [side, part]))
 	var hung := arm.map(func(bone: int) -> Quaternion: return skeleton.get_bone_pose_rotation(bone))
 	var pose := skeleton.get_bone_global_pose(hand)
 	var target := _on_the_way(skeleton, side, pose.origin, wrist, weight)
@@ -612,7 +614,7 @@ func _calm_arm(skeleton: Skeleton3D, side: String) -> void:
 	var i := 0 if side == "L" else 1
 	var before := _arm_was[i]
 	var now: Array[Quaternion] = []
-	for part: String in ["UpperArm", "Forearm", "Hand"]:
+	for part in ARM:
 		var bone := skeleton.find_bone("Bip01 %s %s" % [side, part])
 		now.append(skeleton.get_bone_global_pose(bone).basis.get_rotation_quaternion())
 	for k in now.size():
@@ -620,7 +622,7 @@ func _calm_arm(skeleton: Skeleton3D, side: String) -> void:
 			var left: float = before[k].angle_to(now[k])
 			if left > Balance.ARM_SWEEPS * _arm_step:
 				now[k] = before[k].slerp(now[k], Balance.ARM_SWEEPS * _arm_step / left)
-		var bone := skeleton.find_bone("Bip01 %s %s" % [side, ["UpperArm", "Forearm", "Hand"][k]])
+		var bone := skeleton.find_bone("Bip01 %s %s" % [side, ARM[k]])
 		var pose := skeleton.get_bone_global_pose(bone)
 		skeleton.set_bone_global_pose(bone, Transform3D(Basis(now[k]).scaled(pose.basis.get_scale()), pose.origin))
 	_arm_was[i] = now

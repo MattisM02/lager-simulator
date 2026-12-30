@@ -630,12 +630,20 @@ func _plan_stop(goal: Vector3) -> void:
 		var turn := angle_difference(heading, yaw)
 		if from.distance_to(at) < 0.8 or absf(turn) < 0.3 or not grid.is_free(at):
 			continue
-		if _is_open_line(from, at) and _swings_clear(at, heading, turn, goal):
+		if _is_open_line(from, at) and _has_room_ahead(at, heading) and _swings_clear(at, heading, turn, goal):
 			_stop = at
 			_way[-1] = at
 			_cut_hook()
 			_along = Vector3(-sin(heading), 0, -cos(heading))
 			return
+
+
+## Wer zu Fuß vor dem Gerät geht, braucht auch dort noch Platz, sonst steht er beim Drehen in der Wand.
+func _has_room_ahead(at: Vector3, heading: float) -> bool:
+	if not vehicle.walks:
+		return true
+	var far := vehicle.seat.length()
+	return _hit(at - Vector3(sin(heading), 0, cos(heading)) * far, heading, Vector3(0.8, 1.0, 1.0), true) == null
 
 
 func _cut_hook() -> void:
@@ -847,10 +855,10 @@ func _in_sight() -> Node3D:
 	return null
 
 
-func _hit(at: Vector3, yaw: float, room: Vector3) -> Node3D:
+func _hit(at: Vector3, yaw: float, room: Vector3, walls := false) -> Node3D:
 	_box.size = room
 	# Die lange Gabel des BT reicht beim Schwenken bis an die Wand.
-	_query.collision_mask = MASK if vehicle is LongJack else MASK & ~Layers.WORLD
+	_query.collision_mask = MASK if walls or vehicle is LongJack else MASK & ~Layers.WORLD
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
 	_query.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * 0.75)
 	var hits := vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 4).filter(_counts)

@@ -142,7 +142,11 @@ func settle(moved: float, turned: float, delta: float) -> void:
 	if turned == 0.0:
 		_spinning = 0.0
 	var left := clampf(_bend * room, -vehicle.max_steer, vehicle.max_steer) - vehicle.steer
-	var most: float = Balance.CREW_STEERING.walks_round if vehicle is HandJack else Balance.CREW_STEERING.steers
+	var most: float = Balance.CREW_STEERING.steers
+	if vehicle is HandJack:
+		# Die Person geht den ganzen Bogen mit: Rollt oder dreht das Gerät, bleibt weniger Tempo zum Schwenken.
+		var far := maxf(vehicle.seat.length(), 0.5)
+		most = clampf((Balance.CREW_STEERING.walks_most - absf(moved)) / far - absf(turned), 0.4, Balance.CREW_STEERING.walks_round)
 	var rate := signf(left) * minf(most, minf(sqrt(1.4 * Balance.CREW_STEERING.steers_up * absf(left)), absf(left) / (delta * 3.0)))
 	_bending = move_toward(_bending, rate, Balance.CREW_STEERING.steers_up * delta)
 	vehicle.steer = clampf(vehicle.steer + _bending * delta, -vehicle.max_steer, vehicle.max_steer)
