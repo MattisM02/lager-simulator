@@ -1028,9 +1028,11 @@ const DAY_SKIP := 0.7
 ## Unschärfe hinter der Anzeige in Bildpunkten bei 720 Zeilen, und wie viel dunkler es wird (0 bis 1).
 const EVENING_SOFT := 14.0
 const EVENING_DARK := 0.4
-## Sekunden: bis alles weich ist, Pause mit dem Motor, das Geld zählt hoch, Pause bis zur Stufe, der Balken läuft aus.
+## Was man am Auto hört und wann. Mit dem Motor beginnt die Unschärfe.
+const EVENING_SOUNDS := {&"keys": 0.0, &"car_door": 0.35, &"car_start": 0.75}
+## Sekunden: bis alles weich ist, Pause danach, das Geld zählt hoch, Pause bis zur Stufe, der Balken läuft aus.
 const EVENING_FADE := 0.9
-const EVENING_WAIT := 0.5
+const EVENING_WAIT := 0.1
 const EVENING_COUNT := 1.4
 const EVENING_BETWEEN := 0.35
 const EVENING_REST := 0.7

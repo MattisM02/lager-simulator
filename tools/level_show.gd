@@ -2,7 +2,7 @@ extends SceneTree
 ## Bilder vom Feierabend: verdient am Tag, gezeigt am Auto, neu im Ausbau am Morgen.
 ## godot --path . -s res://tools/level_show.gd -- ordner [en] [gross] [ruhig|minus] [stufe0|stufe1|stufe2] [film]
 ## Verdient fünf Stufen, mit ruhig keine, mit minus kostet der Tag mehr, als er bringt. stufe wählt die Grafik.
-## Mit film ohne Halt vom Fuß der Treppe bis zum nächsten Morgen, für --write-movie.
+## Mit film ohne Halt von der Treppe bis zum nächsten Morgen, für --write-movie.
 
 var _game: Game
 var _folder := ""
@@ -47,6 +47,17 @@ func _run() -> void:
 	_game.player.reset_physics_interpolation()
 	hud.show()
 	await _wait(2.0)
+	progress.stats[&"earned"] += 0 if "minus" in args else 1840
+	progress.stats[&"shipped"] += 0 if "minus" in args else 6
+	progress.stats[&"own"] += 0 if "minus" in args else 4
+	progress.stats[&"crates"] += 0 if "minus" in args else 132
+	if "minus" in args:
+		progress.owned[&"personal"] = 2
+	else:
+		_game.money += 1840
+	if _film:
+		# Bis die Meldungen über erreichte Ziele durch sind; der Schnitt beginnt erst auf der Treppe.
+		await _wait(14.0)
 	if calm:
 		progress.add_xp(roundi(progress.xp_needed() * 0.45))
 	else:
@@ -55,10 +66,6 @@ func _run() -> void:
 			await _wait(0.7 if _film else 0.42)
 			if part == 1:
 				await _shoot("tag_leuchtet")
-	progress.stats[&"earned"] += 0 if "minus" in args else 1840
-	progress.stats[&"shipped"] += 0 if "minus" in args else 6
-	progress.stats[&"own"] += 0 if "minus" in args else 4
-	progress.stats[&"crates"] += 0 if "minus" in args else 132
 	await _wait(1.6)
 	await _shoot("tag")
 	if not _film and not calm:
@@ -82,13 +89,14 @@ func _run() -> void:
 		await _wait(5.0)
 		quit()
 		return
-	await _wait(0.45)
+	await _wait(1.2)
 	await _shoot("auto_weich")
-	await _wait(1.9)
+	await _wait(1.5)
 	await _shoot("auto_geld")
 	await _wait(2.2)
 	await _shoot("auto_stufe")
-	hud._day.proceed()
+	if not hud._day.evening.is_done:
+		hud._day.proceed()
 	await _wait(0.6)
 	await _shoot("auto_ende")
 	if calm:
@@ -109,23 +117,23 @@ func _run() -> void:
 	quit()
 
 
-## Vom Fuß der Treppe zur Fahrertür.
+## Die letzten Stufen hinunter und um das Geländer zur Fahrertür.
 func _walk_to_car() -> void:
 	var player := _game.player
-	player.global_position = Vector3(Entrance.STEPS_END - 0.8, Entrance.PARKING_Y, Entrance.FRONT_DOOR)
+	var foot := Entrance.STEPS_END
+	player.global_position = Vector3(foot + 2.2, Entrance.PARKING_Y + 1.6, Entrance.FRONT_DOOR)
 	player.reset_physics_interpolation()
-	var turn := func() -> float:
-		var way := Entrance.CAR_SPOT - player.global_position
-		return atan2(-way.x, -way.z)
-	player.rig.yaw = turn.call()
-	player.rig.pitch = -0.08
+	player.rig.yaw = PI / 2
+	player.rig.pitch = -0.12
 	await _wait(1.0)
 	Input.action_press(&"move_forward")
-	for i in 600:
-		if player.global_position.distance_to(Entrance.CAR_SPOT) < 0.9:
-			break
-		player.rig.yaw = turn.call()
-		await process_frame
+	for goal: Vector3 in [Vector3(foot - 0.7, Entrance.PARKING_Y, Entrance.FRONT_DOOR), Vector3(foot - 0.3, Entrance.PARKING_Y, Entrance.FLIGHT.end.y + 1.4), Entrance.CAR_SPOT]:
+		for i in 400:
+			var way := goal - player.global_position
+			if Vector2(way.x, way.z).length() < 0.5:
+				break
+			player.rig.yaw = lerp_angle(player.rig.yaw, atan2(-way.x, -way.z), 0.12)
+			await process_frame
 	Input.action_release(&"move_forward")
 	await _wait(0.8)
 

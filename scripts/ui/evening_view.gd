@@ -129,6 +129,8 @@ static func pace(steps: int) -> float:
 func _play() -> void:
 	var sum := net(_result)
 	_tween = create_tween()
+	# Erst springt der Motor an, dann wird das Bild weich.
+	_tween.tween_interval(Balance.EVENING_SOUNDS[&"car_start"])
 	_tween.tween_method(_blur, 0.0, 1.0, Balance.EVENING_FADE).set_trans(Tween.TRANS_SINE)
 	_tween.tween_interval(Balance.EVENING_WAIT)
 	_tween.tween_property(_money, "modulate:a", 1.0, 0.25)
