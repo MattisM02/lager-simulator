@@ -49,6 +49,8 @@ const HAND_SKIN := {"sf004": Color(0.56, 0.38, 0.24), "f101": Color(0.7, 0.52, 0
 const BARE: Array[String] = ["m107", "m101", "m102", "f170"]
 ## Handgelenk in der Ruhepose, je Körper: m, f (siehe worker.gdshader)
 const WRIST := {"m": -0.362, "f": -0.468}
+## Diese Köpfe sind für den Körper zu klein geraten; danach ist die Person etwa 7,6 Köpfe hoch.
+const HEAD_SIZE := {"f170": 1.06, "sf003": 1.06, "sf004": 1.07, "m108": 1.03}
 ## Oberkante der Hände im Körperbild
 const HAND_TOP := {"m": 0.831, "f": 0.7965}
 ## Was jemand am Kopf oder am Gürtel trägt, sieht man nur von nahem.
@@ -184,6 +186,8 @@ func _build() -> void:
 	_model.get_node("Skeleton3D").add_child(_rig)
 	if not outfit.is_empty():
 		_rig.smaller = 0.068 if woman else 0.0
+		if not outfit.get("own_skin", false):
+			_rig.head_size = HEAD_SIZE.get(outfit.get("head", ""), 1.0)
 		# Die Spielfigur steht so, wie man sie steuert.
 		if not _own:
 			_rig.stance = WorkerStance.new()
