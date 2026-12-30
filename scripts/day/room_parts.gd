@@ -347,7 +347,7 @@ static func trolley(color: Color) -> Geo:
 	for x: float in [-0.36, 0.36]:
 		for z: float in [-0.2, 0.2]:
 			_castor(geo, Vector3(x, 0, z), 0.06)
-	geo.hose(frame, 0.014, [Vector3(-0.42, 0.2, -0.24), Vector3(-0.43, 0.85, -0.24), Vector3(-0.45, 0.96, -0.2), Vector3(-0.45, 0.96, 0.2), Vector3(-0.43, 0.85, 0.24), Vector3(-0.42, 0.2, 0.24)], 5)
+	geo.bent(frame, 0.014, [Vector3(-0.42, 0.2, -0.24), Vector3(-0.43, 0.85, -0.24), Vector3(-0.45, 0.96, -0.2), Vector3(-0.45, 0.96, 0.2), Vector3(-0.43, 0.85, 0.24), Vector3(-0.42, 0.2, 0.24)], 0.06)
 	geo.rod(frame, 0.01, Vector3(-0.425, 0.55, -0.24), Vector3(-0.425, 0.55, 0.24), 8)
 	return geo
 

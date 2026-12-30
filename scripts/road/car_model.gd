@@ -374,7 +374,7 @@ static func _add_parts(geo: Geo, look: Material, kind: Dictionary, sort: StringN
 		stamp(geo, look, Stuff.TRIM, func(part: Geo, mat: Material) -> void:
 			for side: float in [-1.0, 1.0]:
 				var x: float = side * kind.roof * 0.93
-				part.hose(mat, 0.012, [Vector3(x, 1.4, 0.0), Vector3(x, 1.49, 0.12), Vector3(x, 1.495, 1.2), Vector3(x, 1.38, 1.5)] as Array[Vector3], 4))
+				part.bent(mat, 0.012, [Vector3(x, 1.4, 0.0), Vector3(x, 1.49, 0.12), Vector3(x, 1.495, 1.2), Vector3(x, 1.38, 1.5)] as Array[Vector3], 0.08, 6))
 	if sort == &"lkw":
 		_add_box(geo, look)
 

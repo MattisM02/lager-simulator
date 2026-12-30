@@ -162,7 +162,7 @@ static func tool_wall() -> Geo:
 	geo.box(used(), Vector3(0.03, 0.15, 0.028), Vector3(-0.21, 1.965, 0.045), Vector3(0, 0, 12), 0.008)
 	for y: float in [0.0, 0.13]:
 		geo.box(used(), Vector3(0.13, 0.03, 0.026), Vector3(-0.155, 1.9 + y, 0.045), Vector3.ZERO, 0.008)
-	geo.hose(Geo.paint(Color(0.85, 0.42, 0.06)), 0.009, [Vector3(-0.2, 1.5, 0.045), Vector3(-0.2, 1.62, 0.045), Vector3(0.3, 1.62, 0.045), Vector3(0.38, 1.5, 0.045)], 3)
+	geo.bent(Geo.paint(Color(0.85, 0.42, 0.06)), 0.009, [Vector3(-0.2, 1.5, 0.045), Vector3(-0.2, 1.62, 0.045), Vector3(0.3, 1.62, 0.045), Vector3(0.38, 1.5, 0.045)], 0.03)
 	geo.box(iron(), Vector3(0.58, 0.016, 0.002), Vector3(0.09, 1.49, 0.045))
 	# Anschlagwinkel und Zangen
 	geo.box(iron(), Vector3(0.035, 0.36, 0.003), Vector3(0.62, 1.92, 0.035))

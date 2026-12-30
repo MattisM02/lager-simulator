@@ -87,7 +87,7 @@ static func lamp(lit: bool) -> Node3D:
 		var steel := Geo.material(Color(0.3, 0.33, 0.32), 0.5, 0.5)
 		geo.cylinder(steel, 0.09, 1.1, Vector3(0, 0.55, 0), Vector3.ZERO, 0.075, 12)
 		geo.box(Geo.material(Color(0.22, 0.24, 0.23), 0.6), Vector3(0.02, 0.4, 0.1), Vector3(0, 0.7, 0.078))
-		geo.hose(steel, 0.05, [Vector3(0, 1.0, 0), Vector3(0, 5.6, 0), Vector3(-0.25, 6.35, 0), Vector3(-1.0, 6.62, 0), Vector3(-1.5, 6.66, 0)] as Array[Vector3], 5)
+		geo.bent(steel, 0.05, [Vector3(0, 1.0, 0), Vector3(0, 5.6, 0), Vector3(-0.25, 6.35, 0), Vector3(-1.0, 6.62, 0), Vector3(-1.5, 6.66, 0)] as Array[Vector3], 0.35)
 		geo.box(steel, Vector3(0.72, 0.1, 0.26), Vector3(-1.75, 6.68, 0), Vector3(0, 0, -3), 0.04)
 		geo.box(Geo.material(LIT, 0.4, 0.0, 5.0 if lit else 0.0), Vector3(0.56, 0.03, 0.19), Vector3(-1.75, 6.625, 0), Vector3(0, 0, -3), 0.012)
 		return geo.mesh_with_lods())
