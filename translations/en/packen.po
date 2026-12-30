@@ -408,3 +408,6 @@ msgstr "Rolled too far: put the pallet on the loading lane"
 
 msgid "Palette verrutscht: zurück auf die Ladebahn stellen"
 msgstr "Pallet shifted: put it back on the loading lane"
+
+msgid "Palette %d von %d steht bereit"
+msgstr "Pallet %d of %d is ready"
