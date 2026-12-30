@@ -451,6 +451,8 @@ const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration"
 ## around: So weit neben dem Wareneingang (m) holt er auch, was jemand verschoben hat.
 ## So viel Luft (m) lassen Stapler seitlich und nach vorn zu jedem, der zu Fuß ist. Sonst warten sie.
 const STOWER_KEEPS := 0.7
+## Kommt jemand vor ihm nicht weg, setzt er höchstens so weit (m) zurück und wartet so lange (s), bis er neu Anlauf nimmt.
+const STOWER_BACKS := {"far": [0.4, 0.8, 1.2, 1.6], "pause": 8.0}
 const STOWER := {"speed": 2.2, "turn": 100.0, "rest": 1.5, "patience": 4.0, "keep_off": 2.2, "around": 5.0}
 ## Anteil vom Tempo mit ganz gehobener Gabel; was die Ladung ausmacht, steht unter LOAD_*.
 const RAISED_PACE := 0.45
@@ -803,6 +805,8 @@ const CREW_TURN := 4.2
 const CREW_TURN_MOST := 6.0
 ## Halbe Breite des Körpers beim Gehen (Meter), und ab diesem Abstand zur Ecke geht es schon in den nächsten Abschnitt.
 const CREW_BODY := 0.23
+## So viel Platz (m) braucht man im Gehen von der eigenen Mitte bis zu allem anderen.
+const CREW_ROOM := CREW_BODY + 0.05
 const CREW_CORNER := 0.5
 ## Fahrzeuge: ab dieser Entfernung im Blick (Meter), so viel Abstand hält man, so schnell springt man weg (m/s, m/s²).
 const CREW_SEES := 6.0
@@ -816,8 +820,14 @@ const CREW_BLOCK_DETOUR := 40.0
 const CREW_DETOUR := 1.25
 ## So oft sucht man einen anderen Weg, bevor man sich mit dem Platz begnügt.
 const CREW_TRIES := 4
+## Kommt man zu Fuß nicht aneinander vorbei: so nah (m) zählt der Kollege, und so weit bleibt der neue Weg von ihm weg.
+## lets_pass = so lange (s) lässt man ihn vorbei, wenn man zur Seite getreten ist.
+## tries = so oft versucht man einen anderen Weg zum Gerät, bis man an eine andere Seite geht.
+const CREW_MEETS := {"near": 1.3, "apart": 0.65, "tries": 2, "lets_pass": 2.5}
 ## Kommt man der Ware so viele Sekunden nicht näher, gibt man sie frei und plant neu.
 const CREW_GIVES_UP := 20.0
+## Ist neben der Ware kein Platz zum Stehen, wartet man so lange (s), bis der Kollege fertig ist.
+const CREW_WAITS_BESIDE := 6.0
 ## Sekunden für hinlangen, anheben, absetzen, loslassen, nach Grip.Phase.
 const CREW_GRIP: Array[float] = [1.0, 0.45, 0.55, 0.6, 0.25]
 ## So lange (s) braucht das Personal je Obstkiste, wenn die Palette daneben steht. Danach richten sich Handgriffe und Drehen.
@@ -851,19 +861,31 @@ const CREW_STALLS := 25.0
 ## So lange (s) darf ein Packer nichts auf seine Palette bringen und der Ware nicht näher kommen, obwohl sie da ist. Dann
 ## plant er neu: erst ein anderer Halteplatz, dann zu Fuß.
 const CREW_REPLANS := 45.0
+## So lange (s) wartet er auf einen Halteplatz, den gerade ein anderer hat. Danach geht er zu Fuß, aber nur, wenn sein Gerät
+## höchstens so weit (m) von der Ware steht; sonst fährt er es erst heran.
+const CREW_QUEUES := 25.0
+const CREW_WALKS_FAR := 10.0
 ## So lange (s) darf ein BT-Fahrer seinem Ziel nicht näher kommen. Dann setzt er neu an, beim zweiten Mal bringt er die Palette
 ## zurück und nimmt eine andere.
 const HAULER_REPLANS := 30.0
 ## So viele Paletten holt er höchstens auf einmal aus dem Wareneingang, solange fertige Aufträge auf ihn warten.
 const HAULER_HURRIES := 2
+## So lange (s) bringt er zu Ende, was er geladen hat, wenn er entlassen oder umgeteilt wird.
+const HAULER_BRINGS_AWAY := 90.0
 ## Und so oft fährt er dafür, bevor der nächste fertige Auftrag drankommt.
 const HAULER_FETCHES_BETWEEN := 1
 ## So lange (s) fährt man um etwas herum, das einem im Weg stand, und lässt eine Palette liegen, die nicht wegzubringen war.
 const CREW_SHUNS := 30.0
+## Wer beim Fahren so lange (s) nicht weiter als so viele Meter kommt, rangiert nur hin und her und zählt auch als wartend.
+const CREW_CIRCLES := {"after": 10.0, "within": 3.0}
 ## Warten zwei so lange (s) aufeinander und näher als so viele Meter, weicht einer, höchstens alle so viele Sekunden.
 const CREW_JAM := {"after": 6.0, "near": 9.0, "rest": 10.0, "away": 6.0, "pause": 4.0}
 ## Abstand (m) zwischen zwei Halteplätzen an der Ware.
 const CREW_STAND_GAP := 1.7
+## Wer weiter als so viele Meter von seinem Halteplatz weg ist, hält ihn nicht gegen jemanden, der näher ist.
+const CREW_CLAIMS := 8.0
+## So weit (m) vor der Regalmitte halten Packer noch. Wer sein Gerät länger abstellt, tut es weiter draußen.
+const CREW_RACK_FRONT := 3.6
 ## So schnell (m/s) schwenkt sie dort beim Drehen höchstens mit.
 const CREW_SWINGS := 2.4
 ## Neigung der Deichsel, wenn es eng ist (Bogenmaß von der Senkrechten).
@@ -874,8 +896,11 @@ const CREW_THINKS := 1.0
 const CREW_CLIMB := 0.6
 ## Fahren: pace = Teil des Höchsttempos, turn = Grad/s, ahead = so weit voraus (m) zielt man in die Kurve, patience = Sekunden
 ## vor einem Hindernis bis zum nächsten Weg, tries = so viele Wege, bis man aufgibt,
-## wedged = so lange probiert er zu drehen, bevor er sich Platz verschafft, jam = nach so vielen Sekunden Stillstand lassen sich Kollegen gegenseitig durch.
-const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12, "jam": 15.0, "wedged": 0.4}
+## wedged = so lange probiert er zu drehen, bevor er sich Platz verschafft, jam = nach so vielen Sekunden Stillstand lassen sich Kollegen gegenseitig durch,
+## lets_pass = so lange (s) hält er bei Gegenverkehr an und lässt den mit Vorfahrt vorbei,
+## apart = näher (m) sollen sich zwei Wege nicht kommen, sonst zieht er nach rechts, passes = so lange (s) bleibt er dann dabei,
+## queue = so lange (s) wartet ein BT höchstens vor dem Wendeplatz, wenn dort schon einer steht.
+const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12, "jam": 15.0, "lets_pass": 5.0, "queue": 45.0, "passes": 6.0, "apart": 1.5, "wedged": 0.4}
 ## So viel später als der Vordermann geht jeder nach der Ansage oder zur Pause los (Sekunden).
 const CREW_STAGGER := 0.3
 ## Näher als so viele Meter sieht man das Team auch von draußen, etwa durch die Glastür.

@@ -365,6 +365,30 @@ func test_he_keeps_his_distance_to_people() -> void:
 	check(await _until(func() -> bool: return pallet.rack != null), "Fährt danach nicht weiter")
 
 
+## Zwischen Gabel und Regal kommt jemand nicht heraus, solange er dort steht: Er setzt zurück und macht danach weiter.
+func test_he_backs_out_when_someone_cannot_get_away() -> void:
+	await _start()
+	var pallet := _game._spawn_inbound(&"aepfel", 0)
+	check(await _until(func() -> bool: return not _game.stower.cargo().is_empty() and _game.stower._steps and _game.stower._steps[0][0] == Stower.Step.LIFT and _game.stower._steps.any(func(one: Array) -> bool: return one[0] == Stower.Step.DROP)), "Kommt nicht bis vor das Fach")
+	var truck: Vehicle = _game.stower.truck
+	var goal: Vector3 = _game.stower._steps[1][1]
+	var spot := goal + Basis(Vector3.UP, _game.stower._steps[0][2]) * Vector3(0.9, 0, -0.6)
+	var stood := truck.position
+	var most := 0.0
+	var hit := false
+	for i in 60 * 40:
+		_game.player.global_position = spot
+		await physics_frames(1)
+		most = maxf(most, truck.position.distance_to(stood))
+		hit = hit or truck.collision_layer == 0
+		if most > 0.7:
+			break
+	check(most > 0.7 and not hit, "Setzt nicht zurück: %.1f m, durchlässig %s, %s bei %s, gebeten %d, Spieler %s" % [most, hit, _game.stower._steps.slice(0, 2), truck.position, _game.stower._vain, spot])
+	check(pallet in _game.stower.cargo(), "Verliert dabei die Palette")
+	_game.player.global_position = Vector3(0, 0, 9)
+	check(await _until(func() -> bool: return pallet.rack != null), "Fährt danach nicht weiter")
+
+
 ## Unten liegt noch etwas, aber für den Auftrag zu wenig: So wird der Greifplatz nie leer. Die Reserve muss trotzdem herunter.
 func test_he_refills_when_the_rest_is_too_little() -> void:
 	await _start()

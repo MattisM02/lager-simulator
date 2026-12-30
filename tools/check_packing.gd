@@ -2,7 +2,9 @@ extends "res://tools/play_first_order.gd"
 ## Prüft, ob das Personal wirklich Ware auf die Paletten bringt: neues Spiel, Gang 1, Packer, Stapler- und BT-Fahrer.
 ##   godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/check_packing.gd -- [saat=3] [sekunden=930] [packer=2] [spieler=0] [voll=0] [bt=1]
 ## Endet mit „BESTANDEN“ und Code 0 oder „NICHT BESTANDEN“, den Gründen und Code 1. Fasst keinen Spielstand an.
-## STOCKT: nichts auf die Palette gebracht. NETZ: Das Auffangnetz des Packers griff. FREI: Ein Packer hat keinen Auftrag, mit Grund.
+## STOCKT: 100 s nichts auf die Palette gebracht. Ist die Ware da, fällt der Lauf durch, wenn er 100 s über die erlaubte Zeit (Weg im
+## normalen Tempo und 20 s) hinaus nicht herankommt, oder wenn das Netz griff, ein Weg fehlte oder er mehrfach umkehrte. Ab 180 s immer.
+## NETZ: Das Auffangnetz des Packers griff. FREI: Ein Packer hat keinen Auftrag, mit Grund.
 ## LIEGT: Gepacktes geht nicht hinaus, mit dem, was der BT-Fahrer tut.
 ## Der BT-Fahrer darf nie klemmen (NETZ BT) und nie müßig sein, solange etwas zu fahren ist (MUESSIG). Ein einzelner ist bei vier
 ## Packern ein gewollter Engpass. Ab bt=2 muss er mithalten: Nichts Gepacktes liegt länger als zwei Minuten, fast alles geht hinaus.
@@ -38,6 +40,7 @@ func _run() -> void:
 	for i in 30:
 		await physics_frame
 	var watch := PackingWatch.new(_game, errors)
+	var crew_log := CrewLog.new(_game)
 	watch.open(int(values.saat), int(values.packer), values.voll != "0", int(values.bt))
 	var plays: bool = values.spieler != "0"
 	_game.crew._grid.scan(Hall.room_rect())
@@ -50,6 +53,7 @@ func _run() -> void:
 		if i == last:
 			print("%4d s  VERLÄNGERT, noch auffällig: %s" % [i, ", ".join(watch.held())])
 		watch.second(i)
+		crew_log.second(i)
 		if plays:
 			_order_goods()
 			var who: Node3D = _player.vehicle if _player.vehicle else _player
@@ -66,5 +70,6 @@ func _run() -> void:
 				_play()
 			await physics_frame
 	_release()
+	crew_log.close()
 	var title := "Saat %s, %s s, %s Packer%s" % [values.saat, values.sekunden, values.packer, (", Spieler packt mit" if plays else "") + (", Wareneingang voll" if values.voll != "0" else "") + (", %s BT-Fahrer" % values.bt if values.bt != "1" else "")]
 	quit(0 if watch.close(title, plays) else 1)

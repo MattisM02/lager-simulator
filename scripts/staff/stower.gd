@@ -70,6 +70,8 @@ var _from: Vector3
 var _yields := false
 ## So lange (s) steht ihm schon jemand im Weg.
 var _asks := 0.0
+## Wie oft er schon vergebens um Platz gebeten hat.
+var _vain := 0
 ## So viele Wege hat er in diesem Nachdenken schon geprüft, siehe TRIES.
 var _tries := 0
 
@@ -631,6 +633,7 @@ func _waits_for_people(way: Vector3, turns: bool, delta: float) -> bool:
 		return local.z < 0.0 and local.z > -2.1 - Balance.STOWER_KEEPS if ahead else local.z > 0.0 and local.z < 1.3 + Balance.STOWER_KEEPS
 	if not _people().any(close):
 		_asks = 0.0
+		_vain = 0
 		return false
 	truck.speed = 0.0
 	_asks += delta
@@ -639,7 +642,29 @@ func _waits_for_people(way: Vector3, turns: bool, delta: float) -> bool:
 		for member in _game.crew.members():
 			if member.picking and not member.grip.is_busy() and member.grip.goods.is_empty() and close.call(member.global_position):
 				member.picking.make_room()
+		_vain += 1
+		if _vain > 1 and ahead:
+			_back_out()
 	return true
+
+
+## Wer vor ihm steht, kommt nicht weg: Dann setzt er selbst gerade zurück, lässt ihn heraus und nimmt danach neu Anlauf.
+func _back_out() -> void:
+	var out := truck.global_basis.z.normalized()
+	# So weit, wie hinter ihm frei ist. Das Heck reicht einen guten halben Meter hinter seine Mitte.
+	var far := 0.0
+	for step: float in Balance.STOWER_BACKS.far:
+		var clear := truck.position + out * (step + 0.6)
+		if _is_taken(clear, FRONT, MASK) or _people().any(func(who: Vector3) -> bool: return who.distance_to(clear) < 1.2):
+			break
+		far = step
+	if far == 0.0:
+		return
+	_vain = 0
+	_pallet = null
+	_slot = {}
+	_steps = [[Step.SLIDE, truck.position + out * far], [Step.LIFT, TRAVEL_HEIGHT, truck.rotation.y]]
+	_pause = Balance.STOWER_BACKS.pause
 
 
 ## Beim Rangieren wartet er auf Leute und Fahrzeuge, aber nicht ewig: Sonst stünde er dort, bis man die Ameise wegfährt.

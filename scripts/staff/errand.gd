@@ -30,6 +30,8 @@ var _mounted := false
 var _tries := 0
 ## So nah kam sie der Ware schon, und so lange geht es nicht weiter.
 var _nearest := INF
+## Ab diesem Bild sieht er wieder nach, ob neben der Palette Platz ist.
+var _looks_again := 0
 var _stalls := 0.0
 ## Stellen am Gerät, die er nicht erreicht hat: Beim nächsten Mal geht er an eine andere Seite.
 var _shut: Array[Vector3] = []
@@ -39,6 +41,9 @@ var _stall := 0.0
 var _stall_at := Vector3.ZERO
 var _stall_mark := []
 var _restarts := 0
+## Wie lange sie beim Fahren schon in diesem Umkreis hin und her rangiert.
+var _circles := 0.0
+var _circles_at := Vector3.ZERO
 
 
 ## Wer neu ansetzen musste, für Prüfungen.
@@ -176,6 +181,11 @@ func _fail(reason: StringName) -> void:
 ## Kommt sie nicht voran, legt sie zurück, was sie hat, und fängt neu an. Hilft auch das nicht, hört sie ganz auf.
 func watch(delta: float) -> void:
 	var mark := [_duty, _duty.at, who.grip.goods.size()] if _duty else []
+	_circles += delta
+	if mark != _stall_mark or not _duty or not _duty.step() or _duty.step()[0] != Duty.Step.DRIVE \
+			or who.position.distance_to(_circles_at) > Balance.CREW_CIRCLES.within:
+		_circles = 0.0
+		_circles_at = who.position
 	if _duty == null or who.position.distance_to(_stall_at) > 0.6 or mark != _stall_mark:
 		if _stall_mark and mark and who.position.distance_to(_stall_at) > 5.0:
 			_restarts = 0
@@ -187,6 +197,11 @@ func watch(delta: float) -> void:
 	if _stall < Balance.CREW_STALLS:
 		return
 	restart()
+
+
+## Fährt und kommt doch nicht vom Fleck, weil ihm einer entgegenkommt.
+func circles() -> bool:
+	return _duty != null and _circles > Balance.CREW_CIRCLES.after
 
 
 func stalled() -> float:
@@ -332,9 +347,14 @@ func _do_crates(now: Array, delta: float) -> void:
 		return
 	if not _walks:
 		_from = pallet if takes else _from
+		if Engine.get_physics_frames() < _looks_again:
+			return
 		var spot := stand_beside(pallet)
 		if not spot.is_finite():
-			_give_up(Duty.NO_WAY)
+			# Gerade steht ein Kollege davor. Der ist gleich fertig.
+			_looks_again = Engine.get_physics_frames() + 15
+			if _stalls > Balance.CREW_WAITS_BESIDE:
+				_give_up(Duty.NO_WAY)
 			return
 		_walk(spot, 0.45)
 		return
@@ -366,14 +386,17 @@ func stand_beside(pallet: Pallet) -> Vector3:
 	var least := INF
 	for side in TAKE_SIDES:
 		var out := absf(side.x) * Pallet.SIZE.x / 2 + absf(side.z) * Pallet.SIZE.z / 2 + Balance.CREW_BESIDE
-		var at := pallet.global_transform * (side * out)
-		at.y = Hall.ground_at(at)
-		if not _is_open(at, pallet):
-			continue
-		var far := at.distance_to(who.position)
-		if far < least:
-			least = far
-			best = at
+		# Steht dort schon einer, ist neben ihm noch Platz.
+		for aside: float in [0.0, 0.5, -0.5]:
+			var at := pallet.global_transform * (side * out + side.cross(Vector3.UP) * aside)
+			at.y = Hall.ground_at(at)
+			if not _is_open(at, pallet):
+				continue
+			var far := at.distance_to(who.position)
+			if far < least:
+				least = far
+				best = at
+			break
 	return best
 
 
@@ -387,9 +410,8 @@ func _is_open(at: Vector3, pallet: Pallet) -> bool:
 		if who.gait.is_between_racks(at):
 			return false
 	var spot := Surroundings.flat(at)
-	for block in who.around.blocks:
-		if block.thing != pallet and block.gap(spot) < Balance.CREW_BODY:
-			return false
+	if not fits(at, pallet):
+		return false
 	for walker in who.around.walkers:
 		if walker.thing != who and walker.at.distance_to(spot) < Balance.CREW_BODY * 2.0:
 			return false
@@ -397,6 +419,14 @@ func _is_open(at: Vector3, pallet: Pallet) -> bool:
 	query.position = at + Vector3.UP * 0.9
 	query.collision_mask = Layers.WORLD
 	return who.get_world_3d().direct_space_state.intersect_point(query, 1).is_empty()
+
+
+## Passt man dort hin? Es gilt derselbe Abstand wie im Gehen, auch der größere zu allem, was fährt: Sonst käme man nie an
+## und liefe endlos davor herum.
+func fits(at: Vector3, except: Node3D = null) -> bool:
+	var spot := Surroundings.flat(at)
+	return not who.around.blocks.any(func(block: Surroundings.Block) -> bool:
+		return block.thing != except and block.gap(spot) < Balance.CREW_ROOM + (Balance.CREW_CLEARANCE if block.drives else 0.0))
 
 
 func _do_use(now: Array, delta: float) -> void:
@@ -442,14 +472,12 @@ func _beside(vehicle: Vehicle) -> Vector3:
 		seat = (vehicle as HandJack).stand()
 		var at := vehicle.to_global(seat)
 		at.y = Hall.ground_at(at)
-		var stand := Surroundings.flat(at)
-		if not _is_shut(at) and who.grid.is_free(at) and not who.around.blocks.any(func(block: Surroundings.Block) -> bool: return block.thing != vehicle and block.gap(stand) < Balance.CREW_BODY):
+		if not _is_shut(at) and who.grid.is_free(at) and fits(at, vehicle):
 			return at
 	for offset: Vector3 in [Vector3(-1.05, 0, 0), Vector3(1.05, 0, 0), Vector3(0, 0, 1.9), Vector3(0, 0, -1.9)]:
 		var at := vehicle.global_transform * (offset + Vector3(seat.x, 0, seat.z) * 0.6)
 		at.y = Hall.ground_at(at)
-		var spot := Surroundings.flat(at)
-		if who.around.blocks.any(func(block: Surroundings.Block) -> bool: return block.gap(spot) < Balance.CREW_BODY + 0.02) or not who.grid.is_free(at) or _is_shut(at):
+		if not fits(at) or not who.grid.is_free(at) or _is_shut(at):
 			continue
 		if at.distance_to(who.position) < least:
 			least = at.distance_to(who.position)
@@ -477,6 +505,12 @@ func _do_mount(target: Variant) -> void:
 		vehicle.worker = who
 		drive.vehicle = vehicle
 	look = vehicle.global_position
+	if _walks and who.gait.blocked >= Balance.CREW_MEETS.tries:
+		# Dort steht inzwischen etwas, etwa der Stapler an der Deichsel: an eine andere Seite, statt davor zu warten.
+		_shut.append(_mount_at)
+		who.gait.stop()
+		who.wants = Vector3.INF
+		_walks = false
 	var spot := _beside(vehicle) if not _walks else Vector3.INF
 	if not _walks and not spot.is_finite():
 		_shut.clear()
