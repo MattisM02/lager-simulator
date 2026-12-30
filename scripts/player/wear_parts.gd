@@ -17,6 +17,7 @@ const BONES := {
 	&"trinkflasche": "Bip01 Pelvis",
 	&"rollenturm": "Bip01 Spine2",
 	&"rote_nase": "Bip01 Head",
+	&"einzelhoerer": "Bip01 Head",
 	&"sternbrille": "Bip01 Head",
 	&"zylinder": "Bip01 Head",
 	&"quietscheente": "Bip01 Head",
@@ -47,7 +48,7 @@ static func _gold(rough: float) -> ShaderMaterial:
 	return _golds[rough]
 
 
-static func build(item: StringName, geo: Geo, tint: Color, skin: Callable) -> void:
+static func build(item: StringName, geo: Geo, tint: Color, skin: Callable, ear := Vector3.ZERO) -> void:
 	match item:
 		&"kopfhoerer": _headphones(geo, tint)
 		&"paketkopf": _box_head(geo)
@@ -63,6 +64,7 @@ static func build(item: StringName, geo: Geo, tint: Color, skin: Callable) -> vo
 		&"obstschale": _fruit_bowl(geo)
 		&"propeller": _propeller(geo)
 		&"rote_nase": _red_nose(geo, skin)
+		&"einzelhoerer": _ear_bud(geo, ear)
 		&"sternbrille": _star_glasses(geo)
 		&"zylinder": _top_hat(geo)
 		&"feuerloescher": _extinguisher(geo)
@@ -526,6 +528,27 @@ static func _propeller(geo: Geo) -> void:
 				var tilt := lerpf(0.6, 0.25, u)
 				var off := (v * 2.0 - 1.0) * wide
 				return Vector3(side * (0.008 + 0.125 * u), 1.905 + side * off * sin(tilt) - 0.0022 * under, -0.012 - off * cos(tilt)), 24, 6, (under == 1) == (side > 0.0))
+
+
+## Tiefste Stelle der rechten Ohrmuschel je Kopf, in den Achsen der angehängten Teile (gemessen am Netz).
+const EARS := {
+	"m107": Vector3(-0.077, 1.661, 0.010), "m102": Vector3(-0.0757, 1.656, 0.015), "m105": Vector3(-0.0746, 1.648, 0.013),
+	"m108": Vector3(-0.0728, 1.656, 0.015), "m101": Vector3(-0.081, 1.661, 0.019), "f101": Vector3(-0.0727, 1.663, 0.015),
+	"f170": Vector3(-0.0686, 1.660, 0.021), "sf003": Vector3(-0.0675, 1.658, 0.021), "sf004": Vector3(-0.067, 1.660, 0.021),
+}
+
+
+## Einzelner Funkhörer in der rechten Ohrmuschel: goldener Kiesel, dunkles Glas, ein feiner Lichtring.
+static func _ear_bud(geo: Geo, ear: Vector3) -> void:
+	var gold := _gold(0.2)
+	var turn := Vector3(0, 0, 90)
+	geo.sphere(Geo.material(Color(0.04, 0.04, 0.05), 0.8), 0.006, ear + Vector3(-0.001, 0, 0), Vector3(1.2, 1, 1), 16)
+	geo.sphere(gold, 0.0086, ear + Vector3(-0.0065, 0, 0), Vector3(0.75, 1.08, 1), 28)
+	geo.cylinder(gold, 0.0088, 0.004, ear + Vector3(-0.0115, 0, 0), turn, 0.0078, 32)
+	geo.ring(Geo.material(Color(0.15, 0.95, 0.85), 0.4, 0.0, 2.5), 0.0062, 0.0007, ear + Vector3(-0.0136, 0, 0), turn)
+	geo.cylinder(Geo.material(Color(0.012, 0.014, 0.02), 0.05, 0.3), 0.0056, 0.0008, ear + Vector3(-0.0137, 0, 0), turn, -1.0, 28)
+	# Der kleine Bügel hält ihn oben in der Muschel.
+	geo.hose(gold, 0.0017, [ear + Vector3(-0.0095, 0.007, -0.003), ear + Vector3(-0.0095, 0.012, -0.0055), ear + Vector3(-0.0085, 0.0155, -0.0045)] as Array[Vector3], 5, 8)
 
 
 ## Rote Schaumstoffnase, vorn auf der Nasenspitze.

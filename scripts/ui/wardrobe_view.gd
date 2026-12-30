@@ -10,8 +10,8 @@ const TILE := Vector2(300, 44)
 const CARD := Vector2(96, 112)
 const ACROSS := 3
 const LINE := Vector2(400, 31)
-enum Page { PARTS, FACE, BODY }
-const PAGES: Array[String] = ["Teile", "Gesicht", "Körper"]
+enum Page { PARTS, FACE, FORM, BODY }
+const PAGES: Array[String] = ["Teile", "Gesicht", "Form", "Körper"]
 ## Auswahl in der Reiterzeile über der Liste.
 const TABS := -1
 const WAITS := 0.2
@@ -133,12 +133,13 @@ func wear(line: int) -> void:
 		_fill()
 		return
 	_sounds.play(&"grip")
-	_figure.avatar.wear(wardrobe.shown())
+	_figure.avatar.wear(_shown())
 	_fill()
 
 
 func turn_to(which: Page) -> void:
 	page = which
+	_figure.avatar.wear(_shown())
 	_figure.look_at_slot(_view())
 	_sounds.play(&"pick")
 	if picked != TABS:
@@ -150,7 +151,20 @@ func turn_to(which: Page) -> void:
 
 ## Einstellungen dieser Seite, die letzte Zeile würfelt.
 func rows() -> Array:
-	return (Looks.FACE if page == Page.FACE else Looks.BODY).keys()
+	if page == Page.BODY:
+		return Looks.BODY.keys()
+	# Auf eine Seite passen sie nicht: Farben, Haare und Bart hier, die Regler der Gesichtszüge dort.
+	return Looks.FACE.keys().filter(func(id: StringName) -> bool: return (Looks.FACE[id].has("shape") or Looks.FACE[id].has("mood")) == (page == Page.FORM))
+
+
+## Am Gesicht arbeitet man ohne Kopfbedeckung, sonst sieht man die Frisur nicht.
+func _shown() -> Dictionary:
+	var result := _game.wardrobe.shown()
+	if page == Page.FACE or page == Page.FORM:
+		result = result.duplicate(true)
+		result.get("worn", {}).erase(&"kopf")
+		result["look"] = Looks.change(result.get("look", {}), &"bare", 1)
+	return result
 
 
 func change(id: StringName, way: int) -> void:
@@ -162,13 +176,13 @@ func change(id: StringName, way: int) -> void:
 
 func _restyle(look: Dictionary) -> void:
 	_game.wardrobe.restyle(look)
-	_figure.avatar.wear(_game.wardrobe.shown())
+	_figure.avatar.wear(_shown())
 	_sounds.play(&"pick")
 	_fill()
 
 
 func _view() -> StringName:
-	return slot if page == Page.PARTS else &"face" if page == Page.FACE else &"body"
+	return slot if page == Page.PARTS else &"body" if page == Page.BODY else &"face"
 
 
 func _sideways(way: int) -> void:

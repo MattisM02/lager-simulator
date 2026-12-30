@@ -14,6 +14,7 @@ const TIERS: Array[Dictionary] = [
 const SLOTS := {
 	&"kopf": "Kopf",
 	&"gesicht": "Gesicht",
+	&"ohr": "Ohr",
 	&"weste": "Weste",
 	&"ruecken": "Rücken",
 	&"guertel": "Gürtel",
@@ -21,6 +22,7 @@ const SLOTS := {
 	&"schuhe": "Schuhe",
 }
 ## gear: angehängtes Teil (Avatar._add_gear, WearParts), color: seine Farbe oder die von Weste, Handschuhen, Schuhen.
+## ears: Es sitzt über den Ohren, dort ist dann kein Platz mehr.
 ## on_helmet: Der Helm bleibt darunter auf. covers: So viel vom Haar deckt es zu, sonst sticht es durch; press: wie weit in Metern.
 const LIST := {
 	&"strickmuetze": {"name": "Rote Strickmütze", "slot": &"kopf", "tier": 0, "gear": &"strickmuetze", "color": Color(0.55, 0.05, 0.06), "covers": true},
@@ -52,7 +54,7 @@ const LIST := {
 	&"kleinregal": {"name": "Regal auf dem Rücken", "slot": &"ruecken", "tier": 3, "gear": &"kleinregal"},
 	&"schuhe_gold": {"name": "Goldene Schuhe", "slot": &"schuhe", "tier": 3, "color": Color(1.0, 0.76, 0.26), "metal": true},
 	&"schiebermuetze": {"name": "Schiebermütze", "slot": &"kopf", "tier": 2, "gear": &"schiebermuetze", "color": Color(0.30, 0.22, 0.14), "covers": true, "press": 0.045},
-	&"kopfhoerer": {"name": "Große Kopfhörer", "slot": &"kopf", "tier": 2, "gear": &"kopfhoerer", "color": Color(0.05, 0.62, 0.66)},
+	&"kopfhoerer": {"name": "Große Kopfhörer", "slot": &"kopf", "tier": 2, "gear": &"kopfhoerer", "color": Color(0.05, 0.62, 0.66), "ears": true},
 	&"abroller": {"name": "Klebebandabroller", "slot": &"guertel", "tier": 2, "gear": &"abroller"},
 	&"rundumleuchte": {"name": "Helm mit Rundumleuchte", "slot": &"kopf", "tier": 2, "gear": &"rundumleuchte", "on_helmet": true},
 	&"kleinpalette": {"name": "Palette auf dem Rücken", "slot": &"ruecken", "tier": 2, "gear": &"kleinpalette"},
@@ -62,9 +64,10 @@ const LIST := {
 	&"kartonfluegel": {"name": "Kartonflügel", "slot": &"ruecken", "tier": 3, "gear": &"kartonfluegel"},
 	&"handschuhe_gold": {"name": "Goldene Handschuhe", "slot": &"haende", "tier": 3, "color": Color(1.0, 0.76, 0.26), "metal": true},
 	&"sackkarre": {"name": "Goldene Sackkarre", "slot": &"ruecken", "tier": 4, "gear": &"sackkarre"},
-	&"paketkopf": {"name": "Paketkopf", "slot": &"kopf", "tier": 3, "gear": &"paketkopf", "covers": true},
+	&"paketkopf": {"name": "Paketkopf", "slot": &"kopf", "tier": 3, "gear": &"paketkopf", "covers": true, "ears": true},
 	&"obstkiste": {"name": "Obstkiste zum Umhängen", "slot": &"ruecken", "tier": 3, "gear": &"obstkiste"},
 	&"weste_gold": {"name": "Goldene Weste", "slot": &"weste", "tier": 4, "color": Color(1.0, 0.82, 0.36), "metal": true},
+	&"einzelhoerer": {"name": "Einzelhörer", "slot": &"ohr", "tier": 4, "gear": &"einzelhoerer"},
 	&"klebebandkrone": {"name": "Klebebandkrone", "slot": &"kopf", "tier": 4, "gear": &"klebebandkrone"},
 }
 

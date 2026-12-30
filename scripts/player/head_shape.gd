@@ -25,6 +25,17 @@ static func _bell(away: float, wide: float) -> float:
 	return exp(-away * away / (wide * wide))
 
 
+## Wie weit ein Ohr an dieser Stelle (Ruhepose) nach außen rückt.
+static func ear_push(source: Mesh, at: Vector3, shape: Dictionary) -> Vector3:
+	if shape.get(&"ears", 0.0) == 0.0:
+		return Vector3.ZERO
+	var tip := Vector3.ZERO
+	for point: Vector3 in source.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if point.y < tip.y:
+			tip = point
+	return Vector3(_push(at + Vector3(signf(at.x) * 0.006, 0, 0), tip, {&"ears": shape[&"ears"]}).x, 0, 0)
+
+
 static func _push(at: Vector3, tip: Vector3, shape: Dictionary) -> Vector3:
 	var high := at.z - tip.z
 	var deep := at.y - tip.y

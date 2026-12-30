@@ -6,9 +6,9 @@ const SIDE := 160
 const BIG := 640
 ## Was man nur an der Figur sieht: Mitte und halbe Höhe des Ausschnitts.
 ## Mützen sind innen rund; allein sähen sie aus wie ein Ball.
-const ON_HEAD: Array[StringName] = [&"strickmuetze", &"kappe", &"pflaster", &"rote_nase"]
+const ON_HEAD: Array[StringName] = [&"strickmuetze", &"kappe", &"pflaster", &"rote_nase", &"einzelhoerer"]
 const CROPS := {&"weste": [Vector3(0, 1.24, 0), 0.36], &"schuhe": [Vector3(0, 0.1, -0.03), 0.23], &"gesicht": [Vector3(0, 1.655, -0.08), 0.12], &"kopf": [Vector3(0, 1.74, 0), 0.2],
-		&"quietscheente": [Vector3(0, 1.78, 0), 0.22]}
+		&"ohr": [Vector3(0.08, 1.665, -0.012), 0.045], &"quietscheente": [Vector3(0, 1.78, 0), 0.22]}
 
 
 func _initialize() -> void:
@@ -69,7 +69,7 @@ func _run() -> void:
 			else:
 				middle = CROPS.get(id, CROPS[part.slot])[0]
 				half = CROPS.get(id, CROPS[part.slot])[1]
-		var way := Vector3(0.5, 0.3, 1.0 if part.slot in [&"ruecken", &"guertel"] else -1.0).normalized()
+		var way := Vector3(0.5, 0.3, 1.0 if part.slot in [&"ruecken", &"guertel"] else -1.0).normalized() if part.slot != &"ohr" else Vector3(1, 0.12, -0.45).normalized()
 		camera.look_at_from_position(middle + way * half / tan(deg_to_rad(10.0)), middle)
 		sun.rotation = camera.rotation + Vector3(-0.6, 0.6, 0)
 		await process_frame

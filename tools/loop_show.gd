@@ -42,6 +42,12 @@ func _run() -> void:
 	_game.wardrobe.earn(Wearables.LIST.size())
 	machine.use(_game.player)
 	await _shoot("3_chancen", 0.6)
+	# Fürs Bild fehlt nur noch dieses eine Teil.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("gewinnt="):
+			var all: Array[StringName] = []
+			all.assign(Wearables.LIST.keys().filter(func(id: StringName) -> bool: return String(id) != arg.get_slice("=", 1)))
+			_game.wardrobe.owned = all
 	hud._draw.proceed()
 	await _shoot("4_band", 0.8)
 	await _shoot("5_gewonnen", 4.5)
@@ -52,8 +58,12 @@ func _run() -> void:
 		_game.wardrobe.put_on(id)
 	_game.day.locker_used.emit()
 	await _shoot("6_spind", 1.5)
+	hud._wardrobe._choose_slot(&"ohr")
+	await _shoot("6_ohr", 1.2)
 	hud._wardrobe.turn_to(WardrobeView.Page.FACE)
 	await _shoot("7_gesicht", 0.9)
+	hud._wardrobe.turn_to(WardrobeView.Page.FORM)
+	await _shoot("7_form", 0.9)
 	hud._wardrobe.turn_to(WardrobeView.Page.BODY)
 	await _shoot("8_koerper", 0.9)
 	hud._wardrobe.close()

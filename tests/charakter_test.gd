@@ -278,13 +278,43 @@ func test_locker_edits_face_by_key() -> void:
 	await _start()
 	var view: WardrobeView = (_game.get_node("Hud") as Hud)._wardrobe
 	_game.day.locker_used.emit()
-	view.turn_to(WardrobeView.Page.FACE)
+	view.turn_to(WardrobeView.Page.FORM)
 	view.picked = view.rows().find(&"nose")
 	view._sideways(1)
 	check(_game.wardrobe.look == {&"nose": 5}, "Regler: %s" % [_game.wardrobe.look])
 	view.picked = view.rows().size() + 1
 	view._press()
 	check(_game.wardrobe.look.is_empty(), "Zurücksetzen geht nicht")
+	view.close()
+
+
+func test_ear_bud_fits_every_head_and_gives_way() -> void:
+	await _start()
+	var avatar := _game.player._avatar
+	for id: StringName in [&"einzelhoerer", &"kopfhoerer", &"schiebermuetze"]:
+		_game.wardrobe.owned.append(id)
+	_game.wardrobe.put_on(&"einzelhoerer")
+	for body: int in [0, 2]:
+		for head in Looks.HEADS[body == 2].size():
+			_game.wardrobe.restyle({&"body": body, &"head": head})
+			await physics_frames(2)
+			check(WearParts.EARS.has(avatar.outfit.head) and avatar._worn_gear.size() == 1 and avatar._worn_gear[0].visible, "Kein Hörer an %s" % avatar.outfit.head)
+	_game.wardrobe.put_on(&"kopfhoerer")
+	await physics_frames(2)
+	check(not avatar._worn_gear.filter(func(holder: Node) -> bool: return holder.name == &"einzelhoerer")[0].visible, "Hörer steckt im Kopfhörer")
+	_game.wardrobe.put_on(&"schiebermuetze")
+	await physics_frames(2)
+	check(avatar._worn_gear.all(func(holder: Node3D) -> bool: return holder.visible), "Hörer fehlt unter der Mütze")
+
+
+func test_locker_pages_fit_the_screen() -> void:
+	await _start()
+	var view: WardrobeView = (_game.get_node("Hud") as Hud)._wardrobe
+	_game.day.locker_used.emit()
+	for page in WardrobeView.PAGES.size():
+		view.turn_to(page as WardrobeView.Page)
+		await physics_frames(3)
+		check(view._panel.get_combined_minimum_size().y <= 700.0, "Seite %d ist %d hoch" % [page, view._panel.get_combined_minimum_size().y])
 	view.close()
 
 

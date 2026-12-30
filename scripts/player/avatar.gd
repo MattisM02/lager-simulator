@@ -356,7 +356,7 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 			HairStyles.build(look.hairdo, geo, look.hair, on_skin, item == &"haar_unten")
 		_ when WearParts.BONES.has(item):
 			bone = WearParts.BONES[item]
-			WearParts.build(item, geo, look.get("hat_color", Color.WHITE), on_skin)
+			WearParts.build(item, geo, look.get("hat_color", Color.WHITE), on_skin, _ear(lower) if item == &"einzelhoerer" else Vector3.ZERO)
 		_:
 			push_error("Unbekannte Ausrüstung: %s" % item)
 			return null
@@ -393,6 +393,14 @@ func _forehead() -> Vector2:
 	var c := corners[hit.face_index * 3 + 2]
 	var share := Geometry3D.get_triangle_barycentric_coords(hit.position, points[a], points[b], points[c])
 	return spots[a] * share.x + spots[b] * share.y + spots[c] * share.z
+
+
+## Wo der Hörer im rechten Ohr sitzt. Verschobene Ohren nehmen ihn mit.
+func _ear(lower: Vector3) -> Vector3:
+	var head: String = outfit.get("head", "m107")
+	var at: Vector3 = WearParts.EARS.get(head, WearParts.EARS["m107"])
+	var shape: Dictionary = outfit.get("shape", {})
+	return at + HeadShape.ear_push(_part_mesh(head, "head"), Vector3(at.x, -(at.z + lower.z), at.y + lower.y), shape)
 
 
 ## Der Kopf in der Ruhepose, um etwas genau auf die Haut zu setzen.
@@ -509,7 +517,9 @@ func equip(shoes: int, harness: int, level: int) -> void:
 	_body_look.set_shader_parameter("legs", Color(0, 0, 0, 0) if _works else outfit.get("trousers", Color(0, 0, 0, 0)))
 	# Was am Helm sitzt, hängt mit ihm im Spind.
 	for holder in _worn_gear:
-		holder.visible = _works or not _on_helmet() or holder.bone_name != "Bip01 Head"
+		holder.visible = _works or not _on_helmet() or holder.bone_name != "Bip01 Head" or holder.name == &"einzelhoerer"
+		if holder.name == &"einzelhoerer" and _worn.has(&"kopf") and Wearables.LIST[_worn[&"kopf"]].has("ears"):
+			holder.visible = false
 	var off: bool = not _works or not _on_helmet() and (_worn.has(&"kopf") or outfit.get("bare", false))
 	_helmet_look.set_shader_parameter("stowed", off)
 	_head_look.set_shader_parameter("airy", off)
