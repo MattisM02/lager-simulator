@@ -1,0 +1,182 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: scripts/goods/nudeln.gd
+msgid "Lasagneplatten"
+msgstr "Lasagne sheets"
+
+#: scripts/goods/nudeln.gd
+msgid "Couscous"
+msgstr "Couscous"
+
+#: scripts/goods/backen.gd
+msgid "Rosinen"
+msgstr "Raisins"
+
+#: scripts/goods/backen.gd
+msgid "Trockenhefe"
+msgstr "Dry yeast"
+
+#: scripts/goods/fruehstueck.gd
+msgid "Honig"
+msgstr "Honey"
+
+#: scripts/goods/fruehstueck.gd
+msgid "Müsliriegel"
+msgstr "Muesli bars"
+
+#: scripts/goods/konserven.gd
+msgid "Kokosmilch"
+msgstr "Coconut milk"
+
+#: scripts/goods/konserven.gd
+msgid "Sauerkraut"
+msgstr "Sauerkraut"
+
+#: scripts/goods/konserven.gd
+msgid "Ananasstücke"
+msgstr "Pineapple chunks"
+
+#: scripts/goods/glaeser.gd
+msgid "Senf"
+msgstr "Mustard"
+
+#: scripts/goods/glaeser.gd
+msgid "Grüne Oliven"
+msgstr "Green olives"
+
+#: scripts/goods/oel_essig.gd
+msgid "Olivenöl"
+msgstr "Olive oil"
+
+#: scripts/goods/getraenke.gd
+msgid "Eistee Zitrone"
+msgstr "Lemon iced tea"
+
+#: scripts/goods/getraenke.gd
+msgid "Traubensaft"
+msgstr "Grape juice"
+
+#: scripts/goods/getraenke.gd
+msgid "Himbeersirup"
+msgstr "Raspberry syrup"
+
+#: scripts/goods/milch_eier.gd
+msgid "Kondensmilch"
+msgstr "Condensed milk"
+
+#: scripts/goods/milch_eier.gd
+msgid "Haferdrink"
+msgstr "Oat drink"
+
+#: scripts/goods/kuehlware.gd
+msgid "Fischstäbchen"
+msgstr "Fish fingers"
+
+#: scripts/goods/kuehlware.gd
+msgid "Speisequark"
+msgstr "Quark"
+
+#: scripts/goods/bier_wein.gd
+msgid "Partyfass"
+msgstr "Party keg"
+
+#: scripts/goods/bier_wein.gd
+msgid "Kräuterlikör"
+msgstr "Herbal liqueur"
+
+#: scripts/goods/kaffee_tee.gd
+msgid "Kaffeekapseln"
+msgstr "Coffee capsules"
+
+#: scripts/goods/kaffee_tee.gd
+msgid "Kakaopulver"
+msgstr "Cocoa powder"
+
+#: scripts/goods/suesses_salziges.gd
+msgid "Popcorn"
+msgstr "Popcorn"
+
+#: scripts/goods/suesses_salziges.gd
+msgid "Bonbons"
+msgstr "Boiled sweets"
+
+#: scripts/goods/suesses_salziges.gd
+msgid "Erdnüsse"
+msgstr "Peanuts"
+
+#: scripts/goods/brot.gd
+msgid "Zwieback"
+msgstr "Rusks"
+
+#: scripts/goods/papier.gd
+msgid "Druckerpapier"
+msgstr "Printer paper"
+
+#: scripts/goods/papier.gd
+msgid "Servietten"
+msgstr "Napkins"
+
+#: scripts/goods/putzen.gd
+msgid "Putzschwämme"
+msgstr "Sponges"
+
+#: scripts/goods/putzen.gd
+msgid "Besen"
+msgstr "Brooms"
+
+#: scripts/goods/putzen.gd
+msgid "Putzeimer"
+msgstr "Buckets"
+
+#: scripts/goods/hygiene.gd
+msgid "Handseife"
+msgstr "Hand soap"
+
+#: scripts/goods/hygiene.gd
+msgid "Wattestäbchen"
+msgstr "Cotton swabs"
+
+#: scripts/goods/hygiene.gd
+msgid "Sonnencreme"
+msgstr "Sun cream"
+
+#: scripts/goods/tierbedarf.gd
+msgid "Vogelfutter"
+msgstr "Bird seed"
+
+#: scripts/goods/tierbedarf.gd
+msgid "Heu für Kaninchen"
+msgstr "Hay for rabbits"
+
+#: scripts/goods/aktion.gd
+msgid "Grillkohle"
+msgstr "Charcoal"
+
+#: scripts/goods/aktion.gd
+msgid "Blumenerde"
+msgstr "Potting soil"
+
+#: scripts/goods/aktion.gd
+msgid "Fußbälle"
+msgstr "Footballs"
+
+#: scripts/goods/aktion.gd
+msgid "Regenschirme"
+msgstr "Umbrellas"
+
+#: scripts/goods/aktion.gd
+msgid "LED-Lampen"
+msgstr "LED bulbs"
+
+#: scripts/goods/aktion.gd
+msgid "Campingstühle"
+msgstr "Camping chairs"
+
+#: scripts/goods/aktion.gd
+msgid "Kerzen"
+msgstr "Candles"

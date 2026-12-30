@@ -39,6 +39,14 @@ static var kept: Array[StringName] = []
 static var unsold: Array[StringName] = []
 static var _all := {}
 static var _levels := {}
+## Schwierige Ware -> Eigenschaft, Kühlware -> Ausbaustufe der Kühle
+static var _traits := {}
+static var _cools := {}
+## Das letzte Ergebnis von listed() und wofür es galt: Danach fragen Anzeigen in jedem Bild.
+static var _listed: Array[StringName] = []
+static var _listed_for := []
+## Ware -> [Namen, alles Übrige], zum Suchen vereinfacht
+static var _index := {}
 
 
 ## Der ganze Katalog, auch was erst später dazukommt: Ware -> {name, color, mark, buy, sell, store}.
@@ -47,7 +55,7 @@ static func all() -> Dictionary:
 		_all = CATALOG.duplicate()
 		for good: StringName in Packs.CATALOG:
 			var pack: Dictionary = Packs.CATALOG[good]
-			var tint: Color = PackModels.LOOKS.get(good, PackModels.PLAIN).accent
+			var tint: Color = PackModels.look_of(good).accent
 			# Eine volle Palette kostet so viel wie eine Obstpalette mit diesem Kistenpreis.
 			var part := float(Pallet.MAX_CRATES) / per_pallet(good)
 			_all[good] = {"name": pack.title, "color": tint, "mark": tint, "buy": pack.buy * part, "sell": pack.sell * part * (Balance.COOL_PAY if is_cool(good) else 1.0) * float(Balance.GOOD_TRAITS.get(trait_of(good), {"pay": 1.0}).pay), "store": pack.get("store", &"regal")}
@@ -56,19 +64,22 @@ static func all() -> Dictionary:
 
 ## Was es auf dieser Lagerstufe zu kaufen gibt und Kunden bestellen: alles Obst und ein Teil der Regalware.
 static func listed() -> Array[StringName]:
-	var result: Array[StringName] = []
-	result.assign(CATALOG.keys())
-	if not only_fruit:
-		result.append_array(Packs.listing().filter(func(good: StringName) -> bool: return shelved and level_of(good) <= level or good in kept))
-		result.append_array(cool_goods(cool))
-	return result
+	var now := [only_fruit, shelved, level, cool, kept.hash()]
+	if now != _listed_for:
+		_listed.assign(CATALOG.keys())
+		if not only_fruit:
+			_listed.append_array(Packs.listing().filter(func(good: StringName) -> bool: return shelved and level_of(good) <= level or good in kept))
+			_listed.append_array(cool_goods(cool))
+		_listed_for = now
+	return _listed.duplicate()
 
 
 ## Ab welcher Lagerstufe es diese Ware gibt.
 static func level_of(good: StringName) -> int:
 	if _levels.is_empty():
-		for i in Balance.GOODS_LEVELS.size():
-			for each: StringName in Balance.GOODS_LEVELS[i]:
+		var rows := Packs.levels()
+		for i in rows.size():
+			for each: StringName in rows[i]:
 				_levels[each] = i + 1
 	return _levels.get(good, Balance.ZONES[&"kuehle"].level if is_cool(good) else 1)
 
@@ -83,22 +94,40 @@ static func locked() -> Array[StringName]:
 
 ## Warum sie schwerer zu packen ist (Balance.GOOD_TRAITS), leer bei einfacher Ware.
 static func trait_of(good: StringName) -> StringName:
-	for id: StringName in Balance.GOOD_TRAITS:
-		if good in Balance.GOOD_TRAITS[id].goods:
-			return id
-	return &""
+	if _traits.is_empty():
+		var found := {}
+		for id: StringName in Balance.GOOD_TRAITS:
+			for each: StringName in Balance.GOOD_TRAITS[id].goods:
+				found[each] = id
+		for each: StringName in Packs.CATALOG:
+			if Packs.CATALOG[each].has("trait"):
+				found[each] = Packs.CATALOG[each].trait
+		_traits = found
+	return _traits.get(good, &"")
 
 
 ## Kühlware bis zu dieser Ausbaustufe der Kühle.
 static func cool_goods(stage: int) -> Array[StringName]:
+	is_cool(&"")
 	var result: Array[StringName] = []
-	for row in Balance.COOL_GOODS.slice(0, stage):
-		result.append_array(row)
+	for at in range(1, stage + 1):
+		for good: StringName in _cools:
+			if _cools[good] == at:
+				result.append(good)
 	return result
 
 
 static func is_cool(good: StringName) -> bool:
-	return Balance.COOL_GOODS.any(func(row: Array) -> bool: return good in row)
+	if _cools.is_empty():
+		var found := {}
+		for i in Balance.COOL_GOODS.size():
+			for each: StringName in Balance.COOL_GOODS[i]:
+				found[each] = i + 1
+		for each: StringName in Packs.CATALOG:
+			if Packs.CATALOG[each].has("cool"):
+				found[each] = Packs.CATALOG[each].cool
+		_cools = found
+	return _cools.has(good)
 
 
 ## Regalware bis einschließlich dieser Lagerstufe.
@@ -137,6 +166,45 @@ static func buy(good: StringName) -> float:
 
 static func sell(good: StringName) -> float:
 	return all()[good].sell
+
+
+## Waren zu einem Suchtext, das Passendste zuerst: Anfang des Namens, Anfang eines Wortes darin, irgendwo im Namen, dann Marke und
+## Abteilung. Deutsch und Englisch gelten immer beide, Umlaute auch als ae oder a. Ohne Text kommen alle.
+static func search(text: String, among: Array[StringName] = []) -> Array[StringName]:
+	if _index.is_empty():
+		var english := Words.english()
+		for good: StringName in all():
+			var name: String = all()[good].name
+			var more := ""
+			if is_pack(good):
+				var department: String = Packs.title_of(Packs.CATALOG[good].department)
+				more = " ".join([Packs.CATALOG[good].look.brand, department, english.get(department, "")])
+			_index[good] = [" " + _plain(name) + " " + _plain(english.get(name, "")), " " + _plain(more)]
+	var wanted := _fold(text.strip_edges())
+	var ranks: Array[Array] = [[], [], [], []]
+	for good: StringName in among if among else all().keys():
+		var names: String = _index[good][0]
+		if names.begins_with(" " + wanted):
+			ranks[0].append(good)
+		elif names.contains(" " + wanted):
+			ranks[1].append(good)
+		elif names.contains(wanted):
+			ranks[2].append(good)
+		elif String(_index[good][1]).contains(" " + wanted):
+			ranks[3].append(good)
+	var result: Array[StringName] = []
+	for rank in ranks:
+		result.append_array(rank)
+	return result
+
+
+static func _fold(text: String) -> String:
+	return text.to_lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+
+
+static func _plain(text: String) -> String:
+	var bare := text.to_lower().replace("ä", "a").replace("ö", "o").replace("ü", "u").replace("ß", "ss")
+	return _fold(text) + ("" if bare == text.to_lower() else " " + bare)
 
 
 ## Farbe des Streifens auf den Kisten, auch für Auftragsliste und Wegweiser.

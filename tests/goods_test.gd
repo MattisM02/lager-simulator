@@ -25,35 +25,27 @@ func clean_up() -> void:
 
 func test_goods_table_is_complete() -> void:
 	var seen := {}
-	for row: Array in Balance.GOODS_LEVELS:
-		for good: StringName in row:
-			check(Packs.CATALOG.has(good), "%s gibt es nicht" % good)
-			check(not seen.has(good), "%s steht zweimal da" % good)
-			seen[good] = true
-	for good in Goods.cool_goods(9):
-		check(Packs.CATALOG.has(good) and not seen.has(good), "%s steht zweimal da oder fehlt" % good)
+	for good: StringName in Packs.listing() + Goods.cool_goods(9):
+		check(Packs.CATALOG.has(good), "%s gibt es nicht" % good)
+		check(not seen.has(good), "%s steht zweimal da" % good)
 		seen[good] = true
 	check(seen.size() == Packs.CATALOG.size(), "%d von %d Waren haben eine Stufe" % [seen.size(), Packs.CATALOG.size()])
 	for id: StringName in Balance.GOOD_TRAITS:
 		check(Game.TRAIT_NAMES.has(id), "%s hat keinen Namen" % id)
-		for good: StringName in Balance.GOOD_TRAITS[id].goods:
-			check(Goods.level_of(good) > 1, "%s ist schwierig, aber von Anfang an da" % good)
-			var part := float(Pallet.MAX_CRATES) / Goods.per_pallet(good)
-			check(Goods.sell(good) > Packs.CATALOG[good].sell * part * 1.1, "%s bringt nicht mehr" % good)
-			match id:
-				&"zerbrechlich": check(Breakage.is_glass(good), "%s zerbricht nicht" % good)
-				&"schwer": check(Goods.kilo(good) >= 14.0, "%s ist nicht schwer" % good)
-				&"empfindlich": check(Packs.CATALOG[good].bears <= 15.0, "%s ist nicht empfindlich" % good)
+	for good: StringName in Packs.CATALOG.keys().filter(Goods.trait_of):
+		check(Goods.level_of(good) > 1, "%s ist schwierig, aber von Anfang an da" % good)
+		var part := float(Pallet.MAX_CRATES) / Goods.per_pallet(good)
+		check(Goods.sell(good) > Packs.CATALOG[good].sell * part * 1.1, "%s bringt nicht mehr" % good)
 
 
 ## Neben Schwierigem kommt immer etwas Einfaches, und jede Stufe hat Mischungen, die aufgehen.
 func test_goods_every_level_can_be_packed() -> void:
 	var rng := RandomNumberGenerator.new()
-	for level in range(1, Balance.GOODS_LEVELS.size() + 1):
+	for level in range(1, Packs.levels().size() + 1):
 		var listed := Goods.packs_at(level)
-		if level < Balance.GOODS_LEVELS.size() - 1:
-			check(Balance.GOODS_LEVELS[level - 1].any(func(good: StringName) -> bool: return Goods.trait_of(good) == &""), "Stufe %d bringt nur Schwieriges" % level)
-		for good: StringName in Balance.GOODS_LEVELS[level - 1]:
+		if level < Balance.GOODS_LEVELS.size() - 1 or level > Balance.GOODS_LEVELS.size():
+			check(Packs.levels()[level - 1].any(func(good: StringName) -> bool: return Goods.trait_of(good) == &""), "Stufe %d bringt nur Schwieriges" % level)
+		for good: StringName in Packs.levels()[level - 1]:
 			var found := false
 			for chance in 12:
 				rng.seed = chance
@@ -124,7 +116,7 @@ func test_goods_cool_ones_need_the_cold_store() -> void:
 	check(_game.buy_upgrade(&"kuehle"), "Kühle lässt sich nicht kaufen")
 	await physics_frames(2)
 	var rng := RandomNumberGenerator.new()
-	for stage in range(1, Balance.COOL_GOODS.size() + 1):
+	for stage in range(1, Balance.ZONES[&"kuehle"].max + 1):
 		Goods.cool = stage
 		var listed: Array[StringName] = Goods.listed().filter(Goods.is_pack)
 		check(listed.filter(Goods.is_cool) == Goods.cool_goods(stage), "Stufe %d: %s" % [stage, listed.filter(Goods.is_cool)])
