@@ -15,6 +15,8 @@ const LOOPED: Array[StringName] = [&"car_inside", &"rain_car", &"wipers", &"blin
 var skipping := 0.0
 ## Bots und Tests lenken hiermit: Gas und Bremse, je 0 bis 1.
 var pedals := Vector2.INF
+## Die Stufen des Tages. Solange sie laufen, steht der Wagen.
+var parade: LevelParade
 
 var _game: Game
 var _drive: Drive
@@ -33,6 +35,8 @@ var _sounds := {}
 var _rest := 0.0
 var _owed := 0.0
 var _over := false
+## Die Taste zum Abkürzen ist noch von der Stufenfolge unten.
+var _held := false
 var _used := Vector2.ZERO
 var _greeted := false
 var _thanked := false
@@ -167,8 +171,17 @@ func _process(delta: float) -> void:
 	if pedals.is_finite():
 		gas = pedals.x
 		brake = pedals.y
-	_used = _used.max(Vector2(gas, brake))
-	if not _over:
+	var stands := is_instance_valid(parade) and not parade.is_over
+	if stands:
+		if [&"interact", &"skip_way", &"ui_accept"].any(func(action: StringName) -> bool: return Input.is_action_just_pressed(action)):
+			parade.press()
+		# Derselbe Druck soll nicht gleich die Fahrt abkürzen.
+		_held = true
+	elif not Input.is_action_pressed(&"skip_way"):
+		_held = false
+	if not stands:
+		_used = _used.max(Vector2(gas, brake))
+	if not _over and not stands:
 		# In gleichen Schritten, sonst führe es sich bei wenig Bildern ruppiger.
 		_owed += delta
 		while _owed >= STEP:
@@ -178,7 +191,7 @@ func _process(delta: float) -> void:
 			decide()
 		if Input.is_action_just_pressed(&"horn"):
 			_honk()
-		skipping = minf(skipping + delta / Balance.DAY_SKIP, 1.0) if Input.is_action_pressed(&"skip_way") else 0.0
+		skipping = minf(skipping + delta / Balance.DAY_SKIP, 1.0) if Input.is_action_pressed(&"skip_way") and not _held else 0.0
 		if skipping >= 1.0:
 			_finish(false)
 	_scene.show_drive(delta)
@@ -186,7 +199,7 @@ func _process(delta: float) -> void:
 	_coin.modulate.a = 1.0 if _drive.calm >= Balance.DRIVE_CALM else 0.25
 	_show_ask(delta)
 	# Wer das Gas noch nicht gefunden hat, sieht die Tasten weiter.
-	_teach.visible = not _ask.visible and (_used.x < 0.1 or _drive.seconds < TEACH and _used.y < 0.1)
+	_teach.visible = not stands and not _ask.visible and (_used.x < 0.1 or _drive.seconds < TEACH and _used.y < 0.1)
 	var rain := _game.weather.rain
 	_hear(&"car_inside", 0.35 + _drive.speed / Balance.DRIVE_LAND * 0.65, 0.78 + _drive.speed / Balance.DRIVE_LAND * 0.42)
 	_hear(&"rain_car", rain)

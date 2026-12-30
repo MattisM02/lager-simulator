@@ -100,12 +100,19 @@ func show_message(text: String) -> void:
 
 
 func show_level(level: int, progress: Progress) -> void:
+	_queue_level(level, progress.freed_at(level).filter(func(id: StringName) -> bool: return Progress.UPGRADES.has(id)))
+
+
+## Stufen vom Feierabend, die man nicht mehr gesehen hat, siehe Day.feast.
+func show_feast(feast: Dictionary) -> void:
+	for step: Dictionary in feast.steps:
+		_queue_level(step.level, step.signs)
+
+
+func _queue_level(level: int, ids: Array) -> void:
 	var fresh: Array[StringName] = []
+	fresh.assign(ids.map(LevelParade.sign_of))
 	var steps := 1
-	for id: StringName in Progress.UPGRADES:
-		# Mitgebrachtes ist nicht neu, Nachfolger zählen erst, wenn ihr Platz im Laden frei ist.
-		if progress.needed(id) == level and progress.is_unlocked(id) and (progress.count(id) == 0 or Progress.UPGRADES[id].has("levels") and not progress.is_maxed(id)):
-			fresh.append(id)
 	# Mehrere Stufen auf einmal: eine Feier für alle.
 	if not _banners.is_empty() and _banners.front().has("steps"):
 		var before: Dictionary = _banners.pop_front()

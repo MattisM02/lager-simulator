@@ -213,6 +213,9 @@ var tour := 0
 var tour_left := 0.0
 ## Gerade umgezogen, am neuen Standort ist noch nichts passiert.
 var arrived := false
+## Was der Feierabend gebracht hat und der Morgen meldet.
+var _new_goods: Array[StringName] = []
+var _new_helmet := false
 @onready var _environment: Environment = ($WorldEnvironment as WorldEnvironment).environment
 @onready var _fog_begin := _environment.fog_depth_begin
 
@@ -325,6 +328,11 @@ func _ready() -> void:
 	add_child(screens)
 	progress.leveled.connect(_grow_listing)
 	progress.leveled.connect(_celebrate)
+	day.began.connect(func(_number: int) -> void:
+		tell_new_goods()
+		if _new_helmet:
+			_new_helmet = false
+			message.emit("Du trägst jetzt einen goldenen Helm."))
 	# An der Ostwand, gleich links vom Eingang
 	var wall := UpgradeWall.new(self)
 	wall.position = Vector3(Hall.EAST - 0.01, 0, 33.8)
@@ -811,7 +819,8 @@ func order_goods(good: StringName, by_hand := true) -> bool:
 		message.emit(tr("%s gibt es ab Gang 1") % Goods.title(good))
 		return false
 	if good in Goods.locked():
-		message.emit(tr("%s gibt es ab Lagerstufe %d") % [Goods.title(good), Goods.level_of(good)])
+		message.emit(tr("%s gibt es ab morgen") % Goods.title(good) if Ui.is_due(Goods.level_of(good)) \
+				else tr("%s gibt es ab Lagerstufe %d") % [Goods.title(good), Goods.level_of(good)])
 		return false
 	if _free_inbound_slot() < 0:
 		message.emit("Wareneingang voll: einlagern")
@@ -2477,8 +2486,17 @@ func _grow_listing(level: int) -> void:
 	Goods.cool = progress.count(&"kuehle")
 	var fresh := Goods.listed().filter(func(good: StringName) -> bool: return good not in before)
 	if fresh:
-		message.emit(tr("Neu im Sortiment: %s") % ", ".join(fresh.map(_with_trait)))
+		# Am Feierabend liest das niemand: Dann steht es am Morgen da.
+		_new_goods.append_array(fresh)
+		if not progress.at_evening:
+			tell_new_goods()
 	Packs.fetch(fresh.filter(Goods.is_pack))
+
+
+func tell_new_goods() -> void:
+	if _new_goods:
+		message.emit(tr("Neu im Sortiment: %s") % ", ".join(_new_goods.map(_with_trait)))
+	_new_goods.clear()
 
 
 ## „Rotwein (zerbrechlich)“
@@ -2632,6 +2650,10 @@ func _free_floor(pallet: Pallet, angle: float, i: int) -> Vector3:
 
 ## Neue Lagerstufe: Konfetti, eine Lichtwelle vom Spieler aus durch die Halle, und die Tafel blinkt.
 func _celebrate(level: int) -> void:
+	if progress.at_evening:
+		# Gefeiert wird am Auto, siehe LevelParade.
+		_new_helmet = _new_helmet or level == Avatar.GOLD_HELMET
+		return
 	if level == Avatar.GOLD_HELMET:
 		message.emit("Du trägst jetzt einen goldenen Helm.")
 	# Mehrere Stufen auf einmal feiert man einmal.

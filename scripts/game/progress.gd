@@ -107,9 +107,23 @@ const LUGGAGE: Array[Dictionary] = [
 const MOST_TIERS := 18
 
 var variety := Variety.new()
-var level := 1
+## Was über gate.x liegt, aber nicht über gate.y, ist schon verdient und gilt ab morgen. Für die Aufschriften, siehe Ui.from_level().
+static var gate := Vector2i.ONE
+
+## Die geltende Stufe. Verdientes darüber hinaus steckt noch in xp und wird erst mit raise_level() gutgeschrieben.
+var level := 1:
+	set(value):
+		level = value
+		_set_gate()
 ## Erfahrung seit der letzten Stufe.
-var xp := 0
+var xp := 0:
+	set(value):
+		xp = value
+		_set_gate()
+## Siehe Balance.LEVELS_AT_EVENING.
+var at_evening := Balance.LEVELS_AT_EVENING
+## Was seit dem letzten Feierabend neu im Ausbau ist und noch nicht angesehen wurde: {Ausbau: true}.
+var news := {}
 var owned := {}
 var rivals := Balance.RIVALS
 ## Steht eine Ameise zum Mitfahren in der Halle? Vorher gibt es ihre Ausbauten nicht zu sehen. Das setzt Game.
@@ -660,11 +674,58 @@ func tick(delta: float) -> void:
 
 func add_xp(amount: int) -> void:
 	xp += amount
-	while xp >= xp_needed():
-		xp -= xp_needed()
-		level += 1
-		leveled.emit(level)
+	if not at_evening:
+		while raise_level():
+			pass
 	changed.emit()
+
+
+## Schreibt eine verdiente Stufe gut. false: keine mehr offen.
+func raise_level() -> bool:
+	if xp < xp_needed():
+		return false
+	xp -= xp_needed()
+	level += 1
+	leveled.emit(level)
+	return true
+
+
+## Schon verdiente, aber noch nicht gutgeschriebene Stufen.
+func due_levels() -> int:
+	return reached_level() - level
+
+
+func reached_level() -> int:
+	return level + int(_climb().x)
+
+
+## Wie weit es zur nächsten noch nicht verdienten Stufe ist, 0 bis 1.
+func xp_part() -> float:
+	return _climb().y
+
+
+## [verdiente Stufen, Anteil der nächsten]
+func _climb() -> Vector2:
+	var left := xp
+	var at := level
+	while left >= xp_needed(at):
+		left -= xp_needed(at)
+		at += 1
+	return Vector2(at - level, float(left) / xp_needed(at))
+
+
+func _set_gate() -> void:
+	gate = Vector2i(level, reached_level())
+
+
+## Was genau auf dieser Lagerstufe dazukommt: Ausbauten, Bereiche und Personal.
+func freed_at(at: int) -> Array[StringName]:
+	var result: Array[StringName] = []
+	for id: StringName in UPGRADES.keys() + Balance.ZONES.keys() + Balance.ROLES.keys():
+		# Mitgebrachtes ist nicht neu, Nachfolger zählen erst, wenn ihr Platz im Laden frei ist.
+		if id not in result and needed(id) == at and is_unlocked(id) and (count(id) == 0 or entry(id).has("levels") and not is_maxed(id)):
+			result.append(id)
+	return result
 
 
 ## Sterne, die ein Umzug jetzt brächte. Je mehr man schon hat, desto teurer wird der nächste:
@@ -694,7 +755,8 @@ func _star_cost(more: int) -> float:
 
 
 func can_move() -> bool:
-	return level >= MOVE_LEVEL and stars_ahead() > 0
+	# Wer die Stufe heute verdient hat, muss mit dem Umzug nicht bis morgen warten.
+	return reached_level() >= MOVE_LEVEL and stars_ahead() > 0
 
 
 ## Neuer Standort: Stufe und Ausbauten beginnen von vorn, Sterne, Ziele und Bilanz bleiben.
@@ -705,6 +767,7 @@ func move() -> void:
 	site_earned = 0
 	level = 1
 	xp = 0
+	news.clear()
 	# Ohne die Ausbauten wäre die alte Bestzeit nicht zu schlagen.
 	pace = 0.0
 	pallet_time = 0.0
@@ -745,6 +808,7 @@ static func next_luggage(with_stars: int) -> String:
 
 func add(id: StringName) -> void:
 	owned[id] = count(id) + 1
+	news.erase(id)
 	stats[&"bought"] += 1
 	changed.emit()
 
@@ -887,13 +951,14 @@ func _is_tier_due(id: StringName) -> bool:
 
 
 func to_save() -> Dictionary:
-	return {"pack": Repack.NOW, "zones": true, "level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
+	return {"pack": Repack.NOW, "zones": true, "level": level, "xp": xp, "news": news.duplicate(), "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
 		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "pallet_time": pallet_time, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "star_earned": star_earned, "learned": learned.duplicate(), "variety": variety.to_save()}
 
 
 func from_save(data: Dictionary) -> void:
 	level = maxi(data.get("level", 1), 1)
 	xp = data.get("xp", 0)
+	news = data.get("news", {}).duplicate()
 	goal = data.get("goal", 0)
 	_postponed.assign(data.get("postponed", []))
 	_task = data.get("task", -1)

@@ -893,6 +893,8 @@ const BOOST_PACE := 2.0
 ## Erfahrung für die zweite Lagerstufe; jede weitere braucht so viel mal mehr.
 const XP_FIRST := 200.0
 const XP_GROWTH := 1.6
+## Stufen erst am Feierabend, beim Gang zum Auto; was sie freischalten, kauft man am nächsten Tag. false: sofort wie früher.
+const LEVELS_AT_EVENING := true
 ## Aufschlag auf alle Erlöse je Lagerstufe, je Meilensteinstufe und je Stern.
 const LEVEL_BONUS := 0.05
 const TIER_BONUS := 0.02

@@ -691,3 +691,15 @@ msgstr "Space for %d"
 
 msgid "Geld für %d"
 msgstr "Money for %d"
+
+msgid "%s gibt es ab morgen"
+msgstr "%s available from tomorrow"
+
+msgid "Neu ab morgen"
+msgstr "New from tomorrow"
+
+msgid "ab morgen"
+msgstr "from tomorrow"
+
+msgid "ab Lagerstufe %d"
+msgstr "from level %d"

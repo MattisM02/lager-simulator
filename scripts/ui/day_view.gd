@@ -5,6 +5,10 @@ extends Control
 
 ## Bilanz auf oder zu: Solange sie offen ist, steuert niemand die Figur.
 signal toggled
+## In der Stufenfolge erscheint die nächste Stufe.
+signal leveled
+## Stufen vom gestrigen Feierabend, die niemand mehr gesehen hat.
+signal missed(feast: Dictionary)
 
 const WIDTH := 148.0
 const HEIGHT := 46.0
@@ -53,6 +57,8 @@ var _ride_pay: Label
 ## Wer die Fahrt übersprungen hat, holt sie hier zurück.
 var _again: Button
 var _again_mark: Glyph
+## Die Stufen des Tages, solange sie laufen.
+var parade: LevelParade
 ## Die laufende Heimfahrt oder null.
 var drive: DriveView
 var _prep: RidePrep
@@ -205,6 +211,9 @@ func tick(delta: float, quiet: bool) -> void:
 	_prep.tick()
 	var day := _game.day
 	_waited += delta
+	if day.feast and parade == null and drive == null and not is_open and day.phase == Day.Phase.MORNING and _game.player.has_control():
+		missed.emit(day.feast)
+		day.feast = {}
 	clock.visible = not quiet and drive == null and not is_open
 	hint.visible = drive != null and not quiet or not quiet and not is_open and day.running and day.can_skip() \
 			and _game.player.has_control() and not _veil.visible
@@ -235,6 +244,8 @@ func _ride(route: Drive) -> void:
 	drive = DriveView.new(_game, route, _prep.take(route))
 	add_child(drive)
 	move_child(drive, 0)
+	if _game.day.feast:
+		drive.parade = _start_parade(drive)
 	Ui.place(hint, PRESET_BOTTOM_RIGHT, Rect2(-WIDTH - Ui.MARGIN, -Ui.MARGIN - HEIGHT, WIDTH, HEIGHT))
 	toggled.emit()
 	drive.arrived.connect(func(calm: float) -> void:
@@ -242,6 +253,18 @@ func _ride(route: Drive) -> void:
 		drive = null
 		Ui.place(hint, PRESET_TOP_RIGHT, Rect2(-WIDTH - Ui.MARGIN, BELOW, WIDTH, HEIGHT))
 		_game.day.come_home(calm))
+
+
+## Feiert die Stufen von heute; danach sind sie abgehakt.
+func _start_parade(on: Control) -> LevelParade:
+	parade = LevelParade.new(_game.day.feast)
+	parade.stepped.connect(leveled.emit)
+	parade.finished.connect(func() -> void:
+		parade.queue_free()
+		parade = null
+		_game.day.feast = {})
+	on.add_child(parade)
+	return parade
 
 
 func open(result: Dictionary) -> void:
@@ -276,6 +299,15 @@ func open(result: Dictionary) -> void:
 	_count.tween_property(_shade, "modulate:a", 1.0, 0.2)
 	_count.tween_method(func(value: float) -> void: _earned.text = "+" + Ui.euro(roundi(value)), 0.0, float(result.earned), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	toggled.emit()
+	if _game.day.feast:
+		# Ohne Fahrt: erst die Stufen, dann die Bilanz.
+		_card.hide()
+		_count.pause()
+		_shade.modulate.a = 1.0
+		_start_parade(self).finished.connect(func() -> void:
+			_waited = 0.0
+			_card.show()
+			_count.play())
 
 
 func _show_record(record: Dictionary) -> void:
@@ -309,12 +341,15 @@ func _show_goal(goal: Dictionary) -> void:
 
 
 func switch_ride() -> void:
-	if is_open and _again.visible:
+	if is_open and _again.visible and parade == null:
 		_game.day.rides = not _game.day.rides
 		_again_mark.modulate.a = 1.0 if _game.day.rides else 0.0
 
 
 func proceed() -> void:
+	if parade:
+		parade.press()
+		return
 	if not is_open or _waited < PATIENCE:
 		return
 	is_open = false

@@ -8,6 +8,49 @@ signal shop_wanted
 ## Ein Schritt zum ersten Auftrag ist geschafft.
 signal stepped
 
+
+## Ein Punkt für jede Lagerstufe, die heute schon verdient ist und am Feierabend kommt.
+class LevelDots extends Control:
+	const MOST := 5
+	const DOT := 5.0
+	const APART := 7.0
+	var count := 0
+	## So hell leuchtet der neueste gerade auf, 0 bis 1.
+	var glow := 0.0:
+		set(value):
+			glow = value
+			queue_redraw()
+	var _tween: Tween
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(DOT, APART * MOST)
+		size_flags_vertical = SIZE_SHRINK_CENTER
+		mouse_filter = MOUSE_FILTER_IGNORE
+		hide()
+
+	func show_count(value: int, wait := 0.0) -> void:
+		var more := value > count
+		count = value
+		visible = count > 0
+		if _tween:
+			_tween.kill()
+		glow = 0.0
+		if more and count <= MOST and is_visible_in_tree():
+			_tween = create_tween()
+			_tween.tween_interval(wait)
+			_tween.tween_property(self, "glow", 1.0, 0.12)
+			_tween.tween_property(self, "glow", 0.0, 0.7)
+		queue_redraw()
+
+	func _draw() -> void:
+		var shown := mini(count, MOST)
+		for i in shown:
+			var at := size / 2 + Vector2(0, (shown - 1) / 2.0 - i) * Vector2(0, APART)
+			if i == shown - 1 and glow > 0.0:
+				draw_circle(at, DOT * (0.5 + glow), Color(Ui.ACCENT, 0.35 * glow), true, -1.0, true)
+			draw_circle(at, DOT / 2, Ui.ACCENT.lerp(Color.WHITE, glow * 0.7), true, -1.0, true)
+
+
 const MONEY_HEIGHT := 63.0
 const WIDTH := 300.0
 ## Beide Gesichter der Zielkarte sind gleich hoch, damit darunter nichts rückt.
@@ -28,6 +71,7 @@ var _rate: Label
 var _level := 0
 var _badge: Glyph
 var _xp: Meter
+var _dots: LevelDots
 ## Sterne aus Umzügen, neben dem Einkommen; ohne Sterne nicht da.
 var _star: Glyph
 ## Hält Einkommen und Sterne als zwei Angaben auseinander.
@@ -98,6 +142,8 @@ func _build_money() -> void:
 	_stars = Ui.label(below, Ui.SMALL, Ui.ACCENT, Ui.BOLD)
 	_badge = Glyph.new(&"stufe", 34)
 	line.add_child(_badge)
+	_dots = LevelDots.new()
+	line.add_child(_dots)
 	_xp = Meter.new(4)
 	rows.add_child(_xp)
 
@@ -256,13 +302,20 @@ func refresh(offers: int) -> void:
 	_rate.visible = rate > 0.0
 	_rate.text = Ui.rate(rate)
 	_badge.text = str(progress.level)
-	var part := float(progress.xp) / progress.xp_needed()
-	if progress.level > _level and _level > 0:
+	var part := progress.xp_part()
+	var due := progress.due_levels()
+	if progress.level == _level and due > _dots.count:
+		# Heute verdient: Der Balken läuft voll, dann leuchtet daneben ein Punkt auf. Gefeiert wird am Feierabend.
+		_xp.wrap_to(part)
+		_dots.show_count(due, Meter.GLIDE)
+	elif progress.level > _level and _level > 0:
 		_xp.wrap_to(part)
 		_pop(_badge, 1.5)
 	else:
 		_xp.show_value(part)
 	_level = progress.level
+	if due < _dots.count or _dots.count == 0 and due > 0:
+		_dots.show_count(due)
 	_star.visible = progress.stars > 0
 	_between.visible = _rate.visible and _star.visible
 	_stars.visible = progress.stars > 0
@@ -280,7 +333,7 @@ func refresh(offers: int) -> void:
 	else:
 		_goal.show_value(float(value) / goal.target)
 	_tell(_goal_card, hash([progress.goal, progress.fresh, value]))
-	_tell(_money_card, progress.level)
+	_tell(_money_card, progress.level + due)
 	if progress.goal == 0:
 		pass
 	elif not Rest.knows_the_job(progress):

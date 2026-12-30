@@ -385,6 +385,16 @@ static func place(control: Control, preset: Control.LayoutPreset, rect: Rect2) -
 	control.offset_bottom = rect.end.y
 
 
+## Diese Lagerstufe ist heute schon verdient und gilt ab morgen.
+static func is_due(level: int) -> bool:
+	return level > Progress.gate.x and level <= Progress.gate.y
+
+
+## Aufschrift für etwas, das noch auf eine Lagerstufe wartet. text: übersetzt, mit %d.
+static func from_level(text: String, level: int) -> String:
+	return TranslationServer.translate("ab morgen") if is_due(level) else text % level
+
+
 static func number(value: int) -> String:
 	var text := str(absi(value))
 	for at in range(text.length() - 3, 0, -3):

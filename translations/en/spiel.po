@@ -797,9 +797,6 @@ msgstr "Store"
 msgid "leer"
 msgstr "empty"
 
-msgid "%s   ·   ab Lagerstufe %d"
-msgstr "%s   ·   from level %d"
-
 msgid "%s   ·   voll ausgebaut"
 msgstr "%s   ·   fully upgraded"
 

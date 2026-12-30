@@ -179,12 +179,18 @@ func _ready() -> void:
 				_sounds.coin(_game.tour, true))
 	_ring = GripRing.new(_game)
 	_root.add_child(_ring)
-	_game.progress.leveled.connect(func(level: int) -> void: _notices.show_level(level, _game.progress))
+	_game.progress.leveled.connect(func(level: int) -> void:
+		if not _game.progress.at_evening:
+			_notices.show_level(level, _game.progress))
+	_day.missed.connect(_notices.show_feast)
 	_game.progress.goal_reached.connect(_notices.show_goal)
 	_game.progress.milestone_reached.connect(_notices.show_milestone)
 	add_child(_sounds)
 	_status.stepped.connect(func() -> void: _sounds.play(&"grip"))
-	_game.progress.leveled.connect(func(_level: int) -> void: _sounds.play(&"level"))
+	_game.progress.leveled.connect(func(_level: int) -> void:
+		if not _game.progress.at_evening:
+			_sounds.play(&"level"))
+	_day.leveled.connect(func() -> void: _sounds.play(&"level"))
 	_game.progress.goal_reached.connect(func(_goal: Dictionary) -> void: _sounds.play(&"goal"))
 	_game.progress.milestone_reached.connect(func(_id: StringName, _tier: int) -> void: _sounds.play(&"goal"))
 	_game.demanded.connect(_notices.show_demand)
