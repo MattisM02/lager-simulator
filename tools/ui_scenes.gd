@@ -44,6 +44,10 @@ func _run() -> void:
 	_game.progress.streak = 3
 	_game.progress.streak_left = 30.0
 	_game.money = 5000
+	_game.progress.owned[&"gang"] = 1
+	Goods.shelved = true
+	_game.progress.changed.emit()
+	await _cards()
 	await _plan("a_planung_spaeter")
 	for item: StringName in [&"boden", &"regal", &"stapler"].filter(_hud._plan._tools.has):
 		_hud._plan.point_at(_hud._plan._tools[item])
@@ -131,6 +135,32 @@ func _large() -> void:
 	_hud._help_full = false
 	_player.rig.toggle_plan()
 	await _wait(1.0)
+
+
+## Die große Auftragskarte: alles fehlt, nur eine Ware fehlt, halb gepackt.
+func _cards() -> void:
+	var before := _game.orders.duplicate()
+	var packs := Goods.listed().filter(Goods.is_pack)
+	var order := Order.random(12, _game.rng)
+	order.quirks.clear()
+	order.lines = {}
+	for good: StringName in packs.slice(0, 4):
+		order.lines[good] = Goods.unit(good) * 4
+	_game.orders.assign([order] + before)
+	await _wait(1.5)
+	await _shot("i_karte_alles_fehlt")
+	order.lines = {&"aepfel": 12, &"gurken": 8, packs[1]: Goods.unit(packs[1]) * 2, &"zitronen": 3}
+	await _wait(1.0)
+	await _shot("i_karte_eins_fehlt")
+	var jack: Vehicle = get_nodes_in_group("vehicles")[0]
+	jack.grab(Pallet.create(&"aepfel", 12))
+	for i in 5:
+		jack.load_pallet.add_crate(&"gurken")
+	await _wait(1.0)
+	await _shot("i_karte_halb")
+	jack.load_pallet.free()
+	jack.load_pallet = null
+	_game.orders.assign(before)
 
 
 ## Was in der Ameise und auf dem Fahrrad vom Auftrag zu sehen ist.

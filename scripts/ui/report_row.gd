@@ -56,6 +56,7 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	_brief.add_child(_sign)
 	_picture = TextureRect.new()
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.custom_minimum_size = Vector2(28, 28)
 	_picture.mouse_filter = MOUSE_FILTER_IGNORE

@@ -67,6 +67,7 @@ class Tile extends Button:
 		_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		_picture.size_flags_vertical = SIZE_EXPAND_FILL
 		_picture.mouse_filter = MOUSE_FILTER_IGNORE
+		_picture.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		add_child(_picture)
 		_picture.position = Vector2(3, 7)
 		_picture.size = Vector2(36, 37)

@@ -491,7 +491,7 @@ func test_the_card_counts_cases() -> void:
 	hud._refresh()
 	await physics_frames(3)
 	var text := texts_of(hud._orders)
-	check(("3× Mehl" in text or "0/3 Mehl" in text) and "20 Packungen" in text and "6 Packungen" in text, "Karte: %s" % text)
+	check(("3×" in text or "0/3" in text) and "Mehl" in text and not "Packungen" in text, "Karte: %s" % text)
 	# Kommt das Bild einer Ware erst später, zeigt die Karte es trotzdem.
 	var pictures: Dictionary = hud._orders._pictures
 	var picture := PlaceholderTexture2D.new()
@@ -500,7 +500,7 @@ func test_the_card_counts_cases() -> void:
 	hud._refresh()
 	pictures[&"mehl"] = picture
 	hud._refresh()
-	check((hud._orders.cards()[0]._cells[0].get_child(0) as TextureRect).texture == picture, "Die Karte bleibt ohne Bild")
+	check((hud._orders.cards()[0]._lines[0]._picture as TextureRect).texture == picture, "Die Karte bleibt ohne Bild")
 
 
 ## Der Hinweis beim Abstellen sagt, wie viele Umkartons danach darauf stehen, und warnt, wenn der Umkarton zu viel bringt.
@@ -2566,6 +2566,12 @@ func test_vehicle_fork_is_heard_while_it_moves() -> void:
 	check(not lift.sounds.pump.playing, "Gabel summt oben weiter")
 
 
+## Die Waren der obersten Karte, wie man sie liest: „2× Äpfel“.
+func _card_lines(hud: Hud) -> Array:
+	return hud._orders.cards()[0]._lines.filter(func(line: OrderCards.Line) -> bool: return line.visible) \
+			.map(func(line: OrderCards.Line) -> String: return "%s %s" % [line.amount.text, line.title.text])
+
+
 func test_hud_card_counts_own_crates() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
@@ -2573,7 +2579,7 @@ func test_hud_card_counts_own_crates() -> void:
 	order.lines = {&"aepfel": 2, &"gurken": 1}
 	_game.orders.assign([order])
 	await _frames(12)
-	check("2× Äpfel" in texts_of(hud._orders), "ohne Palette: %s" % texts_of(hud._orders))
+	check("2× Äpfel" in _card_lines(hud), "ohne Palette: %s" % [_card_lines(hud)])
 	var jack := _vehicle("Ameise")
 	_player.enter(jack)
 	jack.grab(Pallet.create())
@@ -2581,7 +2587,7 @@ func test_hud_card_counts_own_crates() -> void:
 	_player.leave()
 	_player.carry([&"gurken"])
 	await _frames(12)
-	check("1/2 Äpfel" in texts_of(hud._orders) and "1/1 Gurken" in texts_of(hud._orders), "gepackt: %s" % texts_of(hud._orders))
+	check("1/2 Äpfel" in _card_lines(hud) and "1/1 Gurken" in _card_lines(hud), "gepackt: %s" % [_card_lines(hud)])
 	check_fits(hud._orders)
 	order.helper = 0
 	await _frames(12)
@@ -5947,7 +5953,7 @@ func test_hud_orders_fit_their_panel() -> void:
 			check(card._load.visible and card._packs.text == str(Goods.CATALOG.size() * 5), "Kommender Auftrag zeigt seinen Umfang nicht: %s" % text)
 			continue
 		for good: StringName in Goods.CATALOG:
-			check("5× %s" % Goods.title(good) in text, "Auftrag ohne %s: %s" % [good, text])
+			check("5× %s" % Goods.title(good) in _card_lines(hud), "Auftrag ohne %s: %s" % [good, text])
 	check_fits(hud._orders)
 	check(is_equal_approx(hud._orders.size.x, OrderCards.WIDTH), "Aufträge zu breit: %d" % hud._orders.size.x)
 	check(hud._orders.get_global_rect().end.y < hud._gauge.get_global_rect().position.y,

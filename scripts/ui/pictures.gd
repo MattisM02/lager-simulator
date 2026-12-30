@@ -4,6 +4,7 @@ extends Node
 
 ## Ware -> Bild ihrer Kiste oder ihres Umkartons: das, was man in die Hand nimmt.
 var goods := {}
+const SIDE := 128
 
 
 func _init() -> void:
@@ -32,12 +33,32 @@ func of_good(good: StringName) -> Texture2D:
 func _take(good: StringName) -> void:
 	var crate := MeshInstance3D.new()
 	crate.mesh = Goods.unit_mesh(good, Goods.unit(good))
-	goods[good] = of([crate], Vector3(0.5, 0.45, 0.9) if Goods.is_pack(good) else Vector3(0.7, 1.1, 0.9))
+	var shot := of([crate], Vector3(0.5, 0.45, 0.9) if Goods.is_pack(good) else Vector3(0.7, 1.1, 0.9))
+	var blank := Image.create_empty(SIDE, SIDE, true, Image.FORMAT_RGBA8)
+	var picture := ImageTexture.create_from_image(blank)
+	goods[good] = picture
+	_keep(shot, picture)
+
+
+## Aus der Aufnahme wird ein festes Bild mit kleineren Fassungen: So ist es auch auf 18 Punkten scharf statt pixelig,
+## und die Bühne dafür bleibt nicht im Speicher.
+func _keep(shot: ViewportTexture, picture: ImageTexture) -> void:
+	var studio: SubViewport = get_child(-1)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var image := shot.get_image()
+	# Ohne Bildschirm, etwa in Prüfungen, gibt es keine Aufnahme.
+	if image and not image.is_empty():
+		image.convert(Image.FORMAT_RGBA8)
+		image.fix_alpha_edges()
+		image.generate_mipmaps()
+		picture.update(image)
+	studio.queue_free()
 
 
 func of(parts: Array[MeshInstance3D], from := Vector3(0.7, 1.0, 0.9)) -> Texture2D:
 	var studio := SubViewport.new()
-	studio.size = Vector2i(128, 128)
+	studio.size = Vector2i(SIDE, SIDE)
 	studio.own_world_3d = true
 	studio.transparent_bg = true
 	studio.msaa_3d = Viewport.MSAA_4X
