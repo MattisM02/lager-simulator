@@ -656,7 +656,7 @@ const UPGRADES := {
 	# Geschäft
 	&"vertraege": {"name": "Bessere Verträge", "area": &"geschaeft", "base": 220, "growth": 1.45, "max": 30, "level": 1,
 			"words": "erlös geld preis contracts money pay"},
-	&"auftraege": {"name": "Mehr Kunden", "area": &"geschaeft", "base": 300, "growth": 1.55, "max": 10, "level": 2, "needs": {&"vertraege": 1},
+	&"auftraege": {"name": "Mehr Kunden", "area": &"geschaeft", "base": 300, "growth": 1.55, "max": 10, "level": 1, "needs": {&"vertraege": 1},
 			"words": "aufträge bestellungen orders customers"},
 	&"einkauf": {"name": "Mengenrabatt", "area": &"geschaeft", "base": 500, "growth": 1.6, "max": 10, "level": 3, "needs": {&"vertraege": 1},
 			"words": "einkauf billiger ware sparen discount cheaper goods buy"},
@@ -674,7 +674,7 @@ const UPGRADES := {
 	# Mobilität
 	&"schuhe": {"name": "Leichte Schuhe", "area": &"mobil", "base": 180, "growth": 1.55, "max": 8, "level": 1,
 			"words": "gehen laufen tempo schneller shoes walk speed faster"},
-	&"tragen": {"name": "Tragegurt", "area": &"mobil", "base": 400, "growth": 2.6, "max": 3, "level": 2,
+	&"tragen": {"name": "Tragegurt", "area": &"mobil", "base": 400, "growth": 2.6, "max": 3, "level": 1,
 			"words": "kisten gehen schneller last carry crates walk faster load"},
 	&"sprint": {"name": "Sprinter", "area": &"mobil", "base": 500, "growth": 2.5, "max": 2, "level": 7, "needs": {&"schuhe": 2}, "rival": &"ausdauer",
 			"words": "rennen schneller tempo run sprint fast"},
@@ -891,8 +891,8 @@ const BOOST_PACE := 2.0
 # --- Stufen und dauerhafte Boni ---
 
 ## Erfahrung für die zweite Lagerstufe; jede weitere braucht so viel mal mehr.
-const XP_FIRST := 200.0
-const XP_GROWTH := 1.6
+const XP_FIRST := 120.0
+const XP_GROWTH := 1.66
 ## Stufen erst am Feierabend, beim Gang zum Auto; was sie freischalten, kauft man am nächsten Tag. false: sofort wie früher.
 const LEVELS_AT_EVENING := true
 ## Aufschlag auf alle Erlöse je Lagerstufe, je Meilensteinstufe und je Stern.
@@ -906,6 +906,8 @@ const STAR_POWER := 3.0
 const OLD_STAR_PRICE := 120000.0
 ## Ab welcher Lagerstufe man umziehen kann.
 const MOVE_LEVEL := 15
+## Lagerstufe, mit der man an einem neuen Standort anfängt. Über 1 lässt sich das mitgebrachte Geld gleich am ersten Tag ausgeben.
+const MOVE_START_LEVEL := 1
 ## Warenkunde: ab so vielen verkauften Kisten steigt eine Sorte auf. Jede Stufe hebt ihren Preis.
 const GOOD_STEPS: Array[int] = [80, 240, 560, 1200, 2400, 4800, 9600, 19200, 38400]
 const GOOD_BONUS := 0.1

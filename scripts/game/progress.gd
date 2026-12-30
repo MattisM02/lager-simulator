@@ -765,7 +765,7 @@ func move() -> void:
 	site += 1
 	star_earned += site_earned
 	site_earned = 0
-	level = 1
+	level = Balance.MOVE_START_LEVEL
 	xp = 0
 	news.clear()
 	# Ohne die Ausbauten wäre die alte Bestzeit nicht zu schlagen.

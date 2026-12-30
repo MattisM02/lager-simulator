@@ -154,10 +154,15 @@ func test_levels_survive_saving_at_any_time() -> void:
 	check(_day.feast.is_empty() and banner != null and "Lagerstufe 3" in texts_of(banner), "Die Feier geht verloren: offen %s, Banner %s, Steuerung %s" % [_day.feast, texts_of(banner) if banner else "", _game.player.has_control()])
 
 
+## Die Grenzen zwischen den Stufen haben sich geändert: Niemand verliert dabei etwas.
 func test_levels_from_old_saves_stay() -> void:
-	var progress := Progress.new()
-	progress.from_save({"level": 7, "xp": 300, "owned": {}, "stats": {}})
-	check(progress.level == 7 and progress.xp == 300 and progress.due_levels() == 0, "Alter Stand: Stufe %d" % progress.level)
+	for level in [1, 2, 7, 15, 30]:
+		var old := roundi(200.0 * pow(1.6, level - 1) / 10.0) * 10
+		for xp: int in [0, old / 2, old - 1]:
+			var progress := Progress.new()
+			progress.from_save({"level": level, "xp": xp, "owned": {}, "stats": {}})
+			check(progress.level == level and progress.xp == xp and progress.reached_level() >= level, "Alter Stand %d mit %d: Stufe %d" % [level, xp, progress.level])
+			check(progress.xp_part() >= 0.0 and progress.xp_part() < 1.0, "Balken bei %.2f" % progress.xp_part())
 
 
 func test_levels_can_come_at_once_again() -> void:
@@ -186,4 +191,4 @@ func test_levels_earned_today_allow_the_move() -> void:
 	progress.add_xp(progress.xp_needed())
 	check(progress.level == Progress.MOVE_LEVEL - 1 and progress.can_move(), "Die heute verdiente Stufe zählt nicht für den Umzug")
 	progress.move()
-	check(progress.level == 1 and progress.due_levels() == 0 and progress.news.is_empty(), "Reste nach dem Umzug")
+	check(progress.level == Balance.MOVE_START_LEVEL and progress.due_levels() == 0 and progress.news.is_empty(), "Reste nach dem Umzug")
