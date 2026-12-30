@@ -89,6 +89,7 @@ func _run() -> void:
 	await _wait(1.0)
 	await _shot("g_aufstieg")
 	await _large()
+	_hud.hide()
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	root.add_child(layer)

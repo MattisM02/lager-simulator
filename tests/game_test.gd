@@ -587,13 +587,13 @@ func test_whole_staff_can_be_cheered_on() -> void:
 	_player.global_position = member.global_position + Vector3(0, 0.05, 1.8)
 	_player.rig.yaw = 0.0
 	_player.rig.pitch = 0.0
-	await _frames(4)
+	# Schilder werden nur jedes fünfte Bild erneuert.
+	await _frames(6)
 	check(member.badge.visible and member.badge.text == "%s  #%d" % [member.nickname, member.order.number], "Namensschild: '%s'" % member.badge.text)
 	check(member._bar.visible and is_equal_approx(member._bar.get_instance_shader_parameter("share"), member.order.work), "Balken zeigt nicht den Auftrag")
 	check(_player.prompt().begins_with("E  %s anspornen" % member.nickname), "Angebot: '%s'" % _player.prompt())
 	_player.interact()
 	check(member.boost > 0.0 and _game.crew.pace(0) == CrewMember.BOOST_PACE and _game.crew.pace(1) == 1.0, "nicht angespornt")
-	# Schilder werden nur jedes dritte Bild erneuert.
 	await _frames(3)
 	check(member._bar.visible and not member.badge.visible, "Name und Restzeit liegen übereinander")
 	# Die andere Person kann zufällig auch in Reichweite stehen.

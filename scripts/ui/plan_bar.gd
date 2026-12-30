@@ -225,6 +225,8 @@ class Tile extends Button:
 		Ui.tint(_title, Ui.FAINT)
 		Ui.tint(_sub, Ui.MUTED)
 		_level = level
+		if _kind:
+			_kind.hide()
 		show_sub(tr("ab Stufe %d") % level if Goods.shelved else tr("Gang 1"))
 		_lock = Glyph.new(&"schloss", 16 * zoom, Ui.MUTED)
 		_lock.size = Vector2(16, 16) * zoom
