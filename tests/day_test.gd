@@ -202,7 +202,7 @@ func test_every_room_can_be_entered() -> void:
 func test_the_guide_never_leads_into_a_door_frame() -> void:
 	await _start()
 	_day.changed = true
-	for from: Vector3 in [Vector3(25.0, 0.02, 21.6), Vector3(28.8, 0.02, 27.6), Vector3(19.6, 0.02, 0.2), Vector3(23.4, 0.02, 34.0), Office.LANDING, Entrance.CAR_SPOT]:
+	for from: Vector3 in [Vector3(25.0, 0.02, 21.6), Vector3(Entrance.HALLWAY_EAST - 0.6, 0.02, 27.6), Vector3(19.6, 0.02, 0.2), Vector3(23.4, 0.02, 34.0), Office.LANDING, Entrance.CAR_SPOT]:
 		await _stand(from)
 		await _walk_to(Entrance.CLOCK, 0.7)
 		check(_player.global_position.distance_to(Entrance.CLOCK) < 1.0, "Von %s nicht zur Uhr, steht bei %s" % [from, _player.global_position])
