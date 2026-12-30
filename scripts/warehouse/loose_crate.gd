@@ -17,6 +17,8 @@ const LOWEST := -0.4
 const IMPACT := 1.0
 
 var good := &""
+## Packungen darin; eine Obstkiste ist immer eine.
+var count := 1
 ## Ihre Mitte im letzten Takt.
 var _before := Vector3.INF
 var size := Goods.CRATE_SIZE
@@ -27,7 +29,7 @@ var damage := 0:
 	set(value):
 		damage = value
 		if _look and Goods.is_pack(good):
-			_look.mesh = Packs.damaged(good, damage as PackModels.Damage) if damage else Goods.crate_mesh(good)
+			_look.mesh = Packs.case_damaged(good, count, damage as PackModels.Damage) if damage else Goods.unit_mesh(good, count)
 ## Fliegt oder rollt noch nach einem Wurf.
 var flying := false
 var _safe := Vector3.INF
@@ -37,12 +39,13 @@ var _look: MeshInstance3D
 
 
 ## Legt eine Kiste in die Welt: at ist ihr Fuß, push ihr Schwung.
-static func drop(parent: Node, kind: StringName, at: Transform3D, push := Vector3.ZERO) -> LooseCrate:
+static func drop(parent: Node, kind: StringName, at: Transform3D, push := Vector3.ZERO, many := 1) -> LooseCrate:
 	var crate := LooseCrate.new()
 	crate.good = kind
+	crate.count = many
 	if Goods.is_pack(kind):
-		crate.size = Packs.CATALOG[kind].size
-		crate.mass = Goods.kilo(kind)
+		crate.size = Goods.unit_size(kind, many)
+		crate.mass = Goods.unit_kilo(kind, many)
 	parent.add_child(crate)
 	crate.global_transform = at.orthonormalized().translated_local(Vector3.UP * crate.size.y / 2)
 	crate.linear_velocity = push
@@ -94,7 +97,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	_look = MeshInstance3D.new()
-	_look.mesh = Goods.crate_mesh(good)
+	_look.mesh = Goods.unit_mesh(good, count)
 	_look.layers = Layers.INDOOR
 	_look.position.y = -size.y / 2
 	add_child(_look)

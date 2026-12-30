@@ -174,7 +174,10 @@ func _look(job: Job) -> void:
 			continue
 		var pallet: Pallet = order.place if is_instance_valid(order.place) else null
 		if pallet == null or pallet.is_queued_for_deletion() or pallet.collision_layer == 0 or pallet.crates.is_empty() \
-				or Game.lane_at(pallet.global_position) != job.lane:
+				or Game.lane_at(pallet.global_position, Game.STAGED_SLACK) != job.lane:
+			if pallet and not pallet.is_queued_for_deletion() and pallet.collision_layer != 0 and pallet.crates:
+				# Weggeschoben, nicht aufgenommen: Das hat er vielleicht gar nicht gemerkt.
+				_game.message.emit("Palette verrutscht: zurück auf die Ladebahn stellen")
 			unstage(order)
 		elif pallet.contents() != order.contents:
 			unstage(order)

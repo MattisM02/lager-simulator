@@ -248,7 +248,7 @@ static func warm_up() -> void:
 	Goods.warm_up()
 	for good in Goods.listed():
 		if Goods.is_pack(good):
-			Packs.mesh(good)
+			Packs.case_mesh(good, Goods.unit(good))
 	for variant in VARIANTS:
 		for far: bool in [false, true]:
 			stack_mesh(variant, MAX_CRATES, far)
@@ -350,8 +350,7 @@ func height() -> float:
 	if stack:
 		return SIZE.y + stack.height()
 	if is_sorted():
-		var how := Packs.layers(crates[0])
-		return SIZE.y + ceilf(float(crates.size()) / (how[1] * how[2])) * Packs.CATALOG[crates[0]].size.y
+		return SIZE.y + Packs.cases_high(crates[0], crates.size())
 	return SIZE.y + ceilf(crates.size() / 4.0) * Goods.CRATE_SIZE.y
 
 
@@ -367,6 +366,10 @@ func wrap() -> void:
 
 ## Spielzeit, zu der die erste Kiste von Hand daraufkam, −1 = nicht von Hand begonnen.
 var begun := -1.0
+## Lagerware, die jemand von ihrem Platz geschoben hat.
+var shoved_off := false
+## Wann der Hinweis zuletzt „Verladen“ zu ihr zeigte (Spieluhr), sonst -1.
+var promised := -1.0
 ## So viele Meter fuhr sie auf einer Gabel, und ob dabei etwas im Weg war.
 var driven := 0.0
 var jolted := false
@@ -416,16 +419,15 @@ func put_piece(piece: Stack.Piece) -> void:
 	_refresh()
 
 
-## Nimmt eine Packung aus dem Block, eingedrückte zuerst. Steht dieselbe Ware darauf, rutscht von dort eine nach: Der Block
-## bleibt voll und nichts kippt. Gibt zurück, wie viele davon eingedrückt sind.
-func take_from(piece: Stack.Piece) -> int:
+## Nimmt den Umkarton herunter. Steht derselbe noch einmal frei darauf, kommt der: So kippt nichts.
+## Gibt zurück, was man in der Hand hat.
+func take_from(piece: Stack.Piece) -> Stack.Piece:
 	for over in stack.above(piece):
-		if over.good == piece.good and stack.is_free(over):
+		if over.good == piece.good and over.count == piece.count and stack.is_free(over):
 			piece = over
 			break
-	var broken := mini(piece.hurt, 1)
-	take_piece(piece, 1)
-	return broken
+	take_piece(piece)
+	return piece
 
 
 ## Nimmt count Packungen aus dem Block, sonst den ganzen. Stand etwas darauf, rutscht es nach und der Rest wackelt; ob er
@@ -459,7 +461,7 @@ func crate_seen(from: Vector3, gaze: Vector3, reach: float) -> int:
 	var best := -1
 	var least := INF
 	for i in crates.size():
-		var size: Vector3 = Packs.CATALOG[crates[i]].size if Goods.is_pack(crates[i]) else Goods.CRATE_SIZE
+		var size := Goods.unit_size(crates[i], Goods.unit(crates[i]))
 		var at := _place_of(i)
 		var hit: Variant = AABB(Vector3(-size.x / 2, 0, -size.z / 2), size).intersects_segment(at.affine_inverse() * start, at.affine_inverse() * end)
 		if hit != null and start.distance_to(at * (hit as Vector3)) < least:
@@ -559,9 +561,12 @@ func slide_off(all: bool, way: Vector3) -> void:
 		return
 	var falling: Array[StringName] = []
 	var from: Array[Transform3D] = []
-	for i in mini(Balance.RIDE_SHED * (3 if all else 1), crates.size()):
+	for i in Balance.RIDE_SHED * (3 if all else 1):
+		if crates.is_empty():
+			break
 		from.append(global_transform * _place_of(crates.size() - 1))
-		falling.append(crates.pop_back())
+		for n in (crates.size() - 1) % Goods.unit(crates[-1]) + 1:
+			falling.append(crates.pop_back())
 	_refresh()
 	get_tree().call_group("game", "spill_crates", self, falling, from, global_basis * way)
 
@@ -615,23 +620,18 @@ func _place_of(i: int) -> Transform3D:
 	if stack:
 		for piece in stack.pieces:
 			if i < piece.count:
-				return wood * PackView.spot(piece, i)
+				return wood * PackView.spot(piece)
 			i -= piece.count
 		return wood
-	return wood * Packs.spot(crates[0], i) if is_sorted() else crate_place(_variant, i)[0]
+	return wood * Packs.case_spot(crates[0], i / Goods.unit(crates[0])) if is_sorted() else crate_place(_variant, i)[0]
 
 
 ## Rahmen um die obersten Kisten oder um die nächsten freien Plätze: Mitte und Streckung gegenüber einer Kiste.
 func grip_frame(count: int, puts: bool) -> Transform3D:
 	var first := crates.size() if puts else maxi(crates.size() - count, 0)
 	if is_sorted():
-		var size: Vector3 = Packs.CATALOG[crates[0]].size
-		var frame := AABB()
-		for i in count:
-			var at := _place_of(first + i)
-			var one := at * AABB(Vector3(-size.x / 2, 0, -size.z / 2), size)
-			frame = frame.merge(one) if i else one
-		return frame_of(frame)
+		var size := Goods.unit_size(crates[0], count)
+		return frame_of(_place_of(first) * AABB(size * Vector3(-0.5, 0, -0.5), size))
 	if count <= 1:
 		return (next_place() if puts else top_place()).translated_local(Vector3.UP * Goods.CRATE_SIZE.y / 2)
 	var box := AABB(Goods.crate_spot(first), Vector3.ZERO)
@@ -651,7 +651,11 @@ func frame_of(box: AABB) -> Transform3D:
 func fly_in(from: Array[Transform3D]) -> void:
 	const TIME := 0.24
 	const LAG := 0.05
-	var first := crates.size() - from.size()
+	# Regalware kommt immer als ein Umkarton.
+	var many := 1
+	if _packs and _packs.visible:
+		many = stack.pieces[-1].count if stack else (crates.size() - 1) % Goods.unit(crates[0]) + 1
+	var first := crates.size() - from.size() * many
 	_flight = create_tween().set_parallel()
 	for i in from.size():
 		var goal := _place_of(first + i)
@@ -663,7 +667,7 @@ func fly_in(from: Array[Transform3D]) -> void:
 			add_child(node)
 			_flying.append(node)
 		var crate := _flying[i]
-		crate.mesh = Goods.crate_mesh(crates[first + i])
+		crate.mesh = Goods.unit_mesh(crates[first + i], many)
 		# Die erste Fläche ist der Kunststoff.
 		crate.set_surface_override_material(0, null if Goods.is_pack(crates[first + i]) else Goods.worn_plastic(crate_place(_variant, first + i)[1]))
 		crate.transform = start

@@ -154,6 +154,35 @@ static func grip(good: StringName) -> int:
 	return Stack.grip(good) if is_pack(good) else Balance.GRIP_CRATES
 
 
+## Was man auf einmal in der Hand hat: eine Obstkiste oder einen Umkarton. Gezählt werden überall die Packungen darin.
+static func unit(good: StringName) -> int:
+	return Stack.grip(good) if is_pack(good) else 1
+
+
+## Eine Liste als Einheiten: [[Ware, Packungen darin]].
+static func units(goods: Array[StringName]) -> Array[Array]:
+	var result: Array[Array] = []
+	for good in goods:
+		if result and result[-1][0] == good and result[-1][1] < unit(good):
+			result[-1][1] += 1
+		else:
+			result.append([good, 1])
+	return result
+
+
+static func unit_mesh(good: StringName, count: int) -> ArrayMesh:
+	return Packs.case_mesh(good, count) if is_pack(good) else crate_mesh(good)
+
+
+static func unit_size(good: StringName, count: int) -> Vector3:
+	return Stack.block(good, count) if is_pack(good) else CRATE_SIZE
+
+
+## Was eine Einheit in der Hand wiegt. Auf der Palette zählt weiter kilo() je Packung.
+static func unit_kilo(good: StringName, count: int) -> float:
+	return Packs.case_kilo(good, count) if is_pack(good) else Balance.LOAD_CRATE
+
+
 ## In Kisten einer Obstpalette umgerechnet: Damit zählen Erfahrung, Warenkunde und Bestzeit für beides gleich.
 static func in_crates(good: StringName, count: int) -> float:
 	return count * float(Pallet.MAX_CRATES) / per_pallet(good)

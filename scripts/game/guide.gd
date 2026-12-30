@@ -150,8 +150,11 @@ static func _next_step(game: Game) -> Dictionary:
 			return _step("Angefangene Palette aufnehmen", left.global_position, 1.0, &"", &"palette")
 		if player.vehicle and player.vehicle.has_fork:
 			return _step("Leere Palette aufnehmen", _handiest_stack(game.hall, player.vehicle), 1.0, &"", &"palette")
-		var jack := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
-				func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle != player.vehicle))
+		var jacks := player.get_tree().get_nodes_in_group("vehicles").filter(
+				func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle != player.vehicle)
+		# Wer eine Ameise hat, soll sie nehmen, auch wenn die Hand-Ameise näher steht.
+		var better := jacks.filter(func(vehicle: Vehicle) -> bool: return vehicle is not HandJack)
+		var jack := _nearest(player, better if better else jacks)
 		return _step("Hand-Ameise holen" if jack is HandJack else "Ameise holen", jack.global_position, 1.2, &"", &"bt") if jack else {}
 	# Sack voll oder alles Kaputte aufgesammelt: weg damit.
 	if not player.tidy.scraps.is_empty() and not player.tidy.more_scrap_near() and player.tidy.nearest_bin():
@@ -331,7 +334,7 @@ static func _pack(game: Game, carrier: Vehicle, order: Order, hand: bool) -> Dic
 	if not player.carried.is_empty() and not early and (fetch == &"" or where == null or not player.has_free_hands() or at_work or order.fixed_goods() and fetch not in player.carried):
 		var top: StringName = player.carried.back()
 		if order.is_stacked() and pallet.stack and not _asked("platz", [pallet, pallet.stack.mark(), top, player.carried.count(top)], func() -> bool:
-				return pallet.stack.has_room(top, 1)):
+				return pallet.stack.has_room(top, player.carried.count(top))):
 			var aside := _step("Passt nirgends mehr: erst auf den Boden, dann umstapeln", pallet.global_position, 1.0, top, &"abstellen", "umstapeln")
 			aside["key"] = "put_down"
 			return aside
@@ -405,7 +408,7 @@ static func _too_far(game: Game, carrier: Vehicle, where: Pallet, order: Order) 
 	for good: StringName in order.lines:
 		var source := _on_way(player, game.sources_of(good), where)
 		if source and order.lines[good] > there.get(good, 0):
-			var trips: int = order.lines[good] - there.get(good, 0)
+			var trips := ceili(float(order.lines[good] - there.get(good, 0)) / Goods.unit(good))
 			saved += trips * (pallet.global_position.distance_to(source.global_position) - where.global_position.distance_to(source.global_position))
 	return saved > Balance.RIDE_WORTH
 
@@ -414,7 +417,7 @@ static func _too_far(game: Game, carrier: Vehicle, where: Pallet, order: Order) 
 ## Das Probieren dauert bis zu einer Zehntelsekunde und läuft darum im Hintergrund. Leer, solange es keine Antwort gibt.
 static func _plan(pallet: Pallet, order: Order, carried: Array) -> Dictionary:
 	var held: StringName = carried.back() if carried else &""
-	var count := 1 if held else 0
+	var count := carried.count(held)
 	var stack := pallet.stack if pallet.stack else Stack.new()
 	var key := [stack.mark(), order.lines.hash(), held, count, Stack.mode]
 	if _rest_task >= 0 and WorkerThreadPool.is_task_completed(_rest_task):
@@ -612,7 +615,12 @@ static func _put_there(text: String, spot: Vector3, good: StringName, vehicle: V
 ## Eine angefangene Auftragspalette, die jemand abgesetzt hat.
 static func _started(player: Player, open: Array[Order]) -> Pallet:
 	return _nearest(player, player.get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool:
-			return pallet.rack == null and pallet.collision_layer != 0 and pallet.staged == null and not _blocks_inbound(pallet) and _is_begun(pallet, open))) as Pallet
+			return pallet.rack == null and pallet.collision_layer != 0 and pallet.staged == null and not _blocks_inbound(pallet) and _is_packed(pallet) and _is_begun(pallet, open))) as Pallet
+
+
+## Keine Lagerware? Sortenreine Ware, die nur vom Platz geschoben wurde, ist keine angefangene Palette.
+static func _is_packed(pallet: Pallet) -> bool:
+	return not pallet.shoved_off or pallet.begun >= 0.0 or pallet.stack != null or pallet.contents().size() > 1
 
 
 ## Liegt nur darauf, was einer der Aufträge will?
