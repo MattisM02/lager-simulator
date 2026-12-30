@@ -52,7 +52,7 @@ var _outline := Rect2()
 
 
 ## Knoten im Ausbaubaum, die ein vorhandenes Zeichen tragen.
-const SAME := {&"ameise_tempo": &"antrieb", &"stapler_tempo": &"antrieb", &"bt_tempo": &"antrieb", &"rad_tempo": &"antrieb",
+const SAME := {&"sichern": &"palette", &"leitstand": &"stapler", &"ameise_tempo": &"antrieb", &"stapler_tempo": &"antrieb", &"bt_tempo": &"antrieb", &"rad_tempo": &"antrieb",
 		&"ameise_hub": &"hydraulik", &"stapler_hub": &"hydraulik", &"bt_hub": &"hydraulik", &"sprint": &"schuhe", &"ausdauer": &"uhr",
 		&"griff": &"hand", &"rutschen": &"rechts", &"ansporn": &"worte", &"ameise_antritt": &"pfeil", &"ameise_kurve": &"drehen", &"stapler_kurve": &"drehen",
 		&"stapler_last": &"palette", &"bt_zug": &"palette", &"bt_bremse": &"bremse"}
@@ -438,12 +438,6 @@ func _shape() -> void:
 			_stroke([0.12, 0.3, 0.88, 0.3, 0.88, 0.9, 0.12, 0.9], true)
 			_stroke([0.12, 0.3, 0.26, 0.1, 0.74, 0.1, 0.88, 0.3])
 			_fill([0.42, 0.1, 0.58, 0.1, 0.6, 0.54, 0.4, 0.54])
-		&"einlagerer":
-			# Palette vor einem Regalfach
-			_stroke([0.1, 0.92, 0.1, 0.1, 0.9, 0.1, 0.9, 0.92])
-			_stroke([0.1, 0.5, 0.9, 0.5])
-			_fill([0.3, 0.56, 0.7, 0.56, 0.7, 0.8, 0.3, 0.8])
-			_stroke([0.24, 0.9, 0.76, 0.9])
 		&"einkaeufer":
 			_stroke([0.08, 0.2, 0.24, 0.2, 0.36, 0.64, 0.78, 0.64, 0.88, 0.32, 0.28, 0.32])
 			_dot(0.42, 0.8, 0.065, color)

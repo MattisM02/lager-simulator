@@ -160,7 +160,7 @@ func step(delta: float, pace := 1.0) -> void:
 	if phase == Phase.REACH and is_instance_valid(_pallet) and _pallet.crates.size() != _stock:
 		_follow(1.0 - exp(-12.0 * delta))
 	if phase != Phase.NONE:
-		_part += delta * pace / float(Balance.CREW_GRIP[phase])
+		_part += delta / maxf(Balance.CREW_GRIP[phase] / pace, _swing())
 		if _part >= 1.0:
 			_finish()
 	var bends := phase != Phase.NONE and phase != Phase.RELEASE
@@ -180,6 +180,20 @@ func step(delta: float, pace := 1.0) -> void:
 	if now < 0 or now != _calm:
 		_show()
 	_calm = now
+
+
+## So lange (s) braucht eine Kiste mindestens für ihren Weg: Weit hinten geholt, schwingt sie sonst zu schnell heran.
+func _swing() -> float:
+	if phase not in [Phase.LIFT, Phase.LOWER]:
+		return 0.0
+	var spot := who.to_local(_there[0].origin)
+	var held: Vector3 = _places[0].origin + Vector3.UP * _pose.height
+	var top: float = maxf(held.y, spot.y + _over)
+	# Anteile und Beiwert 1,5 kommen von den Kurven in _between: So schnell ist es in deren Mitte.
+	var across := Vector2(spot.x - held.x, spot.z - held.z).length() / 0.76
+	var up: float = (top - spot.y) / clampf(0.4 + top - spot.y - _over, 0.4, 0.9)
+	var down: float = (top - held.y) / 0.45
+	return 1.5 * Vector2(across, maxf(up, down)).length() / Balance.CREW_CRATE_PACE
 
 
 func _finish() -> void:
@@ -272,10 +286,10 @@ func _show() -> void:
 ## ginge sie durch die Kisten darunter und daneben. over: So hoch ragen die Nachbarn über ihren Platz.
 static func _between(spot: Transform3D, held: Transform3D, share: float, over: float) -> Transform3D:
 	var top := maxf(held.origin.y, spot.origin.y + over)
-	var across := smoothstep(0.22, 0.75, share)
+	var across := smoothstep(0.12, 0.88, share)
 	var at := spot.interpolate_with(held, smoothstep(0.45, 1.0, share))
 	at.origin = spot.origin.lerp(held.origin, across)
-	at.origin.y = lerpf(lerpf(spot.origin.y, top, smoothstep(0.0, 0.32, share)), held.origin.y, smoothstep(0.6, 1.0, share))
+	at.origin.y = lerpf(lerpf(spot.origin.y, top, smoothstep(0.0, clampf(0.4 + top - spot.origin.y - over, 0.4, 0.9), share)), held.origin.y, smoothstep(0.55, 1.0, share))
 	return at
 
 
