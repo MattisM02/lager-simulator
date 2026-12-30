@@ -64,6 +64,7 @@ func _build() -> void:
 	body.add_child(model)
 	model.add_child(model.fork)
 	model.fork.reparent(fork, false)
+	RollerArms.put(model, fork, 1.06, model.metal, model.plate)
 	Geo.collider(self, Vector3(0.6, 0.74, 0.27), Vector3(0, 0.39, 0.075))
 	_head = Geo.collider(self, Vector3.ONE, Vector3.ZERO, "Head")
 	_head.position = _fit_head(_head.shape, 0.0)
