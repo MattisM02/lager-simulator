@@ -97,7 +97,11 @@ static func homes() -> Array[Vector3]:
 
 ## Hat ein Kollege diese Palette oder dieses Fach schon vor?
 func _is_claimed(pallet: Pallet) -> bool:
-	return _all.any(func(other: Stower) -> bool: return other != self and other._pallet == pallet and other._steps)
+	return _game.flow.is_hauled(pallet) or _all.any(func(other: Stower) -> bool: return other != self and other.wants(pallet))
+
+
+func wants(pallet: Pallet) -> bool:
+	return _pallet == pallet and not _steps.is_empty()
 
 
 func _is_slot_claimed(store: Store, index: int) -> bool:
