@@ -14,6 +14,8 @@ var game: Game
 var _last := {}
 var _sums := {}
 var _whom := {}
+## So viele Sekunden galten bis 485661bb zusätzlich als Stehen: kurze Griffe zwischen zwei Sekunden. Nur zum Vergleich.
+var _short_grips := 0
 
 
 func _init(watched: Game) -> void:
@@ -34,6 +36,8 @@ func second(number: int) -> void:
 		if kind == &"zurueck":
 			act = "zurueck"
 		_sums.get_or_add(part, {})[act] = _sums[part].get(act, 0) + 1
+		if part != NONE and kind != &"zurueck" and act == "greift" and not member.grip.is_busy() and now.on_foot.distance_to(before.get("on_foot", now.on_foot)) <= 0.15:
+			_short_grips += 1
 		if act == "wartet":
 			var whom := does.get_slice(" ", 1)
 			_whom[whom] = _whom.get(whom, 0) + 1
@@ -56,6 +60,7 @@ func close() -> void:
 				all += acts[act]
 				lost += acts[act] if act in LOST else 0
 	print("GEWARTET AUF %s" % str(_whom))
+	print("ALTE ZÄHLUNG: STILLSTAND %d von %d s" % [lost + _short_grips, all])
 	print("STILLSTAND %d von %d s (%.1f %%)" % [lost, all, 100.0 * lost / maxi(all, 1)])
 
 
