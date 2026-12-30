@@ -10,8 +10,6 @@ signal desk_used
 signal called
 
 const WALK_SPEED := Balance.WALK_SPEED
-const ACCELERATION := 35.0
-const AIR_ACCELERATION := 8.0
 const JUMP_VELOCITY := Balance.JUMP_VELOCITY
 const MOUSE_SENSITIVITY := 0.0022
 const MAX_PITCH := CameraRig.MAX_PITCH
@@ -121,6 +119,8 @@ var _put := 1.0
 ## E bei voller Fahrt: Das Fahrzeug bremst, und sobald es langsam genug ist, steigt man ab.
 var getting_off := false
 var _runs := false
+## Will rennen und hat Luft, auch im Ducken und Rutschen.
+var wants_run := false
 ## Eben vom Steuer aus aufgeladen: So lange steigt E nicht ab, sonst sitzt man nach dem letzten Teil plötzlich nicht mehr.
 var _loaded := 0.0
 ## Zu früh gedrückt: So lange zählt E noch.
@@ -214,7 +214,7 @@ func eye_height() -> float:
 
 
 func _process(delta: float) -> void:
-	_eye = lerpf(_eye, eye_height(), 1.0 - exp((-9.0 if vehicle else -14.0) * delta))
+	_eye = lerpf(_eye, eye_height(), 1.0 - exp((-9.0 if vehicle else -Balance.EYE_EASE.y if Assist.calm() else -Balance.EYE_EASE.x) * delta))
 	var reach := vehicle.eye_reach if vehicle else 0.0
 	if (vehicle is PalletJack or vehicle is Forklift) and not vehicle.walks and rig.is_first_person():
 		# Wer steil nach unten schaut, beugt sich vor, sonst sieht er in den eigenen Kragen.
@@ -344,17 +344,18 @@ func _physics_process(delta: float) -> void:
 
 	if not is_on_floor():
 		velocity += get_gravity() * delta
-	elif has_control() and Input.is_action_just_pressed("jump") and crouching.state == Crouching.STANDS:
+	if crouching.jumps(has_control() and Input.is_action_just_pressed("jump"), delta):
 		velocity.y = JUMP_VELOCITY * (1.0 - minf(carried.size() * Balance.JUMP_PER_CRATE, Balance.JUMP_LOADED))
 		Noises.play(self, &"jump", global_position)
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if can_move() else Vector2.ZERO
 	if input != Vector2.ZERO:
 		rig.hurry()
-	crouching.update(has_control() and Input.is_action_pressed("crouch"), Vector3(velocity.x, 0, velocity.z), delta)
 	_breathe(delta, input != Vector2.ZERO)
+	var wish := (Basis(Vector3.UP, rig.walk_yaw()) * Vector3(input.x, 0.0, input.y)).normalized()
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	crouching.update(has_control() and Input.is_action_pressed("crouch"), wish, flat, delta)
 	var target := Basis(Vector3.UP, rig.walk_yaw()) * Vector3(input.x, 0.0, input.y) * WALK_SPEED * walk_factor * (laden_factor if carried else 1.0) * crouching.pace() * (sprint_factor if sprinting else 1.0)
-	var acceleration := ACCELERATION if is_on_floor() else AIR_ACCELERATION
-	var walk := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)
+	var walk := crouching.stride(flat, target, delta)
 	if crouching.state == Crouching.SLIDES:
 		walk = crouching.way
 	velocity = Vector3(walk.x, velocity.y, walk.z)
@@ -519,6 +520,11 @@ func _fill_hands(good: StringName, many: int) -> void:
 		carried.append(good)
 
 
+## Tempo beim Rennen mit leeren Händen (m/s).
+func run_pace() -> float:
+	return WALK_SPEED * walk_factor * sprint_factor
+
+
 ## Umschalt halten: rennen, bis die Puste ausgeht. Mit Kisten auf dem Arm geht sie doppelt so schnell aus.
 func _breathe(delta: float, moving: bool) -> void:
 	_winded = breath <= 0.0 or _winded and breath < SECOND_WIND
@@ -526,9 +532,11 @@ func _breathe(delta: float, moving: bool) -> void:
 		_runs = moving and _runs != Input.is_action_just_pressed("sprint")
 	else:
 		_runs = Input.is_action_pressed("sprint")
-	sprinting = moving and not _winded and _runs and crouching.state == Crouching.STANDS
-	breath = clampf(breath + (-delta / breath_time * (2.0 if carried else 1.0) if sprinting else delta / RECOVER), 0.0, 1.0)
-	rig.sprint = move_toward(rig.sprint, 1.0 if sprinting else 0.0, delta * 4.0)
+	wants_run = moving and not _winded and _runs
+	sprinting = wants_run and crouching.state == Crouching.STANDS
+	var hurries := sprinting or wants_run and crouching.state == Crouching.SLIDES
+	breath = clampf(breath + (-delta / breath_time * (2.0 if carried else 1.0) if hurries else delta / RECOVER), 0.0, 1.0)
+	rig.sprint = move_toward(rig.sprint, 1.0 if hurries else 0.0, delta * 4.0)
 
 
 ## Steuert die Figur gerade (und nicht die Planung)?
@@ -684,6 +692,16 @@ func _make_sure_of_room(start: Transform3D) -> void:
 
 func equip(shoes: int, harness: int, level: int) -> void:
 	_avatar.equip(shoes, harness, level)
+
+
+## Schuhe, Tragegurt und Stufe, wie sie gerade zu sehen sind.
+func gear() -> Array:
+	return _avatar._gear
+
+
+## Was am Spind gewählt ist, siehe Wardrobe.shown().
+func wear(look: Dictionary) -> void:
+	_avatar.wear(look)
 
 
 ## Arbeitskleidung an oder noch in eigenen Sachen.

@@ -1,8 +1,8 @@
 class_name RoomPrint
-## Etiketten, Aufkleber und Aushänge der Räume am Eingang aus einem gemeinsamen Bild, wie VehiclePrint.
-## Das Bild malt tools/room_prints.gd aus ITEMS.
+## Etiketten, Aufkleber und Aushänge der Räume am Eingang aus einem gemeinsamen Bild je Sprache, wie VehiclePrint.
+## Beide Bilder malt tools/room_prints.gd aus ITEMS.
 
-const PRINTS := "res://assets/textures/room_prints.png"
+const PRINTS := {"de": "res://assets/textures/room_prints.png", "en": "res://assets/textures/room_prints_en.png"}
 const SHEET := 1024.0
 ## Kartons im Lagerraum und im Vorrat, sie heißen im Bild wie hier.
 const STORE_GOODS: Array[String] = ["KLEBEBAND", "ETIKETTEN", "HANDSCHUHE", "WARNWESTEN", "KANTENSCHUTZ", "BATTERIEN", "PUTZTÜCHER", "STRETCHFOLIE"]
@@ -35,12 +35,18 @@ static func items() -> Dictionary:
 static func material() -> StandardMaterial3D:
 	if _look == null:
 		_look = StandardMaterial3D.new()
-		_look.albedo_texture = load(PRINTS)
+		_look.albedo_texture = DecoPrint.spoken(PRINTS)
 		_look.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		_look.alpha_scissor_threshold = 0.5
 		_look.roughness = 0.65
 	return _look
+
+
+## Nimmt das Bild in der eingestellten Sprache.
+static func speak() -> void:
+	if _look:
+		_look.albedo_texture = DecoPrint.spoken(PRINTS)
 
 
 static func put(geo: Geo, item: String, height: float, place: Transform3D) -> void:

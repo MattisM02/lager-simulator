@@ -229,6 +229,25 @@ func _start() -> void:
 	_jack = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v is HandJack)[0]
 
 
+## Beim Ziehen, Lenken und Wenden auf der Stelle stehen die Füße, statt über den Boden zu gleiten.
+func test_handjack_feet_stay_while_steering() -> void:
+	await _start()
+	var skeleton: Skeleton3D = _player._avatar.find_children("Skeleton3D", "Skeleton3D", true, false)[0]
+	var watch := MotionWatch.new(skeleton)
+	watch.legs = _player._avatar._rig.legs
+	skeleton.skeleton_updated.connect(watch.measure.bind(1.0 / 60.0))
+	for keys: Array in [[&"move_forward"], [&"move_forward", &"move_left"], [&"move_left"], [&"move_back", &"move_right"]]:
+		_place()
+		await physics_frames(120)
+		watch.clear()
+		for key: StringName in keys:
+			Input.action_press(key)
+		await physics_frames(150)
+		for key: StringName in keys:
+			Input.action_release(key)
+		check(watch.slip(0.5) < 10.0, "%s: Füße gleiten mit %.1f cm/s" % [keys, watch.slip(0.5)])
+
+
 ## Wer eine Ameise gekauft hat, wird zu ihr geschickt, auch wenn die Hand-Ameise näher steht.
 func test_handjack_steps_back_once_there_is_a_better_one() -> void:
 	await _start()

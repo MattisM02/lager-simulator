@@ -804,7 +804,7 @@ func find() -> Dictionary:
 		return _found(VERSAND, VERLADEN, going)
 	var waiting: Array[Order] = []
 	for order in _game.orders:
-		if order.helper < 0 and not order.packed and not (order.job and order.job.own) and order.quirks.is_empty():
+		if order.helper < 0 and not order.packed and not (order.job and (order.job.own or order.job.golden)) and order.quirks.is_empty():
 			waiting.append(order)
 	if waiting.is_empty() or phase < 2:
 		return {}

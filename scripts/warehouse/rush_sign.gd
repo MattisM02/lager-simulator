@@ -10,7 +10,7 @@ var _shown := -1
 var _pulse := 0.0
 
 
-func _init() -> void:
+func _init(title := "EILAUFTRAG", tint := Color(1.0, 0.72, 0.15)) -> void:
 	name = "RushSign"
 	visible = false
 	_glow = Geo.material(Color(1.0, 0.55, 0.05), 0.4, 0.0, 2.0).duplicate()
@@ -25,20 +25,30 @@ func _init() -> void:
 	geo.instance(self, "Board").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for face: float in [-1.0, 1.0]:
 		var turn := 0.0 if face > 0.0 else 180.0
-		Geo.sign_text(self, "EILAUFTRAG", Vector3(0, 0.42, face * 0.056), Lettering.HALL, Color(1.0, 0.72, 0.15), turn)
+		Geo.sign_text(self, title, Vector3(0, 0.42, face * 0.056), Lettering.HALL, tint, turn)
 		_time.append(Geo.sign_text(self, "0:00", Vector3(0, -0.22, face * 0.056), Lettering.GROUND, Color.WHITE, turn))
 
 
 ## Ohne Eilauftrag verschwindet die Tafel.
 func show_order(order: Order, delta: float) -> void:
 	visible = order != null
-	if order == null:
-		return
-	position = Vector3(Hall.outbound_lane(order.lane).get_center().x, 5.42, -10.9)
+	if order:
+		_show(order.lane, order.rush, "%s  ×2", delta)
+
+
+## Dieselbe Tafel für den goldenen Auftrag. Hängt am selben Tor schon der Eilauftrag, geht der vor.
+func show_golden(job: Job, rush: Order, delta: float) -> void:
+	visible = job != null and not (rush and rush.lane == job.lane)
+	if visible:
+		_show(job.lane, job.left, "%s", delta)
+
+
+func _show(lane: int, left: float, text: String, delta: float) -> void:
+	position = Vector3(Hall.outbound_lane(lane).get_center().x, 5.42, -10.9)
 	# In den letzten 20 Sekunden schlägt sie schneller.
-	_pulse += delta * (9.0 if order.rush < 20.0 else 3.5)
+	_pulse += delta * (9.0 if left < 20.0 else 3.5)
 	_glow.emission_energy_multiplier = 1.8 + 1.2 * sin(_pulse)
-	if ceili(order.rush) != _shown:
-		_shown = ceili(order.rush)
+	if ceili(left) != _shown:
+		_shown = ceili(left)
 		for label in _time:
-			label.text = "%s  ×2" % order.rush_clock()
+			label.text = text % Order.clock(left)

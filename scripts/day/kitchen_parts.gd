@@ -341,12 +341,27 @@ static func tray_cart(count: int) -> Geo:
 		var y := 0.272 + level * 0.155
 		geo.box(tray, Vector3(0.48, 0.012, 0.44), Vector3(0, y, 0.33 + 0.03 * sin(i * 3.0)), Vector3.ZERO, 0.005)
 		RoomParts.loft(geo, plate_white(), [[0.0, 0.07, 0.07], [0.012, 0.12, 0.12], [0.02, 0.125, 0.125], [0.012, 0.11, 0.11], [0.008, 0.001, 0.001]], RoomParts.at(-0.08, y + 0.006, 0.36), 20)
-		geo.cylinder(Geo.material(Color(0.33, 0.24, 0.1), 0.6), 0.026, 0.003, Vector3(-0.09, y + 0.017, 0.37), Vector3.ZERO, -1.0, 14)
+		_leftovers(geo, Vector3(-0.08, y + 0.014, 0.36), i)
 		geo.cylinder(plate_white(), 0.03, 0.08, Vector3(0.14, y + 0.045, 0.28 + 0.05 * (i % 2)), Vector3.ZERO, 0.036, 14)
 		geo.box(mat, Vector3(0.012, 0.003, 0.17), Vector3(0.09, y + 0.009, 0.4), Vector3(0, 12, 0))
 	StaffPrint.put(geo, "tablett", 0.16, RoomParts.at(0, 1.72, 0.32, Vector3(-12, 0, 0)))
 	geo.box(RoomParts.white(), Vector3(0.38, 0.17, 0.006), Vector3(0, 1.719, 0.316), Vector3(-12, 0, 0), 0.002)
 	return geo
+
+
+## Was auf dem Teller blieb: verwischte Soße, ein paar Erbsen, mal eine halbe Kartoffel, mal die Serviette.
+static func _leftovers(geo: Geo, at: Vector3, kind: int) -> void:
+	var sauce := Geo.material(Color(0.5, 0.27, 0.1), 0.5)
+	var turn := Basis(Vector3.UP, kind * 1.9)
+	for part: Array in [[Vector3(-0.03, 0, 0.01), 0.03], [Vector3(-0.008, 0, 0.024), 0.022], [Vector3(0.016, 0, 0.03), 0.014], [Vector3(-0.045, 0, -0.018), 0.012]]:
+		geo.cylinder(sauce, part[1], 0.0014, at + turn * part[0], Vector3.ZERO, -1.0, 10)
+	for i in 3 + kind % 3:
+		var spot := Vector3(0.03, 0.0045, -0.03) + Vector3(sin(i * 2.3), 0, cos(i * 2.3)) * (0.012 + i * 0.006)
+		geo.box(Geo.material(Color(0.3, 0.5, 0.12), 0.5), Vector3.ONE * 0.009, at + turn * spot, Vector3.ZERO, 0.004)
+	if kind % 2:
+		geo.box(Geo.material(Color(0.93, 0.92, 0.88), 0.95), Vector3(0.06, 0.022, 0.05), at + turn * Vector3(0.02, 0.011, 0.02), Vector3(6, 25, -8), 0.01)
+	else:
+		geo.box(Geo.material(Color(0.86, 0.7, 0.3), 0.7), Vector3(0.036, 0.018, 0.028), at + turn * Vector3(-0.012, 0.009, -0.034), Vector3(0, 40, 0), 0.008)
 
 
 # --- Automaten und Geräte zum Benutzen. Was sich bewegt, baut StaffThings ------------------------
