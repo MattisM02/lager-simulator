@@ -91,6 +91,9 @@ var _nod := 0.0
 var _calm_time := randf() * 100.0
 ## Je Hand die Fingerknochen und die Achse, um die sie sich krümmen.
 var _curls := {}
+## Je Hand die Haltung, in der sie ruht, mit den fertigen Drehungen des Arms. Neu gerechnet wird jedes so vielte Bild.
+var _resting := {}
+const REST_EVERY := 3
 var _shade: ShaderMaterial
 var _shade_bones := PackedInt32Array()
 var _shade_plane: MeshInstance3D
@@ -284,24 +287,38 @@ func _shift_weight(skeleton: Skeleton3D, weight: float) -> void:
 func _rest_hand(skeleton: Skeleton3D, side: String, goal: Array, weight: float) -> void:
 	if goal.is_empty():
 		return
-	var hand := skeleton.find_bone("Bip01 %s Hand" % side)
+	if not _resting.has(side):
+		_resting[side] = {"goal": [], "age": 0, "turns": [Quaternion(), Quaternion(), Quaternion()],
+				"arm": ["Bip01 %s UpperArm", "Bip01 %s Forearm", "Bip01 %s Hand"].map(func(bone: String) -> int: return skeleton.find_bone(bone % side))}
+	var kept: Dictionary = _resting[side]
+	var arm: Array = kept.arm
+	var hung := arm.map(func(bone: int) -> Quaternion: return skeleton.get_bone_pose_rotation(bone))
+	kept.age += 1
+	# Eine ruhende Hand rührt sich kaum: Solange die Haltung bleibt, reicht es, sie ab und zu neu auszurechnen.
+	if kept.age >= REST_EVERY or kept.goal != goal:
+		kept.age = 0
+		kept.goal = goal
+		_find_rest(skeleton, side, goal, arm[2])
+		for part in 3:
+			kept.turns[part] = skeleton.get_bone_pose_rotation(arm[part])
+	# Von der Aufnahme dorthin überblenden: So wandern Ellbogen und Unterarm mit, ohne zu springen.
+	for part in 3:
+		skeleton.set_bone_pose_rotation(arm[part], hung[part].slerp(kept.turns[part], weight))
+	_loosen(skeleton, side, float(goal[4]) * weight)
+
+
+## Bringt den Arm ganz in die Haltung goal, siehe WorkerStance.HANDS.
+func _find_rest(skeleton: Skeleton3D, side: String, goal: Array, hand: int) -> void:
 	# Die Hand liegt am Körper, also macht sie dessen Bewegung mit.
 	var chest := skeleton.find_bone("Bip01 Spine1")
 	var carried := skeleton.get_bone_global_pose(chest) * skeleton.get_bone_global_rest(chest).affine_inverse()
 	var small := Vector3(0, -smaller, 0)
 	var at := carried * ((goal[0] as Vector3) + small)
-	# Erst ganz in die Haltung, dann von der Aufnahme dorthin überblenden: So wandern Ellbogen und Unterarm mit, ohne zu springen.
-	var arm := ["Bip01 %s UpperArm", "Bip01 %s Forearm", "Bip01 %s Hand"].map(func(bone: String) -> int: return skeleton.find_bone(bone % side))
-	var hung := arm.map(func(bone: int) -> Quaternion: return skeleton.get_bone_pose_rotation(bone))
 	_reach(skeleton, "Bip01 %s UpperArm" % side, "Bip01 %s Forearm" % side, hand, at, carried.basis * (goal[3] as Vector3))
 	var fingers := (carried.basis * (goal[1] as Vector3)).normalized()
 	var palm := carried.basis * (goal[2] as Vector3)
 	palm = (palm - fingers * palm.dot(fingers)).normalized()
 	_aim_hand(skeleton, side, fingers, palm, 1.0)
-	if weight < 1.0:
-		for part in 3:
-			skeleton.set_bone_pose_rotation(arm[part], hung[part].slerp(skeleton.get_bone_pose_rotation(arm[part]), weight))
-	_loosen(skeleton, side, float(goal[4]) * weight)
 
 
 ## Legt den Ellbogen genau auf seine Stelle. Was der Oberkörper beim Atmen wandert, gleicht die Schulter aus.
