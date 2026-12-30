@@ -5,6 +5,8 @@ extends RefCounted
 
 enum Move {DRIVE, LIFT, SLIDE, GRAB, DROP}
 
+## So weit vor dem Wareneingang (m) dreht der BT, sonst streift die Gabel die vordere Reihe.
+const IN_FRONT := 3.2
 const MASK := Layers.SOLID | Layers.LOOSE | Layers.PLAYER | Layers.STAFF
 ## So weit voraus schaut er auf seinem Weg (m).
 const SIGHT: Array[float] = [0.6, 1.3, 2.1]
@@ -212,9 +214,10 @@ func grab(pallet: Pallet, stays := false) -> void:
 		_moves = here
 	else:
 		_moves = _way_out()
-		if here and _inside:
-			(here[2] as Array)[1] -= vehicle.basis.z * RUN_UP
-			(here[1] as Array)[1] = (here[1][1] as Transform3D).translated(-vehicle.basis.z * RUN_UP)
+		if here and _moves:
+			var gone: Vector3 = _moves[0][1] - vehicle.position * Vector3(1, 0, 1)
+			(here[2] as Array)[1] += gone
+			(here[1] as Array)[1] = (here[1][1] as Transform3D).translated(gone)
 		_moves.append_array(here)
 		_moves.append([Move.DRIVE, end.at])
 	_moves.append_array([[Move.LIFT, high, end.yaw], [Move.SLIDE, end.goal], [Move.GRAB, pallet, pallet.global_position],
@@ -224,11 +227,15 @@ func grab(pallet: Pallet, stays := false) -> void:
 	_stays_in = stays
 
 
-## Steht er noch zwischen den Paletten, setzt er zuerst gerade zurück.
+## Steht er noch zwischen den Paletten, setzt er zuerst gerade zurück: der BT so weit, bis er drehen kann.
 func _way_out() -> Array[Array]:
 	var moves: Array[Array] = []
-	if _inside:
-		moves = [[Move.SLIDE, vehicle.position * Vector3(1, 0, 1) - vehicle.basis.z * RUN_UP]]
+	var here := vehicle.position * Vector3(1, 0, 1)
+	var there := here - vehicle.basis.z * RUN_UP if _inside else here
+	if vehicle is LongJack:
+		there = _turning_place(there, -vehicle.basis.z, vehicle.rotation.y)
+	if there != here:
+		moves = [[Move.SLIDE, there]]
 	return moves
 
 
@@ -311,14 +318,18 @@ func _ends(place: Transform3D, deep: float, pallet: Pallet = null) -> Array[Dict
 	return found
 
 
-## Mit der langen Gabel dreht er erst dort ein, wo er herumkommt, und fährt das letzte Stück gerade.
+## Mit der langen Gabel dreht er erst dort ein, wo er herumkommt, und fährt das letzte Stück gerade. Zwischen den Paletten
+## ist es enger, als die Karte zum Fahren verlangt: Hier zählt, ob das Gerät selbst durchpasst. Im Wareneingang dreht er nie,
+## auch wenn dort gerade Platz ist: Bis er ankommt, hat der Lkw vielleicht abgeladen.
 func _turning_place(at: Vector3, out: Vector3, yaw: float) -> Vector3:
 	if not vehicle is LongJack:
 		return at
-	for far: float in [0.0, 1.5, 3.0, 4.5, 6.0]:
+	for far: float in [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]:
 		var there := at + out * far
-		if not grid.is_free(there):
+		if far > 0.0 and _touches(yaw, [], there):
 			break
+		if Hall.INBOUND_AREA.grow(IN_FRONT).has_point(Vector2(there.x, there.z)):
+			continue
 		if _turns_free(there, yaw):
 			return there
 	return at

@@ -1873,7 +1873,8 @@ func _deliver(delivery: Dictionary) -> void:
 	var truck := hall.trucks[Hall.INBOUND_GATES.find(_inbound_gate(slot))]
 	if not truck.has_room():
 		message.emit(tr("%s kommen mit dem nächsten Lkw") % Goods.title(good))
-	while not truck.has_room():
+	# Und nie in die Reihe, aus der gerade jemand etwas holt: Er käme nicht mehr heraus.
+	while not truck.has_room() or _is_row_busy(slot):
 		await get_tree().physics_frame
 		if delivery not in _coming:
 			return
@@ -1881,6 +1882,12 @@ func _deliver(delivery: Dictionary) -> void:
 	truck.unload()
 	_roll_in(_spawn_inbound(good, slot), slot)
 	message.emit(tr("%s sind da") % Goods.title(good))
+
+
+func _is_row_busy(slot: int) -> bool:
+	var at := Hall.inbound_slot(slot)
+	return crew != null and crew.haulers().any(func(member: CrewMember) -> bool: return member.hauling != null and member.hauling.uses_row(at)) \
+			or get_tree().get_nodes_in_group("vehicles").any(func(vehicle: Vehicle) -> bool: return Hauling.is_in_row(vehicle.global_position, at))
 
 
 func _spawn_inbound(good: StringName, slot := 0) -> Pallet:
@@ -2929,7 +2936,8 @@ func from_save(data: Dictionary) -> void:
 		var pallet := _add_pallet(entry[1], place)
 		# Ältere Spielstände kennen die Prämie noch nicht.
 		pallet.fresh = entry.size() > 2 and entry[2]
-		if entry.size() > 3 and entry[3]:
+		# Ältere wissen nicht, wer sie begonnen hat. Dort gilt wie damals: was nicht frisch ist, vielleicht der Spieler.
+		if entry[3] if entry.size() > 3 else not pallet.fresh:
 			pallet.begun = _clock
 		pallet.by_crew = entry.size() > 4 and entry[4]
 		placed.append(pallet)
