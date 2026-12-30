@@ -127,8 +127,11 @@ msgstr "Get changed first"
 msgid "Ausstempeln ab %s"
 msgstr "Clock out from %s"
 
-msgid "E  Nach Hause fahren"
-msgstr "E  Drive home"
+msgid "E  Feierabend machen"
+msgstr "E  Call it a day"
+
+msgid "Zum Auto"
+msgstr "To the car"
 
 msgid "E  Umziehen"
 msgstr "E  Get changed"
@@ -159,9 +162,6 @@ msgstr "To the warehouse"
 
 msgid "Besprechung"
 msgstr "Briefing"
-
-msgid "Nach Hause"
-msgstr "Go home"
 
 msgid "Tag %d"
 msgstr "Day %d"
@@ -250,9 +250,6 @@ msgstr "Day %d done"
 msgid "%s%d %% zu gestern"
 msgstr "%s%d%% vs yesterday"
 
-msgid "%d von %d %s"
-msgstr "%d of %d %s"
-
 msgid "verfehlt"
 msgstr "missed"
 
@@ -295,44 +292,11 @@ msgstr "24 crates: %s"
 msgid "BESTZEIT"
 msgstr "BEST TIME"
 
-msgid "Ruhige Heimfahrt"
-msgstr "Smooth drive home"
-
 msgid "Bremse"
 msgstr "Brake"
 
 msgid "Selbst"
 msgstr "By you"
-
-msgid "Vorlassen"
-msgstr "Let them in"
-
-msgid "Überholen"
-msgstr "Overtake"
-
-msgid "Feldweg nehmen"
-msgstr "Take the dirt track"
-
-msgid "Anhalten"
-msgstr "Pull over"
-
-msgid "Dem Zug winken"
-msgstr "Wave at the train"
-
-msgid "Ein Kürbis fährt jetzt mit"
-msgstr "A pumpkin now rides along"
-
-msgid "Der Eisbecher bleibt als Stifthalter"
-msgstr "The ice cream cup stays as a pen holder"
-
-msgid "Ein Wackelhund für 50 Cent"
-msgstr "A nodding dog for 50 cents"
-
-msgid "Eine Sonnenblume für die Fahrt"
-msgstr "A sunflower for the road"
-
-msgid "Eine Quietscheente, geschenkt"
-msgstr "A rubber duck, for free"
 
 msgid "Besuch am Empfang"
 msgstr "Visitor at reception"
@@ -465,15 +429,6 @@ msgstr "E  Eat: %s"
 
 msgid "11:30 bis 12:15"
 msgstr "11:30 to 12:15"
-
-msgid "Morgen selbst nach Hause fahren"
-msgstr "Drive home myself tomorrow"
-
-msgid "Der Lokführer hupt zurück"
-msgstr "The train driver honks back"
-
-msgid "Danke!"
-msgstr "Thank you!"
 
 msgid "E  Ansage ändern"
 msgstr "E  Change focus"

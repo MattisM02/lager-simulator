@@ -2,17 +2,14 @@ class_name CarModel
 extends MeshInstance3D
 ## Autos für Straße und Parkplatz, erfundene Modelle, Front nach −Z, Ursprung am Boden in der Wagenmitte.
 ##   var car := CarModel.make(&"kombi", CarModel.COLORS[2])   fertig zum Einhängen, ein Zeichenaufruf
-##   car.braking = true; car.lights = true; car.blinker = -1   (−1 links, 1 rechts, 2 Warnblinker, 0 aus)
+##   car.braking = true; car.lights = true
 ##   car.roll(meter)                                Räder drehen sich
-## Dazu &"trecker" mit Heuwagen, siehe Tractor.
 ## Alle Maße einer Art stehen in KINDS; eine neue Zeile ist ein neues Auto.
 
-enum Stuff { BODY, TRIM, CHROME, PAINT, HAY, WOOD, TYRE, RIM, BOX, TAIL, AMBER, GLASS, LAMP, SHIRT, SKIN }
+enum Stuff { BODY, TRIM, CHROME, PAINT, TYRE = 6, RIM, BOX, TAIL, AMBER, GLASS, LAMP }
 
 const COLORS: Array[Color] = [Color(0.52, 0.54, 0.56), Color(0.028, 0.03, 0.036), Color(0.05, 0.12, 0.3), Color(0.8, 0.81, 0.79),
 	Color(0.42, 0.03, 0.03), Color(0.06, 0.2, 0.13), Color(0.55, 0.27, 0.05), Color(0.3, 0.42, 0.47)]
-## Blinker: Sekunden je Takt.
-const BLINK := 0.76
 
 ## top: Umriss von der Seite als [z, Höhe] von vorn nach hinten. belt: Gürtellinie, roof: halbe Dachbreite,
 ## bow: Rundung von Bug und Heck in der Draufsicht. Der Rest geht an car.gdshader.
@@ -61,27 +58,7 @@ var lights := false:
 	set(value):
 		lights = value
 		set_instance_shader_parameter("lights", 1.0 if value else 0.0)
-## Schein der Scheinwerfer auf der Straße, gemalt statt gerechnet. Nur bei Dunkelheit einschalten.
-var beam := false:
-	set(value):
-		beam = value
-		if value and not _beam:
-			_beam = RoadKit.pool(6.0, Vector3(0, 0.06, -5.6), 0.12, Color(1.0, 0.9, 0.74))
-			_beam.scale = Vector3(0.75, 1, 1.5)
-			add_child(_beam)
-		if _beam:
-			_beam.visible = value
-var blinker := 0:
-	set(value):
-		if value != blinker:
-			_clock = 0.0
-		blinker = value
-		set_process(value != 0)
-		if value == 0:
-			set_instance_shader_parameter("blink", Vector2.ZERO)
 var _rolled := 0.0
-var _clock := 0.0
-var _beam: MeshInstance3D
 
 
 ## dirt: 0 frisch gewaschen, 1 lange nicht mehr.
@@ -95,24 +72,7 @@ static func make(sort: StringName, color := COLORS[0], dirt := 0.4) -> CarModel:
 
 
 static func length_of(sort: StringName) -> float:
-	if sort == &"trecker":
-		return Tractor.LENGTH
 	return BOX.end.z + 3.55 if sort == &"lkw" else KINDS[sort].size.y
-
-
-func _ready() -> void:
-	set_process(blinker != 0)
-
-
-func _process(delta: float) -> void:
-	_clock += delta
-	var on := 1.0 if is_blinking() else 0.0
-	set_instance_shader_parameter("blink", Vector2(on if blinker in [-1, 2] else 0.0, on if blinker in [1, 2] else 0.0))
-
-
-## Leuchtet der Blinker gerade? Für das Ticken und die Kontrollleuchte.
-func is_blinking() -> bool:
-	return blinker != 0 and fmod(_clock, BLINK) < BLINK * 0.5
 
 
 func roll(meters: float) -> void:
@@ -131,8 +91,6 @@ static func _build(sort: StringName) -> ArrayMesh:
 	var look := ShaderMaterial.new()
 	look.shader = load("res://assets/shaders/car.gdshader")
 	look.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
-	if sort == &"trecker":
-		return Tractor.build(look)
 	var kind: Dictionary = KINDS[sort]
 	var top: Array = kind.top
 	for part: String in ["side_glass", "end_glass", "seams", "lids", "front_lamp", "rear_lamp", "grille", "intake", "skirt"]:

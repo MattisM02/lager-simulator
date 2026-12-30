@@ -65,7 +65,6 @@ var _marks: Array[Label3D] = []
 
 func _ready() -> void:
 	name = "Staff"
-	_game.day.ended.connect(_pay_wages)
 	var hud := _game.get_node_or_null("Hud")
 	if hud and hud.has_method(&"show_staff"):
 		page_wanted.connect(Callable(hud, &"show_staff"))
@@ -797,7 +796,7 @@ func _load(task: StringName) -> int:
 	return backlog(task)
 
 
-func _pay_wages(result: Dictionary) -> void:
+func pay_wages(result: Dictionary) -> void:
 	last_wages = _game.progress.wages_due(_game.money, 1.0)
 	_game.money -= last_wages
 	result["wages"] = last_wages

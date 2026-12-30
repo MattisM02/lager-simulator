@@ -1,8 +1,8 @@
 extends SceneTree
-## Bilder der Lagerstufen: verdient am Tag, gefeiert am Auto, neu im Ausbau am Morgen.
-## godot --path . -s res://tools/level_show.gd -- ordner [en] [gross] [film]
-## Verdient fünf Stufen; der Laden dazwischen zeigt, was erst morgen frei ist.
-## Mit film ohne Halt hintereinander, für --write-movie.
+## Bilder vom Feierabend: verdient am Tag, gezeigt am Auto, neu im Ausbau am Morgen.
+## godot --path . -s res://tools/level_show.gd -- ordner [en] [gross] [ruhig|minus] [stufe0|stufe1|stufe2] [film]
+## Verdient fünf Stufen, mit ruhig keine, mit minus kostet der Tag mehr, als er bringt. stufe wählt die Grafik.
+## Mit film ohne Halt vom Fuß der Treppe bis zum nächsten Morgen, für --write-movie.
 
 var _game: Game
 var _folder := ""
@@ -21,6 +21,10 @@ func _run() -> void:
 		Settings.change(&"sprache", 1)
 	if "gross" in args:
 		Settings.change(&"groesse", 2)
+	for level in 3:
+		if "stufe%d" % level in args:
+			Settings.change(&"grafik", level)
+	var calm := "ruhig" in args or "minus" in args
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	(_game.get_node("Player") as Player).capture_mouse = false
 	root.add_child(_game)
@@ -43,14 +47,21 @@ func _run() -> void:
 	_game.player.reset_physics_interpolation()
 	hud.show()
 	await _wait(2.0)
-	for part in 4 if _film else 8:
-		progress.add_xp(roundi(progress.xp_needed(progress.reached_level()) * 0.7))
-		await _wait(0.7 if _film else 0.42)
-		if part == 1:
-			await _shoot("tag_leuchtet")
+	if calm:
+		progress.add_xp(roundi(progress.xp_needed() * 0.45))
+	else:
+		for part in 4 if _film else 8:
+			progress.add_xp(roundi(progress.xp_needed(progress.reached_level()) * 0.7))
+			await _wait(0.7 if _film else 0.42)
+			if part == 1:
+				await _shoot("tag_leuchtet")
+	progress.add(&"earned", 0 if "minus" in args else 1840)
+	progress.add(&"shipped", 0 if "minus" in args else 6)
+	progress.add(&"own", 0 if "minus" in args else 4)
+	progress.add(&"crates", 0 if "minus" in args else 132)
 	await _wait(1.6)
 	await _shoot("tag")
-	if not _film:
+	if not _film and not calm:
 		hud._shop.open()
 		await _wait(0.8)
 		hud._shop._skills.tree.choose(&"tor")
@@ -61,28 +72,28 @@ func _run() -> void:
 		await _shoot("ab_morgen_personal")
 		hud._shop.close()
 	day.phase = Day.Phase.EVENING
+	await _walk_to_car()
 	day._go_home()
-	await _wait(0.6)
-	await _shoot("auto_1")
-	await _wait(1.6)
-	await _shoot("auto_2")
 	if _film:
-		while hud._day.parade and hud._day.parade._at < hud._day.parade._feast.steps.size():
+		while not hud._day.evening.is_done:
 			await process_frame
-		await _wait(2.6)
-	hud._day.parade.press()
-	await _wait(0.5)
-	await _shoot("auto_ende")
-	if hud._day.parade:
-		hud._day.parade.press()
-	hud._day.drive.pedals = Vector2(0.8, 0)
-	await _wait(4.0)
-	if _film:
+		await _wait(3.0)
+		hud._day.proceed()
+		await _wait(5.0)
 		quit()
 		return
-	hud._day.drive._finish(false)
-	await _wait(1.5)
-	await _shoot("bilanz")
+	await _wait(0.45)
+	await _shoot("auto_weich")
+	await _wait(1.9)
+	await _shoot("auto_geld")
+	await _wait(2.2)
+	await _shoot("auto_stufe")
+	hud._day.proceed()
+	await _wait(0.6)
+	await _shoot("auto_ende")
+	if calm:
+		quit()
+		return
 	hud._day.proceed()
 	await _wait(2.0)
 	_game.day.phase = Day.Phase.WORK
@@ -96,6 +107,27 @@ func _run() -> void:
 	await _wait(0.6)
 	await _shoot("personal")
 	quit()
+
+
+## Vom Fuß der Treppe zur Fahrertür.
+func _walk_to_car() -> void:
+	var player := _game.player
+	player.global_position = Vector3(Entrance.STEPS_END - 0.8, Entrance.PARKING_Y, Entrance.FRONT_DOOR)
+	player.reset_physics_interpolation()
+	var turn := func() -> float:
+		var way := Entrance.CAR_SPOT - player.global_position
+		return atan2(-way.x, -way.z)
+	player.rig.yaw = turn.call()
+	player.rig.pitch = -0.08
+	await _wait(1.0)
+	Input.action_press(&"move_forward")
+	for i in 600:
+		if player.global_position.distance_to(Entrance.CAR_SPOT) < 0.9:
+			break
+		player.rig.yaw = turn.call()
+		await process_frame
+	Input.action_release(&"move_forward")
+	await _wait(0.8)
 
 
 func _wait(seconds: float) -> void:

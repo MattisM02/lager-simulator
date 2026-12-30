@@ -32,9 +32,15 @@ func _earn_levels(count: int) -> void:
 
 
 func _press() -> void:
-	await physics_frames(roundi(LevelParade.PATIENCE * 60) + 3)
-	_view.parade.press()
+	await physics_frames(roundi(EveningView.PATIENCE * 60) + 3)
+	_view.proceed()
 	await physics_frames(2)
+
+
+## Bis zum Auto; danach ist der Tag gebucht.
+func _go_home() -> void:
+	_day.phase = Day.Phase.EVENING
+	_day._go_home()
 
 
 func test_levels_wait_for_the_evening() -> void:
@@ -51,7 +57,7 @@ func test_levels_wait_for_the_evening() -> void:
 	check(progress.is_unlocked(&"schuhe"), "Was frei war, ist gesperrt")
 	check((_game.get_node("Hud") as Hud)._notices.banner() == null, "Banner mitten in der Arbeit")
 	_day.phase = Day.Phase.EVENING
-	_day._go_home(false)
+	_day._go_home()
 	check(progress.level == 4 and progress.due_levels() == 0 and progress.is_unlocked(&"tor"), "Am Auto Stufe %d" % progress.level)
 	check(Goods.listed().size() > listed, "Kein neues Sortiment")
 	check(_day.feast.steps.map(func(step: Dictionary) -> int: return step.level) == [2, 3, 4], "Gefeiert wird %s" % [_day.feast])
@@ -60,54 +66,59 @@ func test_levels_wait_for_the_evening() -> void:
 	check(StaffPage.posts_of(_game).any(func(post: Dictionary) -> bool: return post.id == &"kommi_hand" and post.fresh), "Die neue Stelle trägt keinen Stern")
 
 
-func test_levels_play_before_the_balance_without_a_ride() -> void:
+func test_evening_shows_money_first_and_then_the_levels() -> void:
 	await _start()
 	_earn_levels(6)
-	_day.phase = Day.Phase.EVENING
-	_day._go_home(false)
+	_game.progress.stats[&"earned"] += 500
+	_go_home()
+	var evening := _view.evening
 	await physics_frames(2)
-	check(_view.is_open and _view.parade != null and not _view._card.visible, "Die Stufen kommen nicht vor der Bilanz")
+	check(_view.is_open and _game.player.in_menu and evening != null, "Kein Feierabend am Auto")
 	_view.proceed()
-	check(_view.parade._at == 0, "Der Druck vom Einsteigen überspringt schon")
+	check(not evening.is_done, "Der Druck vom Einsteigen überspringt schon")
+	for i in 600:
+		if evening._money.modulate.a == 1.0:
+			break
+		await physics_frames(1)
+	check(evening._rise.modulate.a == 0.0 and evening._badge.text == "1", "Geld und Stufe kommen zugleich")
 	await _press()
-	check(_view.parade != null and _view.parade._caption.text == "Neu ab morgen" and _view.parade._badge.text == "7" and _view.parade._title.text == "Lagerstufe 1 → 7", "Einmal drücken zeigt nicht die Zusammenfassung")
-	check(_view.parade._signs.get_child_count() <= LevelParade.MOST_SIGNS + 1, "Zu viele Zeichen")
+	check(evening.is_done and evening._sum.text == "+" + Ui.euro(500), "Einmal Drücken zeigt nicht alles: %s" % evening._sum.text)
+	check(evening._caption.text == "Neu ab morgen" and evening._badge.text == "7" and evening._title.text == "Lagerstufe 1 → 7", "Stufe: %s" % [texts_of(evening._rise)])
+	check(evening._signs.get_child_count() <= EveningView.MOST_SIGNS + 1, "Zu viele Zeichen")
+	check(is_equal_approx(evening._bar.shown, _game.progress.xp_part()), "Balken bei %.2f" % evening._bar.shown)
+	check(_day.phase == Day.Phase.HOME, "Schon der nächste Tag")
 	await _press()
-	check(_view.parade == null and _view._card.visible and _day.feast.is_empty(), "Danach steht die Bilanz nicht da")
+	check(not _view.is_open and _day.feast.is_empty(), "Der zweite Druck geht nicht weiter")
+	await physics_frames(60)
+	check(_day.number == 2 and _day.phase == Day.Phase.MORNING and _view.evening == null, "Kein neuer Morgen")
 
 
-func test_levels_play_in_the_car_before_it_moves() -> void:
+## Wer nicht drückt, sieht alles in Ruhe zu Ende, und danach bleibt es stehen.
+func test_evening_plays_to_the_end_and_waits() -> void:
 	await _start()
 	_earn_levels(2)
-	_day.phase = Day.Phase.EVENING
-	_day._go_home()
-	await physics_frames(10)
-	var ride := _view.drive
-	check(ride != null and _view.parade != null, "Keine Stufen im Auto")
-	ride.pedals = Vector2(1, 0)
-	await physics_frames(20)
-	check(ride._drive.seconds == 0.0, "Der Wagen fährt während der Feier")
-	Input.action_press(&"skip_way")
-	await physics_frames(roundi(Balance.DAY_SKIP * 60) + 30)
-	check(_view.drive == ride and ride.skipping == 0.0, "Derselbe Druck kürzt auch die Fahrt ab")
-	Input.action_release(&"skip_way")
+	_go_home()
+	await physics_frames(1200)
+	check(_view.evening.is_done and _view.evening._badge.text == "3" and _view.is_open, "Nach 20 s: fertig %s, Stufe %s" % [_view.evening.is_done, _view.evening._badge.text])
+	check(EveningView.pace(1) <= 2.0 and EveningView.pace(12) < EveningView.pace(3), "Tempo falsch")
+
+
+func test_evening_is_honest_about_a_bad_day() -> void:
+	check(EveningView.net({"earned": 100, "wages": 300}) == -200, "Lohn fehlt")
+	check(EveningView.net({"earned": 100, "bet": {"pay": -40}}) == 60 and EveningView.net({"earned": 100, "bet": {"pay": 40}}) == 100, "Wette falsch gezählt")
+	check(EveningView.signed(-1200) == "−" + Ui.euro(1200) and EveningView.signed(0) == Ui.euro(0) and EveningView.signed(5) == "+" + Ui.euro(5), "Vorzeichen")
+	await _start()
+	_game.progress.owned[&"personal"] = 2
+	var money := _game.money
+	_go_home()
+	var evening := _view.evening
 	await _press()
-	await physics_frames(20)
-	check(_view.parade == null and ride._drive.seconds > 0.0, "Nach der Feier fährt er nicht los")
+	check(_game.money < money and evening._sum.text == EveningView.signed(_game.money - money), "Verlust steht als %s da, gezahlt sind %d" % [evening._sum.text, money - _game.money])
+	check(evening._sum.get_theme_color("font_color") == Ui.BAD, "Verlust ist nicht rot")
+	check(not evening._signs.visible and not evening._reward.visible and evening._title.text == "Lagerstufe 1", "Ohne Stufe: %s" % [texts_of(evening._rise)])
 
 
-func test_levels_run_on_without_a_press_and_quicker_when_many() -> void:
-	check(LevelParade.pace(1) <= 2.0 and LevelParade.pace(12) < LevelParade.pace(3), "Tempo falsch")
-	var parade := LevelParade.new({"steps": [{"level": 2, "signs": [&"tragen"]}, {"level": 3, "signs": []}]})
-	add_child(parade)
-	var over := [false]
-	parade.finished.connect(func() -> void: over[0] = true)
-	for i in 4:
-		parade._process(LevelParade.REST)
-	check(over[0], "Ohne Druck bleibt sie stehen")
-
-
-func test_levels_count_goal_bet_and_not_the_ride() -> void:
+func test_levels_count_goal_and_bet() -> void:
 	await _start()
 	var progress := _game.progress
 	_earn_levels(1)
@@ -115,17 +126,97 @@ func test_levels_count_goal_bet_and_not_the_ride() -> void:
 	_day._before[&"earned"] = progress.stat(&"earned") - 1000
 	_day.focus = &"sorgfalt"
 	_day.goal = 0
-	_day.phase = Day.Phase.EVENING
-	_day._go_home()
+	_go_home()
 	check(progress.level == 2, "Der Zuschlag fürs Tagesziel zählt nicht mehr für heute: Stufe %d" % progress.level)
-	progress.xp = progress.xp_needed() - 1
-	var results: Array[Dictionary] = []
-	_day.ended.connect(func(result: Dictionary) -> void: results.append(result))
-	_day.come_home(1.0)
-	check(results[0].goal.bonus > 0 and results[0].has("ride"), "Der Bilanz fehlt etwas: %s" % [results])
-	check(progress.level == 2 and progress.due_levels() == 1, "Die Fahrt hebt die Stufe noch am selben Abend")
-	_day.go_on()
-	check(progress.level == 2 and progress.due_levels() == 1, "Der Morgen verschluckt oder verschenkt eine Stufe")
+
+
+## Ein Abend mit allem: Ziel, Wette, Lohn und zwei Stufen.
+func _rich_evening() -> void:
+	await _start()
+	_game.progress.owned[&"personal"] = 2
+	_game.money = 5000
+	_earn_levels(2)
+	_day._before[&"earned"] = _game.progress.stat(&"earned") - 1000
+	_day.focus = &"sorgfalt"
+	_day.goal = 0
+	_day.bet.id = &"sanft"
+	_day.bet.taken = true
+	_day.phase = Day.Phase.EVENING
+
+
+func _facts() -> Array:
+	var progress := _game.progress
+	return [_game.money, progress.level, progress.xp, progress.stat(&"earned")]
+
+
+## Am Auto wird alles auf einmal gebucht. Wer danach schließt, wann auch immer, verliert nichts und bekommt nichts doppelt.
+func test_evening_is_booked_once_whenever_one_quits() -> void:
+	await _rich_evening()
+	var before := _facts()
+	_day._go_home()
+	var booked := _facts()
+	var number := _day.number
+	var last := _day._last.duplicate()
+	check(booked[0] != before[0] and booked[1] >= 3 and last.earned > 1000, "Nichts gebucht: %s, %s" % [booked, last])
+	var saves := [_game.to_save()]
+	await physics_frames(100)
+	saves.append(_game.to_save())
+	await _press()
+	saves.append(_game.to_save())
+	check(_facts() == booked, "Die Anzeige bucht mit: %s statt %s" % [_facts(), booked])
+	_game.free()
+	for i in saves.size():
+		await _load_twice(bytes_to_var(var_to_bytes(saves[i])), booked, number, "Moment %d" % i)
+
+
+## Laden, wieder speichern, noch einmal laden: immer derselbe Stand am nächsten Morgen.
+func _load_twice(save: Dictionary, wanted: Array, number: int, what: String) -> void:
+	# Jedes Laden bekommt seine eigene Kopie, wie aus der Datei.
+	save = save.duplicate(true)
+	for again in 2:
+		await _start(save)
+		check(_facts() == wanted, "%s, Laden %d: %s statt %s" % [what, again + 1, _facts(), wanted])
+		check(_day.number == number + 1 and _day.phase == Day.Phase.MORNING, "%s: Tag %d, Phase %d" % [what, _day.number, _day.phase])
+		check(_day._last.get(&"earned", 0) >= 1000, "%s: Die Zahlen von gestern fehlen: %s" % [what, _day._last])
+		save = bytes_to_var(var_to_bytes(_game.to_save()))
+		_game.free()
+
+
+## Früher speicherte man auch mitten in der Heimfahrt. Was da noch fehlte, kommt beim Laden genau einmal nach.
+func test_evening_saves_from_the_old_ride_are_booked_once() -> void:
+	await _rich_evening()
+	var number := _day.number
+	# Ganz alt: Unterwegs war noch nichts gebucht. Mitbringsel und die Wahl der Fahrt entfallen still.
+	_day.phase = Day.Phase.HOME
+	var oldest := bytes_to_var(var_to_bytes(_game.to_save())) as Dictionary
+	for id in ["settled", "feast"]:
+		oldest.day.erase(id)
+	oldest.day.merge({"gifts": [&"eis", &"blumen"], "rides": false})
+	# Später: Ziel, Wette und Stufen beim Einsteigen, Lohn und Tageszahlen erst danach.
+	_day._pay_extras({})
+	# Der Lohn richtet sich nach der Stufe, auf der heute gearbeitet wurde.
+	var wanted_oldest := _facts()
+	wanted_oldest[0] -= _game.progress.wages_due(_game.money)
+	_day._raise_levels()
+	wanted_oldest[1] = _game.progress.level
+	wanted_oldest[2] = _game.progress.xp
+	var later := bytes_to_var(var_to_bytes(_game.to_save())) as Dictionary
+	later.day.erase("settled")
+	later.day.merge({"gifts": [], "rides": true})
+	_game.staff.pay_wages({})
+	_day._note_day()
+	var wanted := _facts()
+	# In der alten Bilanz war alles fertig.
+	var done := bytes_to_var(var_to_bytes(_game.to_save())) as Dictionary
+	done.day.erase("settled")
+	var done_oldest := done.duplicate(true)
+	done_oldest.day.erase("feast")
+	_game.free()
+	await _load_twice(oldest, wanted_oldest, number, "Mitten in der ganz alten Fahrt")
+	await _load_twice(oldest, wanted_oldest, number, "Derselbe Stand noch einmal")
+	await _load_twice(later, wanted, number, "Mitten in der Fahrt nach den Stufen")
+	await _load_twice(done, wanted, number, "In der Bilanz")
+	await _load_twice(done_oldest, wanted, number, "In der ganz alten Bilanz")
 
 
 func test_levels_survive_saving_at_any_time() -> void:
@@ -138,7 +229,7 @@ func test_levels_survive_saving_at_any_time() -> void:
 		await _start(saved)
 		check(_game.progress.level == 1 and _game.progress.due_levels() == 2, "Phase %d: Stufe %d, offen %d" % [phase, _game.progress.level, _game.progress.due_levels()])
 		_game.free()
-	# In der Fahrt beendet: Die Stufen gelten, die Feier kommt am Morgen nach.
+	# Am Auto beendet: Die Stufen gelten, die Feier kommt am Morgen nach.
 	await _start()
 	_earn_levels(2)
 	_day.phase = Day.Phase.EVENING
@@ -146,7 +237,7 @@ func test_levels_survive_saving_at_any_time() -> void:
 	var left := _game.to_save()
 	_game.free()
 	await _start(left)
-	check(_game.progress.level == 3 and _day.phase == Day.Phase.MORNING, "Nach der Fahrt Stufe %d" % _game.progress.level)
+	check(_game.progress.level == 3 and _day.phase == Day.Phase.MORNING, "Nach dem Feierabend Stufe %d" % _game.progress.level)
 	for i in 600:
 		if _day.feast.is_empty():
 			break
@@ -230,10 +321,11 @@ func test_levels_moving_in_the_middle_of_a_day() -> void:
 	check(progress.fresh == 0 and goals.is_empty(), "Der Start auf Stufe %d erfüllt schon Ziele" % progress.level)
 	check((_game.get_node("Hud") as Hud)._notices._banners.all(func(entry: Dictionary) -> bool: return not entry.has("steps")), "Die Startstufe wird gefeiert")
 	_day.phase = Day.Phase.EVENING
-	_day._go_home(false)
+	_day._go_home()
 	await physics_frames(60)
-	check(progress.level == Balance.MOVE_START_LEVEL and _view.parade == null, "Eine Feier ohne Stufe")
-	check(_view.is_open and _view._card.visible and is_equal_approx(_view._shade.modulate.a, 1.0), "Keine Bilanz am ersten Abend")
-	check(_view._earned.text == "+" + Ui.euro(0) and not _view._trend.visible, "Bilanz: %s" % _view._earned.text)
+	check(progress.level == Balance.MOVE_START_LEVEL and _day.feast.is_empty(), "Eine Feier ohne Stufe")
+	_view.proceed()
+	check(_view.is_open and _view.evening._sum.text == EveningView.signed(-_game.staff.last_wages) and not _view.evening._trend.visible, "Erster Abend: %s" % _view.evening._sum.text)
+	_view.evening.free()
 	_day.go_on()
 	check(_day.phase == Day.Phase.MORNING, "Kein nächster Morgen")

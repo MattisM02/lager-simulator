@@ -181,7 +181,7 @@ func test_a_record_pays_once() -> void:
 		await physics_frames(2)
 		_game.progress.stats[&"own"] += own
 		_game.progress.stats[&"earned"] += 1000
-		day.come_home()
+		day._go_home()
 	check(results[0].record.medals == 2 and results[0].record.fresh == 2, "Erster Tag: %s" % [results[0].get("record")])
 	check(results[0].record.pay == roundi(1000 * (Balance.RECORD_PAY[0] + Balance.RECORD_PAY[1])), "Zahlt %d" % results[0].record.pay)
 	check(not results[1].has("record") and not results[2].has("record"), "Gleich viel oder weniger gilt als Rekord")

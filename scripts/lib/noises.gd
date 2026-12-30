@@ -216,11 +216,6 @@ const LOOPS := {
 	&"bustle": {"volume": -30.0},
 	&"meeting": {"volume": -14.0, "reach": 16.0},
 	&"jack_drive": {"volume": -21.0, "reach": 22.0},
-	# Im Auto, rings um den Hörer
-	&"car_inside": {"volume": -12.0},
-	&"rain_car": {"volume": -14.0},
-	&"wipers": {"volume": -21.0},
-	&"blinker": {"volume": -12.0},
 }
 ## Bis so viele Meter klingt auch Lautes ganz trocken, ab ECHO_FULL hallt es mit dem vollen Anteil aus der Tabelle.
 const ECHO_FROM := 8.0

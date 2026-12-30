@@ -174,8 +174,7 @@ func test_wages_are_paid_at_the_end_of_the_day() -> void:
 	var due := _game.progress.wages_due(_game.money, 1.0)
 	var money := _game.money
 	var result := {}
-	_staff._pay_wages(result)
-	check(_game.day.ended.is_connected(_staff._pay_wages), "Der Feierabend rechnet nicht ab")
+	_staff.pay_wages(result)
 	check(due > 0 and _game.money == money - due and result.get("wages") == due and _staff.last_wages == due, "Lohn geht nicht ab: %d" % due)
 
 

@@ -190,7 +190,7 @@ func _ready() -> void:
 	_game.progress.leveled.connect(func(_level: int) -> void:
 		if not _game.progress.at_evening:
 			_sounds.play(&"level"))
-	_day.leveled.connect(func() -> void: _sounds.play(&"level"))
+	_day.rang.connect(_sounds.play)
 	_game.progress.goal_reached.connect(func(_goal: Dictionary) -> void: _sounds.play(&"goal"))
 	_game.progress.milestone_reached.connect(func(_id: StringName, _tier: int) -> void: _sounds.play(&"goal"))
 	_game.demanded.connect(_notices.show_demand)
@@ -229,7 +229,7 @@ func _hear_day(what: StringName) -> void:
 func toggle_shop() -> void:
 	if _shop.is_open:
 		_shop.close()
-	# Über Ansage, Bilanz oder Fahrt geht er nicht auf.
+	# Über Ansage und Feierabend geht er nicht auf.
 	elif not _game.player.in_menu:
 		_shop.open()
 		_update_menu()
@@ -270,9 +270,6 @@ func _input(event: InputEvent) -> void:
 	elif _day.is_open:
 		if event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
 			_day.proceed()
-			get_viewport().set_input_as_handled()
-		elif event.is_action_pressed("ui_up") or event.is_action_pressed("move_forward") and event is not InputEventJoypadMotion:
-			_day.switch_ride()
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_shop"):
 			get_viewport().set_input_as_handled()
@@ -321,7 +318,7 @@ func _process(delta: float) -> void:
 		_start()
 	var player := _game.player
 	var planning := player.rig.is_plan()
-	var menu := _shop.is_open or _sheet.is_open or _day.is_open or _day.drive != null or _meeting.is_open
+	var menu := _shop.is_open or _sheet.is_open or _day.is_open or _meeting.is_open
 	# Vor einem Fenster in der Bildmitte tritt alles andere zurück, auch Feiern warten.
 	_notices.hold = menu
 	# Über dem Ausbaufenster stehen Meldungen unter dessen Reitern.
@@ -373,7 +370,7 @@ func _process(delta: float) -> void:
 	var arriving := player.rig.is_arriving()
 	_status.visible = not menu
 	_orders.visible = not menu and _game.day.is_working()
-	_day.tick(delta, _shop.is_open or _sheet.is_open)
+	_day.tick(_shop.is_open or _sheet.is_open)
 	_meeting.tick(delta)
 	if not menu:
 		_tell_of_sprint(delta)
@@ -494,7 +491,7 @@ func _back_from_pause() -> void:
 
 
 func _update_menu() -> void:
-	_game.player.in_menu = _shop.is_open or _sheet.is_open or _pause.is_open or _day.is_open or _day.drive != null or _meeting.is_open
+	_game.player.in_menu = _shop.is_open or _sheet.is_open or _pause.is_open or _day.is_open or _meeting.is_open
 
 
 func _on_paid(amount: int, at: Vector3, by_hand: bool) -> void:

@@ -118,7 +118,7 @@ var weather := Weather.new(self)
 var curtained := false
 var parcels: Parcels
 var crew: Crew
-## Eingang mit Räumen und Parkbuchten, und der Tageslauf vom Auto bis zur Heimfahrt.
+## Eingang mit Räumen und Parkbuchten, und der Tageslauf vom Auto bis zum Feierabend.
 var entrance := Entrance.new(self)
 var day := Day.new(self)
 var quirk_watch: QuirkWatch
@@ -2651,7 +2651,7 @@ func _free_floor(pallet: Pallet, angle: float, i: int) -> Vector3:
 ## Neue Lagerstufe: Konfetti, eine Lichtwelle vom Spieler aus durch die Halle, und die Tafel blinkt.
 func _celebrate(level: int) -> void:
 	if progress.at_evening:
-		# Gefeiert wird am Auto, siehe LevelParade.
+		# Gefeiert wird am Auto, siehe EveningView.
 		_new_helmet = _new_helmet or level == Avatar.GOLD_HELMET
 		return
 	if level == Avatar.GOLD_HELMET:

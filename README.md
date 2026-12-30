@@ -18,7 +18,7 @@ Spielbarer Prototyp mit einem kompletten Ablauf:
 
 Ein Tag im Lager: Um kurz vor sechs steht man am Auto, geht über die Außentreppe hinein, zieht sich um (E am gelben Spind) und
 stempelt ein. Erst dann laufen Aufträge, Fristen und Personal. Um 15 Uhr ist Feierabend: Angefangenes fertig machen, ausstempeln,
-nach Hause fahren (knapp eine Minute am Steuer, wer ruhig fährt, bekommt 2 % des Tages dazu), Tagesbilanz. Wege am Morgen und Abend überspringt gedrückt gehaltenes Enter (Pad: A). Die Uhr steht oben rechts.
+zum Auto gehen. Dort springt der Motor an, das Bild wird weich, davor zählen Geld und Lagerstufe des Tages hoch. Wege am Morgen und Abend überspringt gedrückt gehaltenes Enter (Pad: A). Die Uhr steht oben rechts.
 
 Rundherum:
 - Ausbauten im Laden (U), Lagerstufen, Ziele, Meilensteine und endlose Aufgaben
@@ -178,9 +178,6 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 | `office` | Schleife im Büro oben; der Hallenklang ist darin schon gedämpft enthalten |
 | `typing`, `chair` | am Schreibtisch, ab und zu; `chair` beim Hinsetzen und Aufstehen |
 | `keys`, `car_door`, `car_start` | Feierabend am Auto, in dieser Reihenfolge |
-| `car_inside` | Heimfahrt, ohne Ort (`HallSounds._flat`) |
-| `blinker` | Heimfahrt, 3 s vor dem Abbiegen |
-| `rain_car`, `wipers` | Heimfahrt bei Regen |
 
 - Tageszeit: `HallSounds.daytime` auf `morgen`, `betrieb`, `pause` oder `feierabend` setzen, der Klang läuft weich nach. Wie viel Betrieb zu hören ist, folgt der Zahl der Leute.
 - Geräusche ohne Ohren prüfen: `python tools/check_sounds.py` findet Knackser, Gleichanteil, Übersteuern, schlechte Schleifennähte, falsche Lautheit und überflüssige Varianten.
@@ -192,9 +189,9 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 Ein neuer Test ist eine Methode `test_*` in `tests/<name>_test.gd` (`extends TestCase`).
 Engine-Fehler und Warnungen machen einen Test ebenfalls rot.
 
-Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` Einrichtung, `office.gd` Chefbüro, `trophies.gd` Andenken an die Meilensteine, `pinboard.gd` Pinnwand, `meeting.gd` Stehkreis, `swing_door.gd` Türen, `drive.gd` Heimfahrt als Rechnung, `drive_scene.gd` ihre Welt, `drive_stands.gd` Feldweg und Stände, `ui/drive_view.gd` Bild und Tasten; Werte `DRIVE_*`, `incidents.gd` kleine Vorfälle; Werte `INCIDENT_*`),
-Anzeige in `scripts/ui/day_view.gd` und `meeting_view.gd`. Eine neue Ansage ist eine Zeile in `briefing.gd` (FOCUS), ein neuer Tag eine in `variety.gd` (DAYS), ein neuer Aushang eine in `pinboard.gd` (NOTES), ein Vorfall eine in `incidents.gd` (LIST), eine Gelegenheit unterwegs eine in `drive.gd` (CHANCES);
-Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.gd`, Bilder der Räume macht `tools/day_pictures.gd`, eine Aufnahme aller Raumgeräusche samt Heimfahrt `tools/day_sounds.gd`.
+Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` Einrichtung, `office.gd` Chefbüro, `trophies.gd` Andenken an die Meilensteine, `pinboard.gd` Pinnwand, `meeting.gd` Stehkreis, `swing_door.gd` Türen, `incidents.gd` kleine Vorfälle; Werte `INCIDENT_*`),
+Anzeige in `scripts/ui/day_view.gd`, `meeting_view.gd` und `evening_view.gd` (Feierabend am Auto; Zeiten und Unschärfe `EVENING_*`, Bilder und Film macht `tools/level_show.gd`). Eine neue Ansage ist eine Zeile in `briefing.gd` (FOCUS), ein neuer Tag eine in `variety.gd` (DAYS), ein neuer Aushang eine in `pinboard.gd` (NOTES), ein Vorfall eine in `incidents.gd` (LIST);
+Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.gd`, Bilder der Räume macht `tools/day_pictures.gd`.
 
 Rundgang mit Matze (erster Tag): `scripts/day/tutorial.gd` hat die Schritte als Tabelle (`STEPS`: wo er steht, worauf er zeigt, wann es weitergeht), `scripts/staff/matze_lines.gd` alle Sätze, `scripts/staff/matze.gd` Aussehen, Sprechblase und Gang. Hauptschalter, Tempo und Geduld: `TUTORIAL*` in `balance.gd`. Er kommt von selbst nur im ersten neuen Spiel (Einstellung `rundgang`), sonst über das Pausemenü. Durchspielen: `tools/play_tutorial.gd`, Bilder der Figur: `tools/matze_show.gd`.
 
@@ -204,7 +201,7 @@ Wozu ins Büro: Nur am Funkgerät lässt sich die Ansage noch einmal am Tag änd
 
 Das Licht folgt der Uhr: `Day` setzt jedes Bild `weather.daylight.minutes`.
 
-Mehrspieler: Tag, Uhr, Ansage und Ziel liegen nur in `Day`. Der Host schickt `day.shared()`, der Gast ruft damit `day.follow()`. Entschieden wird allein beim Host: `open_shift()`, `_stamp_out()`, `go_on()`. Die Heimfahrt fährt jeder für sich (`Drive` ist je Tag für alle gleich). Den Zuschlag zahlt `come_home(calm)`, gemeinsam also nur beim Host; `go_on()` erst, wenn alle zu Hause sind.
+Mehrspieler: Tag, Uhr, Ansage und Ziel liegen nur in `Day`. Der Host schickt `day.shared()`, der Gast ruft damit `day.follow()`. Entschieden wird allein beim Host: `open_shift()`, `_stamp_out()`, `go_on()`. Gebucht und gespeichert wird der ganze Tag beim Einsteigen (`_go_home()`), die Anzeige danach ändert nichts mehr; `go_on()` erst, wenn alle fertig geschaut haben.
 
 ## Gameplay einstellen
 Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/balance.gd`: Zahl ändern, Spiel neu starten.

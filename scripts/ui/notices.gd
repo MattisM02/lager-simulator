@@ -111,7 +111,7 @@ func show_feast(feast: Dictionary) -> void:
 
 func _queue_level(level: int, ids: Array) -> void:
 	var fresh: Array[StringName] = []
-	fresh.assign(ids.map(LevelParade.sign_of))
+	fresh.assign(ids.map(EveningView.sign_of))
 	var steps := 1
 	# Mehrere Stufen auf einmal: eine Feier für alle.
 	if not _banners.is_empty() and _banners.front().has("steps"):
