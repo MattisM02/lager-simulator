@@ -504,7 +504,7 @@ func _drive(goal: Vector3, delta: float) -> void:
 		_plan_stop(goal)
 	var end := _stop if _stop.is_finite() else goal
 	var out := (end - vehicle.position) * Vector3(1, 0, 1)
-	if out.length() < 0.04 or _is_past(out):
+	if out.length() < 0.08 or _is_past(out):
 		_place = goal
 		_stop = Vector3.INF
 		_way.clear()
