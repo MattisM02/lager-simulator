@@ -2943,9 +2943,13 @@ func from_save(data: Dictionary) -> void:
 	for place: Transform3D in (data.pallets as Array).map(func(entry: Array) -> Transform3D: return entry[0]) + data.get("vehicles", []).map(func(entry: Array) -> Transform3D: return entry[1]):
 		taken.append(Vector2(place.origin.x, place.origin.z))
 	var moved := false
+	var back := 0
 	for entry: Array in in_the_way:
 		var from: Vector3 = entry[1].origin
 		var spot := ($Planner as Planner).nearest_free(entry[0], from, entry[1].basis.get_euler().y, taken)
+		if spot == from and ($Planner as Planner).problem(entry[0], from, entry[1].basis.get_euler().y) != "":
+			back += _give_back(entry, data.pallets, taken)
+			continue
 		_load_store(entry, spot)
 		if data.get("layout", 1) < Hall.LAYOUT and spot != from and Areas.TURNING.grow(0.6).has_point(Vector2(from.x, from.z)):
 			moved = true
@@ -2954,6 +2958,9 @@ func from_save(data: Dictionary) -> void:
 	_make_room(data)
 	if _clear_turning(data) or moved:
 		_tell_moved.call_deferred()
+	if back > 0:
+		money += back
+		_tell_given_back.call_deferred(back)
 	var placed: Array[Pallet] = []
 	for entry: Array in data.pallets:
 		# Draußen liegt der Boden tiefer als in älteren Spielständen.
@@ -3079,6 +3086,26 @@ func _clear_turning(data: Dictionary) -> bool:
 		entry[0].origin = spots[0] if spots else ($Planner as Planner).clear_spot(entry[0].origin, taken)
 		taken.append(spot_of.call(entry))
 	return not inside.is_empty()
+
+
+## Für diesen Lagerplatz ist nirgends mehr Platz: Er und seine Ware werden zum vollen Preis erstattet, sonst stünde er in
+## einem anderen. Gemischte Paletten gehören vielleicht zu einem Auftrag und kommen auf freien Boden (pallets). Gibt den Betrag zurück.
+func _give_back(entry: Array, pallets: Array, taken: Array[Vector2]) -> int:
+	var sum: float = Planner.ITEMS[entry[0]].price
+	for crates: Variant in entry[2]:
+		if crates == null or crates.is_empty():
+			continue
+		if crates.any(func(good: StringName) -> bool: return good != crates[0]):
+			var spot := ($Planner as Planner).clear_spot(entry[1].origin, taken)
+			taken.append(Vector2(spot.x, spot.z))
+			pallets.append([Transform3D(Basis.IDENTITY, spot), crates])
+		else:
+			sum += Goods.buy(crates[0]) * crates.size()
+	return roundi(sum)
+
+
+func _tell_given_back(sum: int) -> void:
+	message.emit(tr("Für einige Regale war kein Platz mehr. Regale und Ware sind erstattet: +%s") % Ui.euro(sum))
 
 
 func _tell_moved() -> void:
