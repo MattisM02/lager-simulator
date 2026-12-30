@@ -96,7 +96,8 @@ static func material(good: StringName, empty := false) -> StringName:
 			return &"rollen" if item == &"rolle" else &"beutel"
 	if empty:
 		return &"leer"
-	return {&"glas": &"glas", &"dose": &"dosen"}.get(item, &"karton")
+	return {&"glas": &"glas", &"dose": &"dosen", &"fass": &"dosen", &"kanne": &"dosen", &"eimer": &"kiste", &"kanister": &"kiste", &"kiste": &"kiste",
+		&"giesskanne": &"kiste", &"holz": &"kiste", &"platten": &"kiste", &"zwerg": &"glas"}.get(item, &"karton")
 
 
 static func _weight(good: StringName, kilo: float, empty: bool) -> float:

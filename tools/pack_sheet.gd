@@ -4,6 +4,8 @@ extends "res://tools/pack_motifs.gd"
 ## Kartondruck: look.layout ist streifen, ecke, stempel, feld oder rahmen. Ohne Angabe hat jede Marke ihre eigene, immer gleiche Art.
 
 const LAYOUTS: Array[String] = ["streifen", "ecke", "stempel", "feld", "rahmen"]
+## Runde Ware ohne Umkarton
+const ROUND: Array[String] = ["eimer", "fass", "kanne", "kaktus", "zwerg"]
 const LIGHT := Color(0.97, 0.96, 0.93)
 const BLACK := Color(0.1, 0.09, 0.09)
 
@@ -36,7 +38,8 @@ func _draw() -> void:
 	if region in ["vorn", "seite", "oben"]:
 		if photo:
 			draw_texture_rect(photo, Rect2(Vector2.ZERO, span), false)
-			_sticker()
+			if look.form != "lose":
+				_sticker()
 		else:
 			_carton()
 	else:
@@ -254,6 +257,13 @@ func _panel(wide: Vector2) -> void:
 		return
 	# Farbfläche hinter dem Bild, damit jede Sorte von weitem anders wirkt
 	var tall := wide.y > wide.x * (0.72 if label else 1.05)
+	if label and look.get("item") in ROUND:
+		# Die Schrift bleibt vorn auf der Rundung, wo das Foto von vorn sie noch gerade sieht.
+		draw_rect(Rect2(0, wide.y * 0.6, wide.x, wide.y * 0.4), accent)
+		_place = _place.translated_local(Vector2(wide.x * (0.24 if look.item == "fass" else 0.33 if look.item == "zwerg" else 0.29), 0))
+		draw_set_transform_matrix(_place)
+		wide.x *= 0.52 if look.item == "fass" else 0.34 if look.item == "zwerg" else 0.42
+		tall = true
 	var unit := minf(wide.x, wide.y)
 	if label or look.form in ["sechser", "sack", "karton"]:
 		if tall:

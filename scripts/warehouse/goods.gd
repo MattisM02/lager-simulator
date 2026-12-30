@@ -379,6 +379,9 @@ static func _fill_grid(geo: Geo, good: StringName) -> void:
 	geo.sheet(Geo.material(Color(0.035, 0.025, 0.04), 0.8), Vector2(CRATE_SIZE.x - 0.05, CRATE_SIZE.z - 0.05), Vector3(0, 0.15, 0), Vector3(-90, 0, 0))
 	for x in grid.x:
 		for z in grid.y:
+			if fruit.has("hand"):
+				_hand(geo, good, _grid_spot(fruit, x, z), rng, (x + z) % 2 == 0)
+				continue
 			var lean := Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.4, 0.4))
 			if fruit.has("long"):
 				# Längs, mal so herum, mal so herum.
@@ -391,6 +394,28 @@ static func _fill_grid(geo: Geo, good: StringName) -> void:
 				var thick: Vector2 = fruit.stalk
 				var top := _skin(good, 0.0, 0.0).y * size
 				geo.append(Geo.material(fruit.stalk_color, 0.9), _stalk(), Transform3D(turned * Basis.from_scale(Vector3(thick.x, thick.y, thick.x)), at + turned.y * (top + 0.004)), turned)
+
+
+## Eine Hand Bananen: Die Finger sitzen nebeneinander am selben Strunk und biegen sich alle zur selben Seite.
+static func _hand(geo: Geo, good: StringName, at: Vector3, rng: RandomNumberGenerator, swapped: bool) -> void:
+	var fruit: Dictionary = FRUITS[good]
+	var many: int = fruit.hand
+	var whole := Transform3D(Basis(Vector3.UP, rng.randf_range(-0.07, 0.07) + (PI if swapped else 0.0)), at + Vector3.DOWN * 0.012)
+	var half: float = fruit.radius * fruit.long
+	var stub := Geo.material(fruit.stalk_color, 0.9)
+	# Der Bogen liegt schräg: So sieht man ihn von oben und von der Seite.
+	var lying := Basis(Vector3.BACK, 0.95) * Basis(Vector3.DOWN, Vector3.FORWARD, Vector3.RIGHT)
+	for i in many:
+		var off := i - (many - 1) / 2.0
+		var fan := Basis(Vector3.UP, off * 0.13)
+		var size: float = fruit.radius * rng.randf_range(0.94, 1.0)
+		var turned := whole.basis * fan * lying
+		var middle := whole * (Vector3(off * 0.021, -absf(off) * 0.003, -half) + fan * Vector3(0, 0, half))
+		geo.append(_fruit_material(good), _fruit(good), Transform3D(turned.scaled(Vector3.ONE * size), middle), turned)
+		# Dunkle Spitze
+		var tip := middle + turned * (_skin(good, 0.0, 1.0) * size)
+		geo.append(stub, _stalk(), Transform3D(turned * Basis.from_scale(Vector3(1.8, 0.45, 1.8)), tip), turned)
+	geo.box(stub, Vector3(many * 0.021, 0.02, 0.026), whole * Vector3(0, 0.004, -half * 0.98), whole.basis.get_euler() * 180.0 / PI)
 
 
 ## Mitte der Frucht im Raster. Oben bleibt sie unter dem Rand, sonst stünde die nächste Kiste darauf.
@@ -515,7 +540,7 @@ static func worn_plastic(tint: Color) -> StandardMaterial3D:
 	return result
 
 
-## Farbstreifen rundum: So erkennt man die Ware auch von der Seite und hoch oben im Regal.
+## Farbstreifen rundum und darunter der Umriss der Sorte: So erkennt man die Ware auch von der Seite und hoch oben im Regal.
 ## crate: Lage der Kiste, out: So weit steht der Streifen zusätzlich vor.
 static func _mark(geo: Geo, good: StringName, crate := Transform3D.IDENTITY, out := 0.0) -> void:
 	var turned := crate.basis.get_euler() * 180.0 / PI
@@ -524,6 +549,28 @@ static func _mark(geo: Geo, good: StringName, crate := Transform3D.IDENTITY, out
 	for side: float in [-1.0, 1.0]:
 		geo.sheet(color, Vector2(0.33, 0.04), crate * Vector3(0, 0.148, side * (s.z / 2 + 0.0045 + out)), turned + Vector3(0, 0 if side > 0 else 180, 0))
 		geo.sheet(color, Vector2(0.52, 0.04), crate * Vector3(side * (s.x / 2 + 0.003 + out), 0.148, 0), turned + Vector3(0, side * 90, 0))
+		_sign(geo, color, good, crate * Transform3D(Basis(Vector3.UP, 0.0 if side > 0 else PI), Vector3(side * SIGN_ASIDE, 0.07, side * (s.z / 2 + 0.0045 + out))))
+		_sign(geo, color, good, crate * Transform3D(Basis(Vector3.UP, side * PI / 2), Vector3(side * (s.x / 2 + 0.003 + out), 0.07, 0)))
+
+
+## Neben dem Etikett an der Stirnseite
+const SIGN_ASIDE := 0.12
+const SIGN_HIGH := 0.1
+static func _sign(geo: Geo, color: Material, good: StringName, where: Transform3D) -> void:
+	var flat := FruitSigns.triangles(good)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	# Von vorn gesehen laufen die Ecken rechtsherum.
+	for i in range(0, flat.size(), 3):
+		for k: int in [0, 2, 1]:
+			points.append(Vector3(flat[i + k].x, flat[i + k].y, 0) * SIGN_HIGH / 2)
+			normals.append(Vector3.BACK)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(range(points.size()))
+	geo.append(color, arrays, where, where.basis)
 
 
 ## Kistenkörper für die Ferne: gleiche Maße und Farben, ein Bruchteil der Dreiecke.
@@ -560,7 +607,10 @@ static func far_load_mesh(good: StringName, first: int) -> ArrayMesh:
 				var r: float = FRUITS[good].radius
 				for x in grid.x:
 					for z in grid.y:
-						if FRUITS[good].has("long"):
+						if FRUITS[good].has("hand"):
+							for k: int in FRUITS[good].hand:
+								geo.cylinder(fruit, r * 0.9, r * 1.8 * FRUITS[good].long, at + _grid_spot(FRUITS[good], x, z) + Vector3((k - (FRUITS[good].hand - 1) / 2.0) * r * 1.5, 0, 0), Vector3(90, 0, 0), -1.0, 4)
+						elif FRUITS[good].has("long"):
 							geo.cylinder(fruit, r * 0.9, r * 1.8 * FRUITS[good].long, at + _grid_spot(FRUITS[good], x, z), Vector3(90, 0, 0), -1.0, 4)
 						else:
 							geo.sphere(fruit, r, at + _grid_spot(FRUITS[good], x, z), Vector3.ONE, 5)

@@ -4,8 +4,10 @@ extends TestCase
 const NEEDED: Array[String] = ["title", "size", "weight", "bears", "buy", "look"]
 const MORE: Array[String] = ["sell", "slip", "level", "cool", "trait", "small", "spill", "case", "department"]
 const FORMS := {"karton": [], "regalkarton": ["item", "grid", "low", "board", "paper"], "tablett": ["item", "grid", "low", "board", "paper"], "folie": ["item", "grid", "paper"],
-	"sechser": ["item", "grid", "paper", "tint"], "weinkarton": ["item", "grid", "board", "tint", "cap"], "kasten": ["item", "grid", "low", "board", "paper"], "sack": ["paper"]}
-const ITEMS: Array[String] = ["dose", "glas", "flasche", "rolle", "block", "beutel", "flakon", "eier", "becher", "kanister"]
+	"sechser": ["item", "grid", "paper", "tint"], "weinkarton": ["item", "grid", "board", "tint", "cap"], "kasten": ["item", "grid", "low", "board", "paper"], "sack": ["paper"], "lose": ["item", "grid", "paper", "tint", "cap"]}
+const ITEMS: Array[String] = ["dose", "glas", "flasche", "rolle", "block", "beutel", "flakon", "eier", "becher", "kanister", "eimer", "fass", "kanne", "kaktus",
+	"zwerg", "styropor", "kiste", "giesskanne", "laib", "torte", "kuerbis", "strauss", "haus", "topf", "hase", "ballon", "baguette", "kratzbaum", "badeente", "rollen", "poempel", "tanne", "teekanne",
+	"reifen", "kissen", "platten", "teppich", "holz", "globus", "gugelhupf", "knochen", "waffel"]
 ## So viele Waren dürfen in Maß, Bauform und Inhalt gleich sein. Mehr wären nur Umfärbungen.
 const ALIKE := 3
 ## So viel darf ein eigener Verkaufspreis von der Formel abweichen.
@@ -157,3 +159,22 @@ func test_wares_fruit_comes_with_the_level() -> void:
 	Goods.level = 30
 	check(Goods.of(&"boden").size() == Goods.FRUITS.size(), "Am Ende fehlt Obst")
 	Goods.level = 1
+
+
+## Auftragskarte und Wegweiser zeigen look.accent. In einer Abteilung dürfen sich zwei Waren darin nicht gleichen.
+func test_wares_of_a_department_have_their_own_color() -> void:
+	for shelf in Packs.DEPARTMENTS:
+		var goods: Array = Packs.CATALOG.keys().filter(func(good: StringName) -> bool: return Packs.CATALOG[good].department == shelf)
+		for i in goods.size():
+			for k in i:
+				var apart := _oklab(PackModels.look_of(goods[i]).accent).distance_to(_oklab(PackModels.look_of(goods[k]).accent))
+				check(apart > 0.05, "%s und %s haben fast dieselbe Farbe (%.3f)" % [goods[k], goods[i], apart])
+
+
+## Farbraum, in dem gleicher Abstand gleich verschieden aussieht.
+func _oklab(color: Color) -> Vector3:
+	var c := color.srgb_to_linear()
+	var l := pow(0.4122 * c.r + 0.5363 * c.g + 0.0514 * c.b, 1.0 / 3.0)
+	var m := pow(0.2119 * c.r + 0.6807 * c.g + 0.1074 * c.b, 1.0 / 3.0)
+	var s := pow(0.0883 * c.r + 0.2817 * c.g + 0.63 * c.b, 1.0 / 3.0)
+	return Vector3(0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s)

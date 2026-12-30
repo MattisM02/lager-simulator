@@ -5673,8 +5673,8 @@ func test_pallet_draws_a_mark_on_every_covered_crate() -> void:
 	await physics_frames(2)
 	var marks := 0
 	for node: MeshInstance3D in pallet._mark_nodes.values():
-		# Vier Rechtecke je Kiste, je zwei Dreiecke.
-		marks += node.mesh.surface_get_array_index_len(0) / 24 if node.visible else 0
+		# Vier Rechtecke je Kiste, je zwei Dreiecke, dazu auf jeder Seite der Umriss der Sorte.
+		marks += node.mesh.surface_get_array_index_len(0) / (24 + 4 * FruitSigns.triangles(&"aepfel").size()) if node.visible else 0
 	check(marks == 3, "%d Farbstreifen auf 3 verdeckten Kisten" % marks)
 
 

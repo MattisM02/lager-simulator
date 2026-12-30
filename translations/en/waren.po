@@ -220,3 +220,155 @@ msgstr "Pears"
 #: scripts/goods/obst.gd
 msgid "Rotkohl"
 msgstr "Red cabbage"
+
+#: scripts/goods/kuehlware.gd
+msgid "Räucherlachs"
+msgstr "Smoked salmon"
+
+#: scripts/goods/kuehlware.gd
+msgid "Hähnchen"
+msgstr "Chicken"
+
+#: scripts/goods/kuehlware.gd
+msgid "Naturjoghurt"
+msgstr "Plain yoghurt"
+
+#: scripts/goods/kuehlware.gd
+msgid "Eiswürfel"
+msgstr "Ice cubes"
+
+#: scripts/goods/milch_eier.gd
+msgid "Landmilch"
+msgstr "Farm milk"
+
+#: scripts/goods/bier_wein.gd
+msgid "Bierfass"
+msgstr "Beer keg"
+
+#: scripts/goods/glaeser.gd
+msgid "Krautsalat"
+msgstr "Coleslaw"
+
+#: scripts/goods/putzen.gd
+msgid "Bodenreiniger"
+msgstr "Floor cleaner"
+
+#: scripts/goods/tierbedarf.gd
+msgid "Meisenknödel"
+msgstr "Suet balls"
+
+#: scripts/goods/aktion.gd
+msgid "Kakteen"
+msgstr "Cacti"
+
+#: scripts/goods/aktion.gd
+msgid "Wandfarbe"
+msgstr "Wall paint"
+
+#: scripts/goods/aktion.gd
+msgid "Gartenzwerge"
+msgstr "Garden gnomes"
+
+#: scripts/goods/aktion.gd
+msgid "Gießkannen"
+msgstr "Watering cans"
+
+#: scripts/goods/kuehlware.gd
+msgid "Bergkäse"
+msgstr "Alpine cheese"
+
+#: scripts/goods/kuehlware.gd
+msgid "Sahnetorte"
+msgstr "Cream cake"
+
+#: scripts/goods/kuehlware.gd
+msgid "Muscheln"
+msgstr "Mussels"
+
+#: scripts/goods/aktion.gd
+msgid "Kürbisse"
+msgstr "Pumpkins"
+
+#: scripts/goods/aktion.gd
+msgid "Tulpen"
+msgstr "Tulips"
+
+#: scripts/goods/aktion.gd
+msgid "Vogelhäuser"
+msgstr "Birdhouses"
+
+#: scripts/goods/aktion.gd
+msgid "Blumentöpfe"
+msgstr "Flower pots"
+
+#: scripts/goods/aktion.gd
+msgid "Schokohasen"
+msgstr "Choc bunnies"
+
+#: scripts/goods/getraenke.gd
+msgid "Wasserspender"
+msgstr "Water jugs"
+
+#: scripts/goods/brot.gd
+msgid "Baguettes"
+msgstr "Baguettes"
+
+#: scripts/goods/tierbedarf.gd
+msgid "Kratzbäume"
+msgstr "Cat trees"
+
+#: scripts/goods/hygiene.gd
+msgid "Badeenten"
+msgstr "Rubber ducks"
+
+#: scripts/goods/papier.gd
+msgid "Buntpapier"
+msgstr "Gift wrap"
+
+#: scripts/goods/putzen.gd
+msgid "Pömpel"
+msgstr "Plungers"
+
+#: scripts/goods/kaffee_tee.gd
+msgid "Teekannen"
+msgstr "Teapots"
+
+#: scripts/goods/aktion.gd
+msgid "Tannenbäume"
+msgstr "Mini fir trees"
+
+#: scripts/goods/aktion.gd
+msgid "Kopfkissen"
+msgstr "Pillows"
+
+#: scripts/goods/aktion.gd
+msgid "Trittsteine"
+msgstr "Paving stones"
+
+#: scripts/goods/aktion.gd
+msgid "Teppiche"
+msgstr "Rugs"
+
+#: scripts/goods/aktion.gd
+msgid "Brennholz"
+msgstr "Firewood"
+
+#: scripts/goods/papier.gd
+msgid "Globen"
+msgstr "Globes"
+
+#: scripts/goods/brot.gd
+msgid "Gugelhupf"
+msgstr "Bundt cakes"
+
+#: scripts/goods/tierbedarf.gd
+msgid "Kauknochen"
+msgstr "Chew bones"
+
+#: scripts/goods/suesses_salziges.gd
+msgid "Eiswaffeln"
+msgstr "Waffle cones"
+
+#: scripts/goods/aktion.gd
+msgid "Karrenräder"
+msgstr "Barrow tyres"

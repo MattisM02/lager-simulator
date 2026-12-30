@@ -185,7 +185,7 @@ func _motif(motif: String, c: Vector2, r: float) -> void:
 			draw_arc(c + Vector2(0, 0.24) * r, r * 0.3, 0.4, 1.8, 12, CREAM, r * 0.07, true)
 		"blitz":
 			draw_circle(c, r * 1.02, DARK)
-			_shape(c, r, [0.15, -0.9, -0.5, 0.12, -0.08, 0.12, -0.2, 0.9, 0.5, -0.18, 0.06, -0.18], accent)
+			_shape(c, r, [0.15, -0.9, -0.5, 0.12, -0.08, 0.12, -0.2, 0.9, 0.5, -0.18, 0.06, -0.18], Color(1.0, 0.82, 0.2))
 		"kuh":
 			for side: float in [-1.0, 1.0]:
 				_oval(c + Vector2(side * 0.6, -0.3) * r, Vector2(0.27, 0.13) * r, side * 0.4, DARK)
@@ -311,11 +311,15 @@ func _motif(motif: String, c: Vector2, r: float) -> void:
 			_oval(c + Vector2(0.28, 0.31) * r, Vector2(0.5, 0.38) * r, -0.3, Color.WHITE)
 			_oval(c + Vector2(0.28, 0.33) * r, Vector2(0.32, 0.22) * r, -0.3, Color(0.84, 0.88, 0.88))
 		"kohl":
-			for i in 3:
-				draw_circle(c + Vector2(0, 0.05) * r, r * (0.84 - i * 0.2), Color(0.55, 0.72, 0.32).lightened(i * 0.2))
-			for i in 7:
-				var way := Vector2.from_angle(i * TAU / 7 - PI / 2)
-				draw_line(c + Vector2(0, 0.05) * r + way * r * 0.1, c + Vector2(0, 0.05) * r + way * r * 0.74, Color(0.93, 0.97, 0.84), r * 0.045, true)
+			# Kohlkopf mit umgeschlagenen Blättern
+			for side: float in [-1.0, 1.0]:
+				_oval(c + Vector2(side * 0.45, 0.2) * r, Vector2(0.46, 0.62) * r, side * 0.5, Color(0.36, 0.58, 0.24))
+				draw_line(c + Vector2(side * 0.3, 0.7) * r, c + Vector2(side * 0.74, -0.12) * r, Color(0.62, 0.78, 0.44), r * 0.05, true)
+			_oval(c + Vector2(0, -0.05) * r, Vector2(0.66, 0.7) * r, 0, Color(0.68, 0.82, 0.48))
+			for side: float in [-1.0, 1.0]:
+				draw_line(c + Vector2(0, 0.2) * r, c + Vector2(side * 0.42, -0.14) * r, Color(0.88, 0.94, 0.72), r * 0.05, true)
+				draw_line(c + Vector2(0, -0.14) * r, c + Vector2(side * 0.32, -0.42) * r, Color(0.88, 0.94, 0.72), r * 0.045, true)
+			draw_line(c + Vector2(0, 0.62) * r, c + Vector2(0, -0.5) * r, Color(0.88, 0.94, 0.72), r * 0.08, true)
 		"ananas":
 			for i in 5:
 				var lean := (i - 2) * 0.34
@@ -411,6 +415,64 @@ func _motif(motif: String, c: Vector2, r: float) -> void:
 			for side: float in [-1.0, 1.0]:
 				draw_circle(c + Vector2(side * 0.19, -0.08) * r, r * 0.06, DARK)
 			draw_arc(c + Vector2(0, 0.06) * r, r * 0.22, 0.4, PI - 0.4, 12, DARK, r * 0.05, true)
+		"erdnuss":
+			# Zwei Schalen mit Einschnürung und Maschen, davor zwei Kerne
+			for part: Array in [[Vector2(-0.2, -0.25), -0.5], [Vector2(0.28, 0.12), 0.45]]:
+				var along := Vector2.from_angle(part[1] + PI / 2)
+				var mid: Vector2 = c + part[0] * r
+				var husk := Color(0.86, 0.66, 0.38)
+				_oval(mid, Vector2(0.17, 0.34) * r, part[1], husk.darkened(0.12))
+				_oval(mid - along * r * 0.3, Vector2(0.25, 0.3) * r, part[1], husk)
+				_oval(mid + along * r * 0.32, Vector2(0.29, 0.34) * r, part[1], husk)
+				for k in 5:
+					var spot := mid + along * r * (k - 2) * 0.23
+					var wide: float = [0.16, 0.18, 0.1, 0.2, 0.2][k]
+					draw_line(spot - along.orthogonal() * r * wide, spot + along.orthogonal() * r * wide, husk.darkened(0.32), r * 0.03, true)
+				draw_line(mid - along * r * 0.5, mid + along * r * 0.56, husk.darkened(0.32), r * 0.03, true)
+			for spot: Vector2 in [Vector2(-0.52, 0.6), Vector2(-0.18, 0.72)]:
+				_oval(c + spot * r, Vector2(0.18, 0.13) * r, 0.4, Color(0.72, 0.32, 0.18))
+		"schote":
+			# Offene Erbsenschote
+			_oval(c, Vector2(0.92, 0.36) * r, -0.4, LEAF)
+			_oval(c + Vector2(0.02, 0.05) * r, Vector2(0.8, 0.24) * r, -0.4, LEAF.lightened(0.35))
+			for k in 5:
+				draw_circle(c + Vector2.from_angle(-0.4) * r * (k - 2) * 0.3, r * (0.21 if k in [1, 2, 3] else 0.16), Color(0.45, 0.72, 0.2))
+				draw_circle(c + Vector2.from_angle(-0.4) * r * (k - 2) * 0.3 + Vector2(-0.05, -0.07) * r, r * 0.05, CREAM)
+			draw_line(c + Vector2(0.82, -0.36) * r, c + Vector2(0.95, -0.55) * r, LEAF, r * 0.08, true)
+		"huhn":
+			_shape(c, r, [-0.5, 0.1, -0.95, -0.4, -0.55, -0.35, -0.2, 0.0], Color(0.6, 0.3, 0.14))
+			_oval(c + Vector2(-0.08, 0.18) * r, Vector2(0.58, 0.42) * r, -0.15, Color(0.75, 0.42, 0.2))
+			_oval(c + Vector2(0.4, -0.14) * r, Vector2(0.2, 0.4) * r, 0.3, Color(0.75, 0.42, 0.2))
+			_oval(c + Vector2(-0.14, 0.16) * r, Vector2(0.32, 0.2) * r, -0.2, Color(0.6, 0.3, 0.14))
+			for spot: Vector2 in [Vector2(0.36, -0.62), Vector2(0.48, -0.66), Vector2(0.6, -0.6)]:
+				draw_circle(c + spot * r, r * 0.1, RED)
+			draw_circle(c + Vector2(0.5, -0.42) * r, r * 0.2, Color(0.75, 0.42, 0.2))
+			_shape(c, r, [0.66, -0.5, 0.92, -0.38, 0.66, -0.3], Color(0.95, 0.65, 0.1))
+			_oval(c + Vector2(0.64, -0.2) * r, Vector2(0.07, 0.12) * r, 0, RED)
+			draw_circle(c + Vector2(0.54, -0.46) * r, r * 0.045, DARK)
+			for x: float in [-0.14, 0.12]:
+				draw_line(c + Vector2(x, 0.56) * r, c + Vector2(x, 0.86) * r, Color(0.95, 0.65, 0.1), r * 0.06)
+		"senf":
+			# Bratwurst mit Senfstreifen
+			var way := Vector2.from_angle(-0.45)
+			var sausage := Color(0.66, 0.32, 0.16)
+			draw_line(c - way * r * 0.55, c + way * r * 0.55, sausage, r * 0.5)
+			for end: float in [-1.0, 1.0]:
+				draw_circle(c + way * end * r * 0.55, r * 0.25, sausage)
+				draw_line(c + way * end * r * 0.78, c + way * end * r * 0.94, sausage.darkened(0.3), r * 0.08, true)
+			var stripe := PackedVector2Array()
+			for k in 9:
+				stripe.append(c + way * r * (k - 4) * 0.15 + way.orthogonal() * r * (0.13 if k % 2 else -0.13))
+			draw_polyline(stripe, Color(0.97, 0.8, 0.16), r * 0.12, true)
+			for spot in stripe:
+				draw_circle(spot, r * 0.06, Color(0.97, 0.8, 0.16))
+		"zahn":
+			for layer: Array in [[0.06, Color(0.55, 0.72, 0.8)], [0.0, Color.WHITE]]:
+				for side: float in [-1.0, 1.0]:
+					_oval(c + Vector2(side * 0.27, -0.28) * r, Vector2(0.34 + layer[0], 0.34 + layer[0]) * r, 0, layer[1])
+					_oval(c + Vector2(side * 0.27, 0.26) * r, Vector2(0.17 + layer[0], 0.5 + layer[0]) * r, side * -0.14, layer[1])
+			draw_rect(Rect2(c + Vector2(-0.3, -0.42) * r, Vector2(0.6, 0.5) * r), Color.WHITE)
+			_star(c + Vector2(0.62, -0.6) * r, r * 0.26, 4, 0.3, Color(0.2, 0.62, 0.85))
 		"vogel":
 			_shape(c, r, [-0.5, 0.1, -0.95, 0.42, -0.4, 0.4], tone.darkened(0.25))
 			_oval(c + Vector2(-0.05, 0.16) * r, Vector2(0.56, 0.42) * r, -0.2, tone)
@@ -420,6 +482,63 @@ func _motif(motif: String, c: Vector2, r: float) -> void:
 			draw_circle(c + Vector2(0.46, -0.34) * r, r * 0.055, CREAM)
 			for x: float in [-0.1, 0.12]:
 				draw_line(c + Vector2(x, 0.54) * r, c + Vector2(x, 0.82) * r, DARK, r * 0.05)
+		"kuerbis":
+			for side: float in [-0.5, 0.5, -0.26, 0.26, 0.0]:
+				_oval(c + Vector2(side, 0.12) * r, Vector2(0.36, 0.62) * r, 0, Color(0.92, 0.45, 0.08).darkened(0.28 * absf(side)))
+			_oval(c + Vector2(0.05, -0.62) * r, Vector2(0.09, 0.22) * r, 0.3, Color(0.2, 0.36, 0.12))
+		"muschel":
+			for i in 7:
+				var angle := (i - 3) * 0.3
+				_oval(c + Vector2(sin(angle), -cos(angle)) * 0.3 * r + Vector2(0, 0.35) * r, Vector2(0.13, 0.62) * r, angle, tone.lightened(0.18 * (i % 2)))
+			_oval(c + Vector2(0, 0.68) * r, Vector2(0.24, 0.12) * r, 0, tone.darkened(0.2))
+		"reifen":
+			draw_circle(c, r * 0.8, DARK)
+			draw_circle(c, r * 0.46, Color(0.72, 0.73, 0.75))
+			draw_circle(c, r * 0.14, DARK)
+			for i in 5:
+				draw_line(c, c + Vector2.from_angle(TAU * i / 5.0 - PI / 2) * r * 0.44, DARK, r * 0.07)
+		"kissen":
+			_shape(c, r, [-0.8, -0.5, 0, -0.4, 0.8, -0.5, 0.7, 0, 0.8, 0.5, 0, 0.42, -0.8, 0.5, -0.7, 0], tone)
+			_oval(c, Vector2(0.58, 0.32) * r, 0, tone.lightened(0.3))
+		"stein":
+			for i in 3:
+				_shape(c + Vector2(0, 0.42 - 0.4 * i) * r, r, [-0.72, -0.16, 0.72, -0.16, 0.78, 0.0, 0.72, 0.16, -0.72, 0.16, -0.78, 0.0], Color(0.6, 0.58, 0.54).darkened(0.14 * i))
+		"teppich":
+			_shape(c, r, [-0.74, 0.0, 0.6, 0.0, 0.6, 0.56, -0.74, 0.56], Color(0.56, 0.2, 0.22))
+			_shape(c, r, [-0.74, 0.2, 0.6, 0.2, 0.6, 0.32, -0.74, 0.32], Color(0.88, 0.76, 0.56))
+			for i in 5:
+				draw_circle(c + Vector2(0.44, -0.04) * r, r * (0.46 - 0.09 * i), Color(0.56, 0.2, 0.22) if i % 2 == 0 else Color(0.88, 0.76, 0.56))
+		"holz":
+			for spot: Vector2 in [Vector2(-0.38, 0.32), Vector2(0.38, 0.32), Vector2(0, -0.32)]:
+				draw_circle(c + spot * r, r * 0.38, Color(0.4, 0.27, 0.17))
+				draw_circle(c + spot * r, r * 0.31, Color(0.86, 0.68, 0.44))
+				draw_arc(c + spot * r, r * 0.17, 0, TAU, 24, Color(0.66, 0.46, 0.26), r * 0.04)
+		"globus":
+			draw_arc(c + Vector2(0, -0.14) * r, r * 0.66, -PI / 2, PI / 2, 24, tone, r * 0.08)
+			draw_line(c + Vector2(0, 0.5) * r, c + Vector2(0, 0.76) * r, tone, r * 0.1)
+			_oval(c + Vector2(0, 0.78) * r, Vector2(0.42, 0.09) * r, 0, tone)
+			draw_circle(c + Vector2(0, -0.14) * r, r * 0.54, Color(0.24, 0.5, 0.72))
+			_oval(c + Vector2(-0.2, -0.3) * r, Vector2(0.24, 0.16) * r, 0.5, Color(0.5, 0.66, 0.3))
+			_oval(c + Vector2(0.18, 0.06) * r, Vector2(0.16, 0.26) * r, 0.3, Color(0.5, 0.66, 0.3))
+		"gugelhupf":
+			_shape(c, r, [-0.56, -0.4, 0.56, -0.4, 0.8, 0.5, -0.8, 0.5], Color(0.7, 0.42, 0.18))
+			for i in 4:
+				draw_line(c + Vector2(-0.33 + 0.22 * i, -0.1) * r, c + Vector2(-0.45 + 0.3 * i, 0.48) * r, Color(0.5, 0.28, 0.1), r * 0.05)
+			_oval(c + Vector2(0, -0.36) * r, Vector2(0.6, 0.22) * r, 0, CREAM.darkened(0.08))
+			for i in 4:
+				_oval(c + Vector2(-0.42 + 0.28 * i, -0.2) * r, Vector2(0.11, 0.2 + 0.07 * (i % 2)) * r, 0, CREAM.darkened(0.08))
+			_oval(c + Vector2(0, -0.4) * r, Vector2(0.2, 0.08) * r, 0, Color(0.5, 0.28, 0.1))
+		"knochen":
+			_shape(c, r, [-0.5, -0.15, 0.5, -0.15, 0.5, 0.15, -0.5, 0.15], tone)
+			for side: float in [-1.0, 1.0]:
+				for flank: float in [-1.0, 1.0]:
+					draw_circle(c + Vector2(side * 0.56, flank * 0.17) * r, r * 0.22, tone)
+		"waffel":
+			_shape(c, r, [-0.44, -0.34, 0.44, -0.34, 0, 0.82], Color(0.86, 0.6, 0.3))
+			for i in 3:
+				draw_line(c + Vector2(-0.28 + 0.28 * i, -0.32) * r, c + Vector2(0.02 + 0.09 * i, 0.5 - 0.2 * i) * r, Color(0.62, 0.38, 0.14), r * 0.04)
+				draw_line(c + Vector2(0.28 - 0.28 * i, -0.32) * r, c + Vector2(-0.02 - 0.09 * i, 0.5 - 0.2 * i) * r, Color(0.62, 0.38, 0.14), r * 0.04)
+			_shape(c, r, [-0.52, -0.52, 0.52, -0.52, 0.46, -0.3, -0.46, -0.3], Color(0.74, 0.48, 0.2))
 		"hase":
 			for side: float in [-1.0, 1.0]:
 				_oval(c + Vector2(side * 0.22, -0.52) * r, Vector2(0.14, 0.42) * r, side * 0.14, tone)
@@ -483,11 +602,12 @@ func _motif(motif: String, c: Vector2, r: float) -> void:
 			draw_circle(c + Vector2(0, 0.08) * r, r * 0.24, CREAM)
 			_drop(c + Vector2(0, 0.06) * r, r * 0.15, CORN)
 		"staebchen":
-			for i in 6:
-				var a := Vector2(-0.5 + i * 0.2, -0.7 + i % 2 * 0.1)
-				var b := a + Vector2(0.0, 1.4 - i % 2 * 0.2)
-				draw_line(c + a * r, c + b * r, tone.lightened(0.3), r * 0.05, true)
-				_oval(c + a * r, Vector2(0.075, 0.14) * r, 0, Color.WHITE.darkened(0.06))
-				_oval(c + b * r, Vector2(0.075, 0.14) * r, 0, Color.WHITE.darkened(0.06))
+			for k in 4:
+				var way := Vector2.from_angle(PI / 2 + (k - 1.5) * 0.28)
+				var mid := c + Vector2((1.5 - k) * 0.26, 0) * r
+				draw_line(mid - way * r * 0.6, mid + way * r * 0.6, Color(0.3, 0.58, 0.8), r * 0.07, true)
+				for end: float in [-1.0, 1.0]:
+					_oval(mid + way * end * r * 0.62, Vector2(0.115, 0.2) * r, way.angle() + PI / 2, Color(0.6, 0.66, 0.72))
+					_oval(mid + way * end * r * 0.62, Vector2(0.085, 0.17) * r, way.angle() + PI / 2, Color.WHITE)
 		_:
 			push_error("Kein Bild für %s" % motif)
