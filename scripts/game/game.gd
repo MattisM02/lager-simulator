@@ -2183,10 +2183,12 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 		_reward_storing(pallet)
 	if flow.take_back(pallet):
 		return
-	# Während die Gabel sinkt, rollt man oft noch ein Stück: Was eben noch als „Verladen“ dastand, zählt trotzdem.
-	var lane := lane_at(pallet.global_position, LANE_SLACK)
+	# Der Hinweis „Verladen“ steht überall, wo sie zählt. Während die Gabel sinkt, rollt man oft noch ein Stück:
+	# Stand er eben noch da, gibt es dafür etwas Spielraum dazu.
+	var promised := pallet.promised >= 0.0 and _clock - pallet.promised < PROMISE
+	var lane := lane_at(pallet.global_position, LANE_SLACK + (Balance.LANE_ROLL if promised else 0.0))
 	if lane < 0:
-		if pallet.promised >= 0.0 and _clock - pallet.promised < PROMISE:
+		if promised:
 			message.emit("Zu weit gerollt: Palette auf die Ladebahn stellen")
 		return
 	var packed := flow.packed_order(pallet)
@@ -2203,21 +2205,26 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 		message.emit(tr("Auftrag #%d: %s") % [here[0].number, here[0].difference(pallet)])
 
 
-## So weit (m) neben der Bahn abgesetzt gilt noch als abgegeben, wie auf den anderen Flächen, siehe Flow.station_at().
-const LANE_SLACK := 0.4
-## Was schon bereitsteht, darf die Gabel beim Wegfahren so weit (m) mitnehmen. Zwischen den Bahnen sind 3 m frei.
-const STAGED_SLACK := 1.2
-## So lange (s) nach dem Hinweis „Verladen“ wird gemeldet, dass die Palette daneben steht.
-const PROMISE := 3.0
+## Die Werte stehen in Balance, Abschnitt Ladebahn.
+const LANE_SLACK := Balance.LANE_SLACK
+const STAGED_SLACK := Balance.STAGED_SLACK
+const PROMISE := Balance.LANE_PROMISE
 
 
 ## Ladebahn, auf der dieser Punkt liegt, oder -1.
-## slack: so weit (m) darf er daneben liegen.
+## slack: so weit (m) darf er daneben liegen. Kommen so zwei Bahnen in Frage, zählt keine.
 static func lane_at(at: Vector3, slack := 0.0) -> int:
+	var point := Vector2(at.x, at.z)
+	var near := -1
+	var many := false
 	for lane in Hall.outbound_gates().size():
-		if Hall.outbound_lane(lane).grow(slack).has_point(Vector2(at.x, at.z)):
+		var area := Hall.outbound_lane(lane)
+		if area.has_point(point):
 			return lane
-	return -1
+		if slack > 0.0 and area.grow(slack).has_point(point):
+			many = many or near >= 0
+			near = lane
+	return -1 if many else near
 
 
 ## Offene Aufträge für dieses Tor, eilige zuerst.
@@ -2256,7 +2263,8 @@ func drop_hint(vehicle: Vehicle) -> String:
 	var what := tr("Alle %d Paletten absetzen") % loads.size() if many else Player.DROP
 	var done: Array[Order] = []
 	for pallet: Pallet in loads:
-		var lane := lane_at(pallet.global_position)
+		# Dieselbe Grenze wie beim Absetzen: Was hier steht, gilt dann auch.
+		var lane := lane_at(pallet.global_position, LANE_SLACK)
 		if lane < 0:
 			continue
 		var here: Array[Order] = _orders_at(lane).filter(func(order: Order) -> bool: return order not in done)
