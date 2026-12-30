@@ -390,10 +390,10 @@ const LADEN_STEP := 0.15
 ## Haltungen beim Tragen (siehe HoldPose), die erste passende gilt. Passt, wenn die Form stimmt ([] = jede), höchstens most
 ## Packungen mit zusammen höchstens kg und wide m Breite je Packung.
 ## height: Höhe des Bodens der Ware, gap: Abstand vor der Körpermitte, side: Versatz nach rechts (m). left, right: wo die Hand
-## liegt (griff, seite, kante, unten, mitte, oben; &"" = frei). lean: Oberkörper zurück (rad), sway: Nachschwanken, bob: Wippen je Schritt.
+## liegt (griff, seite, kante, ecke, unten, mitte, oben; &"" = frei). lean: Oberkörper zurück (rad), sway: Nachschwanken, bob: Wippen je Schritt.
 const HOLDS: Array[Dictionary] = [
 	{"id": &"kiste", "forms": ["obst"], "most": 2, "kg": 40.0, "wide": 1.0, "height": 0.95, "gap": 0.325, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.0, "sway": 1.0, "bob": 1.0},
-	{"id": &"kisten", "forms": ["obst"], "most": 4, "kg": 999.0, "wide": 1.0, "height": 0.86, "gap": 0.22, "side": 0.0, "left": &"unten", "right": &"unten", "lean": 0.1, "sway": 1.6, "bob": 1.5},
+	{"id": &"kisten", "forms": ["obst"], "most": 4, "kg": 999.0, "wide": 1.0, "height": 0.92, "gap": 0.2, "side": 0.0, "left": &"ecke", "right": &"ecke", "lean": 0.1, "sway": 1.6, "bob": 1.5},
 	{"id": &"kasten", "forms": ["kasten"], "most": 2, "kg": 45.0, "wide": 1.0, "height": 0.9, "gap": 0.24, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.05, "sway": 1.0, "bob": 1.2},
 	{"id": &"unterarme", "forms": ["sack"], "most": 2, "kg": 60.0, "wide": 1.0, "height": 1.04, "gap": 0.2, "side": 0.0, "left": &"unten", "right": &"unten", "lean": 0.08, "sway": 0.8, "bob": 1.4},
 	{"id": &"locker", "forms": [], "most": 1, "kg": 7.0, "wide": 0.42, "height": 1.04, "gap": 0.32, "side": 0.12, "left": &"", "right": &"mitte", "lean": 0.0, "sway": 0.6, "bob": 0.7},

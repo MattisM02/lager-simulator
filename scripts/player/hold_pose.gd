@@ -15,6 +15,8 @@ const MOST_HIGH := 0.5
 const HANDLE := Vector2(0.08, 0.06)
 ## Abstand der Hände von den Ecken, wenn sie darunter fassen.
 const INSET := 0.07
+## So weit (m) vor der hinteren Ecke fassen sie unter Breites.
+const NEAR_CORNER := 0.16
 ## Beide Hände seitlich an etwas, das man gerade nimmt oder absetzt.
 const REACH := {"left": &"griff", "right": &"griff"}
 ## Beide Hände an der vorderen Kante, wenn daneben gleich das nächste steht.
@@ -123,6 +125,9 @@ static func _hand(grip: StringName, side: float, held: AABB) -> Dictionary:
 		&"kante":
 			# Daumenballen an der Seite, Finger unter der unteren Kante.
 			return _rest(Vector3(edge, held.position.y, middle.z + minf(held.size.z * 0.2, 0.06)), Vector3(side, -0.9, 0), Vector3(-side * 0.5, -0.5, -1), 0.0)
+		&"ecke":
+			# Wie an der Kante, aber nah am Körper: Breites trägt man an den hinteren Ecken, die Arme gehen außen vorbei.
+			return _rest(Vector3(edge, held.position.y, held.end.z - NEAR_CORNER), Vector3(side, -0.9, 0), Vector3(-side * 0.5, -0.5, -1), 0.0)
 		&"unten":
 			var x := middle.x + side * maxf(held.size.x / 2 - INSET, minf(held.size.x / 4, 0.06))
 			return _rest(Vector3(x, held.position.y, middle.z + minf(held.size.z * 0.2, 0.08)), Vector3.DOWN, Vector3(-side * 0.15, 0, -1), 0.0)
