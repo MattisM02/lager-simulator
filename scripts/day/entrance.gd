@@ -803,18 +803,21 @@ func _build_doors() -> void:
 	var frames := Geo.new()
 	var dark := Geo.material(Color(0.3, 0.32, 0.34), 0.45, 0.5)
 	for door in _doors:
-		var basis := door.basis
+		if door.locked:
+			continue
+		# Der Rahmen steht auf beiden Seiten vor der Wand. Endet er auf ihrer Ebene, flackern beide Flächen.
+		var front_side := 0.085
+		var back_side := -0.085
+		# Zum Lagerraum geht er in einem Stück durch die dicke Hallenwand.
+		if absf(door.position.x - WEST) < 0.01 and absf(door.position.z - STORE_DOOR) < 0.01:
+			back_side = STORE.end.x - 0.1 - 0.015 - WEST
+		# Pfosten und Sturz reichen bis ans Türblatt, sonst blitzt dort ein Lichtspalt.
+		var deep := front_side - back_side
+		var turn := Vector3(0, door.rotation_degrees.y, 0)
+		var middle := door.position + door.basis * Vector3(0, 0, (front_side + back_side) / 2)
 		for side: float in [-1.0, 1.0]:
-			if door.locked:
-				continue
-			frames.box(dark, Vector3(0.05, DOOR_HEIGHT, 0.17), door.position + basis * Vector3(side * (door.width / 2 + 0.02), DOOR_HEIGHT / 2, 0),
-					Vector3(0, door.rotation_degrees.y, 0))
-		if not door.locked:
-			frames.box(dark, Vector3(door.width + 0.09, 0.05, 0.17), door.position + Vector3.UP * (DOOR_HEIGHT + 0.02), Vector3(0, door.rotation_degrees.y, 0))
-	# Laibung der Tür zum Lagerraum durch die dicke Hallenwand
-	for side: float in [-1.0, 1.0]:
-		frames.box(dark, Vector3(WEST - Hall.EAST + 0.1, DOOR_HEIGHT, 0.04), Vector3((WEST + Hall.EAST) / 2 - 0.05, FLOOR + DOOR_HEIGHT / 2, STORE_DOOR + side * (DOOR_WIDTH / 2 + 0.02)))
-	frames.box(dark, Vector3(WEST - Hall.EAST + 0.1, 0.04, DOOR_WIDTH + 0.08), Vector3((WEST + Hall.EAST) / 2 - 0.05, FLOOR + DOOR_HEIGHT + 0.02, STORE_DOOR))
+			frames.box(dark, Vector3(0.05, DOOR_HEIGHT - 0.011, deep), middle + door.basis * Vector3(side * (door.width / 2 + 0.014), (DOOR_HEIGHT - 0.011) / 2, 0), turn)
+		frames.box(dark, Vector3(door.width + 0.078, 0.05, deep), middle + Vector3.UP * (DOOR_HEIGHT + 0.014), turn)
 	var node := frames.instance(self, "DoorFrames")
 	node.layers = Layers.INDOOR | Layers.OUTDOOR
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

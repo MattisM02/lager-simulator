@@ -6,6 +6,8 @@ from collections import defaultdict
 
 import numpy as np
 
+# Bis TIGHT flackert es sicher, bis GAP kann es aus der Ferne flackern.
+TIGHT = 0.0003
 GAP = 0.002
 FLOATS = 0.012
 
@@ -56,13 +58,28 @@ def clip_area(a, b):
     return abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) / 2, shape.mean(0)
 
 
+cells = {}
+least, most = tri.min(1), tri.max(1)
+
+
+def around(at):
+    """Alle Dreiecke in der Nähe, je Würfel von 1,5 m nur einmal gesucht."""
+    cell = tuple(np.floor(at / 1.5).astype(int))
+    if cell not in cells:
+        low = np.array(cell) * 1.5
+        cells[cell] = np.nonzero((least < low + 3.3).all(1) & (most > low - 1.8).all(1))[0]
+    return cells[cell]
+
+
 def buried(at, way):
     """Von der Fläche aus gesehen kommt zuerst eine Rückseite: Sie steckt in etwas drin."""
     start = at + way * 0.004
-    down = normal @ way
+    some = around(at)
+    down, far = np.zeros(len(tri)), np.zeros(len(tri))
+    down[some] = normal[some] @ way
     with np.errstate(divide="ignore", invalid="ignore"):
-        far = (offset - normal @ start) / down
-    hit = np.nonzero((np.abs(down) > 1e-3) & (far > 0) & (far < 3.0))[0]
+        far[some] = (offset[some] - normal[some] @ start) / down[some]
+    hit = some[(np.abs(down[some]) > 1e-3) & (far[some] > 0) & (far[some] < 1.8)]
     hit = hit[~clear[own[hit]]]
     spot = start + way * far[hit][:, None]
     inside = np.ones(len(hit), bool)
@@ -75,53 +92,65 @@ def buried(at, way):
     return down[hit[np.argmin(far[hit])]] > 0
 
 
-def flush():
-    bins = defaultdict(list)
-    turn = np.round(normal * 50).astype(int)
-    level = np.floor(offset / GAP).astype(int)
-    for i, key in enumerate(zip(turn[:, 0], turn[:, 1], turn[:, 2], level)):
-        bins[key].append(i)
-    found = {}
-    for key, here in bins.items():
-        beside = bins.get(key[:3] + (key[3] + 1,), [])
-        every = np.array(here + beside)
-        if len(every) < 2:
+def pairs():
+    """Dreiecke nach Richtung und Ebene vorsortiert: Nur innerhalb einer Ebene wird verglichen, und nur bei mehreren Stoffen."""
+    turn = np.round(normal * 50).astype(np.int64)
+    side = (turn[:, 0] + 50) * 10201 + (turn[:, 1] + 50) * 101 + turn[:, 2] + 50
+    looks = np.unique([part["look"] for part in parts], return_inverse=True)[1][own].astype(np.int64)
+    looks = np.unique(looks * (1 << 33) + tint, return_inverse=True)[1]
+    order = np.lexsort((offset, side))
+    cuts = np.nonzero((np.diff(side[order]) != 0) | (np.diff(offset[order]) > GAP))[0] + 1
+    for every in np.split(order, cuts):
+        if len(every) < 2 or (looks[every] == looks[every[0]]).all():
             continue
-        way = normal[here[0]]
-        axis = np.argmax(np.abs(way))
+        axis = int(np.argmax(np.abs(normal[every[0]])))
         flat = tri[every][:, :, [k for k in range(3) if k != axis]]
-        low, high = flat.min(1), flat.max(1)
-        order = np.argsort(low[:, 0])
-        looks = [(parts[own[i]]["look"], tint[i]) for i in every]
-        for n, i in enumerate(order):
-            if i >= len(here):
+        low, high = flat.min(1) + 1e-4, flat.max(1) - 1e-4
+        first = np.argsort(low[:, 0])
+        every, flat, low, high = every[first], flat[first], low[first], high[first]
+        until = np.searchsorted(low[:, 0], high[:, 0])
+        for i in range(len(every) - 1):
+            near = np.arange(i + 1, until[i])
+            if not len(near):
                 continue
-            near = np.nonzero((low[:, 0] < high[i, 0] - 1e-4) & (high[:, 0] > low[i, 0] + 1e-4) & (low[:, 1] < high[i, 1] - 1e-4) & (high[:, 1] > low[i, 1] + 1e-4))[0]
+            near = near[(looks[every[near]] != looks[every[i]]) & (low[near, 1] < high[i, 1]) & (high[near, 1] > low[i, 1])]
+            near = near[(np.abs(offset[every[near]] - offset[every[i]]) <= GAP) & ~(clear[own[every[near]]] & clear[own[every[i]]])]
             for j in near:
-                if j < len(here) and j <= i or looks[i] == looks[j]:
-                    continue
-                a, b = every[i], every[j]
-                if clear[own[a]] and clear[own[b]] or abs(offset[a] - (normal[a] * tri[b]).sum(1).mean()) > GAP or normal[a] @ normal[b] < 0.9995:
-                    continue
-                area, middle = clip_area(flat[i], flat[j])
-                area /= abs(way[axis])
-                if area < 2e-5:
-                    continue
-                at = np.insert(middle, axis, 0.0)
-                at[axis] = (offset[a] - way @ at) / way[axis]
-                pair = tuple(sorted([(names[own[a]], parts[own[a]]["surface"], int(tint[a])), (names[own[b]], parts[own[b]]["surface"], int(tint[b]))]))
-                place = pair + (tuple(np.round(way, 1)), round(float(offset[a]), 2), tuple(np.round(at / 1.5).astype(int)))
-                entry = found.setdefault(place, [0.0, at, way, 0.0])
-                if area > entry[3]:
-                    entry[1], entry[3] = at, area
-                entry[0] += area
-    rows = [(entry, place) for place, entry in found.items() if entry[0] >= LEAST]
-    rows.sort(key=lambda row: -row[0][0])
+                yield every[i], every[j], flat[i], flat[j], axis
+
+
+def flush():
+    found = {}
+    for a, b, flat_a, flat_b, axis in pairs():
+        way = normal[a]
+        if way @ normal[b] < 0.9995 or abs(offset[a] - (way * tri[b]).sum(1).mean()) > GAP:
+            continue
+        area, middle = clip_area(flat_a, flat_b)
+        area /= abs(way[axis])
+        if area < 2e-5:
+            continue
+        at = np.insert(middle, axis, 0.0)
+        at[axis] = (offset[a] - way @ at) / way[axis]
+        pair = tuple(sorted([(names[own[a]], parts[own[a]]["surface"], int(tint[a])), (names[own[b]], parts[own[b]]["surface"], int(tint[b]))]))
+        place = pair + (tuple(np.round(way, 1).tolist()), round(float(offset[a]), 2), tuple(np.round(at / 1.5).astype(int)))
+        entry = found.setdefault(place, [0.0, at, way, 0.0, GAP])
+        if area > entry[3]:
+            entry[1], entry[3] = at, area
+        entry[0] += area
+        entry[4] = min(entry[4], abs(offset[a] - (way * tri[b]).sum(1).mean()))
+    # Unterseiten am Boden sieht niemand.
+    rows = [(entry, place) for place, entry in found.items() if entry[0] >= LEAST and not (entry[2][1] < -0.9 and entry[1][1] < 0.05)]
+    rows.sort(key=lambda row: (row[0][4] > TIGHT, -row[0][0]))
     shown = [row for row in rows if not buried(row[0][1], row[0][2])]
-    print(f"DECKUNGSGLEICH: {len(shown)} sichtbar, {len(rows) - len(shown)} verdeckt")
+    tight = sum(row[0][4] <= TIGHT for row in shown)
+    print(f"DECKUNGSGLEICH: {tight} auf einer Ebene, {len(shown) - tight} bis {GAP * 1000:.0f} mm auseinander, {len(rows) - len(shown)} verdeckt")
     for entry, place in shown:
-        text = ["%s#%d%s" % (p[0].replace("Warehouse/", ""), p[1], "" if not p[2] else "/%08x" % (p[2] & 0xFFFFFFFF)) for p in place[:2]]
-        print("%7.0f cm²  bei (%.2f, %.2f, %.2f) Richtung %s  %s  |  %s" % (entry[0] * 1e4, *entry[1], place[2], *text))
+        text = []
+        for path, surface, tone in place[:2]:
+            part = next(part for part in parts if part["path"] == path and part["surface"] == surface)
+            shade = "%08x" % (tone & 0xFFFFFFFF) if tone else part["tint"] or "Shader"
+            text.append("%s#%d %s%s" % (path.replace("Warehouse/", ""), surface, shade, " durchsichtig" if part["clear"] else ""))
+        print("%5.2f mm %7.0f cm²  bei (%.2f, %.2f, %.2f) Richtung %s  %s  |  %s" % (entry[4] * 1000, entry[0] * 1e4, *entry[1], place[2], *text))
 
 
 def floating():
@@ -162,6 +191,7 @@ def floating():
 
 
 np.seterr(all="ignore")
+sys.stdout.reconfigure(encoding="utf8")
 flush()
 if "--schwebend" in sys.argv:
     floating()
