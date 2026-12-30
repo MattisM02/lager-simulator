@@ -1143,7 +1143,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_model.position.z = behind * cos(look)
 	_model.position.y = eye_lag.y if first_person else 0.0
 	_model.position.z += eye_lag.z if first_person else 0.0
-	_model.position += global_basis.inverse() * _momentum.trail
+	_model.position += global_basis.inverse() * _momentum.offset()
 	if thrifty and not outfit.is_empty():
 		_take_turn(step)
 
