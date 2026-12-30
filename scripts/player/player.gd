@@ -595,6 +595,9 @@ func walk_wish() -> Vector3:
 	if not can_move():
 		return Vector3.ZERO
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if has_control():
+		# Gas und Bremse am Gamepad gehen auch hier.
+		input = (input - Vector2(0.0, Pad.triggers())).limit_length()
 	return Basis(Vector3.UP, rig.walk_yaw()) * Vector3(input.x, 0.0, input.y)
 
 
