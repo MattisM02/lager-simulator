@@ -379,6 +379,38 @@ func test_slides_on_stairs_and_ramp() -> void:
 				check(jumps and not up or absf(_player.global_position.y - to.y) < 0.3, "%s: endet auf falscher Höhe %s" % [name_here, _player.global_position])
 
 
+## Treppab gerannt bleibt man auf den Stufen, auch mit allen Ausbauten und bei wenig Bildern. Springen geht weiter.
+func test_running_downstairs_keeps_to_the_steps() -> void:
+	await _start()
+	_player.walk_factor = 1.0 + 8 * Balance.WALK_STEP
+	_player.sprint_factor = Balance.SPRINT + 2 * Balance.SPRINT_STEP
+	var tops := {
+		"Bürotreppe": [Vector3(Office.STAIR_MIDDLE, Office.FLOOR + 0.05, Office.STAIR_TOP + 0.4), 0.0, 0.0],
+		"Eingangstreppe": [Vector3(Entrance.FLIGHT.end.x + 0.6, Entrance.FLOOR + 0.05, Entrance.FLIGHT.get_center().y), PI / 2, Entrance.PARKING_Y]
+	}
+	for ticks: int in [60, 30]:
+		Engine.physics_ticks_per_second = ticks
+		for title: String in tops:
+			await _stand(tops[title][0])
+			_player.rig.yaw = tops[title][1]
+			_run(true)
+			var air := 0
+			for i in ticks * 2:
+				await physics_frames(1)
+				air += int(not _player.is_on_floor())
+			_let_go()
+			check(air <= 1, "%s, %d Bilder/s: %d Schritte in der Luft" % [title, ticks, air])
+			check(absf(_player.global_position.y - tops[title][2]) < 0.3, "%s, %d Bilder/s: endet bei %s" % [title, ticks, _player.global_position])
+	await _stand(tops["Bürotreppe"][0])
+	_run(true)
+	await physics_frames(12)
+	_key(KEY_SPACE, true)
+	await physics_frames(5)
+	_key(KEY_SPACE, false)
+	check(not _player.is_on_floor(), "Von der Treppe lässt sich nicht springen")
+	_let_go()
+
+
 ## Gegen geschlossene Tore gerutscht und gesprungen: an der Laderampe, in der Südwand und an der Kühle, deren Tor erst aufgeht.
 func test_slides_never_through_closed_gates() -> void:
 	await _start()
@@ -407,6 +439,43 @@ func test_slides_never_through_closed_gates() -> void:
 				check(now.y > -0.3, "Tor bei z %.1f, Sprung %s: hinaus bei %s" % [gate.z, jumps, now])
 			_key(KEY_SPACE, false)
 			_let_go()
+	for area in Hall.ZONE_ORDER:
+		_game.hall.open_zone(area)
+	await physics_frames(20)
+	var cool := _game.hall.cool_room
+	check(cool != null, "keine Kühle")
+	# Ort des Tors, Blickrichtung dorthin
+	var ways: Array[Array] = [[CoolRoom.DOOR, 0.0]]
+	for x in Hall.SOUTH_GATES:
+		ways.append([Vector3(x, 0, Hall.MAX_SOUTH), PI])
+	for way in ways:
+		var gate: Vector3 = way[0]
+		var ahead := Basis(Vector3.UP, way[1]) * Vector3.FORWARD
+		for far: float in [3.0, 6.0]:
+			for jumps: bool in [false, true]:
+				for i in 90:
+					await physics_frames(1)
+					if cool.opened == 0.0:
+						break
+				await _stand(gate - ahead * far + Vector3.UP * 0.02)
+				# Beim Hinstellen geht das Tor der Kühle schon auf: noch einmal ganz zu.
+				cool._move(0.0)
+				_player.rig.yaw = way[1]
+				_run(true)
+				await physics_frames(2)
+				_duck(true)
+				for i in 40:
+					if jumps and i % 12 == 3:
+						_key(KEY_SPACE, true)
+					elif i % 12 == 6:
+						_key(KEY_SPACE, false)
+					await physics_frames(1)
+					var shut: bool = gate != CoolRoom.DOOR or not cool._stop.disabled
+					var past := (_player.global_position - gate).dot(ahead)
+					check(not shut or past < 0.0, "Tor bei %s aus %.0f m, Sprung %s: %.2f m dahinter" % [gate, far, jumps, past])
+				_key(KEY_SPACE, false)
+				_let_go()
+				await _stand(Vector3(0, 0.02, 0))
 
 
 func _start() -> void:

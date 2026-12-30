@@ -362,6 +362,8 @@ func _physics_process(delta: float) -> void:
 	_turn_hand(delta)
 	load_room.before_move(delta, _lowered())
 	var fall := velocity.y
+	# Treppab bleibt man auch im schnellsten Lauf auf den Stufen. Wer rutscht, darf über die Kante hinaus.
+	floor_snap_length = Balance.STEP_DOWN.y if crouching.state == Crouching.SLIDES else Balance.STEP_DOWN.x
 	move_and_slide()
 	_leap(fall, delta)
 	_push_pallets(walk, delta)

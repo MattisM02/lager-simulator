@@ -378,6 +378,8 @@ const CLEAN_FACTOR := 1.2
 const WALK_SPEED := 4.5
 ## Anlaufen und Bremsen am Boden (m/s²). In der Luft lenkt man mit AIR_CONTROL, ohne Taste bremst AIR_STOP; Schwung bleibt.
 const WALK_ACCELERATION := 60.0
+## So weit (m) nach unten folgt man dem Boden, statt abzuheben: im Gehen und Rennen, im Rutschen.
+const STEP_DOWN := Vector2(0.35, 0.1)
 const AIR_CONTROL := 18.0
 const AIR_STOP := 6.0
 ## Mit Ware in der Hand läuft man träger an: am Boden, in der Luft (m/s²).
