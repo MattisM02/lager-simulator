@@ -188,12 +188,12 @@ func _table(at: Vector2) -> void:
 		_chair(Vector2(chair.origin.x, chair.origin.z), rad_to_deg(chair.basis.get_euler().y))
 	_solid(Vector3(1.2, 0.76, 1.5), Vector3(at.x, FLOOR + 0.38, at.y))
 	# Was so stehen bleibt
-	for i in 2:
+	for i in 0 if Entrance.is_crew_table(at) else 2:
 		if _dice.randf() < 0.75:
 			_cup(Vector3(at.x + _dice.randf_range(-0.45, 0.45), FLOOR + 0.752, at.y + _dice.randf_range(-0.25, 0.25)))
-	if _dice.randf() < 0.6:
+	if _dice.randf() < 0.6 and not Entrance.is_crew_table(at):
 		_box(_paper, Vector3(0.21, 0.004, 0.29), at.x + _dice.randf_range(-0.3, 0.3), 0.753, at.y, _dice.randf_range(-40, 40))
-	_geo.cylinder(Geo.material(Color(0.85, 0.86, 0.84), 0.2), 0.03, 0.09, Vector3(at.x, FLOOR + 0.795, at.y + 0.05), Vector3.ZERO, 0.022, 10)
+	_geo.cylinder(Geo.material(Color(0.85, 0.86, 0.84), 0.2), 0.03, 0.09, Vector3(at.x + 0.06, FLOOR + 0.795, at.y), Vector3.ZERO, 0.022, 10)
 
 
 func _cup(at: Vector3) -> void:

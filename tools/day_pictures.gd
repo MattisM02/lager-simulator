@@ -53,6 +53,7 @@ const VIEWS := {
 	"besprechung": [Vector3(0, 1.65, 0), -6.0, 90.0, 75.0, false],
 	"mittag": [Vector3(30.2, 1.65, 50.6), -8.0, -75.0, 80.0, false],
 	"mittag_nah": [Vector3(34.4, 1.45, 51.3), -14.0, 38.0, 62.0, false],
+	"mittag_essen": [Vector3(32.9, 1.55, 47.75), -20.0, 180.0, 62.0, false],
 }
 
 

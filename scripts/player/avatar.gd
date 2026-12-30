@@ -679,6 +679,10 @@ var low := 0.0
 var flat := 0.0
 
 
+## Tablett, mit dem die Hände beschäftigt sind, im Gehen wie im Sitzen.
+var at_table: LunchTray
+
+
 func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_person: bool, pitch := 0.0) -> void:
 	# Die Spielfigur rechnet im Takt der Physik, das Personal im Takt der Bilder.
 	var step := get_physics_process_delta_time() if Engine.is_in_physics_frame() else get_process_delta_time()
@@ -730,6 +734,8 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		if speed > (WALKS_FROM if steps_in_place else 0.2) and flat < 0.5:
 			clip = "worker/run" if speed > RUN_FROM else "worker/walk"
 			pace = speed / float(_player.get_animation(clip).get_meta("speed"))
+	if at_table:
+		_rig.hands = at_table.hands
 	if _player.current_animation != clip:
 		_player.play(clip, 0.22)
 	# In der Luft läuft niemand weiter.

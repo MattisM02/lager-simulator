@@ -883,10 +883,14 @@ static func paper_trail() -> Geo:
 	return geo
 
 
+static var _glow: StandardMaterial3D
+
+
 ## Lichterkette an der Wand von -length/2 bis length/2, in Bögen von Nagel zu Nagel.
 static func light_chain(length: float, bows: int) -> Geo:
 	var geo := Geo.new()
-	var glow := Geo.material(Color(1.0, 0.72, 0.34), 0.4, 0.0, 3.0)
+	var glow := Geo.material(Color(1.0, 0.72, 0.34), 0.4, 0.0, 9.0)
+	var shine := _shine(Color(1.0, 0.6, 0.22))
 	var wide := length / bows
 	for bow in bows:
 		var before := Vector3.INF
@@ -898,7 +902,33 @@ static func light_chain(length: float, bows: int) -> Geo:
 			before = at
 			if i % 6:
 				geo.box(glow, Vector3(0.03, 0.045, 0.03), at + Vector3(0, -0.028, 0.008), Vector3.ZERO, 0.012)
+				geo.sheet(shine, Vector2(0.5, 0.5), Vector3(at.x, at.y - 0.028, 0.004 + (i % 2) * 0.001))
 	return geo
+
+
+## Warmer Schein um ein Lämpchen, legt sich hell auf die Wand dahinter.
+static func _shine(color: Color) -> StandardMaterial3D:
+	if _glow == null:
+		var fade := Gradient.new()
+		fade.set_color(0, color)
+		fade.set_color(1, Color.BLACK)
+		fade.add_point(0.25, color * 0.42)
+		fade.add_point(0.6, color * 0.09)
+		var round := GradientTexture2D.new()
+		round.gradient = fade
+		round.fill = GradientTexture2D.FILL_RADIAL
+		round.fill_from = Vector2(0.5, 0.5)
+		round.fill_to = Vector2(0.5, 0.0)
+		round.width = 64
+		round.height = 64
+		_glow = StandardMaterial3D.new()
+		_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_glow.albedo_texture = round
+		# Heller als Weiß, sonst geht der Schein auf der beleuchteten Wand unter.
+		_glow.albedo_color = Color(3.5, 3.5, 3.5)
+	return _glow
 
 
 ## Kaffeebecher, der irgendwo stehen blieb.

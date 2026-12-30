@@ -136,10 +136,59 @@ func _step(walker: CharacterBody3D, way: Vector3) -> void:
 	walker.move_and_collide(Vector3.DOWN * 0.6)
 
 
-## Mittags sitzt das Personal auf den Stühlen, danach stehen alle auf und finden wieder hinaus.
-func test_staff_sits_down_for_lunch() -> void:
+## Mehr Leute als Stühle: Der Rest bleibt stehen, und niemand teilt sich einen Platz mit einem Sitzenden.
+func test_who_finds_no_chair_stands() -> void:
 	var game := _open()
 	await physics_frames(5)
+	var crew := game.crew
+	var seats := Entrance.CANTEEN_TABLES.size() * 4
+	var spots: Array[Vector3] = []
+	for i in seats:
+		spots.append(crew.canteen_spot(i))
+		for k in i:
+			check(spots[i].distance_to(spots[k]) > 0.5, "Stuhl %d und %d haben denselben Platz daneben" % [k, i])
+	for i in range(seats, seats + 8):
+		var at := crew.canteen_spot(i)
+		for k in spots.size():
+			check(at.distance_to(spots[k]) > 0.5, "Nummer %d steht im Platz von Nummer %d" % [i, k])
+		spots.append(at)
+	game.queue_free()
+
+
+## Ist mitten im Essen Feierabend oder ruft am Morgen die Besprechung, stehen alle auf und die Tabletts sind weg.
+func test_lunch_can_end_at_any_moment() -> void:
+	var game := _open()
+	await physics_frames(5)
+	var staff := await _seat_all(game)
+	# Wer zum Nachbarn schaut, schaut auch dorthin. Die gedrehten Knochen gibt es nur, solange das Skelett rechnet.
+	var heads := {}
+	for i in 4:
+		staff[i]._tray._time = LunchTray.LOOK.x + 0.8
+		var skeleton: Skeleton3D = staff[i].find_children("*", "Skeleton3D", true, false)[0]
+		var bone := skeleton.find_bone(WorkerRig.HEAD)
+		skeleton.skeleton_updated.connect(func() -> void:
+			heads[i] = skeleton.global_basis * skeleton.get_bone_global_pose(bone).basis * skeleton.get_bone_global_rest(bone).basis.inverse() * Vector3.BACK)
+	await physics_frames(50)
+	for i in 4:
+		var to := staff[i ^ 1].position - staff[i].position
+		check(heads[i].dot(to) > 0.2, "%s schaut vom Nachbarn weg: %s statt %s" % [staff[i].nickname, heads[i], to])
+	game.day.phase = Day.Phase.EVENING
+	await physics_frames(60 * 3)
+	for member in staff:
+		check(member.is_seated(), "%s steht am Feierabend ohne Grund auf" % member.nickname)
+	# Einer ist gerade erst aufgestanden, als es losgeht.
+	for i in staff.size():
+		staff[i].gather(Entrance.CREW_WAY[1] + Vector3(0, 0, -1.5 + i * 0.6), Entrance.CREW_WAY[0], 0.0)
+	await physics_frames(20)
+	staff[0].rest(staff[0]._stood.origin)
+	await physics_frames(60 * 3)
+	for member in staff:
+		check(not member.is_seated(), "%s sitzt noch" % member.nickname)
+		check(member._tray == null, "%s hat das Tablett noch" % member.nickname)
+	game.queue_free()
+
+
+func _seat_all(game: Game) -> Array[CrewMember]:
 	game.progress.owned[&"personal"] = 7
 	game.orders.clear()
 	game._order_timer = INF
@@ -153,11 +202,19 @@ func test_staff_sits_down_for_lunch() -> void:
 	check(game.crew._lunch, "Es wird nicht Mittag")
 	var staff := game.crew.members()
 	check(staff.size() >= 6, "Nur %d Leute" % staff.size())
-	for i in staff.size():
-		staff[i].arrive_now()
+	for member in staff:
+		member.arrive_now()
 	await physics_frames(60 * 3)
-	var seated := staff.filter(func(member: CrewMember) -> bool: return member._seated == 1.0)
-	check(seated.size() == staff.size(), "%d von %d sitzen, der Erste steht bei %s, will nach %s" % [seated.size(), staff.size(), staff[0].position, staff[0]._goal])
+	var seated := staff.filter(func(member: CrewMember) -> bool: return member._seated == 1.0 and member._tray and member._tray.visible)
+	check(seated.size() == staff.size(), "%d von %d sitzen beim Essen" % [seated.size(), staff.size()])
+	return staff
+
+
+## Mittags sitzt das Personal auf den Stühlen, danach stehen alle auf und finden wieder hinaus.
+func test_staff_sits_down_for_lunch() -> void:
+	var game := _open()
+	await physics_frames(5)
+	var staff := await _seat_all(game)
 	for i in staff.size():
 		for k in i:
 			check(staff[i].position.distance_to(staff[k].position) > 0.5, "%s und %s sitzen ineinander" % [staff[i].nickname, staff[k].nickname])

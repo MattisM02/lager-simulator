@@ -207,6 +207,18 @@ static func chair(table: Vector3, corner: int) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, turn), table + Vector3(side.x * CHAIR.x, 0, side.y * (CHAIR.z + 0.05 * chance)))
 
 
+## Platz fürs Tablett vor diesem Stuhl, −Z zeigt zur Tischmitte. Dazwischen bleibt ein Streifen für Servietten und Salz.
+static func tray(table: Vector3, corner: int) -> Transform3D:
+	var side := Vector2(1.0 if corner % 2 else -1.0, 1.0 if corner < 2 else -1.0)
+	var turn := (0.0 if side.y > 0.0 else PI) + deg_to_rad(3.0 * sin(table.x * 7.0 + corner * 2.6))
+	return Transform3D(Basis(Vector3.UP, turn), table + Vector3(side.x * 0.3, 0.7505, side.y * 0.255))
+
+
+## Isst an diesem Tisch das Personal? Dann bleibt dort nichts liegen, wo die Tabletts hinkommen.
+static func is_crew_table(at: Vector2) -> bool:
+	return CANTEEN_TABLES.any(func(table: Vector3) -> bool: return Vector2(table.x, table.z).distance_to(at) < 0.1)
+
+
 ## Freier Platz neben diesem Stuhl.
 static func beside_chair(table: Vector3, corner: int) -> Vector3:
 	return table + Vector3(BESIDE_CHAIR.x if corner % 2 else -BESIDE_CHAIR.x, 0, BESIDE_CHAIR.y if corner < 2 else -BESIDE_CHAIR.y)

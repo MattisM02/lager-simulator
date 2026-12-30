@@ -276,15 +276,15 @@ func _canteen() -> void:
 	# Auf den Tischen: Servietten überall, dazu was von der letzten Pause blieb
 	for x in Entrance.TABLES_X:
 		for z in Entrance.TABLES_Z:
-			_by._put(DecoParts.napkins, x - 0.1, z + 0.06, _dice.randf_range(-15, 15), TABLE_TOP)
+			_by._put(DecoParts.napkins, x - 0.06, z, _dice.randf_range(-6, 6), TABLE_TOP)
 			for i in _dice.randi_range(1, 2):
 				_cup_ring(Vector3(x + _dice.randf_range(-0.5, 0.5), TABLE_TOP + 0.0008 + i * 0.0002, z + _dice.randf_range(-0.32, 0.32)))
 	var tables_x := Entrance.TABLES_X
 	var tables_z := Entrance.TABLES_Z
-	_by._put(DecoParts.newspaper, tables_x[0] + 0.38, tables_z[0] + 0.2, 14.0, TABLE_TOP)
+	_by._put(DecoParts.newspaper, tables_x[2] - 0.2, tables_z[1] - 0.2, 14.0, TABLE_TOP)
 	_by._put(DecoParts.card_game, tables_x[2] + 0.36, tables_z[1] - 0.02, 4.0, TABLE_TOP)
-	_by._put(DecoParts.lunchbox.bind(Color(0.1, 0.38, 0.5)), tables_x[1] - 0.42, tables_z[1] - 0.12, 12.0, TABLE_TOP)
-	_by._put(DecoParts.thermos.bind(Color(0.12, 0.3, 0.18)), tables_x[1] + 0.4, tables_z[0] - 0.24, -20.0, TABLE_TOP)
+	_by._put(DecoParts.lunchbox.bind(Color(0.1, 0.38, 0.5)), tables_x[2] - 0.42, tables_z[1] + 0.24, 12.0, TABLE_TOP)
+	_by._put(DecoParts.thermos.bind(Color(0.12, 0.3, 0.18)), tables_x[1] + 0.22, tables_z[0], 0.0, TABLE_TOP)
 	for at: Vector3 in [Vector3(tables_x[2] - 0.42, 0, tables_z[0] + 0.24), Vector3(tables_x[2] + 0.22, 0, tables_z[0] - 0.25), Vector3(tables_x[2] + 0.46, 0, tables_z[0] + 0.22)]:
 		_by._put(DecoParts.used_plate, at.x, at.z, _dice.randf_range(0, 360), TABLE_TOP)
 	# Kaffeekasse mit Strichliste neben der Maschine, der ewige Stand am Kicker

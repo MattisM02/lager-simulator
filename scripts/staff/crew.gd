@@ -690,6 +690,9 @@ func _send_to_break(index: int, wait := 0.0) -> void:
 	# Reichen die Stühle nicht, steht der Rest am Tisch.
 	if _lunch and index < Entrance.CANTEEN_TABLES.size() * 4:
 		member.take_seat(Entrance.chair(_canteen_table(index), index % 4))
+		# Nach Feierabend sitzt man noch zusammen, gegessen wird mittags.
+		if _game.day.is_lunch():
+			member.take_tray(Entrance.tray(_canteen_table(index), index % 4), index)
 
 
 ## Während der Arbeit wartet man bei seinem Gerät, nicht am Pausentisch. Warum, steht über dem Kopf, siehe Staffing.
@@ -718,7 +721,11 @@ func _canteen_table(index: int) -> Vector3:
 	return Entrance.CANTEEN_TABLES[index / 4 % Entrance.CANTEEN_TABLES.size()]
 
 
+## Erst neben den Stühlen; wer keinen mehr bekommt, steht am Kopfende eines Tisches.
 func canteen_spot(index: int) -> Vector3:
+	var late := index - Entrance.CANTEEN_TABLES.size() * 4
+	if late >= 0:
+		return Entrance.CANTEEN_TABLES[late / 2 % Entrance.CANTEEN_TABLES.size()] + Vector3(1.22 if late % 2 else -1.22, 0, 0)
 	return Entrance.beside_chair(_canteen_table(index), index % 4)
 
 
