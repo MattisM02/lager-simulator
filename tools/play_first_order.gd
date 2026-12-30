@@ -11,7 +11,7 @@ extends SceneTree
 ## beginnt mit diesem Tag aus variety.gd. Zu Doppelfuhre und Abholfenster nennt er die Zeiten, auch wenn sie misslingen.
 ## vorgepackt stellt die zweite Palette einer Doppelfuhre fertig neben das Tor.
 ## sanft fährt langsamer und lässt ausrollen, wie mit zerbrechlicher Ladung.
-## regal beginnt mit Regalware, obst spielt nur Obst, ruf=2 ruft die Ameise.
+## regal beginnt mit Regalware, obst spielt nur Obst, vierer nimmt dabei vier Kisten je Griff, ruf=2 ruft die Ameise.
 ## Mit --headless ohne Bilder, nur das Protokoll. Endet mit 0, wenn der Auftrag verladen ist.
 
 const TRIES := [[&"forward", &""], [&"forward", &"left"], [&"forward", &"right"], [&"back", &""], [&"back", &"left"], [&"back", &"right"]]
@@ -153,6 +153,9 @@ func _run() -> void:
 			_grow(int(arg.get_slice("=", 1)))
 	if _call:
 		_game.progress.owned[&"ruf"] = _call
+	if "vierer" in args:
+		_game.progress.owned[&"vierergriff"] = 1
+		_game.progress.changed.emit()
 	if "fest" in args:
 		_game.orders.resize(1)
 		_game.orders[0].lines = {&"aepfel": 2, &"zitronen": 2}

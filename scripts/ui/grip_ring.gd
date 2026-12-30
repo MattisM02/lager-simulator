@@ -35,7 +35,7 @@ func _draw() -> void:
 		return
 	var middle := Vector2(size.x / 2, size.y - 112.0)
 	var radius := RADIUS + 8.0 * _pop
-	var left := clampf(_game.tour_left / Game.TOUR_TIME if _driving else _game.grip_left / Game.GRIP_TIME, 0.0, 1.0)
+	var left := clampf(_game.tour_left / Game.TOUR_TIME if _driving else _game.grip_left / _game.grip_span, 0.0, 1.0)
 	draw_circle(middle, radius, Color(0.04, 0.05, 0.07, 0.75), true, -1.0, true)
 	draw_arc(middle, radius, -PI / 2, -PI / 2 + TAU * left, 48, Ui.ACCENT, 3.0, true)
 	var text := Ui.times(_game.tour_factor()) if _driving else "×%d" % _chain
