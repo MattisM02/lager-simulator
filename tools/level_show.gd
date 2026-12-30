@@ -56,17 +56,17 @@ func _run() -> void:
 	else:
 		_game.money += 1840
 	if _film:
-		# Bis die Meldungen über erreichte Ziele durch sind; der Schnitt beginnt erst auf der Treppe.
-		await _wait(14.0)
+		# Die geschenkten Zahlen lösen Ziele aus, deren Meldungen gehören nicht in den Film.
+		hud._notices.hide()
 	if calm:
 		progress.add_xp(roundi(progress.xp_needed() * 0.45))
 	else:
 		for part in 4 if _film else 8:
 			progress.add_xp(roundi(progress.xp_needed(progress.reached_level()) * 0.7))
-			await _wait(0.7 if _film else 0.42)
+			await _wait(0.1 if _film else 0.42)
 			if part == 1:
 				await _shoot("tag_leuchtet")
-	await _wait(1.6)
+	await _wait(0.3 if _film else 1.6)
 	await _shoot("tag")
 	if not _film and not calm:
 		hud._shop.open()
