@@ -10,6 +10,8 @@ uniform float shine = 0.35;
 uniform float crown = 0.0;
 // Äpfel: Streifen vom Stiel abwärts und helle Punkte.
 uniform float streaks = 0.0;
+// Melonen: so viele dunkle, gezackte Streifen rundum.
+uniform float stripes = 0.0;
 // Nektarinen: rote Backe auf der Sonnenseite.
 uniform float blush = 0.0;
 // Zitronen: feine Poren.
@@ -44,6 +46,8 @@ void fragment() {
 	skin = mix(skin, ripe * 1.15, streaks * 0.75 * smoothstep(0.45, 0.8, streak));
 	skin = mix(skin, ripe * (0.55 + 0.6 * streak), blush * 0.92 * smoothstep(-0.75, 0.35, cos((UV.x - own) * 6.2832) + (streak - 0.5) * 1.6));
 	skin = mix(skin, vec3(0.5, 0.45, 0.07), crown * (1.0 - smoothstep(0.08, 0.2 + 0.16 * own, UV.y + (streak - 0.5) * 0.12)));
+	float zigzag = texture(spots, vec2(UV.x * 2.0 + own, UV.y * 1.6)).r - 0.5;
+	skin = mix(skin, ripe, step(0.5, stripes) * smoothstep(-0.25, 0.25, sin(UV.x * 6.2832 * stripes + zigzag * 5.0)));
 	float speck = 0.0;
 	if (streaks + pores > 0.0) {
 		vec2 grid = vec2(UV.x * 40.0, UV.y * 26.0);

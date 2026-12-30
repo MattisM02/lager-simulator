@@ -18,20 +18,34 @@ const PLACE := "%[-+0-9.]*[a-z]"
 const AMOUNT := "^\\+?€?%s( €)?(/s)?([TBM]| (Mio|Mrd|Bio)\\.)?$"
 
 
+static func _load() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	_pairs.clear()
+	_whole.clear()
+	_shapes.clear()
+	for file in ResourceLoader.list_directory(FOLDER):
+		if file.ends_with(".po"):
+			var words: Translation = load(FOLDER + file)
+			TranslationServer.add_translation(words)
+			for german in words.get_message_list():
+				_pairs.append(PackedStringArray([german, words.get_message(german)]))
+
+
+## Deutsch -> Englisch, egal welche Sprache eingestellt ist.
+static func english() -> Dictionary[String, String]:
+	_load()
+	var result: Dictionary[String, String] = {}
+	for pair in _pairs:
+		result[pair[0]] = pair[1]
+	return result
+
+
 ## Stellt um, was zu sehen ist, auch mitten im Spiel. Texte aus Teilen erneuern sich bei NOTIFICATION_TRANSLATION_CHANGED
 ## oder beim nächsten Auffrischen.
 static func use(language: int) -> void:
-	if not _loaded:
-		_loaded = true
-		_pairs.clear()
-		_whole.clear()
-		_shapes.clear()
-		for file in ResourceLoader.list_directory(FOLDER):
-			if file.ends_with(".po"):
-				var words: Translation = load(FOLDER + file)
-				TranslationServer.add_translation(words)
-				for german in words.get_message_list():
-					_pairs.append(PackedStringArray([german, words.get_message(german)]))
+	_load()
 	if TranslationServer.get_locale() == LANGUAGES[language]:
 		return
 	TranslationServer.set_locale(LANGUAGES[language])

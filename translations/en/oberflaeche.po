@@ -175,8 +175,8 @@ msgstr "+ %s: %s"
 msgid "lohnt nach %s"
 msgstr "pays off in %s"
 
-msgid "auf den Grundlohn, bei jedem Auftrag. Alle Boni nehmen sich gegenseitig mal."
-msgstr "on base pay, for every order. All bonuses multiply each other."
+msgid "auf den Grundlohn"
+msgstr "on base pay"
 
 msgid "Immer, auch fürs Personal"
 msgstr "Always, for staff too"
@@ -250,8 +250,8 @@ msgstr "All tiers reached"
 msgid "+%d %% Erlös"
 msgstr "+%d%% revenue"
 
-msgid "Jede Stufe bringt +%d %%. Dein Personal zählt mit, und alles bleibt nach einem Umzug."
-msgstr "Each tier adds +%d%%. Your staff counts too, and it all stays after a move."
+msgid "Je Stufe +%d %%, auch durchs Personal"
+msgstr "+%d%% per tier, your staff counts too"
 
 msgid "Umzug: neuer Standort %s"
 msgstr "Move: new site %s"
@@ -533,9 +533,6 @@ msgstr "%s chosen"
 msgid "Fehlendes bestellen"
 msgstr "Order what is missing"
 
-msgid "%d von %d"
-msgstr "%d of %d"
-
 msgid "Annahme"
 msgstr "Receiving"
 
@@ -596,11 +593,11 @@ msgstr "waiting for space"
 msgid "kommt nicht durch"
 msgstr "cannot get through"
 
+msgid "%s je Person"
+msgstr "%s per person"
+
 msgid "−%s am Tag"
 msgstr "−%s a day"
-
-msgid "Lohn am Tag"
-msgstr "Wage per day"
 
 msgid "Gang 1"
 msgstr "Aisle 1"
@@ -655,3 +652,33 @@ msgstr "Save only partly loaded: the old one stays, nothing is being saved"
 
 msgid "Gerät kaufen"
 msgstr "Buy equipment"
+
+msgid "Alle Waren"
+msgstr "All goods"
+
+msgid "Fehlt"
+msgstr "Missing"
+
+msgid "Unterwegs"
+msgstr "On the way"
+
+msgid "Knapp"
+msgstr "Running low"
+
+msgid "Übrige"
+msgstr "Others"
+
+msgid "Später"
+msgstr "Later"
+
+msgid "Nichts gefunden"
+msgstr "Nothing found"
+
+msgid "Zu wenig Geld"
+msgstr "Not enough money"
+
+msgid "Platz für %d"
+msgstr "Space for %d"
+
+msgid "Geld für %d"
+msgstr "Money for %d"

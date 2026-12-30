@@ -494,7 +494,7 @@ func test_the_card_counts_cases() -> void:
 	hud._refresh()
 	await physics_frames(3)
 	var text := texts_of(hud._orders)
-	check(("3× Mehl" in text or "0/3 Mehl" in text) and "20 Packungen" in text and "6 Packungen" in text, "Karte: %s" % text)
+	check(("3×" in text or "0/3" in text) and "Mehl" in text and not "Packungen" in text, "Karte: %s" % text)
 	# Kommt das Bild einer Ware erst später, zeigt die Karte es trotzdem.
 	var pictures: Dictionary = hud._orders._pictures
 	var picture := PlaceholderTexture2D.new()
@@ -503,7 +503,7 @@ func test_the_card_counts_cases() -> void:
 	hud._refresh()
 	pictures[&"mehl"] = picture
 	hud._refresh()
-	check((hud._orders.cards()[0]._cells[0].get_child(0) as TextureRect).texture == picture, "Die Karte bleibt ohne Bild")
+	check((hud._orders.cards()[0]._lines[0]._picture as TextureRect).texture == picture, "Die Karte bleibt ohne Bild")
 
 
 ## Der Hinweis beim Abstellen sagt, wie viele Umkartons danach darauf stehen, und warnt, wenn der Umkarton zu viel bringt.
@@ -654,13 +654,14 @@ func test_whole_staff_can_be_cheered_on() -> void:
 	_player.global_position = member.global_position + Vector3(0, 0.05, 1.8)
 	_player.rig.yaw = 0.0
 	_player.rig.pitch = 0.0
-	await _frames(4)
+	# Schilder werden nur jedes fünfte Bild erneuert.
+	await _frames(6)
 	check(member.badge.visible and member.badge.text == "%s  #%d" % [member.nickname, member.order.number], "Namensschild: '%s'" % member.badge.text)
 	check(member._bar.visible and is_equal_approx(member._bar.get_instance_shader_parameter("share"), member.order.work), "Balken zeigt nicht den Auftrag")
 	check(_player.prompt().begins_with("E  %s anspornen" % member.nickname), "Angebot: '%s'" % _player.prompt())
 	_player.interact()
 	check(member.boost > 0.0 and _game.crew.pace(0) == CrewMember.BOOST_PACE and _game.crew.pace(1) == 1.0, "nicht angespornt")
-	await _frames(2)
+	await _frames(3)
 	check(member._bar.visible and not member.badge.visible, "Name und Restzeit liegen übereinander")
 	# Die andere Person kann zufällig auch in Reichweite stehen.
 	check(not "%s anspornen" % member.nickname in _player.prompt(), "bietet es gleich wieder an: %s" % _player.prompt())
@@ -1256,7 +1257,7 @@ func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
 	_player.rig.toggle_plan()
 	await _frames(90)
 	var bar := (_game.get_node("Hud") as Hud)._plan
-	check(bar._roll.get_global_rect().encloses((bar._goods[&"nektarinen"] as Control).get_global_rect()), "Die Kachel der fehlenden Ware ist nicht zu sehen")
+	check(bar.get_global_rect().encloses((bar._goods[&"nektarinen"] as Control).get_global_rect()), "Die Kachel der fehlenden Ware ist nicht zu sehen")
 	_player.rig.toggle_plan()
 	await _frames(60)
 	for slot in _game.free_inbound_slots():
@@ -2228,7 +2229,7 @@ func test_plan_help_button_solves_the_problem() -> void:
 	order.lines = {&"nektarinen": 900}
 	await _frames(20)
 	check(row.advice.action == &"order" and row._help_text.text == "Bestellen", "Kein Bestellknopf: %s" % row.advice)
-	check(row._sign.is_visible_in_tree() and row._sign.id == &"einkaeufer" and "€" in row._note.text and not row._picture.is_visible_in_tree() and not row._advice.visible, "Rat steht nicht als Bild da: %s" % row._note.text)
+	check(row._kinds[0].is_visible_in_tree() and row.lacking.has(&"nektarinen") and "€" in row._help_price.text and row._cap_sign.is_visible_in_tree() == (row.basket.cap != &"") and not row._picture.is_visible_in_tree() and not row._advice.visible, "Rat steht nicht als Bild da: %s, %.0f von %.0f" % [row._cap.text, row._brief.get_combined_minimum_size().x, row._place.size.x])
 	_tap(KEY_F1)
 	await _frames(20)
 	check(row._advice.is_visible_in_tree() and not row._brief.visible, "F1 zeigt den Rat nicht als Satz")
@@ -2637,6 +2638,12 @@ func test_vehicle_fork_is_heard_while_it_moves() -> void:
 	check(not lift.sounds.pump.playing, "Gabel summt oben weiter")
 
 
+## Die Waren der obersten Karte, wie man sie liest: „2× Äpfel“.
+func _card_lines(hud: Hud) -> Array:
+	return hud._orders.cards()[0]._lines.filter(func(line: OrderCards.Line) -> bool: return line.visible) \
+			.map(func(line: OrderCards.Line) -> String: return "%s %s" % [line.amount.text, line.title.text])
+
+
 func test_hud_card_counts_own_crates() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
@@ -2644,7 +2651,7 @@ func test_hud_card_counts_own_crates() -> void:
 	order.lines = {&"aepfel": 2, &"gurken": 1}
 	_game.orders.assign([order])
 	await _frames(12)
-	check("2× Äpfel" in texts_of(hud._orders), "ohne Palette: %s" % texts_of(hud._orders))
+	check("2× Äpfel" in _card_lines(hud), "ohne Palette: %s" % [_card_lines(hud)])
 	var jack := _vehicle("Ameise")
 	_player.enter(jack)
 	jack.grab(Pallet.create())
@@ -2652,7 +2659,7 @@ func test_hud_card_counts_own_crates() -> void:
 	_player.leave()
 	_player.carry([&"gurken"])
 	await _frames(12)
-	check("1/2 Äpfel" in texts_of(hud._orders) and "1/1 Gurken" in texts_of(hud._orders), "gepackt: %s" % texts_of(hud._orders))
+	check("1/2 Äpfel" in _card_lines(hud) and "1/1 Gurken" in _card_lines(hud), "gepackt: %s" % [_card_lines(hud)])
 	check_fits(hud._orders)
 	order.helper = 0
 	await _frames(12)
@@ -4597,10 +4604,10 @@ func test_plan_shows_goods_by_colour_and_shortage() -> void:
 	check(colors.size() == rack.slots.size() and colors[0] == Goods.mark(&"aepfel") and colors[1] == colors[0]
 			and colors[2] == Goods.mark(&"zitronen") and colors[3] == Rack.FREE, "Balken: %s" % colors)
 	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
-	var tile: PlanBar.Tile = bar._goods[&"gurken"]
 	_game.orders.resize(1)
 	_game.orders[0].lines = {&"gurken": _game.stock()[&"gurken"] + 3}
 	bar.refresh()
+	var tile: PlanBar.Tile = bar._goods[&"gurken"]
 	check(tile._badge.text == "1" and tile._mark.id == &"einkaeufer" and tile._needs, "Kachel: %s" % tile._badge.text)
 	check(tile._badge.get_rect().position.x >= 0.0, "Hinweis ragt aus der Kachel")
 	_game.order_goods(&"gurken")
@@ -5997,6 +6004,27 @@ func test_hud_clipboard_replaces_the_own_card() -> void:
 	check(card.number == own and "EILT" in texts_of(card) and not "Äpfel" in texts_of(card) and not "WA" in texts_of(card), "Uhr: %s" % texts_of(card))
 
 
+## Dass bestellt werden muss, steht in der Halle nur einmal da: am Wegweiser, ohne ihn über den Karten.
+func test_hud_asks_only_once_to_order() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var order := _game.orders[0]
+	order.quirks.clear()
+	order.lines = {&"nektarinen": 3}
+	_game.orders.assign([order])
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+		if &"nektarinen" in pallet.crates:
+			pallet.queue_free()
+	_vehicle("Ameise").grab(Pallet.create())
+	_game.guide_on = true
+	await _frames(40)
+	check(hud._waypoint.step().get("note") == "bestellen" and not hud._orders._lack.visible, "Doppelt: %s" % hud._waypoint.step())
+	_game.guide_on = false
+	await _frames(40)
+	check(hud._orders._lack.visible, "Ohne Wegweiser sagt es niemand")
+
+
 func test_hud_orders_fit_their_panel() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
@@ -6017,7 +6045,7 @@ func test_hud_orders_fit_their_panel() -> void:
 			check(card._load.visible and card._packs.text == str(Goods.CATALOG.size() * 5), "Kommender Auftrag zeigt seinen Umfang nicht: %s" % text)
 			continue
 		for good: StringName in Goods.CATALOG:
-			check("5× %s" % Goods.title(good) in text, "Auftrag ohne %s: %s" % [good, text])
+			check("5× %s" % Goods.title(good) in _card_lines(hud), "Auftrag ohne %s: %s" % [good, text])
 	check_fits(hud._orders)
 	check(is_equal_approx(hud._orders.size.x, OrderCards.WIDTH), "Aufträge zu breit: %d" % hud._orders.size.x)
 	check(hud._orders.get_global_rect().end.y < hud._gauge.get_global_rect().position.y,

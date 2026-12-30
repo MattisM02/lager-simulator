@@ -1,6 +1,6 @@
 class_name PackNoises
 ## Wie Packungen klingen: abgesetzt, gefallen, aufgeprallt, gerutscht, gewankt, eingestürzt.
-## Womit sie verpackt sind, steht in PackModels.LOOKS, das Gewicht in Packs.CATALOG; alles Unbekannte ist eine Obstkiste.
+## Womit sie verpackt sind, steht in Packs.CATALOG unter „look“; alles Unbekannte ist eine Obstkiste.
 
 ## Material -> [sanft, hart, rutschen]
 const MATERIALS := {
@@ -79,9 +79,9 @@ static func collapse(parent: Node, at: Vector3, goods: Array, hits := true) -> v
 
 
 static func material(good: StringName, empty := false) -> StringName:
-	if not PackModels.LOOKS.has(good) and not Packs.CATALOG.has(good):
+	if not Packs.CATALOG.has(good):
 		return &"kiste"
-	var look: Dictionary = PackModels.LOOKS.get(good, PackModels.PLAIN)
+	var look: Dictionary = PackModels.look_of(good)
 	var item := StringName(look.get("item", ""))
 	match look.form:
 		"weinkarton":
