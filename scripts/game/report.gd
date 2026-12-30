@@ -52,11 +52,17 @@ func per_minute(lane := -1) -> int:
 	return roundi(sum * 60.0 / maxf((spans - 1) * SPAN + _time, 60.0))
 
 
-## Belegte und alle Regalplätze.
-static func shelf(game: Game) -> Vector2i:
+## Belegte und alle Lagerplätze, für die es Ware gibt, oder nur die einer Art.
+static func shelf(game: Game, kind := &"") -> Vector2i:
 	var result := Vector2i.ZERO
-	for rack: Rack in game.get_tree().get_nodes_in_group("racks"):
-		result += Vector2i(rack.slots.size() - rack.slots.count(null), rack.slots.size())
+	# Lagerart -> zählt mit. Der ganze Katalog wird je Art nur einmal durchgesehen, nicht für jedes Regal.
+	var counts := {}
+	for rack: Store in game.get_tree().get_nodes_in_group("stores"):
+		var its := rack.kind()
+		if not counts.has(its):
+			counts[its] = its == kind or kind == &"" and not Goods.of(its).is_empty()
+		if counts[its]:
+			result += Vector2i(rack.slots.size() - rack.slots.count(null), rack.slots.size())
 	return result
 
 
@@ -69,42 +75,42 @@ static func packing(game: Game) -> int:
 	return game.orders.filter(func(order: Order) -> bool: return order.helper >= 0).size()
 
 
-## Was das Lager gerade am meisten bremst: {text, urgent}. Dazu, was der Knopf daneben tut
+## Was das Lager gerade am meisten bremst: {text, urgent}, dasselbe kurz als Zeichen (sign) oder Ware (good) mit note. Dazu, was der Knopf daneben tut
 ## ({action, button} und je nachdem good oder id), und wo es klemmt ({at, wide}).
 static func advice(game: Game, stock: Dictionary, shelves: Vector2i, arrivals: Vector2i) -> Dictionary:
 	var inbound_spot := (Hall.inbound_slot(0) + Hall.inbound_slot(INBOUND_SLOTS - 1)) / 2.0
-	var crowded := {"urgent": true, "action": &"show", "button": "Zeigen", "at": inbound_spot, "wide": 14.0}
+	var crowded := {"urgent": true, "action": &"show", "button": "Zeigen", "at": inbound_spot, "wide": 14.0, "sign": &"abstellen"}
 	var hurried := game.rush_order()
 	if hurried:
 		var gate := Hall.outbound_lane(hurried.lane).get_center()
-		return {"text": "Auftrag #%d eilt: doppelter Lohn" % hurried.number, "urgent": true, "action": &"show", "button": "Zeigen",
-				"at": Vector3(gate.x, 0, gate.y), "wide": 8.0}
+		return {"text": Words.of("Auftrag #%d eilt: doppelter Lohn") % hurried.number, "urgent": true, "action": &"show", "button": "Zeigen",
+				"at": Vector3(gate.x, 0, gate.y), "wide": 8.0, "sign": &"antrieb", "note": "#%d  ×2" % hurried.number}
 	for order in game.orders:
 		for good: StringName in order.lines:
 			if stock.get(good, 0) < order.lines[good] and not game.is_on_the_way(good):
 				if arrivals.x >= arrivals.y:
-					return crowded.merged({"text": "Wareneingang voll: einlagern"})
-				return {"text": "%s fehlen für Auftrag #%d" % [Goods.title(good), order.number], "urgent": true,
-						"action": &"order", "button": "Bestellen", "good": good}
+					return crowded.merged({"text": "Wareneingang voll: einlagern", "note": "voll"})
+				return {"text": Words.of("%s fehlen für Auftrag #%d") % [Goods.title(good), order.number], "urgent": true,
+						"action": &"order", "button": "Bestellen", "good": good, "note": "−%d" % (order.lines[good] - stock.get(good, 0))}
 	if shelves.x >= shelves.y:
-		return {"text": "Kein Regalplatz frei", "urgent": true, "action": &"rack", "button": "Regal bauen"}
+		return {"text": "Kein Lagerplatz frei", "urgent": true, "action": &"rack", "button": "Reihe bauen", "sign": &"fach", "note": "voll"}
 	if arrivals.x >= arrivals.y - 2:
-		return crowded.merged({"text": "Wareneingang fast voll: einlagern"})
+		return crowded.merged({"text": "Wareneingang fast voll: einlagern", "note": "fast voll"})
 	var progress := game.progress
 	var staff := progress.count(&"personal")
 	var waiting := game.orders.filter(func(order: Order) -> bool: return order.helper < 0)
 	if waiting.is_empty() and game.report.idle() >= maxi(1, staff / 3) and _can_grow(progress, &"auftraege"):
 		return {"text": "Leerlauf: mehr Kunden werben", "urgent": false,
-				"action": &"upgrade", "id": &"auftraege", "button": "Werben"}
+				"action": &"upgrade", "id": &"auftraege", "button": "Werben", "sign": &"personal", "note": "frei"}
 	if waiting.is_empty():
-		return {"text": "Alles läuft", "urgent": false, "action": &"", "button": ""}
+		return {"text": "Alles läuft", "urgent": false, "action": &"", "button": "", "sign": &"haken"}
 	var lane := Hall.outbound_lane(waiting[0].lane).get_center()
-	var spot := {"urgent": false, "at": Vector3(lane.x, 0, lane.y), "wide": 8.0}
+	var spot := {"urgent": false, "at": Vector3(lane.x, 0, lane.y), "wide": 8.0, "sign": &"vertraege", "note": "%d×" % waiting.size()}
 	if packing(game) >= staff and _can_grow(progress, &"personal"):
 		return spot.merged({"text": "Aufträge warten auf Personal", "action": &"upgrade", "id": &"personal", "button": "Einstellen"})
 	if staff > 0 and packing(game) >= staff and _can_grow(progress, &"schulung"):
 		return spot.merged({"text": "Personal kommt nicht hinterher", "action": &"upgrade", "id": &"schulung", "button": "Schulen"})
-	return spot.merged({"text": "%d %s auf dich" % [waiting.size(), "Auftrag wartet" if waiting.size() == 1 else "Aufträge warten"],
+	return spot.merged({"text": Words.many("%d Auftrag wartet auf dich", "%d Aufträge warten auf dich", waiting.size()) % waiting.size(),
 			"action": &"show", "button": "Zeigen"})
 
 

@@ -2,15 +2,30 @@ class_name Pictures
 extends Node
 ## Bilder der echten Modelle für Knöpfe und Listen, je einmal gerendert.
 
-## Ware -> Bild ihrer Kiste.
+## Ware -> Bild ihrer Kiste oder ihres Umkartons: das, was man in die Hand nimmt.
 var goods := {}
 
 
 func _init() -> void:
 	for good: StringName in Goods.CATALOG:
-		var crate := MeshInstance3D.new()
-		crate.mesh = Goods.crate_mesh(good)
-		goods[good] = of([crate], Vector3(0.7, 1.1, 0.9))
+		_take(good)
+
+
+## Neu ins Sortiment Gekommenes bekommt sein Bild, zwei je Bild, damit nichts stockt.
+func _process(_delta: float) -> void:
+	var taken := 0
+	for good: StringName in Goods.listed() + Goods.locked().slice(0, PlanBar.PREVIEW):
+		if not goods.has(good):
+			_take(good)
+			taken += 1
+			if taken == 2:
+				return
+
+
+func _take(good: StringName) -> void:
+	var crate := MeshInstance3D.new()
+	crate.mesh = Goods.unit_mesh(good, Goods.unit(good))
+	goods[good] = of([crate], Vector3(0.5, 0.45, 0.9) if Goods.is_pack(good) else Vector3(0.7, 1.1, 0.9))
 
 
 func of(parts: Array[MeshInstance3D], from := Vector3(0.7, 1.0, 0.9)) -> Texture2D:
@@ -64,6 +79,25 @@ func rack(posts: Color, beams: Color) -> Array[MeshInstance3D]:
 	var part := MeshInstance3D.new()
 	part.mesh = geo.mesh()
 	return [part]
+
+
+## Ein Stück Bodenreihe: drei volle Obstpaletten.
+func floor_row(paint: Material = null) -> Array[MeshInstance3D]:
+	var parts: Array[MeshInstance3D] = []
+	var goods_there := Goods.of(&"boden")
+	for i in FloorBlock.PER_LEVEL:
+		var at := Vector3((i - 1) * Store.PLACE_STEP, 0, 0)
+		var layers := Balance.PALLET_LAYERS - i * 2
+		var meshes: Array[Mesh] = [Pallet.far_wood_mesh(), Pallet.stack_mesh(0, layers * 4, true)]
+		if goods_there:
+			meshes.append(Goods.far_load_mesh(goods_there[i % goods_there.size()], 0))
+		for mesh in meshes:
+			var part := MeshInstance3D.new()
+			part.mesh = mesh
+			part.material_override = paint
+			part.position = at + (Vector3.UP * (Pallet.SIZE.y + (layers - 1) * Goods.CRATE_SIZE.y) if mesh == meshes[-1] and meshes.size() > 2 else Vector3.ZERO)
+			parts.append(part)
+	return parts
 
 
 ## Kleine Halle, an die ein neues Stück angebaut wird.

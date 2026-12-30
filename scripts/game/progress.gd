@@ -10,70 +10,43 @@ signal milestone_reached(id: StringName, tier: int)
 signal good_leveled(good: StringName, level: int)
 signal practice_leveled(title: String, level: int)
 
-## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
-## Mit `after` erst, wenn jener andere gekauft ist; er übernimmt dann dessen Platz im Laden.
-const UPGRADES := {
-	&"vertraege": {"name": "Bessere Verträge", "group": "Geschäft", "base": 220, "growth": 1.5, "max": 30, "level": 1},
-	&"schuhe": {"name": "Leichte Schuhe", "group": "Selbst arbeiten", "base": 180, "growth": 1.55, "max": 8, "level": 1},
-	&"tragen": {"name": "Tragegurt", "group": "Selbst arbeiten", "base": 400, "growth": 2.6, "max": 3, "level": 2},
-	&"auftraege": {"name": "Mehr Kunden", "group": "Geschäft", "base": 450, "growth": 1.75, "max": 10, "level": 2},
-	&"personal": {"name": "Kommissionierer", "group": "Personal", "base": 900, "growth": 1.9, "max": 8, "level": 3},
-	&"einkauf": {"name": "Mengenrabatt", "group": "Geschäft", "base": 500, "growth": 1.6, "max": 10, "level": 3},
-	&"antrieb": {"name": "Stärkere Motoren", "group": "Selbst arbeiten", "base": 600, "growth": 1.8, "max": 6, "level": 4},
-	&"tor": {"name": "Express-Tor", "group": "Geschäft", "base": 2500, "growth": 1.0, "max": 1, "level": 4},
-	&"solar": {"name": "Solardach", "group": "Geschäft", "base": 20000, "growth": 1.9, "max": 10, "level": 10, "after": &"tor"},
-	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
-	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
-	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
-	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 14, "after": &"einkaeufer"},
-	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 8},
-}
-## So lange nach einer Verladung zählt die nächste noch zur Serie.
-const STREAK_TIME := 100.0
-## Zuschlag für schnelles Packen: bis zu welchem Vielfachen der Bestzeit es wie viel mehr gibt.
-const HASTE: Array[Dictionary] = [
-	{"name": "Neue Bestzeit", "short": "Bestzeit", "within": 1.0, "factor": 1.5},
-	{"name": "Flott gepackt", "short": "Flott", "within": 1.3, "factor": 1.2},
-]
-## Ab wie viel Erfahrung eine Arbeitskraft Stufe 2, 3, 4 … hat, und wie viel schneller jede Stufe macht.
-const SKILL_STEPS: Array[int] = [3, 8, 16, 28, 45, 70, 105, 155, 230]
-const SKILL_PACE := 0.08
-## Saubere Fahrt: so viele Meter ohne Anstoßen, dann zahlt der Auftrag das Mehrfache.
-const CLEAN_WAY := 10.0
-const CLEAN_FACTOR := 1.2
-## Warenkunde: ab so vielen verkauften Kisten steigt eine Sorte auf. Jede Stufe hebt ihren Preis.
-const GOOD_STEPS: Array[int] = [20, 60, 140, 300, 600, 1200, 2400, 4800, 9600]
-const GOOD_BONUS := 0.1
-## Fahrpraxis: Meter mit Palette auf der Gabel, je Fahrzeug gezählt.
-const PRACTICE_STEPS: Array[int] = [60, 160, 360, 750, 1500, 3000, 6000, 12000, 24000]
-const PRACTICE_BONUS := 0.05
+const UPGRADES := Balance.UPGRADES
+const HASTE := Balance.HASTE
+const SKILL_STEPS := Balance.SKILL_STEPS
+const SKILL_PACE := Balance.SKILL_PACE
+const CLEAN_WAY := Balance.CLEAN_WAY
+const CLEAN_FACTOR := Balance.CLEAN_FACTOR
+const GOOD_STEPS := Balance.GOOD_STEPS
+const GOOD_BONUS := Balance.GOOD_BONUS
+const PRACTICE_STEPS := Balance.PRACTICE_STEPS
+const PRACTICE_BONUS := Balance.PRACTICE_BONUS
 ## So viel vom üblichen Lohn hängt an den Kisten, der Rest ist die Grundgebühr.
-const CRATE_SHARE := 0.45
+const CRATE_SHARE := 0.4
 ## Der Weg zählt wie so viele Kisten, damit kleine und große Aufträge vergleichbar sind.
-const WAY_CRATES := 4
-const MAX_STREAK := 10
-## Ab dieser Lagerstufe lohnt der Umzug an einen neuen Standort.
-const MOVE_LEVEL := 15
-## Jeder Stern erhöht alle Erlöse dauerhaft um diesen Anteil.
-const STAR_BONUS := 0.25
-## Umsatz für den ersten Stern.
-const STAR_PRICE := 120000.0
+const WAY_CRATES := 16
+const MAX_STREAK := Balance.MAX_STREAK
+const MOVE_LEVEL := Balance.MOVE_LEVEL
+const STAR_BONUS := Balance.STAR_BONUS
+const STAR_PRICE := Balance.STAR_PRICE
 ## Ein durchschnittlicher Auftrag hat so viele Kisten und Sorten.
-const USUAL_CRATES := 7
-const USUAL_KINDS := 2.5
+const USUAL_CRATES := Balance.PALLET_LAYERS * 4
+const USUAL_KINDS := 3.0
+## So viel bringt ein Auftrag dem Personal im Schnitt, abzüglich Ware und auf die Arbeit einer Palette Obst gerechnet.
+## Nur für Schätzungen; ein Test hält es an den wirklichen Löhnen.
+const USUAL_PROFIT := 145.0
 const GOALS: Array[Dictionary] = [
 	{"text": "Verlade deinen ersten Auftrag", "stat": &"shipped", "target": 1, "reward": 150},
 	{"text": "Kaufe einen Ausbau", "stat": &"upgrades", "target": 1, "reward": 150},
 	{"text": "Verlade 3 Aufträge", "stat": &"shipped", "target": 3, "reward": 250},
 	{"text": "Schaffe eine 3er-Serie", "stat": &"best_streak", "target": 3, "reward": 300},
-	{"text": "Verlade 50 Kisten", "stat": &"crates", "target": 50, "reward": 400},
+	{"text": "Verlade 200 Kisten", "stat": &"crates", "target": 200, "reward": 400},
 	{"text": "Stelle jemanden ein", "stat": &"staff", "target": 1, "reward": 500},
 	{"text": "Verdiene 5.000 €", "stat": &"earned", "target": 5000, "reward": 600},
 	{"text": "Verlade 25 Aufträge", "stat": &"shipped", "target": 25, "reward": 1000},
 	{"text": "Erreiche Lagerstufe 8", "stat": &"level", "target": 8, "reward": 1500},
 	{"text": "Beschäftige 4 Leute", "stat": &"staff", "target": 4, "reward": 2500},
 	{"text": "Verdiene 50.000 €", "stat": &"earned", "target": 50000, "reward": 5000},
-	{"text": "Verlade 1.000 Kisten", "stat": &"crates", "target": 1000, "reward": 8000},
+	{"text": "Verlade 4.000 Kisten", "stat": &"crates", "target": 4000, "reward": 8000},
 	{"text": "Eröffne einen zweiten Standort", "stat": &"site", "target": 1, "reward": 10000},
 	{"text": "Schaffe eine 10er-Serie", "stat": &"best_streak", "target": 10, "reward": 10000},
 	{"text": "Verlade 250 Aufträge", "stat": &"shipped", "target": 250, "reward": 20000},
@@ -83,17 +56,17 @@ const GOALS: Array[Dictionary] = [
 ## Nach dem letzten Ziel folgen reihum Aufgaben ohne Ende. Gezählt wird ab Beginn der Aufgabe,
 ## `worth` ist der Lohn in durchschnittlichen Aufträgen.
 const TASKS: Array[Dictionary] = [
-	{"text": "Verlade %d Aufträge von Hand", "stat": &"own", "target": 3, "worth": 2.0},
+	{"text": "Verlade %d Aufträge selbst", "stat": &"own", "target": 3, "worth": 2.0},
 	{"text": "Lagere %d Paletten ein", "stat": &"stored", "target": 4, "worth": 2.5},
-	{"text": "Greife %d richtige Kisten", "stat": &"gripped", "target": 20, "worth": 2.0},
+	{"text": "Greife %d richtige Kisten", "stat": &"gripped", "target": 80, "worth": 2.0},
 	{"text": "Fahre %d Meter", "stat": &"driven", "target": 500, "worth": 2.0},
 	{"text": "Schaffe %d Punktlandungen", "stat": &"precise", "target": 2, "worth": 3.0},
-	{"text": "Verschicke %d Kisten", "stat": &"crates", "target": 60, "worth": 2.0},
+	{"text": "Verlade %d Kisten", "stat": &"crates", "target": 240, "worth": 2.0},
 	{"text": "Verlade %d Eilaufträge selbst", "stat": &"rushed", "target": 2, "worth": 4.0},
 	{"text": "Lagere %d-mal 3 rasch nacheinander ein", "stat": &"tours", "target": 2, "worth": 3.0},
 	{"text": "Sammle %d Päckchen ein", "stat": &"parcels", "target": 5, "worth": 2.0},
 ]
-const TASK_ORDER := 150.0
+const TASK_ORDER := Balance.TASK_ORDER
 ## Die ersten Schritte an jedem neuen Standort, gezählt ab dem Umzug. Danach geht es mit den
 ## großen Zielen weiter.
 const FRESH: Array[Dictionary] = [
@@ -104,24 +77,23 @@ const FRESH: Array[Dictionary] = [
 	{"text": "Erreiche Lagerstufe 10", "stat": &"level", "target": 10, "worth": 6.0},
 	{"text": "Erreiche Lagerstufe 15", "stat": &"level", "target": 15, "worth": 10.0},
 ]
-## Mit jeder Runde durch die Liste wird das Pensum größer, bis zum Doppelten.
-const TASK_GROWTH := 0.25
+const TASK_GROWTH := Balance.TASK_GROWTH
 ## So lange ohne Fortschritt, dann kommt eine andere Aufgabe.
 const TASK_PATIENCE := 600.0
 
 ## Meilensteine hören nicht auf: Jede Stufe verlangt etwa das Doppelte und hebt alle Erlöse dauerhaft.
 const MILESTONES := {
 	&"shipped": {"name": "Aufträge verladen", "first": 10},
-	&"crates": {"name": "Kisten verschickt", "first": 50},
+	&"crates": {"name": "Kisten verladen", "first": 200},
 	&"stored": {"name": "Paletten eingelagert", "first": 10},
 	&"precise": {"name": "Punktlandungen", "first": 5},
-	&"gripped": {"name": "Richtig gegriffen", "first": 50},
+	&"gripped": {"name": "Richtig gegriffen", "first": 200},
 	&"driven": {"name": "Meter gefahren", "first": 1000},
 	&"earned": {"name": "Euro verdient", "first": 5000},
 	&"bought": {"name": "Ausbauten gekauft", "first": 5},
 }
-const TIER_BONUS := 0.02
-const LEVEL_BONUS := 0.05
+const TIER_BONUS := Balance.TIER_BONUS
+const LEVEL_BONUS := Balance.LEVEL_BONUS
 ## Was ab so vielen Sternen bei jedem Umzug mitkommt. So beginnt jeder Standort ein Stück weiter vorn.
 const LUGGAGE: Array[Dictionary] = [
 	{"stars": 1, "id": &"personal", "count": 1, "name": "ein Kommissionierer"},
@@ -134,21 +106,27 @@ const LUGGAGE: Array[Dictionary] = [
 ]
 const MOST_TIERS := 18
 
+var variety := Variety.new()
 var level := 1
 ## Erfahrung seit der letzten Stufe.
 var xp := 0
 var owned := {}
+var rivals := Balance.RIVALS
+## Steht eine Ameise zum Mitfahren in der Halle? Vorher gibt es ihre Ausbauten nicht zu sehen. Das setzt Game.
+var has_jack := true
 ## Wie lange man sich zu Fuß und mit jedem Fahrzeug schon bewegt hat, in Sekunden bis zur ausgelernten Hilfe.
 var learned := {}
 ## Volle Vierergruppen von Regalen, zählt RackRows. Steht nicht im Spielstand.
 var rows := 0
-var stats := {&"shipped": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
+var stats := {&"shipped": 0, &"stacked": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
 		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0,
-		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0}
+		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0, &"swift": 0, &"clean": 0, &"stowed": 0}
 ## Wie oft man schon umgezogen ist, die dabei gesammelten Sterne und der Umsatz am jetzigen Ort.
 var site := 0
 var stars := 0
 var site_earned := 0
+## Umsatz aller verlassenen Standorte, soweit er für Sterne zählt.
+var star_earned := 0.0
 ## Erfahrung jeder Arbeitskraft: verladene Aufträge, angespornt zählen sie doppelt.
 var skill: Array[int] = []
 ## Verkaufte Kisten je Sorte.
@@ -157,6 +135,8 @@ var sold := {}
 var practice := {}
 ## Bestes eigenes Tempo in Sekunden je Kiste, 0 = noch keine Zeit gemessen. Gilt bis zum Umzug.
 var pace := 0.0
+## So viele Sekunden braucht der Spieler zuletzt für eine eigene Palette. 0 = noch keine gepackt.
+var pallet_time := 0.0
 var streak := 0
 var streak_left := 0.0
 ## Index des laufenden Ziels.
@@ -180,12 +160,43 @@ func count(id: StringName) -> int:
 
 
 func is_unlocked(id: StringName) -> bool:
-	# Mitgebrachtes lässt sich gleich weiter ausbauen.
-	return (level >= int(UPGRADES[id].level) or count(id) > 0) and (not UPGRADES[id].has("after") or count(UPGRADES[id].after) > 0)
+	# Mitgebrachtes lässt sich gleich weiter ausbauen, außer jede Stufe hat ihre eigene Lagerstufe.
+	return (level >= needed(id) or count(id) > 0 and (is_maxed(id) or not entry(id).has("levels"))) and missing(id).is_empty() and blocked_by(id) == &"" and not lacks_jack(id)
+
+
+## Ein Ausbau für die Ameise, die man noch nicht hat. Was schon gekauft ist, bleibt.
+func lacks_jack(id: StringName) -> bool:
+	return not has_jack and count(id) == 0 and entry(id).get("area", &"") == &"ameise"
+
+
+## Vorgänger, die noch fehlen. Was man schon hat, darf man immer weiter ausbauen.
+func missing(id: StringName) -> Array[StringName]:
+	var result: Array[StringName] = []
+	var needs: Dictionary = entry(id).get("needs", {})
+	if count(id) == 0:
+		result.assign(needs.keys().filter(func(before: StringName) -> bool: return count(before) < int(needs[before])))
+	return result
+
+
+## Der gekaufte Rivale, der diesen Ausbau bis zum Umzug ausschließt, sonst leer.
+func blocked_by(id: StringName) -> StringName:
+	var other := rival(id)
+	return other if other != &"" and count(other) > 0 and count(id) == 0 else &""
+
+
+## Das andere von „eins von beiden“, sonst leer.
+func rival(id: StringName) -> StringName:
+	return entry(id).get("rival", &"") if rivals else &""
+
+
+## Ab welcher Lagerstufe es den nächsten Schritt gibt.
+func needed(id: StringName) -> int:
+	var levels: Array = entry(id).get("levels", [entry(id).level])
+	return levels[mini(count(id), levels.size() - 1)]
 
 
 func is_maxed(id: StringName) -> bool:
-	return count(id) >= int(UPGRADES[id].max)
+	return count(id) >= int(entry(id).max)
 
 
 ## Freigeschaltet und noch nicht voll ausgebaut.
@@ -219,28 +230,102 @@ func cheapest() -> StringName:
 
 
 func price(id: StringName) -> int:
-	var exact := float(UPGRADES[id].base) * pow(UPGRADES[id].growth, count(id))
+	return price_at(id, count(id))
+
+
+## Preis der nächsten Stufe oder Kraft, wenn schon so viele da sind.
+func price_at(id: StringName, had: int) -> int:
+	if entry(id).has("prices"):
+		var prices: Array = entry(id).prices
+		return prices[mini(had, prices.size() - 1)]
+	var exact := float(entry(id).base) * pow(entry(id).growth, had)
 	return roundi(exact / 10.0) * 10
+
+
+## Eintrag eines Ausbaus, eines Bereichs der Halle oder einer Rolle: Alle drei werden gleich gekauft.
+static func entry(id: StringName) -> Dictionary:
+	return UPGRADES[id] if UPGRADES.has(id) else Balance.ZONES[id] if Balance.ZONES.has(id) else Balance.ROLES[id]
+
+
+static func is_known(id: StringName) -> bool:
+	return UPGRADES.has(id) or Balance.ZONES.has(id) or Balance.ROLES.has(id)
+
+
+## Was jede Stelle der Kette schafft, gemessen in Kommissionierern mit Ameise: packen, stapler, bt, platz, kunden.
+func chain() -> Dictionary:
+	var result := {&"packen": _crew_pace(count(&"personal")), &"kunden": work_time() / order_interval()}
+	for role: StringName in [&"kommi_hand", &"kommi_doppel", &"kuehl_profi"]:
+		result[&"packen"] += Balance.ROLES[role].pace * count(role)
+	for link: StringName in Balance.CHAIN:
+		result[link] = 0.0
+		for id: Variant in Balance.CHAIN[link]:
+			result[link] += Balance.CHAIN[link][id] * (1.0 if id is String else float(count(id)))
+	return result
+
+
+## Die knappste Stelle der Kette.
+func bottleneck() -> StringName:
+	var links := chain()
+	return links.keys().reduce(func(least: StringName, link: StringName) -> StringName: return link if links[link] < links[least] else least)
+
+
+## Umteilen kostet nur, was die neue Rolle teurer ist als alles, was für diese Kraft schon bezahlt wurde (worth), samt Gerät.
+## Sonst wäre jede teure Rolle über eine billige Einstellung zu haben. Zurück ist immer frei.
+func switch_price(role: StringName, worth: int) -> int:
+	return maxi(price(role) - worth, 0)
+
+
+## Lohn einer Kraft je Arbeitstag. Er wächst mit dem, was sie einbringen kann, nicht mit dem, was sie gerade einbringt.
+func wage(role: StringName) -> int:
+	var day := Balance.DAY_LENGTH / work_time() * USUAL_PROFIT * income_factor() * _known()
+	return maxi(roundi(day * Balance.ROLES[role].share), 1)
+
+
+## Löhne aller Eingestellten für einen ganzen Arbeitstag.
+func wages() -> int:
+	return Balance.ROLES.keys().reduce(func(sum: int, role: StringName) -> int: return sum + (wage(role) * count(role) if count(role) else 0), 0)
+
+
+## Was davon wirklich abgeht: höchstens ein fester Teil der Kasse, nie Schulden. part: Anteil des Tages, der gearbeitet wurde.
+func wages_due(money: int, part := 1.0) -> int:
+	return mini(roundi(wages() * clampf(part, 0.0, 1.0)), floori(maxi(money, 0) * Balance.WAGES_MOST))
 
 
 ## Was ein Ausbau auf einer Stufe bewirkt, für die Karte: "heute" und "danach".
 func effect(id: StringName, at: int) -> String:
 	match id:
-		&"vertraege": return "+%d %% Erlös" % roundi((_contracts(at) - 1.0) * 100.0)
-		&"schuhe": return "+%d %% Gehtempo" % (at * 7)
-		&"tragen": return "%d Kisten tragen" % (Player.MAX_CARRIED + at)
-		&"auftraege": return "%d Aufträge, alle %d s" % [Game.MAX_ORDERS + at, roundi(_interval(at))]
-		&"personal": return "%d eingestellt" % at
-		&"einkauf": return "–%d %% Einkaufspreis" % (at * 4) if at else "voller Einkaufspreis"
-		&"antrieb": return "+%d %% Fahrtempo" % (at * 6)
-		&"schulung": return "%d s je Auftrag" % roundi(_work_time(at))
-		&"hydraulik": return "+%d %% Gabeltempo" % (at * 20)
-		&"tor": return "WA 3 offen, +50 % je Auftrag" if at else "zwei Ausgangstore"
-		&"fluegel": return "+%s €/s von allein" % ("%.1f" % _wing_income(at)).replace(".", ",") if at else "noch ein Bauplatz"
-		&"solar": return "+%s €/s aus Strom" % ("%.1f" % _solar_income(at)).replace(".", ",") if at else "leeres Dach"
-		&"bahn": return "+%s €/s von der Bahn" % ("%.1f" % _belt_income(at)).replace(".", ",") if at else "freie Hallendecke"
-		&"einkaeufer": return "bestellt fehlende Ware" if at else "du bestellst selbst"
+		&"vertraege": return tr("+%d %% Erlös") % _percent(_contracts(at) - 1.0)
+		&"schuhe": return tr("+%d %% Gehtempo") % _percent(Balance.WALK_STEP * at)
+		&"tragen": return tr("+%d %% Gehtempo mit Ware in der Hand") % _percent(Balance.LADEN_STEP * at)
+		&"auftraege": return tr("%d Aufträge, alle %d s") % [Game.MAX_ORDERS + at, roundi(_interval(at))]
+		&"personal": return tr("%d eingestellt") % at
+		&"einkauf": return tr("–%d %% Einkaufspreis") % _percent(Balance.DISCOUNT_STEP * at) if at else tr("voller Einkaufspreis")
+		&"ameise_tempo", &"stapler_tempo", &"bt_tempo", &"rad_tempo": return tr("+%d %% Fahrtempo") % _percent(Balance.DRIVE_STEP * at)
+		&"sprint": return tr("+%d %% beim Rennen") % _percent(Balance.SPRINT_STEP * at)
+		&"ausdauer": return tr("%d s rennen") % roundi(Balance.BREATH * (1.0 + Balance.BREATH_STEP * at))
+		&"rutschen": return tr("+%d %% Rutschweite") % _percent(Balance.SLIDE_STEP * at)
+		&"griff": return tr("+%s m Reichweite") % Words.decimal(Balance.ARM_STEP * at)
+		&"ansporn": return tr("Ansporn hält %d s") % roundi(Balance.BOOST + Balance.BOOST_STEP * at)
+		&"serie": return tr("Serie hält %d s") % roundi(Balance.STREAK_TIME + Balance.STREAK_LONGER * at)
+		&"ameise_antritt": return tr("+%d %% Antritt und Bremse") % _percent(Balance.BRAKE_STEP * at)
+		&"ameise_kurve", &"stapler_kurve": return tr("+%d %% Halt in Kurven") % _percent(Balance.GRIP_STEP * at)
+		&"leitstand": return tr("Stapler füllen vor dem Leerlaufen nach") if at else tr("Stapler füllen erst leere Fächer nach")
+		&"sichern": return tr("+%d %% Halt für die Ladung") % _percent(Balance.HOLD_STEP * at)
+		&"stapler_last", &"bt_zug": return tr("–%d %% Gewicht zu spüren") % _percent(Balance.LOAD_EASE * at) if at else tr("Ladung macht träge")
+		&"bt_bremse": return tr("+%d %% Bremskraft") % _percent(Balance.BT_BRAKE_STEP * at)
+		&"schulung": return tr("%d s je Auftrag") % roundi(_work_time(at))
+		&"ameise_hub", &"stapler_hub", &"bt_hub": return tr("+%d %% Gabeltempo") % _percent(Balance.FORK_STEP * at)
+		&"ruf": return tr(["du holst sie selbst", "Ameise kommt auf Tastendruck", "kommt von überall, fährt zügiger", "fährt beim Packen mit"][at])
+		&"tor": return tr("WA 3 offen, +%d %% je Auftrag") % _percent(Order.EXPRESS - 1.0) if at else tr("zwei Ausgangstore")
+		&"fluegel": return tr("+%s €/s von allein") % Ui.amount(_wing_income(at)) if at else tr("noch ein Bauplatz")
+		&"solar": return tr("+%s €/s aus Strom") % Ui.amount(_solar_income(at)) if at else tr("leeres Dach")
+		&"bahn": return tr("+%s €/s") % Ui.amount(_belt_income(at)) if at else tr("freie Hallendecke")
+		&"einkaeufer": return tr("bestellt fehlende Ware") if at else tr("du bestellst selbst")
 	return ""
+
+
+static func _percent(share: float) -> int:
+	return roundi(share * 100.0)
 
 
 ## Verdienst gegenüber dem Grundpreis eines Auftrags, ohne Serie.
@@ -258,23 +343,54 @@ func income_parts() -> Dictionary:
 
 
 func streak_factor() -> float:
-	return 1.0 + 0.1 * clampi(streak - 1, 0, MAX_STREAK)
+	return 1.0 + Balance.STREAK_STEP * clampi(streak - 1, 0, MAX_STREAK)
 
 
 func walk_factor() -> float:
-	return 1.0 + 0.07 * count(&"schuhe")
+	return 1.0 + Balance.WALK_STEP * count(&"schuhe")
 
 
-func drive_factor() -> float:
-	return 1.0 + 0.06 * count(&"antrieb")
+## kind: ameise, stapler, bt oder rad.
+func drive_factor(kind := &"ameise") -> float:
+	return 1.0 + Balance.DRIVE_STEP * count(StringName(kind + "_tempo"))
 
 
-func fork_factor() -> float:
-	return 1.0 + 0.2 * count(&"hydraulik")
+func fork_factor(kind := &"ameise") -> float:
+	return 1.0 + Balance.FORK_STEP * count(StringName(kind + "_hub"))
+
+
+func sprint_factor() -> float:
+	return Balance.SPRINT + Balance.SPRINT_STEP * count(&"sprint")
+
+
+## Sekunden, die man am Stück rennen kann.
+func breath() -> float:
+	return Balance.BREATH * (1.0 + Balance.BREATH_STEP * count(&"ausdauer"))
+
+
+func slide_factor() -> float:
+	return 1.0 + Balance.SLIDE_STEP * count(&"rutschen")
+
+
+## So viel schneller folgen die Griffe aufeinander.
+func laden_factor() -> float:
+	return 1.0 + Balance.LADEN_STEP * count(&"tragen")
+
+
+func longer_arm() -> float:
+	return Balance.ARM_STEP * count(&"griff")
+
+
+func boost_time() -> float:
+	return Balance.BOOST + Balance.BOOST_STEP * count(&"ansporn")
+
+
+func streak_time() -> float:
+	return Balance.STREAK_TIME + Balance.STREAK_LONGER * count(&"serie")
 
 
 func buy_factor() -> float:
-	return 1.0 - 0.04 * count(&"einkauf")
+	return 1.0 - Balance.DISCOUNT_STEP * count(&"einkauf")
 
 
 func max_orders() -> int:
@@ -295,7 +411,7 @@ func idle_income() -> float:
 	var rate := minf(_crew_pace(count(&"personal")) / work_time(), 1.0 / order_interval())
 	# Jeder dritte Auftrag geht über das Express-Tor.
 	var express := 1.0 + (Order.EXPRESS - 1.0) / 3.0 if count(&"tor") else 1.0
-	return rate * 85.0 * express * income_factor() * _known() + passive_income()
+	return rate * USUAL_PROFIT * express * income_factor() * _known() + passive_income()
 
 
 ## Was die nächste Stufe geschätzt pro Sekunde mehr einbringt. measured ist der gemessene Verdienst
@@ -309,17 +425,17 @@ func gain(id: StringName, measured: float) -> float:
 	if id == &"einkauf":
 		var buy := 0.0
 		var sell := 0.0
-		for good: Dictionary in Goods.CATALOG.values():
-			buy += float(good.buy) / Goods.CATALOG.size()
-			sell += float(good.sell) / Goods.CATALOG.size()
-		var pay := (sell * USUAL_CRATES + 60.0 + 25.0 * USUAL_KINDS) * income_factor()
-		return (before + own - passive_income()) / pay * buy * USUAL_CRATES * 0.04
+		for good: StringName in Goods.CATALOG:
+			buy += Goods.buy(good) / Goods.CATALOG.size()
+			sell += Goods.sell(good) / Goods.CATALOG.size()
+		var pay := (sell * USUAL_CRATES + Balance.ORDER_FEE + Balance.KIND_FEE * USUAL_KINDS + Balance.FEE_GROWTH * Balance.GROWTH_ORDERS) * income_factor()
+		return (before + own - passive_income()) / pay * buy * USUAL_CRATES * Balance.DISCOUNT_STEP
 	var had := owned.duplicate()
 	owned[id] = count(id) + 1
 	var after := idle_income()
 	owned = had
 	match id:
-		&"vertraege": after += own * 0.12
+		&"vertraege": after += own * (Balance.CONTRACT_STEP - 1.0)
 		&"tor": after += own * (Order.EXPRESS - 1.0) / 3.0
 	return maxf(after - before, 0.0)
 
@@ -365,15 +481,15 @@ func wing_income() -> float:
 
 
 func _wing_income(at: int) -> float:
-	return 2.0 * at * income_factor()
+	return Balance.WING_INCOME * at * income_factor()
 
 
 func _solar_income(at: int) -> float:
-	return 1.5 * at * income_factor()
+	return Balance.SOLAR_INCOME * at * income_factor()
 
 
 func _belt_income(at: int) -> float:
-	return 2.0 * at * income_factor()
+	return Balance.BELT_INCOME * at * income_factor()
 
 
 ## Zweite Halle, Solarstrom und Förderbahn zusammen: Geld ohne Aufträge.
@@ -389,7 +505,7 @@ func earn(amount: int) -> void:
 
 
 func xp_needed(at := level) -> int:
-	return roundi(200.0 * pow(1.42, at - 1) / 10.0) * 10
+	return roundi(Balance.XP_FIRST * pow(Balance.XP_GROWTH, at - 1) / 10.0) * 10
 
 
 ## Ein Auftrag ging hinaus. Von Hand Verladenes zählt für die Serie.
@@ -425,7 +541,12 @@ func skill_level(index: int) -> int:
 
 
 func good_level(good: StringName) -> int:
-	return 1 + GOOD_STEPS.filter(func(step: int) -> bool: return sold.get(good, 0) >= step).size()
+	# Läuft für jede Zeile jeder Auftragskarte, deshalb ohne Zwischenliste.
+	var count_sold: int = sold.get(good, 0)
+	var level_now := 1
+	for step: int in GOOD_STEPS:
+		level_now += int(count_sold >= step)
+	return level_now
 
 
 func good_factor(good: StringName) -> float:
@@ -483,9 +604,10 @@ func sell(good: StringName, crates: int) -> void:
 ## Was die Warenkunde im Schnitt auf einen Auftrag bringt.
 func _known() -> float:
 	var sum := 0.0
-	for good: StringName in Goods.CATALOG:
+	var goods := Goods.listed()
+	for good in goods:
 		sum += good_factor(good) - 1.0
-	return 1.0 + CRATE_SHARE * sum / Goods.CATALOG.size()
+	return 1.0 + CRATE_SHARE * sum / goods.size()
 
 
 func skill_pace(index: int) -> float:
@@ -514,15 +636,18 @@ func note_time(crates: int, seconds: float) -> void:
 	var now := seconds / (crates + WAY_CRATES)
 	if seconds >= 0.0 and (pace == 0.0 or now < pace):
 		pace = now
+	if seconds > 0.0:
+		pallet_time = lerpf(pallet_time, seconds, Balance.PALLET_TIME_LEARNS) if pallet_time > 0.0 else seconds
 
 
 ## Vor dem Auszahlen: verlängert die Serie, damit ihr Zuschlag schon für diesen Auftrag gilt.
 func extend_streak() -> void:
 	streak += 1
-	streak_left = STREAK_TIME
+	streak_left = streak_time()
 
 
 func tick(delta: float) -> void:
+	variety.tick(delta)
 	_watch_task(delta)
 	if streak == 0:
 		return
@@ -545,7 +670,11 @@ func add_xp(amount: int) -> void:
 ## Sterne, die ein Umzug jetzt brächte. Je mehr man schon hat, desto teurer wird der nächste:
 ## Sonst zöge man bald alle paar Minuten um.
 func stars_ahead() -> int:
-	return floori(sqrt(stars * stars + site_earned / STAR_PRICE) + 0.000001) - stars
+	return _stars_for(star_earned + site_earned) - _stars_for(star_earned)
+
+
+func _stars_for(sum: float) -> int:
+	return floori(pow(sum / STAR_PRICE, 1.0 / Balance.STAR_POWER) + 0.000001)
 
 
 ## Umsatz, der am jetzigen Ort noch bis zum nächsten Stern fehlt.
@@ -555,13 +684,13 @@ func star_left() -> int:
 
 ## Wie weit der nächste Stern schon verdient ist, 0 bis 1.
 func star_part() -> float:
-	var from := _star_cost(stars_ahead())
+	var from := maxf(_star_cost(stars_ahead()), 0.0)
 	return clampf((site_earned - from) / (_star_cost(stars_ahead() + 1) - from), 0.0, 1.0)
 
 
 ## Umsatz an diesem Ort, ab dem es so viele neue Sterne gibt.
 func _star_cost(more: int) -> float:
-	return ((stars + more) * (stars + more) - stars * stars) * STAR_PRICE
+	return pow(_stars_for(star_earned) + more, Balance.STAR_POWER) * STAR_PRICE - star_earned
 
 
 func can_move() -> bool:
@@ -572,11 +701,13 @@ func can_move() -> bool:
 func move() -> void:
 	stars += stars_ahead()
 	site += 1
+	star_earned += site_earned
 	site_earned = 0
 	level = 1
 	xp = 0
 	# Ohne die Ausbauten wäre die alte Bestzeit nicht zu schlagen.
 	pace = 0.0
+	pallet_time = 0.0
 	owned.clear()
 	for item in luggage(stars):
 		owned[item.id] = item.count
@@ -600,15 +731,15 @@ static func luggage(with_stars: int) -> Array[Dictionary]:
 
 
 static func luggage_text(with_stars: int) -> String:
-	return ", ".join(luggage(with_stars).map(func(item: Dictionary) -> String: return item.name))
+	return ", ".join(luggage(with_stars).map(func(item: Dictionary) -> String: return Words.of(item.name)))
 
 
 ## Was als Nächstes dazukäme: "Ab 3 Sternen kommt der Einkäufer mit", oder leer.
 static func next_luggage(with_stars: int) -> String:
 	for item in LUGGAGE:
 		if item.stars > with_stars:
-			return "Ab %d %s %s %s mit" % [item.stars, "Stern" if item.stars == 1 else "Sternen",
-					"kommt" if item.count == 1 else "kommen", item.name]
+			return Words.many("Ab %d Stern", "Ab %d Sternen", item.stars) % item.stars + " " \
+					+ Words.of("kommt %s mit" if item.count == 1 else "kommen %s mit") % Words.of(item.name)
 	return ""
 
 
@@ -639,7 +770,7 @@ func current_goal() -> Dictionary:
 	var task := TASKS[index % TASKS.size()]
 	var target := roundi(int(task.target) * minf(1.0 + TASK_GROWTH * (index / TASKS.size()), 2.0))
 	var size := float(target) / int(task.target)
-	return {"task": true, "text": task.text % target, "stat": task.stat, "target": target,
+	return {"task": true, "text": tr(task.text) % target, "stat": task.stat, "target": target,
 			"reward": roundi(float(task.worth) * size * TASK_ORDER * income_factor() / 10.0) * 10}
 
 
@@ -756,8 +887,8 @@ func _is_tier_due(id: StringName) -> bool:
 
 
 func to_save() -> Dictionary:
-	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
-		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "learned": learned.duplicate()}
+	return {"pack": Repack.NOW, "zones": true, "level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
+		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "pallet_time": pallet_time, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "star_earned": star_earned, "learned": learned.duplicate(), "variety": variety.to_save()}
 
 
 func from_save(data: Dictionary) -> void:
@@ -773,18 +904,35 @@ func from_save(data: Dictionary) -> void:
 	site = data.get("site", 0)
 	stars = data.get("stars", 0)
 	pace = data.get("pace", 0.0)
+	pallet_time = data.get("pallet_time", 0.0)
 	skill.assign(data.get("skill", []))
 	sold = data.get("sold", {}).duplicate()
 	practice = data.get("practice", {}).duplicate()
 	site_earned = data.get("site_earned", 0)
+	star_earned = data.get("star_earned", stars * stars * Balance.OLD_STAR_PRICE)
+	if not data.has("star_earned"):
+		# Was an diesem Standort nach alter Rechnung schon verdient war, bleibt verdient.
+		var due := floori(sqrt(stars * stars + site_earned / Balance.OLD_STAR_PRICE) + 0.000001) - stars
+		if due > 0:
+			site_earned = maxi(site_earned, ceili(_star_cost(due)))
 	owned.clear()
 	for id: StringName in data.get("owned", {}):
-		if UPGRADES.has(id):
-			owned[id] = clampi(data.owned[id], 0, UPGRADES[id].max)
+		if is_known(id):
+			owned[id] = clampi(maxi(data.owned[id], count(id)), 0, entry(id).max)
+		for heir: StringName in Balance.OLD_UPGRADES.get(id, [[]])[0]:
+			owned[heir] = clampi(maxi(ceili(data.owned[id] / float(Balance.OLD_UPGRADES[id][1])), count(heir)), 0, entry(heir).max)
+	if data.has("owned") and not data.get("zones", false):
+		# Vor den Bereichen gab es Regale, Obst und Freifläche von Anfang an.
+		for id: StringName in [&"gang", &"obst", &"ladestation"]:
+			owned[id] = maxi(count(id), 1)
 	stats.merge(data.get("stats", {}), true)
+	if Repack.is_old(data):
+		_repack()
 	learned = data.get("learned", {}).duplicate()
+	variety.from_save(data.get("variety", {}))
 	# Ältere Spielstände kennen diesen Zähler noch nicht.
-	stats[&"bought"] = maxi(stats[&"bought"], stat(&"upgrades"))
+	if not data.get("stats", {}).has(&"bought"):
+		stats[&"bought"] = stat(&"upgrades")
 	_tiers.clear()
 	for id: StringName in MILESTONES:
 		while _is_tier_due(id):
@@ -792,13 +940,24 @@ func from_save(data: Dictionary) -> void:
 	changed.emit()
 
 
+## Kisten zählen heute zu viert, was früher eine war.
+func _repack() -> void:
+	for id: StringName in [&"crates", &"gripped"]:
+		stats[id] *= Repack.MORE
+	for good: StringName in sold:
+		sold[good] *= Repack.MORE
+	pace /= Repack.MORE
+	if goal >= GOALS.size() and TASKS[(goal - GOALS.size()) % TASKS.size()].stat in [&"crates", &"gripped"]:
+		_task_from *= Repack.MORE
+
+
 func _contracts(at: int) -> float:
-	return pow(1.12, at)
+	return pow(Balance.CONTRACT_STEP, at)
 
 
 func _interval(at: int) -> float:
-	return Game.ORDER_INTERVAL * pow(0.84, at)
+	return Game.ORDER_INTERVAL * pow(Balance.INTERVAL_STEP, at)
 
 
 func _work_time(at: int) -> float:
-	return 80.0 * pow(0.9, at)
+	return Balance.WORK_TIME * pow(Balance.TRAINING_STEP, at)

@@ -1,7 +1,12 @@
 class_name CrewMember
 extends Node3D
-## Eine Arbeitskraft. Wo sie gerade ist, folgt allein aus dem Fortschritt ihres Auftrags:
-## So passt der Weg immer zur Rechnung, auch wenn das Bild stockt.
+## Eine Arbeitskraft: geht mit eigenem Körper, siehe Gait, und führt aus, was ihr Auftrag sagt, siehe Duty und Errand. Was sie
+## packt, entscheidet Picking.
+
+## Ein Auftrag ist zu Ende; reason siehe Duty.
+signal duty_ended(duty: Duty, reason: StringName)
+## Ware, die sie nicht zurückstellen konnte und jetzt hinlegt.
+signal lost_goods(goods: Array[StringName], at: Vector3)
 
 const BAR_LOOK := preload("res://assets/shaders/work_bar.gdshader")
 ## Bis hierhin ist das Namensschild voll zu sehen, ab dort gar nicht mehr (Meter).
@@ -10,18 +15,17 @@ const BADGE_FAR := 11.0
 ## Ab hier heran bleibt das Schild im Bild gleich groß, statt weiter zu wachsen.
 const BADGE_FULL := 4.0
 const BADGE_SIZE := 0.13
-const STROLL := 1.4
-## So viel Abstand halten zwei Leute, Mitte zu Mitte.
-const ROOM := 0.85
-## Schnellster Seitschritt in m/s.
-const SIDESTEP := 1.6
 
-## Angespornt arbeitet man so lange mit doppeltem Tempo; danach braucht es eine Weile, bis es wieder zieht.
-const BOOST := 25.0
-const BOOST_REST := 35.0
-const BOOST_PACE := 2.0
+const BOOST_REST := Balance.BOOST_REST
+const BOOST_PACE := Balance.BOOST_PACE
+## So lange steht ein Satz über dem Kopf, und so lange bewegt sich dabei der Mund (Sekunden).
+const SPEECH_TIME := 1.8
+const TALK_TIME := 0.9
 const GOLD := Color(1.0, 0.8, 0.25)
 
+## Tempo auf eigenen Wegen (m/s).
+var stroll := 0.0
+var _spurred := false
 var order: Order
 var nickname := ""
 ## Steigt mit jedem Auftrag, siehe Progress.train.
@@ -29,44 +33,80 @@ var level := 1
 var outfit := {}
 ## Die Palette, die gerade an der Rampe gepackt wird, und was am Ende darauf stehen soll.
 var pallet: Pallet
-var goods: Array[StringName] = []
+## Wie sie den laufenden Auftrag packt.
+var picking: Picking
+## Nur BT-Fahrer: was sie fahren.
+var hauling: Hauling
+## Das eigene Gerät und wo es steht, wenn es niemand braucht.
+var jack: Vehicle
+var home := Vector3.ZERO
+## Erfahrung und Schulung: So viel flotter als am ersten Tag.
+var skill := 1.0
 
-## Abschnitte des Wegs: [Ende als Anteil am Auftrag, von, nach, Kisten in der Hand, Ware, Blickpunkt,
-## Kisten auf der Palette]
-var _legs := []
-var _shown := 0.0
-var _home := PackedVector3Array()
-var _turn := 0.0
-## So weit weicht sie anderen gerade aus, schon in position enthalten.
-var _aside := Vector3.ZERO
+var gait: Gait
+## Der laufende Auftrag und wie sie ihn ausführt.
+var duty: Duty
+var errand: Errand
+var _next_duty: Duty
+## Setzt Crew: was im Weg ist, und wo man gehen kann.
+var around := Surroundings.new()
+var grid: WalkGrid
+## Das Wegenetz für Fahrzeuge.
+var lanes: WalkGrid
+## Was sie in den Händen hat.
+var grip: Grip
+## Wohin sie will und noch keinen Weg hat; unendlich heißt nichts. Crew sucht je Bild einen Weg.
+var wants := Vector3.INF
+var _walked := 0.0
+var _speed := 0.0
+## Eigenes Tempo, damit niemand im Gleichschritt geht.
+var _own_pace := 1.0
+var _size := 1.0
 var _avatar := Avatar.new()
-var _hands: Array[MeshInstance3D] = []
+var _far_shadow := FarShadow.new(self)
 ## Wohin man in der Pause schaut.
 var rest_look := Vector3.INF
+## Dorthin wendet sich in der Besprechung der Kopf. Unendlich heißt geradeaus.
+var heeds := Vector3.INF
+var _in_meeting := false
+var _goal := Vector3.INF
+var _head := 0.0
 var tag: Label3D
 ## Zu Fuß: kleines Namensschild mit Balken, nur in der Nähe und nicht durch Regale hindurch.
 var badge: Label3D
+## Hierher schaut, wer gerade angehupt wurde, und wie lange noch.
+var _alarm := Vector3.ZERO
+var _alarmed := 0.0
 var _bar := MeshInstance3D.new()
 static var _bar_material: ShaderMaterial
 ## Restzeit des Ansporns und bis zum nächsten.
 var boost := 0.0
+## So lange hält das Anspornen, Crew setzt es nach dem Ausbau Teamgeist.
+var boost_time := Balance.BOOST
 var _boost_rest := 0.0
 ## Über dem Kopf: angespornt, oder in der Planung unter der Maus.
 var _spur: Label3D
 var pointed := false
+var _speech: Speech
+var _wait := 0.0
+## Die Besprechung hat angefangen, während man noch unterwegs ist.
+var _late := false
+
+
+func _init() -> void:
+	gait = Gait.new(self)
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_to_group("crew")
+	_size = scale.x
+	_own_pace = 1.0 + Balance.CREW_OWN_PACE * (hash(nickname) % 100 / 50.0 - 1.0)
+	gait.yaw = rotation.y
 	_avatar.outfit = outfit
 	add_child(_avatar)
-	for i in 2:
-		var crate := MeshInstance3D.new()
-		crate.position = Vector3(0, 0.95 + i * Goods.CRATE_SIZE.y, -0.52)
-		crate.rotation.y = PI / 2
-		crate.visible = false
-		add_child(crate)
-		_hands.append(crate)
+	grip = Grip.new(self, _avatar)
+	errand = Errand.new(self)
 	tag = make_tag(self, Vector3(0, 2.35, 0))
 	_spur = make_tag(self, Vector3(0, 2.12, 0))
 	badge = make_tag(self, Vector3(0, 2.14, 0))
@@ -89,53 +129,109 @@ func _ready() -> void:
 	_spur.hide()
 
 
-## stops: [[Ort, Blickpunkt, Kisten danach in der Hand, Ware, Kisten danach auf der Palette], …]
-func start(task: Order, stops: Array, grid: WalkGrid, seconds: float) -> void:
-	order = task
-	_aside = Vector3.ZERO
-	_shown = task.work
-	_home.clear()
-	var trips := []
-	var length := 0.0
-	var at := position
-	for stop: Array in stops:
-		var way := grid.path(at, stop[0])
-		for i in way.size() - 1:
-			length += way[i].distance_to(way[i + 1])
-		trips.append(way)
-		at = way[-1]
-	# Gehen in natürlichem Tempo, den Rest der Zeit wird gepackt. Reicht sie nicht, geht es schneller.
-	var walking := minf(length / 1.6 / seconds, 0.8) if length > 0.0 else 0.0
-	var packing := (1.0 - walking) / trips.size()
-	_legs.clear()
-	var share := 0.0
-	var held := 0
-	var packed := 0
-	var good := &""
-	for i in trips.size():
-		var way: PackedVector3Array = trips[i]
-		for k in way.size() - 1:
-			share += way[k].distance_to(way[k + 1]) / maxf(length, 0.01) * walking
-			_legs.append([share, way[k], way[k + 1], held, good, null, packed])
-		# Erst hinstellen, in der Mitte der Zeit greifen oder ablegen, dann weiter.
-		_legs.append([share + packing * 0.5, way[-1], way[-1], held, good, stops[i][1], packed])
-		share += packing
-		held = stops[i][2]
-		good = stops[i][3]
-		packed = stops[i][4]
-		_legs.append([share, way[-1], way[-1], held, good, stops[i][1], packed])
+## Gibt ihr einen Auftrag. Der laufende endet als abgelöst; der neue beginnt, sobald sie die Hände frei hat.
+func give(task: Duty) -> void:
+	drop_duty()
+	if duty:
+		_next_duty = task
+		return
+	_wait = 0.0
+	_late = false
+	_in_meeting = false
+	wants = Vector3.INF
+	gait.stop()
+	duty = task
+	errand.begin(task)
+
+
+## Legt den Auftrag nieder. Was sie in den Händen hat, bringt sie noch weg, vom Fahrzeug steigt sie ab. Solange bleibt
+## duty stehen.
+func drop_duty() -> void:
+	if duty:
+		errand.cancel()
+
+
+func end_duty(reason: StringName) -> void:
+	var over := duty
+	duty = null
+	over.reason = reason
+	var next := _next_duty
+	_next_duty = null
+	if next:
+		give(next)
+	duty_ended.emit(over, reason)
+
+
+## Hände an einen freien Handgriff legen.
+func reach_for(arms: Array[Dictionary], stoop: float) -> void:
+	_avatar.hold(arms)
+	_avatar.stoop = stoop
 
 
 ## Blickrichtung um die Hochachse.
 func heading() -> float:
-	return _turn
+	return gait.yaw
 
 
-func rest(way: PackedVector3Array) -> void:
+## Geht dorthin. wait: Sekunden bis zum ersten Schritt, damit nicht alle zugleich loslaufen.
+func rest(to: Vector3, wait := 0.0) -> void:
+	if errand.is_busy():
+		return
+	if errand.rides():
+		give(Duty.new().dismount())
+		return
 	order = null
-	_aside = Vector3.ZERO
-	_legs.clear()
-	_home = way
+	_wait = wait
+	_late = false
+	gait.stop()
+	_goal = to
+	wants = to
+	_in_meeting = false
+	heeds = Vector3.INF
+
+
+## Am Morgen in den Kreis, nach so vielen Sekunden. centre: wohin man dort schaut.
+func gather(to: Vector3, centre: Vector3, wait: float) -> void:
+	rest(to, wait)
+	rest_look = centre
+	_in_meeting = true
+
+
+## Die anderen warten schon: gleich los und zügig.
+func hurry() -> void:
+	_wait = 0.0
+	_late = true
+
+
+## Steht sofort am Ende seines Wegs. Nur, wenn das niemand sehen kann, siehe Crew.is_seen.
+func arrive_now() -> void:
+	_wait = 0.0
+	if order == null and _goal.is_finite():
+		position = _goal
+		wants = Vector3.INF
+		gait.stop()
+
+
+func destination() -> Vector3:
+	return _goal if order == null and _goal.is_finite() else position
+
+
+## Kurzer Satz über dem Kopf.
+func say(text: String, wait := 0.0) -> void:
+	if _speech == null:
+		_speech = Speech.new()
+		_speech.position.y = 2.12
+		add_child(_speech)
+	_speech.show_text(text)
+	var tween := create_tween()
+	tween.tween_interval(maxf(wait, 0.01))
+	tween.tween_callback(_avatar.talk.bind(true))
+	tween.tween_method(_speech.fade, 0.0, 1.0, 0.15)
+	tween.tween_interval(TALK_TIME)
+	tween.tween_callback(_avatar.talk.bind(false))
+	tween.tween_interval(SPEECH_TIME - TALK_TIME)
+	tween.tween_method(_speech.fade, 1.0, 0.0, 0.3)
+	tween.tween_callback(_speech.hide)
 
 
 func show_rank(rank: int) -> void:
@@ -143,41 +239,45 @@ func show_rank(rank: int) -> void:
 	_avatar.show_rank(rank)
 
 
+## Wer steht, dreht sich kurz nach der Hupe um.
+func hear_horn(at: Vector3) -> void:
+	_alarm = at
+	_alarmed = 1.6
+
+
+## Hat gerade ein Stück Weg vor sich, sollte also vorankommen.
+func is_on_the_way() -> bool:
+	return not errand.rides() and _wait <= 0.0 and (not gait.is_there() or wants.is_finite())
+
+
+## Was man in den Händen trägt, sonst leer.
+func held_good() -> StringName:
+	return grip.goods[0] if grip.goods else &""
+
+
 func is_resting() -> bool:
-	return order == null and _home.size() <= 1
+	return order == null and not errand.is_busy() and gait.is_there() and not wants.is_finite()
 
 
-## Der Platz auf dem Weg, ohne Ausweichen.
-func track() -> Vector3:
-	return position - _aside
+## Den Weg, den Crew gefunden hat. Führt keiner näher heran, bleibt man, wo man ist.
+func take_way(path: PackedVector3Array) -> void:
+	wants = Vector3.INF
+	if gait.wants_way:
+		gait.reroute(path)
+	else:
+		gait.go(path)
 
 
-## Tritt zur Seite, statt durch andere hindurchzugehen: Wer zu nah ist, schiebt weg, danach geht es
-## zurück auf den Weg. others: [Ort, Blickrichtung, eigene Nummer kleiner?]
-func dodge(others: Array, grid: WalkGrid, delta: float) -> void:
-	var at := track()
-	var right := Vector3.RIGHT.rotated(Vector3.UP, _turn)
-	var ahead := Vector3.FORWARD.rotated(Vector3.UP, _turn)
-	var push := Vector3.ZERO
-	for other: Array in others:
-		var gap: Vector3 = position - other[0]
-		gap.y = 0.0
-		var oncoming := cos(angle_difference(_turn, other[1])) < -0.3
-		var lateral := gap.dot(right)
-		if oncoming:
-			# Entgegenkommende sieht man früh, und beide gehen rechts vorbei.
-			var close := ROOM - Vector2(lateral, gap.dot(ahead) * 0.35).length()
-			if close > 0.0:
-				push += right * close * (1.0 if lateral > -0.25 else -1.0)
-		elif gap.length() < ROOM:
-			var away := gap.normalized() if gap.length() > 0.05 else right * (1.0 if other[2] else -1.0)
-			push += away * (ROOM - gap.length())
-	var goal := (_aside + push * minf(10.0 * delta, 0.5)).limit_length(ROOM) * exp(-1.5 * delta)
-	# In Regale und Wände weicht niemand aus.
-	if grid.is_free(at) and not grid.is_free(at + goal):
-		goal = Vector3.ZERO
-	_aside = _aside.move_toward(goal, SIDESTEP * delta)
-	position = at + _aside
+## Sucht gerade einen anderen Weg, weil es hier nicht weitergeht?
+func needs_way() -> bool:
+	return wants.is_finite() and _wait <= 0.0 or gait.wants_way
+
+
+## Wohin der nächste Weg führen soll.
+func aim() -> Vector3:
+	if wants.is_finite():
+		return wants
+	return gait.way[-1] if gait.way else position
 
 
 func can_be_cheered() -> bool:
@@ -185,70 +285,113 @@ func can_be_cheered() -> bool:
 
 
 ## Aufgestiegen: Arme hoch.
+func agree() -> void:
+	_avatar.agree()
+
+
 func celebrate() -> void:
 	_avatar.cheer()
 
 
 func cheer() -> void:
-	boost = BOOST
-	_boost_rest = BOOST + BOOST_REST
+	boost = boost_time
+	_boost_rest = boost_time + BOOST_REST
 
 
 ## Name, ab Stufe 2 mit Stufe.
 func title() -> String:
-	return "%s · Stufe %d" % [nickname, level] if level > 1 else nickname
+	return tr("%s · Stufe %d") % [nickname, level] if level > 1 else nickname
 
 
 func pace() -> float:
 	return BOOST_PACE if boost > 0.0 else 1.0
 
 
-func work(delta: float, seconds: float) -> void:
-	seconds /= pace()
+func work(delta: float) -> void:
 	boost = maxf(boost - delta, 0.0)
 	_boost_rest = maxf(_boost_rest - delta, 0.0)
-	position = track()
+	_alarmed = maxf(_alarmed - delta, 0.0)
+	_wait -= delta
 	var before := position
-	var held := 0
-	var good := &""
-	var target: Variant = null
-	if order:
-		_shown += delta / seconds
-		if absf(_shown - order.work) > 0.03:
-			_shown = lerpf(_shown, order.work, 1.0 - exp(-4.0 * delta))
-		var from := 0.0
-		for leg: Array in _legs:
-			if _shown <= leg[0] or leg == _legs[-1]:
-				var part := clampf((_shown - from) / maxf(leg[0] - from, 0.0001), 0.0, 1.0)
-				position = (leg[1] as Vector3).lerp(leg[2], part)
-				held = leg[3]
-				good = leg[4]
-				target = leg[5]
-				while pallet and pallet.crates.size() < leg[6]:
-					pallet.add_crate(goods[pallet.crates.size()])
-				break
-			from = leg[0]
-	elif _home.size() > 1:
-		position = position.move_toward(_home[1], STROLL * delta)
-		if position.is_equal_approx(_home[1]):
-			_home.remove_at(0)
-	var step := position - before
-	# Der Seitschritt gehört wieder dazu, siehe track().
-	position += _aside
-	var speed := step.length() / maxf(delta, 0.001)
-	if speed > 0.2:
-		_turn = atan2(-step.x, -step.z)
-	elif is_resting() and rest_look.is_finite():
-		_turn = atan2(position.x - rest_look.x, position.z - rest_look.z)
-	elif target != null:
-		_turn = atan2(position.x - target.x, position.z - target.z)
-	rotation.y = lerp_angle(rotation.y, _turn, 1.0 - exp(-9.0 * delta))
-	for i in _hands.size():
-		_hands[i].visible = i < held
-		if i < held:
-			_hands[i].mesh = Goods.crate_mesh(good)
-	_avatar.has_break = is_resting()
-	_avatar.update(null, minf(speed, 5.0), held > 0, 0.0, false)
+	errand.step(delta)
+	if errand.rides():
+		_ride(delta)
+		return
+	gait.brisk = errand.brisk()
+	gait.step(delta, _pace_now() if _wait <= 0.0 else 0.0, _looks_at(), around, grid)
+	_give_up_if_stuck()
+	rotation.y = gait.yaw
+	_speed = gait.speed
+	_walked += minf(before.distance_to(position), 0.5)
+	if _walked > 0.75:
+		_walked = 0.0
+		Noises.play(self, Noises.step_at(global_position), global_position, -6.0, 0.96)
+	if errand.reaches():
+		pass
+	else:
+		grip.step(delta, errand.haste())
+	_far_shadow.update()
+	# In der Besprechung steht jeder in seiner Haltung da, ohne Becher vor dem Gesicht.
+	_avatar.has_break = is_resting() and not _in_meeting
+	_avatar.steps_in_place = true
+	_avatar.update(null, minf(_speed / scale.x, 5.0), grip.uses_hands() or errand.reaches(), _head_turn(delta) if _in_meeting else 0.0, false)
+
+
+## Auf dem Fahrzeug: Sie sitzt oder steht, wo es sie hinträgt.
+func _ride(_delta: float) -> void:
+	var vehicle := errand.drive.vehicle
+	if vehicle is HandJack:
+		global_position = vehicle.to_global(vehicle.seat)
+		rotation.y = vehicle.global_rotation.y + vehicle.walker_turn
+		gait.yaw = rotation.y
+		_far_shadow.update()
+		_avatar.has_break = false
+		_avatar.stoop = 0.0
+		_avatar.update(vehicle, 0.0, false, 0.0, false)
+		return
+	var seat := vehicle.body.global_transform * Transform3D(Basis(Vector3.UP, vehicle.seat_turn), vehicle.seat)
+	global_transform = Transform3D(seat.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * _size), seat.origin)
+	gait.yaw = vehicle.rotation.y
+	_speed = 0.0
+	_far_shadow.update()
+	_avatar.has_break = false
+	_avatar.stoop = 0.0
+	_avatar.update(vehicle, 0.0, false, 0.0, false)
+
+
+func _pace_now() -> float:
+	if stroll > 0.0:
+		return stroll
+	var usual := Balance.CREW_WALK * _own_pace * (Balance.CREW_LADEN if grip.goods else 1.0)
+	if errand.is_busy():
+		return usual * minf(errand.haste(), Balance.CREW_BRISK)
+	return Balance.CREW_HURRY if _late else usual
+
+
+func _looks_at() -> Vector3:
+	if _alarmed > 0.0:
+		return _alarm
+	if errand.is_busy():
+		return errand.look
+	return rest_look
+
+
+## Führt nach mehreren Versuchen kein Weg hin: Nah genug zählt als da, sonst drängelt er sich kurz durch die Kollegen.
+func _give_up_if_stuck() -> void:
+	if gait.blocked < Balance.CREW_TRIES or gait.is_there():
+		return
+	var far := position.distance_to(gait.way[-1])
+	if far < 1.3 or gait.blocked > Balance.CREW_TRIES * 2:
+		gait.stop()
+
+
+## Kopfdrehung zu dem, dem man zuhört.
+func _head_turn(delta: float) -> float:
+	var goal := 0.0
+	if heeds.is_finite() and gait.is_there():
+		goal = clampf(angle_difference(rotation.y, atan2(position.x - heeds.x, position.z - heeds.z)), -1.0, 1.0)
+	_head = lerpf(_head, goal, 1.0 - exp(-5.0 * delta))
+	return _head
 
 
 static func make_tag(parent: Node, at: Vector3) -> Label3D:
@@ -267,7 +410,8 @@ func _show_badge(from_above: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var near := smoothstep(BADGE_FAR, BADGE_NEAR, camera.global_position.distance_to(global_position)) if camera and order else 0.0
 	near *= 1.0 - smoothstep(0.0, 0.5, from_above)
-	if camera:
+	# Schilder, die niemand sieht, muss auch niemand neu bauen.
+	if camera and (near > 0.01 or _spur.visible):
 		_size_badge(camera.global_position.distance_to(to_global(Vector3(0, 2.0, 0))))
 	_bar.visible = near > 0.01
 	# Angespornt steht dort schon die Restzeit.
@@ -283,8 +427,9 @@ func _show_badge(from_above: float) -> void:
 
 func _size_badge(distance: float) -> void:
 	var zoom := clampf(distance / BADGE_FULL, 0.15, 1.0)
-	badge.pixel_size = BADGE_SIZE * zoom / badge.font_size
-	_spur.pixel_size = 0.42 * 0.42 * zoom / _spur.font_size
+	if absf(badge.pixel_size * badge.font_size / BADGE_SIZE - zoom) > 0.004:
+		badge.pixel_size = BADGE_SIZE * zoom / badge.font_size
+		_spur.pixel_size = 0.42 * 0.42 * zoom / _spur.font_size
 	_bar.position.y = 1.98 + 0.03 * zoom
 	badge.position.y = _bar.position.y + BADGE_SIZE * zoom
 	_spur.position.y = _bar.position.y + 0.11 * zoom
@@ -293,15 +438,19 @@ func _size_badge(distance: float) -> void:
 
 ## Name und Tätigkeit, nur von oben zu sehen: 0 = aus.
 func show_tag(amount: float) -> void:
+	# Schilder blenden weich, da genügt jedes dritte Bild. Nur der Ansporn zeigt sich sofort.
+	if (Engine.get_process_frames() + get_index()) % 3 and _spurred == (boost > 0.0):
+		return
+	_spurred = boost > 0.0
 	tag.visible = amount > 0.01 and not is_resting()
 	if tag.visible:
 		tag.transparency = 1.0 - amount
 		# Wie weit die Arbeit ist, zeigt der Balken der Karte.
-		tag.text = nickname if order else "%s: Pause" % nickname
+		tag.text = nickname if order else tr("%s: Pause") % nickname
 		if boost > 0.0:
 			tag.text += "  ×2"
 		elif pointed and can_be_cheered():
-			tag.text = "%s anspornen" % title()
-	_show_badge(amount)
+			tag.text = tr("%s anspornen") % title()
 	_spur.visible = boost > 0.0 and amount < 0.5
+	_show_badge(amount)
 	_spur.text = "×2  %d s" % ceili(boost)

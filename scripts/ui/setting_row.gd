@@ -25,18 +25,21 @@ var _low := 0
 var _high := 100
 var _step := 5
 var _unit := " %"
+## Bei null steht „Aus“ da.
+var _off := false
 ## Leer für einen Regler.
 var _names: Array[String] = []
 var _dragging := false
 
 
-static func slider(title: String, low: int, high: int, step: int, unit: String) -> SettingRow:
+static func slider(title: String, low: int, high: int, step: int, unit: String, off := false) -> SettingRow:
 	var result := SettingRow.new()
 	result._title = title
 	result._low = low
 	result._high = high
 	result._step = step
 	result._unit = unit
+	result._off = off
 	return result
 
 
@@ -58,7 +61,9 @@ func nudge(way: int) -> void:
 
 
 func value_text() -> String:
-	return _names[value - _low] if not _names.is_empty() else "%d%s" % [value, _unit]
+	if _off and value == 0:
+		return tr("Aus")
+	return _names[value - _low] if not _names.is_empty() else "%d%s" % [value, tr(_unit)]
 
 
 ## Die Fläche rechts, auf der man zieht oder wählt.
@@ -118,6 +123,4 @@ func _draw() -> void:
 
 
 func _write(text: String, into: Rect2, side: HorizontalAlignment, color: Color, weight: int) -> void:
-	var font := Ui.font(weight)
-	var base := into.get_center().y + (font.get_ascent(Ui.BODY) - font.get_descent(Ui.BODY)) / 2
-	draw_string(font, Vector2(into.position.x, base), text, side, into.size.x, Ui.BODY, color)
+	Ui.write(self, text, into, side, Ui.BODY, color, Ui.font(weight))

@@ -16,6 +16,8 @@ uniform float blush = 0.0;
 uniform float pores = 0.0;
 // Noppen und helle Längsstreifen der Gurken.
 uniform float bumps = 0.0;
+// 1 für das gemeinsame Netz der obersten vier Kisten (Goods.far_load_mesh): Muster je Kiste.
+uniform float stacked = 0.0;
 uniform sampler2D spots : filter_linear_mipmap_anisotropic, repeat_enable;
 
 varying vec3 at;
@@ -27,7 +29,7 @@ float random(vec2 id) {
 }
 
 void vertex() {
-	at = VERTEX;
+	at = VERTEX - stacked * vec3(sign(VERTEX.x) * 0.2, floor(VERTEX.y / 0.24) * 0.24, sign(VERTEX.z) * 0.3);
 	along_x = normalize((MODELVIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
 	along_z = normalize((MODELVIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
 }

@@ -1,0 +1,476 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "%s, Stufe %d: zahlt %s"
+msgstr "%s, level %d: pays %s"
+
+msgid "später"
+msgstr "later"
+
+msgid "Stapelfolge"
+msgstr "Stacking order"
+
+msgid "von unten nach oben"
+msgstr "from bottom to top"
+
+msgid "Zerbrechlich"
+msgstr "Fragile"
+
+msgid "sanft bremsen, weite Kurven"
+msgstr "brake gently, take wide turns"
+
+msgid "Doppelfuhre"
+msgstr "Double load"
+
+msgid "beide kurz nacheinander verladen"
+msgstr "load both in quick succession"
+
+msgid "Abholfenster"
+msgstr "Pickup window"
+
+msgid "verladen, solange der Abholer da ist"
+msgstr "load while the driver is there"
+
+msgid "Normaler Tag"
+msgstr "Normal day"
+
+msgid "Erntetag"
+msgstr "Harvest day"
+
+msgid "Andrang"
+msgstr "Busy day"
+
+msgid "Schontag"
+msgstr "Careful day"
+
+msgid "Großkunde"
+msgstr "Key account"
+
+msgid "Chefsache"
+msgstr "Boss's orders"
+
+msgid "Rekordtag"
+msgstr "Record day"
+
+msgid "Eiltag"
+msgstr "Rush day"
+
+msgid "Sonderwünsche"
+msgstr "Special requests"
+
+msgid "Stapeltag"
+msgstr "Stacking day"
+
+msgid "Porzellantag"
+msgstr "Porcelain day"
+
+msgid "Zwillingstag"
+msgstr "Twin day"
+
+msgid "Termintag"
+msgstr "Appointment day"
+
+msgid "Betriebsausflug"
+msgstr "Staff outing"
+
+msgid "Hochsaison"
+msgstr "Peak season"
+
+msgid "Meisterprüfung"
+msgstr "Master's exam"
+
+msgid "Räumungsverkauf"
+msgstr "Clearance sale"
+
+msgid "Bunte Paletten, feste Stapelfolge"
+msgstr "Mixed pallets, fixed stacking order"
+
+msgid "Aufträge kommen im Dreierpack"
+msgstr "Orders come in threes"
+
+msgid "Der Abholer wartet nicht"
+msgstr "The driver won't wait"
+
+msgid "Empfindliche Ware"
+msgstr "Fragile goods"
+
+msgid "Zu Gast: Hafen"
+msgstr "Guest day: Port"
+
+msgid "Zu Gast: Güterbahnhof"
+msgstr "Guest day: Freight yard"
+
+msgid "Zu Gast: Flughafen"
+msgstr "Guest day: Airport"
+
+msgid "Zu Gast: Autobahnkreuz"
+msgstr "Guest day: Interchange"
+
+msgid "Eile mit Weile"
+msgstr "Slow and steady"
+
+msgid "Großmarkt"
+msgstr "Wholesale day"
+
+msgid "Endspurt"
+msgstr "Final sprint"
+
+msgid "Notbesetzung"
+msgstr "Skeleton staff"
+
+msgid "Stoßzeit am Tor"
+msgstr "Rush hour at the gate"
+
+msgid "Alles im Doppel"
+msgstr "Everything twice"
+
+msgid "Kunststück"
+msgstr "Showpiece"
+
+msgid "selbst verladen"
+msgstr "loaded yourself"
+
+msgid "saubere Fahrten"
+msgstr "clean drives"
+
+msgid "Besonderheiten"
+msgstr "special requests"
+
+msgid "Rekord: %d %s"
+msgstr "Best: %d %s"
+
+msgid "%s ab %d %s"
+msgstr "%s from %d %s"
+
+msgid "Seltener Kunde: %s"
+msgstr "Rare customer: %s"
+
+msgid "%s: Stempel in %s"
+msgstr "%s: %s stamp"
+
+msgid "Zoo"
+msgstr "Zoo"
+
+msgid "Grundschule"
+msgstr "Primary school"
+
+msgid "Feuerwehr"
+msgstr "Fire station"
+
+msgid "Saftbar"
+msgstr "Juice bar"
+
+msgid "Stadtlauf"
+msgstr "City run"
+
+msgid "Zirkus"
+msgstr "Circus"
+
+msgid "Kreuzfahrtschiff"
+msgstr "Cruise ship"
+
+msgid "Grandhotel"
+msgstr "Grand hotel"
+
+msgid "Botschaft"
+msgstr "Embassy"
+
+msgid "Sterneküche"
+msgstr "Fine dining"
+
+msgid "Wohnheim"
+msgstr "Dorm"
+
+msgid "Kita"
+msgstr "Nursery"
+
+msgid "Museum"
+msgstr "Museum"
+
+msgid "Filmset"
+msgstr "Film set"
+
+msgid "Berghütte"
+msgstr "Mountain hut"
+
+msgid "Theater"
+msgstr "Theater"
+
+msgid "Expedition"
+msgstr "Expedition"
+
+msgid "Raumfahrt"
+msgstr "Space agency"
+
+msgid "saubere Fahrt"
+msgstr "clean drive"
+
+msgid "flott"
+msgstr "swift"
+
+msgid "Bronze"
+msgstr "Bronze"
+
+msgid "Silber"
+msgstr "Silver"
+
+msgid "Gold"
+msgstr "Gold"
+
+msgid "Seltene Kunden"
+msgstr "Rare customers"
+
+msgid "Tagesrekorde"
+msgstr "Day records"
+
+msgid "Tagesrekord: %d %s"
+msgstr "Day record: %d %s"
+
+msgid "Sammlung"
+msgstr "Collection"
+
+msgid "Kein Fach frei!"
+msgstr "No free slot!"
+
+msgid "Doppeltage"
+msgstr "Double days"
+
+msgid "%d Marken aus %d Paaren"
+msgstr "%d medals from %d pairs"
+
+msgid "Doppeltag: %d von %d Marken"
+msgstr "Double day: %d of %d medals"
+
+msgid "Geschafft"
+msgstr "Mastered"
+
+msgid "Mobilität"
+msgstr "Mobility"
+
+msgid "Ameise"
+msgstr "Pallet jack"
+
+msgid "Stapler"
+msgstr "Forklift"
+
+msgid "Halle"
+msgstr "Building"
+
+msgid "Sprinter"
+msgstr "Sprinter"
+
+msgid "Langer Atem"
+msgstr "Long breath"
+
+msgid "Flotte Ameise"
+msgstr "Fast pallet jack"
+
+msgid "Flotter Stapler"
+msgstr "Fast forklift"
+
+msgid "Schnelles Rad"
+msgstr "Fast bike"
+
+msgid "Flinke Hände"
+msgstr "Quick hands"
+
+msgid "Schneller Hub"
+msgstr "Fast lift"
+
+msgid "Staplerhub"
+msgstr "Forklift lift"
+
+msgid "Ameise auf Ruf"
+msgstr "Pallet jack on call"
+
+msgid "Teamgeist"
+msgstr "Team spirit"
+
+msgid "Guter Lauf"
+msgstr "Good run"
+
+msgid "Starker Antritt"
+msgstr "Strong start"
+
+msgid "Enge Kurven"
+msgstr "Tight turns"
+
+msgid "Ruhige Last"
+msgstr "Steady load"
+
+msgid "Enge Wendung"
+msgstr "Nimble forklift"
+
+msgid "Flotter BT"
+msgstr "Fast ride-on truck"
+
+msgid "BT-Hub"
+msgstr "Ride-on lift"
+
+msgid "Zugkraft"
+msgstr "Pulling power"
+
+msgid "Starke Bremse"
+msgstr "Strong brake"
+
+msgid "+%d %% beim Rennen"
+msgstr "+%d %% when running"
+
+msgid "%d s rennen"
+msgstr "run for %d s"
+
+msgid "Ansporn hält %d s"
+msgstr "Cheering lasts %d s"
+
+msgid "Serie hält %d s"
+msgstr "Streak lasts %d s"
+
+msgid "+%d %% Antritt und Bremse"
+msgstr "+%d %% start and brakes"
+
+msgid "+%d %% Halt in Kurven"
+msgstr "+%d %% grip in turns"
+
+msgid "–%d %% Gewicht zu spüren"
+msgstr "–%d %% of the weight felt"
+
+msgid "Ladung macht träge"
+msgstr "loads slow you down"
+
+msgid "+%d %% Bremskraft"
+msgstr "+%d %% braking power"
+
+msgid "%s   ·   erst %s"
+msgstr "%s   ·   first %s"
+
+msgid "Neu: Zierstreifen"
+msgstr "New: racing stripes"
+
+msgid "Neu: Chrom"
+msgstr "New: chrome"
+
+msgid "Neu: Unterbodenlicht"
+msgstr "New: underglow"
+
+msgid "Neu: goldene Hydraulik"
+msgstr "New: golden hydraulics"
+
+msgid "Neu: Lichtkanten an der Gabel"
+msgstr "New: light strips on the forks"
+
+msgid "Neu: goldene Gabel"
+msgstr "New: golden forks"
+
+msgid "Das Fahrrad ist jetzt ein E-Bike."
+msgstr "The bike is now an e-bike."
+
+msgid "Team"
+msgstr "Team"
+
+msgid "Weiter rutschen"
+msgstr "Longer slide"
+
+msgid "+%d %% Rutschweite"
+msgstr "+%d %% slide distance"
+
+msgid "Auftrag #%d komplett: +%s"
+msgstr "Order #%d complete: +%s"
+
+msgid "Palette %d  +%s"
+msgstr "Pallet %d  +%s"
+
+msgid "Abgeben   ·   nur +%s   ·   %s"
+msgstr "Hand in   ·   only +%s   ·   %s"
+
+msgid "Bereitstellen   ·   +%s"
+msgstr "Stage   ·   +%s"
+
+msgid "Lkw an WA %d fährt ab: +%s"
+msgstr "Truck at WA %d leaves: +%s"
+
+msgid "%d fehlen"
+msgstr "%d missing"
+
+msgid "%d zu viel"
+msgstr "%d extra"
+
+msgid "%d kaputt"
+msgstr "%d broken"
+
+msgid "wackelt"
+msgstr "wobbly"
+
+msgid "%s gibt es ab Gang 1"
+msgstr "%s unlocks with Aisle 1"
+
+msgid "%s gibt es ab Lagerstufe %d"
+msgstr "%s unlocks at warehouse level %d"
+
+msgid "zerbrechlich"
+msgstr "fragile"
+
+msgid "schwer"
+msgstr "heavy"
+
+msgid "trägt nichts"
+msgstr "carries nothing"
+
+msgid "sperrig"
+msgstr "bulky"
+
+msgid "Pappresse"
+msgstr "Baler"
+
+msgid "Kühle"
+msgstr "Cold store"
+
+msgid "Rolltor"
+msgstr "Roller door"
+
+msgid "Ladestation"
+msgstr "Charging station"
+
+msgid "Gang"
+msgstr "Aisle"
+
+msgid "Obst"
+msgstr "Fruit"
+
+msgid "Kommissionierer · Hand-Ameise"
+msgstr "Picker with hand jack"
+
+msgid "Kommissionierer · Ameise"
+msgstr "Picker with pallet jack"
+
+msgid "Kommissionierer · Lange Ameise"
+msgstr "Picker with double jack"
+
+msgid "Gabelstaplerfahrer"
+msgstr "Forklift driver"
+
+msgid "BT-Fahrer"
+msgstr "Ride-on driver"
+
+msgid "Kühlbereich-Spezialist"
+msgstr "Cold store specialist"
+
+msgid "Gang 1 ist offen, der Stapler gehört dazu"
+msgstr "Aisle 1 is open and comes with the forklift"
+
+msgid "Ladung sichern"
+msgstr "Secure load"
+
+msgid "+%d %% Halt für die Ladung"
+msgstr "+%d %% hold on the load"
+
+msgid "Leitstand"
+msgstr "Control desk"
+
+msgid "Stapler füllen vor dem Leerlaufen nach"
+msgstr "forklifts refill before a slot runs empty"
+
+msgid "Stapler füllen erst leere Fächer nach"
+msgstr "forklifts only refill empty slots"

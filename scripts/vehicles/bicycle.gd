@@ -9,7 +9,7 @@ var front: Node3D
 ## Tacho am Lenker, sobald der Motor ausgebaut ist; siehe Tuning.
 var display: Label3D
 ## Halterung am Lenker: Pfeil und Entfernung zum nächsten Schritt.
-var _phone := VehicleScreen.create(Vector2(0.15, 0.085), 0.056)
+var _phone := VehicleScreen.create(Vector2(0.15, 0.085), 0.06)
 var _arrow: MeshInstance3D
 var _goal := Vector3.ZERO
 var _whirr: AudioStreamPlayer3D
@@ -23,18 +23,11 @@ var _load: Array[MeshInstance3D] = []
 
 func _build() -> void:
 	title = "Fahrrad"
-	max_forward = 6.4
-	max_reverse = 0.9
-	acceleration = 2.6
-	braking = 6.0
-	coasting = 0.55
+	_set_drive(Balance.BICYCLE)
 	wheelbase = 1.08
 	shades = [Rect2(-0.15, 0.13, 0.3, 0.74), Rect2(-0.15, -0.95, 0.3, 0.74), Rect2(-0.4, -0.95, 0.8, 1.9)]
 	axle_z = 0.5
 	tracks = [Vector3(0, 0.5, 0.032)]
-	max_steer = deg_to_rad(48.0)
-	steer_speed = deg_to_rad(130.0)
-	grip = 4.6
 	seat = Vector3(0, 0, 0.27)
 	eye_height = 1.62
 	hip = Vector3(0, 1.03, 0.27)
@@ -142,7 +135,7 @@ func _build() -> void:
 	for side: float in [-1.0, 1.0]:
 		arrow.box(lit, Vector3(0.007, 0.024, 0.0006), Vector3(side * 0.0062, 0.0105, 0), Vector3(0, 0, side * 45))
 	_arrow = arrow.instance(_phone, "Arrow")
-	_arrow.position = Vector3(-0.046, -0.011, 0.001)
+	_arrow.position = Vector3(-0.042, 0.0, 0.001)
 	_arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	show_way({})
 	_mudguard(steering, black, Vector3(0, WHEEL_RADIUS, 0), -30, 110)
@@ -213,8 +206,13 @@ func show_way(step: Dictionary) -> void:
 		return
 	_goal = step.at
 	var far := Vector2(_goal.x - global_position.x, _goal.z - global_position.z).length()
-	_phone.show_page({"head": step.text, "big": "%d m" % roundi(far),
-			"rows": [[Goods.title(step.good), step.good]] if step.good != &"" else []})
+	# Dieselben Zeichen wie am Wegweiser: der Schritt, bei Ware eine Kiste in ihrer Farbe mit dem Namen darunter.
+	var ware: bool = step.good != &""
+	var next := {"sign": step.sign if step.sign != &"" else &"kiste", "big": "%d m" % roundi(far),
+			"rows": [[" ".join([step.note, Goods.title(step.good)]).strip_edges(), step.good]] if ware else [[step.note, &""]]}
+	if ware:
+		next["tint"] = Goods.mark(step.good)
+	_phone.show_page(next)
 
 
 func _animate(delta: float) -> void:
@@ -226,12 +224,12 @@ func _animate(delta: float) -> void:
 		display.text = str(roundi(absf(speed) * 3.6))
 	for wheel in wheels:
 		wheel.rotation.x = wrapf(wheel.rotation.x - speed / WHEEL_RADIUS * delta, -PI, PI)
-	var pedals := driver != null and driver.has_control() and Input.is_action_pressed("move_forward")
+	var pedals := driver != null and driver.can_move() and Input.is_action_pressed("move_forward")
 	# Der Motor hilft nur, solange man tritt.
 	_push = move_toward(_push, 1.0 if pedals and is_instance_valid(display) else 0.0, delta * 2.5)
 	var pace := clampf(absf(speed) / max_forward, 0.0, 1.2)
 	_whirr.pitch_scale = 0.55 + 0.75 * pace
-	Noises.set_level(_whirr, 0.13 * _push * (0.3 + 0.7 * minf(pace, 1.0)))
+	Noises.set_level(_whirr, _push * (0.3 + 0.7 * minf(pace, 1.0)))
 	if pedals:
 		pedal_angle = wrapf(pedal_angle - speed * 1.5 * delta, -PI, PI)
 	_cranks.rotation.x = pedal_angle

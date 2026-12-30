@@ -1,0 +1,415 @@
+extends SceneTree
+## Misst Bildzeiten in einem vollen, ausgebauten Lager (braucht ein Fenster, ohne VSync):
+##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/benchmark.gd -- [Angaben]
+## Angaben: 1440p oder 1080p, hoch, mittel oder niedrig, klein (Lager vom ersten Tag),
+## bilder (speichert je Szene ein Foto unter user://benchmark), sonst Teile von Szenennamen.
+## regal: Regalware in ihren Verpackungen statt Obst in Bodenreihen, das sind doppelt so viele Paletten.
+## Eigene Szenen: je eine Datei in tools/benchmark_scenes, siehe benchmark_scene.gd.
+## skripte: statt der Szenen, was jedes Skript je Bild und je Physikschritt kostet.
+## zaehlen: Zeichenaufrufe, Dreiecke, Körper und Grafikspeicher statt Zeiten; hängt nicht davon ab, was nebenher läuft.
+## werte=<Datei>: schreibt alle Bilder einzeln heraus, für benchmark_compare.gd.
+##
+## Alle Zeiten in Millisekunden. Bild: Abstand zweier Bilder. Skript: alles zwischen Bildbeginn und
+## Zeichnen auf dem Hauptthread, Physik: die Skripte der Physikschritte. Zeichnen: der Renderer auf
+## der CPU samt Warten auf die Grafikkarte, 3D: der Teil davon für die 3D-Ansicht. GPU: Zeit der
+## Grafikkarte für die 3D-Ansicht, parallel zur CPU. >16,7: Bilder über dem Ziel von 60 fps.
+## Eigen: Skript, Physik und Zeichnen zusammen. Was ein Bild darüber hinaus dauert, kam meist von außen.
+##
+## Mit --fixed-fps 60 rückt das Spiel je Bild genau eine Sechzigstelsekunde vor: Bild 100 ist in jedem
+## Lauf dasselbe Bild. Über mehrere Läufe trennt benchmark_compare.gd so eigene Spitzen von fremden.
+##
+## „Rechner“ ist eine immer gleiche Rechenaufgabe vor und nach dem Lauf. Weichen ihre Zeiten von
+## denen eines anderen Laufs ab, bremsten andere Programme, und die Läufe sind nicht vergleichbar.
+
+const GOAL := 1000.0 / 60.0
+const SECONDS := 12.0
+const OWN_SCENES := "res://tools/benchmark_scenes"
+## Bodenreihen, mit den Gängen, die auch im Spiel dazwischen bleiben.
+const FLOOR_ROWS: Array[float] = [-5.0, 0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0]
+const COLUMNS: Array[float] = [-21.76, -18.88, -16.0, -13.12, -10.24, -7.36, 7.36, 10.24, 13.12, 16.0, 18.88, 21.76]
+
+
+## Läuft vor allen anderen Knoten und nach ihnen: So ist bekannt, wie lange die Skripte brauchen.
+class Edge extends Node:
+	var bench: Object
+	var last := false
+
+	func _physics_process(_delta: float) -> void:
+		if last:
+			bench.end_physics()
+		else:
+			bench.begin_physics()
+
+
+var _game: Game
+var _player: Player
+var _small := false
+var _shelves := false
+var _photos := false
+var _scripts := false
+var _count := false
+var _values: FileAccess
+var _wanted: Array[String] = []
+## Name -> Szene aus einer eigenen Datei.
+var _own := {}
+var _size := Vector2i(2560, 1440)
+var _quality := Game.Quality.HIGH
+
+var _measuring := false
+var _begun := 0
+var _process_begun := 0
+var _physics_begun := 0
+var _physics := 0.0
+var _script := 0.0
+var _draw_begun := 0
+var _draw := 0.0
+## Je Bild: [Bild, Skript, Physik, Zeichnen, 3D, GPU, Draw Calls]
+var _frames: Array[PackedFloat32Array] = []
+
+
+func _initialize() -> void:
+	for word in OS.get_cmdline_user_args():
+		match word:
+			"1080p": _size = Vector2i(1920, 1080)
+			"1440p": _size = Vector2i(2560, 1440)
+			"hoch": _quality = Game.Quality.HIGH
+			"mittel": _quality = Game.Quality.MEDIUM
+			"niedrig": _quality = Game.Quality.LOW
+			"klein": _small = true
+			"regal": _shelves = true
+			"bilder": _photos = true
+			"skripte": _scripts = true
+			"zaehlen": _count = true
+			_:
+				if word.begins_with("werte="):
+					_values = FileAccess.open(word.trim_prefix("werte="), FileAccess.WRITE)
+				else:
+					_wanted.append(word)
+	_run()
+
+
+func _run() -> void:
+	await process_frame
+	seed(7)
+	root.mode = Window.MODE_WINDOWED
+	root.borderless = true
+	root.size = _size
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
+	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	for file in DirAccess.get_files_at(OWN_SCENES):
+		if file.ends_with(".gd"):
+			_own[file.get_basename()] = (load(OWN_SCENES.path_join(file)) as GDScript).new()
+	if not _small:
+		_game._saved = _full_warehouse()
+		for title: String in _own:
+			_own[title].fill(_game._saved)
+	_player = _game.get_node("Player")
+	_player.capture_mouse = false
+	root.add_child(_game)
+	_game.rng.seed = 7
+	_game.choose_quality(_quality)
+	_game.weather._left = INF
+	while _game.curtained:
+		await process_frame
+	for last: bool in [false, true]:
+		var edge := Edge.new()
+		edge.bench = self
+		edge.last = last
+		edge.process_physics_priority = 1000000 if last else -1000000
+		root.add_child(edge)
+	process_frame.connect(_begin_frame)
+	RenderingServer.frame_pre_draw.connect(func() -> void:
+		_draw_begun = Time.get_ticks_usec()
+		_script = (_draw_begun - _process_begun) / 1000.0)
+	RenderingServer.frame_post_draw.connect(func() -> void: _draw = (Time.get_ticks_usec() - _draw_begun) / 1000.0)
+	print("%s, %dx%d, Stufe %s, %s, %d Regale, %d Paletten, %d Mitarbeiter, %d Knoten" % [RenderingServer.get_video_adapter_name(), root.size.x, root.size.y,
+			Game.QUALITY_NAMES[_quality], "Lager vom ersten Tag" if _small else "volles Lager",
+			get_nodes_in_group("racks").size(), get_nodes_in_group("pallets").size(), get_nodes_in_group("crew").size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+	print("%-12s %6s | %-31s | %-31s | %6s | %6s | %6s | %6s | %-13s | %6s" % ["", "", "Bild", "Eigen", "", "", "", "", "GPU", ""])
+	print("%-12s %6s | %7s %7s %7s %7s | %7s %7s %7s %7s | %6s | %6s | %6s | %6s | %6s %6s | %6s" % ["Szene", "Bilder", "Schnitt", "99 %",
+			"längst.", ">16,7", "Schnitt", "99 %", "längst.", ">16,7", "Skript", "Physik", "Zeichn", "3D", "Schn.", "längst", "Draws"])
+	await _wait(3.0)
+	if _scripts:
+		for spot: Array in [["In der Halle", 0.2], ["In der Planung", 0.82]]:
+			stand(Vector3(0, 0, 18), 0.6, spot[1])
+			await _wait(1.0)
+			print(spot[0])
+			_cost_of(&"_process")
+			_cost_of(&"_physics_process")
+	elif _count:
+		await _count_load()
+	else:
+		_print_load()
+		await _scenes()
+		for title: String in _own:
+			var own: Object = _own[title]
+			own.bench = self
+			own.game = _game
+			own.player = _player
+			if _is_wanted(title) and own.is_possible():
+				await _scene(title, own.set_up, own.move, own.seconds)
+				own.tear_down()
+		_print_load()
+	quit()
+
+
+## Was der Rechner zu tun bekommt, statt wie lange er braucht: gleich auch dann, wenn nebenher viel läuft.
+func _count_load() -> void:
+	var places := {"gasse": [Vector3(14, 0, 5), 0.0, 0.0], "halle": [Vector3(-5, 0, 30), -0.36, 0.0], "planung": [Vector3(0, 0, 18), 0.0, 0.82], "luftbild": [Vector3(0, 0, 18), 0.0, CameraRig.AERIAL], "tore": [Vector3(-31, 0, 14), -PI / 2, 0.0], "büro": [Office.DESK, 0.4, 0.0], "obst": [Vector3(-26, 0, 2.5), -PI / 2, 0.0]}
+	print("%d Paletten, %d ruhende und %d wache Körper" % [get_nodes_in_group("pallets").size(), root.find_children("*", "RigidBody3D", true, false).size(),
+			Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)])
+	for title: String in places:
+		stand(places[title][0], places[title][1], places[title][2])
+		await _wait(1.5)
+		await RenderingServer.frame_post_draw
+		print("%-10s %6d Zeichenaufrufe %9d Dreiecke" % [title, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	print("Grafikspeicher %d MB, davon Texturen %d MB, Netze %d MB" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576])
+
+
+func _print_load() -> void:
+	var times := range(20).map(func(_i: int) -> float:
+		var from := Time.get_ticks_usec()
+		var sum := 0
+		for i in 100000:
+			sum += i
+		return (Time.get_ticks_usec() - from) / 1000.0)
+	times.sort()
+	print("Rechner: Mitte %.2f, längste %.2f" % [times[10], times[-1]])
+
+
+## Ruft die Methode aller Knoten eines Skripts wiederholt auf und nennt die mittlere Zeit in Mikrosekunden.
+func _cost_of(method: StringName) -> void:
+	var nodes := {}
+	for node in root.find_children("*", "", true, false):
+		var script: Script = node.get_script()
+		if script and node.has_method(method) and not node is Edge and node.can_process() \
+				and (node.is_processing() if method == &"_process" else node.is_physics_processing()):
+			nodes.get_or_add(script.resource_path.get_file(), []).append(node)
+	var lines := []
+	for file: String in nodes:
+		var times := []
+		for i in 60:
+			var from := Time.get_ticks_usec()
+			for node: Node in nodes[file]:
+				node.call(method, 0.0001)
+			times.append(Time.get_ticks_usec() - from)
+		times.sort()
+		lines.append([times[30], times[-1], file, nodes[file].size()])
+	lines.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for line: Array in lines.slice(0, 14):
+		print("  %-18s %-22s %3d Knoten  Mitte %6d µs, längste %6d µs" % [method, line[2], line[3], line[0], line[1]])
+
+
+func _scenes() -> void:
+	# Zu Fuß durch eine Regalgasse, dabei umsehen.
+	await _scene("gasse", func() -> void:
+		stand(Vector3(14, 0, 5), 0.0, 0.0)
+		Input.action_press("move_forward"), _sway.bind(0.0, 0.5))
+	# Ich-Ansicht quer durch die ganze Halle, einmal rundherum.
+	await _scene("halle", stand.bind(Vector3(0, 0, 46), 0.0, 0.0), func(at: float) -> void: _player.rig.yaw = at / SECONDS * TAU)
+	await _scene("dritte", stand.bind(Vector3(0, 0, 18), 0.0, 0.2), func(at: float) -> void: _player.rig.yaw = at / SECONDS * TAU)
+	# Mit dem Stapler im Kreis durch die Mitte.
+	await _scene("stapler", func() -> void:
+		_game.lend_forklift()
+		var lift: Vehicle = get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is Forklift)[0]
+		lift.global_transform = Transform3D(Basis(Vector3.UP, 0.0), Vector3(1.5, 0, 26))
+		lift.reset_physics_interpolation()
+		_player.enter(lift)
+		_player.rig.zoom_target = 0.2
+		Input.action_press("move_forward")
+		Input.action_press("move_left", 0.5), func(_at: float) -> void: pass)
+	if _player.vehicle:
+		_player.vehicle.speed = 0.0
+		_player.leave()
+	await _scene("hof", stand.bind(Vector3(Hall.WEST - 22.0, 0, 16), -PI / 2, 0.0), _sway.bind(-PI / 2, 1.2))
+	await _scene("planung", stand.bind(Vector3(0, 0, 18), 0.0, 0.82), func(at: float) -> void:
+		_player.rig.plan_focus = Vector3(sin(at) * 12.0, 0, 18.0 + cos(at) * 12.0))
+	await _scene("luftbild", stand.bind(Vector3(0, 0, 18), 0.0, CameraRig.AERIAL), func(_at: float) -> void: pass)
+	# Vom Boden in die Planung und zurück, alle zwei Sekunden.
+	var flown := [0]
+	await _scene("flug", func() -> void:
+		stand(Vector3(0, 0, 18), 0.6, 0.0), func(at: float) -> void:
+			if int(at / 2.0) >= flown[0]:
+				flown[0] += 1
+				_player.rig.toggle_plan())
+	# Lieferung, Verladen, Feiern und Sichern, während man zusieht.
+	var done := [0]
+	await _scene("ereignisse", stand.bind(Vector3(0, 0, 4), 0.3, 0.2), func(at: float) -> void:
+		if int(at) >= done[0]:
+			done[0] += 1
+			_event(done[0]))
+	# Ein Schauer zieht auf, erst drinnen am Tor, dann draußen im Regen.
+	await _scene("schauer", func() -> void:
+		stand(Vector3(14, 0, -10), 0.0, 0.0)
+		_game.weather._raining = true, _sway.bind(0.0, 0.6), 15.0)
+	_game.weather.rain = 1.0
+	_game.weather.wet = 1.0
+	await _scene("regen", stand.bind(Vector3(Hall.WEST - 22.0, 0, 16), -PI / 2, 0.0), _sway.bind(-PI / 2, 1.2))
+
+
+func _event(number: int) -> void:
+	match number:
+		1: _game.order_goods(&"gurken")
+		2: _game._settle_order(_game.orders[0], Vector3(12, 0, -14), true)
+		3: _game._celebrate(12)
+		4: var _data := var_to_bytes(_game.to_save())
+		5: _game._new_order()
+		6: _game._settle_order(_game.orders[0], Vector3(18, 0, -14), false)
+		7: _game.start_demand(&"aepfel")
+
+
+## Stellt den Spieler auf: zoom 0 = Ich-Ansicht, 0,2 = von hinten, 0,82 = Planung.
+func stand(at: Vector3, yaw: float, zoom: float) -> void:
+	_player.global_position = at
+	_player.reset_physics_interpolation()
+	var rig := _player.rig
+	rig.yaw = yaw
+	rig.pitch = -0.08
+	if zoom > CameraRig.THIRD_FAR and not rig.is_plan():
+		rig._enter_plan(zoom)
+	rig.zoom_target = zoom
+	rig.zoom = zoom
+
+
+func _sway(at: float, yaw: float, wide: float) -> void:
+	_player.rig.yaw = yaw + sin(at * 1.3) * wide
+
+
+func _is_wanted(title: String) -> bool:
+	return _wanted.is_empty() or _wanted.any(func(part: String) -> bool: return part in title)
+
+
+func _scene(title: String, set_up: Callable, move: Callable, seconds := SECONDS) -> void:
+	if not _is_wanted(title):
+		return
+	set_up.call()
+	# Bis Texturen, Schatten und die zeitliche Glättung zur Ruhe kommen; Ereignisse zählen von Anfang an.
+	await _wait(0.7)
+	_frames.clear()
+	_begun = 0
+	_measuring = true
+	var at := 0.0
+	while at < seconds:
+		move.call(at)
+		await process_frame
+		at += root.get_process_delta_time()
+	_measuring = false
+	for action in ["move_forward", "move_left"]:
+		Input.action_release(action)
+	_print_result(title)
+	if _photos:
+		await RenderingServer.frame_post_draw
+		DirAccess.make_dir_recursive_absolute("user://benchmark")
+		root.get_texture().get_image().save_png("user://benchmark/%s.png" % title)
+
+
+func _begin_frame() -> void:
+	var now := Time.get_ticks_usec()
+	_process_begun = now
+	if _measuring and _begun > 0:
+		var view := root.get_viewport_rid()
+		_frames.append(PackedFloat32Array([(now - _begun) / 1000.0, _script, _physics, _draw,
+				RenderingServer.viewport_get_measured_render_time_cpu(view) + RenderingServer.get_frame_setup_time_cpu(),
+				RenderingServer.viewport_get_measured_render_time_gpu(view),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)]))
+	_begun = now
+	_physics = 0.0
+
+
+func begin_physics() -> void:
+	_physics_begun = Time.get_ticks_usec()
+
+
+func end_physics() -> void:
+	_physics += (Time.get_ticks_usec() - _physics_begun) / 1000.0
+
+
+func _print_result(title: String) -> void:
+	for i in _frames.size():
+		# Als Letztes die eigene Zeit auf der CPU.
+		_frames[i].append(_frames[i][1] + _frames[i][2] + _frames[i][3])
+		if _values:
+			_values.store_line("%s;%d;%s" % [title, i, ";".join(Array(_frames[i]).map(func(value: float) -> String: return "%.3f" % value))])
+	var columns: Array[Array] = []
+	for column in 8:
+		var values := _frames.map(func(frame: PackedFloat32Array) -> float: return frame[column])
+		values.sort()
+		var total := 0.0
+		for value: float in values:
+			total += value
+		columns.append([total / values.size(), values[int(values.size() * 0.99)], values[-1]])
+	var late := [0, 7].map(func(column: int) -> int: return _frames.filter(func(frame: PackedFloat32Array) -> bool: return frame[column] > GOAL).size())
+	print("%-12s %6d | %7.2f %7.2f %7.2f %7d | %7.2f %7.2f %7.2f %7d | %6.2f | %6.2f | %6.2f | %6.2f | %6.2f %6.2f | %6d" % ([title, _frames.size()]
+			+ columns[0] + [late[0]] + columns[7] + [late[1], columns[1][0], columns[2][0], columns[3][0], columns[4][0], columns[5][0], columns[5][2], columns[6][0]]))
+	var slow := _frames.map(func(frame: PackedFloat32Array) -> float: return frame[0])
+	slow.sort()
+	slow = slow.slice(-maxi(slow.size() / 100, 1))
+	print("    %.0f fps im Mittel, langsamstes 1 %% %.0f fps, %d Zeichenaufrufe" % [1000.0 / columns[0][0], 1000.0 * slow.size() / slow.reduce(func(a: float, b: float) -> float: return a + b), columns[6][0]])
+	# Die drei längsten Bilder einzeln: Wer hat sie aufgehalten?
+	var order := range(_frames.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return _frames[a][0] > _frames[b][0])
+	for index: int in order.slice(0, 3):
+		var frame := _frames[index]
+		print("    Bild %5d: %6.2f, eigen %.2f = Skript %.2f + Physik %.2f + Zeichnen %.2f, GPU %.2f" % [index, frame[0], frame[7], frame[1],
+				frame[2], frame[3], frame[5]])
+
+
+## Spielstand mit allen Ausbauten: größte Halle, alle Lagerplätze belegt, Personal und Fahrzeuge.
+func _full_warehouse() -> Dictionary:
+	var owned := {}
+	for id: StringName in Progress.UPGRADES:
+		owned[id] = Progress.UPGRADES[id].max
+	# Acht Leute aus allen Rollen der Halle.
+	for role: StringName in Balance.ROLES:
+		owned[role] = {&"personal": 5, &"fahrer_stapler": 2, &"fahrer_bt": 1}.get(role, 0)
+	owned[&"einlagerer"] = 0
+	var goods := Goods.CATALOG.keys()
+	if _shelves:
+		goods = Packs.listing()
+	var racks := []
+	var spots: Array[Vector3] = []
+	if _shelves:
+		spots = Areas.rack_spots(&"gang_1") + Areas.rack_spots(&"gang_2")
+	# Obst steht auch neben vollen Regalen in seinen Bodenreihen.
+	var fruit := []
+	if _shelves:
+		for z: float in [-10.0, -5.0, 0.0, 5.0]:
+			for i in 8:
+				fruit.append(_full_row(Vector3(-20.5 + i * Planner.ROW_STEP, 0, z), fruit.size(), Store.PER_LEVEL, Goods.CATALOG.keys()))
+	for z in [] if _shelves else FLOOR_ROWS:
+		for x in COLUMNS:
+			spots.append(Vector3(x, 0, z))
+	for at in spots:
+		racks.append(_full_row(at, racks.size(), Rack.LEVELS.size() * Store.PER_LEVEL if _shelves else Store.PER_LEVEL, goods))
+	var vehicles := []
+	for entry: Array in [["Ameise", Vector3(4, 0, -4)], ["Gabelstapler", Vector3(1.5, 0, 26)], ["Fahrrad", Vector3(-3, 0, -3)],
+			["BT", Vector3(8, 0, -5)], ["Gabelstapler", Vector3(-2, 0, 40)]]:
+		vehicles.append([entry[0], Transform3D(Basis.IDENTITY, entry[1]), null, false, []])
+	var orders := []
+	for i in 14:
+		orders.append([i + 1, i % 3, 200, {goods[i % goods.size()]: Stack.grip(goods[i % goods.size()]) if _shelves else 4, goods[(i + 1) % goods.size()]: Stack.grip(goods[(i + 1) % goods.size()]) if _shelves else 3}, 0.0])
+	return {
+		"version": Game.SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": 1000000, "layout": Hall.LAYOUT, "zones": Areas.ZONES.keys(),
+		"order_count": orders.size(), "orders": orders, "pallets": [], "racks": racks if _shelves else [], "floors": fruit if _shelves else racks, "vehicles": vehicles, "carried": [] as Array[StringName],
+		"progress": {"pack": Repack.NOW, "level": 20, "owned": owned, "goal": Progress.GOALS.size(), "learned": {&"folge": 0.0},
+				"stats": {&"shipped": 260, &"crates": 1500, &"earned": 1200000, &"own": 60, &"stored": 80, &"bought": 100}},
+	}
+
+
+## Ein Lagerplatz mit vollen, angebrochenen und einigen leeren Fächern.
+func _full_row(at: Vector3, number: int, places: int, goods: Array) -> Array:
+	var slots := []
+	for i in places:
+		var crates: Array[StringName] = []
+		var good: StringName = goods[(number * 3 + i / 3) % goods.size()]
+		crates.resize(maxi(int(Goods.per_pallet(good) * [1.0, 1.0, 0.7, 1.0, 0.35][(number + i) % 5]), 1))
+		crates.fill(good)
+		slots.append(null if (number * 9 + i) % 8 == 0 else crates)
+	return [Transform3D(Basis.IDENTITY, at), slots]
+
+
+func _wait(seconds: float) -> void:
+	await create_timer(seconds).timeout

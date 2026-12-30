@@ -42,14 +42,22 @@ var covered := 0.0
 var distance := 0.0
 ## Grundriss der Halle (x/z). Beim Übergang bleibt die Kamera auf ihrer Seite der Wände.
 var room := Rect2()
+## Der freigeschaltete Teil davon: Darüber öffnet sich die Planung, wenn man dort steht.
+var used := Rect2()
 
 var _zoom_speed := 0.0
 var _arriving := false
 var _pause := 0.0
 ## Was vom Blick auf den Lenker noch fehlt.
 var _nod := 0.0
+## Zusätzliches Sichtfeld (Grad) beim Ausholen und Loslassen, siehe Throwing.
+var strain := 0.0
 var _before_plan := 0.0
+## Darf diese Person gerade in die Planung? Sonst endet das Herauszoomen bei der Außenansicht.
+var may_plan := func() -> bool: return true
 var _vehicle_yaw := 0.0
+## Dorthin dreht sich der Blick von allein; INF = nirgendhin.
+var _turn_goal := INF
 var _idle := 0.0
 ## Abstand, den Hindernisse gerade zulassen.
 var _held := 0.0
@@ -77,6 +85,11 @@ func is_first_person() -> bool:
 	return distance < 0.55
 
 
+## Ganz in der Ich-Ansicht, nicht auf dem Weg hinein oder hinaus. Eine Wand im Rücken der Außenansicht zählt nicht.
+func is_in_eyes() -> bool:
+	return zoom < 0.01 and zoom_target < 0.01 and not _arriving
+
+
 ## Vom Luftbild in einem Zug bis zur Figur. Wer steuert, ist sofort unten.
 func arrive() -> void:
 	var goal := zoom_target
@@ -96,10 +109,15 @@ func hurry() -> void:
 	_arriving = false
 
 
+## Wohin „vorwärts“ geht: von oben ist das im Bild nach oben.
+func walk_yaw() -> float:
+	return plan_yaw if is_plan() else yaw
+
+
 func toggle_plan() -> void:
 	if is_plan():
 		zoom_target = _before_plan
-	else:
+	elif may_plan.call():
 		_enter_plan(PLAN)
 
 
@@ -118,7 +136,10 @@ func wheel(steps: int) -> void:
 		if zoom_target < 0.01:
 			next = THIRD_NEAR
 		elif not is_plan() and next > THIRD_FAR:
-			_enter_plan(PLAN_NEAR)
+			if may_plan.call():
+				_enter_plan(PLAN_NEAR)
+			else:
+				zoom_target = THIRD_FAR
 			return
 	else:
 		if zoom_target > 1.0:
@@ -134,7 +155,21 @@ func look(mouse_delta: Vector2, sensitivity: float) -> void:
 	mouse_delta *= Settings.look()
 	yaw = wrapf(yaw - mouse_delta.x * sensitivity, -PI, PI)
 	pitch = clampf(pitch - mouse_delta.y * sensitivity, -MAX_PITCH, MAX_PITCH)
+	if mouse_delta != Vector2.ZERO:
+		_turn_goal = INF
 	_idle = 0.0
+	_nod = 0.0
+
+
+## Der Blick geht weich in diese Richtung, bis man selbst umherschaut.
+func turn_to(to_yaw: float) -> void:
+	_turn_goal = to_yaw
+
+
+## Blick wie beim letzten Mal, ohne das Nicken beim Aufsteigen.
+func set_look(to_yaw: float, to_pitch: float) -> void:
+	yaw = to_yaw
+	pitch = clampf(to_pitch, -MAX_PITCH, MAX_PITCH)
 	_nod = 0.0
 
 
@@ -163,6 +198,12 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 	var plan := smoothstep(THIRD_FAR, PLAN_NEAR, zoom)
 	var third := smoothstep(0.0, THIRD_NEAR, zoom)
 
+	if vehicle == null:
+		_turn_goal = INF
+	if is_finite(_turn_goal):
+		yaw = lerp_angle(yaw, _turn_goal, 1.0 - exp(-Assist.TURN_PACE * delta))
+		if absf(angle_difference(yaw, _turn_goal)) < 0.01:
+			_turn_goal = INF
 	var facing := yaw
 	if vehicle:
 		var real := vehicle.get_global_transform_interpolated().basis.get_euler().y
@@ -173,8 +214,8 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 		if _idle > 1.6 and vehicle.speed > 1.0:
 			yaw = lerp_angle(yaw, 0.0, 1.0 - exp(-1.8 * third * delta))
 	# Wer selbst umherschaut, behält seinen Blick.
-	var backs := vehicle != null and vehicle.path != null and vehicle.path.visible and _idle > 0.5
-	_backing = lerpf(_backing, 1.0 if backs else 0.0, 1.0 - exp(-2.5 * delta))
+	var backs := vehicle != null and vehicle.path != null and vehicle.path.active and _idle > 0.5
+	_backing = lerpf(_backing, 1.0 if backs else 0.0, 1.0 - exp((-8.0 if vehicle and vehicle.speed > PathHint.ROLLS else -2.5) * delta))
 	var behind := _backing * third * (1.0 - plan)
 
 	# Erst kippen, dann wegfahren: So steigt die Kamera, statt weit nach hinten zu fahren.
@@ -220,8 +261,10 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 func set_view(vehicle: Vehicle) -> void:
 	var third := smoothstep(0.0, THIRD_NEAR, zoom)
 	var rush := clampf(absf(vehicle.speed) / 6.4, 0.0, 1.0) * 6.0 if vehicle else sprint * 6.0
+	if Assist.calm():
+		rush = 0.0
 	var wide := float(Settings.value(&"sichtfeld"))
-	camera.fov = lerpf(lerpf(wide, wide - 9.0, third) + rush, 50.0, smoothstep(THIRD_FAR, PLAN_NEAR, zoom))
+	camera.fov = lerpf(lerpf(wide, wide - 9.0, third) + rush + strain, 50.0, smoothstep(THIRD_FAR, PLAN_NEAR, zoom))
 
 
 ## So weit rückt die Kamera zurück, damit plan_focus mitten im freien Bild liegt und nicht hinter der Leiste.
@@ -252,14 +295,21 @@ func _ease_zoom(delta: float) -> void:
 
 func _enter_plan(target: float) -> void:
 	_before_plan = zoom_target
-	plan_focus = Vector3((get_parent() as Node3D).global_position.x, 0, (get_parent() as Node3D).global_position.z)
-	# Nicht zu nah an die Außenwand, sonst zeigt das halbe Bild nur den leeren Hof.
-	if room.has_area() and room.has_point(Vector2(plan_focus.x, plan_focus.z)):
-		var middle := room.grow_individual(-minf(9.0, room.size.x / 2.0), -minf(6.0, room.size.y / 2.0), -minf(9.0, room.size.x / 2.0), -minf(14.0, room.size.y / 2.0))
-		plan_focus.x = clampf(plan_focus.x, middle.position.x, middle.end.x)
-		plan_focus.z = clampf(plan_focus.z, middle.position.y, middle.end.y)
+	plan_focus = focus_near((get_parent() as Node3D).global_position)
 	plan_yaw = snappedf(global_rotation.y, PI / 2)
 	zoom_target = target
+
+
+## Blickpunkt von oben, wenn es um diese Stelle geht.
+func focus_near(at: Vector3) -> Vector3:
+	var result := Vector3(at.x, 0, at.z)
+	# Nicht zu nah an die Außenwand, sonst zeigt das halbe Bild nur den leeren Hof.
+	var area := used if used.has_point(Vector2(at.x, at.z)) else room
+	if area.has_area() and area.has_point(Vector2(at.x, at.z)):
+		var middle := area.grow_individual(-minf(9.0, area.size.x / 2.0), -minf(6.0, area.size.y / 2.0), -minf(9.0, area.size.x / 2.0), -minf(14.0, area.size.y / 2.0))
+		result.x = clampf(result.x, middle.position.x, middle.end.x)
+		result.z = clampf(result.z, middle.position.y, middle.end.y)
+	return result
 
 
 ## Derselbe Ort, aber auf der Seite der Hallenwände, auf der die Figur steht.
