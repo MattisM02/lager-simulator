@@ -298,7 +298,7 @@ func effect(id: StringName, at: int) -> String:
 		&"schuhe": return tr("+%d %% Gehtempo") % _percent(Balance.WALK_STEP * at)
 		&"tragen": return tr("+%d %% Gehtempo mit Ware in der Hand") % _percent(Balance.LADEN_STEP * at)
 		&"auftraege": return tr("%d Aufträge, alle %d s") % [Game.MAX_ORDERS + at, roundi(_interval(at))]
-		&"personal": return tr("%d eingestellt") % at
+		&"personal": return tr("packt Aufträge selbst")
 		&"einkauf": return tr("–%d %% Einkaufspreis") % _percent(Balance.DISCOUNT_STEP * at) if at else tr("voller Einkaufspreis")
 		&"ameise_tempo", &"stapler_tempo", &"bt_tempo", &"rad_tempo": return tr("+%d %% Fahrtempo") % _percent(Balance.DRIVE_STEP * at)
 		&"sprint": return tr("+%d %% beim Rennen") % _percent(Balance.SPRINT_STEP * at)

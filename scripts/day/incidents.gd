@@ -29,8 +29,8 @@ const LIST := {
 	&"kaffee": {"news": "Der Kaffee ist alle", "note": "Kaffee reicht bis morgen.\nVielleicht.",
 			"steps": [[&"vorrat", "E  Bohnen holen", "Zum Vorrat", &"kiste"], [&"kaffee", "E  Auffüllen", "Zur Kaffeemaschine", &"tropfen"]],
 			"effects": {&"staff": 1.15, &"haste": 1.1}, "done": "Kaffee läuft"},
-	&"hilfe": {"news": "Jemand aus dem Team braucht dich", "note": "Morgen lernen wir\nwieder was dazu.", "says": "Kannst du mal kurz?", "staff": true,
-			"steps": [[&"kollege", "E  Kurz zeigen", "Zum Kollegen", &"schulung"]], "effects": {&"learn": 2.0, &"staff": 1.1}, "done": "Jetzt klappt's"},
+	&"hilfe": {"news": "Jemand aus dem Team braucht dich", "note": "Morgen lernen wir\nwieder was dazu.", "says": "Mein Stapel\nkippt immer um.", "staff": true,
+			"steps": [[&"kollege", "E  Stapeln zeigen", "Zum Kollegen", &"schulung"]], "effects": {&"learn": 2.0, &"staff": 1.1}, "done": "Jetzt klappt's"},
 	&"post": {"news": "Post am Empfang", "note": "Morgen kommt Post.\nBitte nicht als\nUntersetzer nehmen.",
 			"steps": [[&"empfang", "E  Brief mitnehmen", "Zum Empfang", &"vertraege"], [&"buero", "E  Brief öffnen", "Ins Büro", &"vertraege"]], "pays": true, "done": "Dankesbrief mit Scheck"},
 	&"karte": {"news": "Geburtstagskarte an der Pinnwand", "note": "Morgen hat wer Geburtstag.\nKarte hängt dann hier.",
@@ -297,10 +297,11 @@ func _show() -> void:
 		if _marker == null:
 			_marker = GlyphSprite.new(0.24)
 			_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			_marker.modulate = Ui.ACCENT
 			_marker.visibility_range_end = 14.0
 			_game.add_child(_marker)
 		_marker.id = now[3] if now else &""
+		# Ein Vorfall ist freiwillig: Gelb wird sein Zeichen erst, wenn auch der Wegweiser dorthin zeigt.
+		_marker.modulate = Ui.ACCENT if step > 0 else Color(Ui.TEXT, 0.7)
 		if now and step == 0:
 			_build_figure(place(now[0]))
 	if now.is_empty():
