@@ -360,6 +360,8 @@ func _process(delta: float) -> void:
 		var planner: Planner = _game.get_node("Planner")
 		_plan.full = _help_full
 		_plan.show_tool(planner.tool, planner.can_undo())
+	if _plan.visible:
+		_plan.refresh_next()
 	_slow -= delta
 	if _slow <= 0.0:
 		# Reihum: Alles in einem Bild hielte es spürbar auf.
@@ -393,6 +395,8 @@ func _refresh(part := -1) -> void:
 		_status.refresh(_offers())
 	if part == 2 or part < 0:
 		_refresh_panels()
+	if part < 0 and _plan.visible:
+		_plan.refresh()
 
 
 func _refresh_panels() -> void:
@@ -407,8 +411,6 @@ func _refresh_panels() -> void:
 	_game.marks.messages = _notices.areas()
 	if _shop.visible:
 		_shop.refresh()
-	if _plan.visible:
-		_plan.refresh()
 
 
 ## Wie viele Ausbauten das Geld gerade hergibt.

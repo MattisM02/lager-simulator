@@ -55,8 +55,13 @@ func per_minute(lane := -1) -> int:
 ## Belegte und alle Lagerplätze, für die es Ware gibt, oder nur die einer Art.
 static func shelf(game: Game, kind := &"") -> Vector2i:
 	var result := Vector2i.ZERO
+	# Lagerart -> zählt mit. Der ganze Katalog wird je Art nur einmal durchgesehen, nicht für jedes Regal.
+	var counts := {}
 	for rack: Store in game.get_tree().get_nodes_in_group("stores"):
-		if rack.kind() == kind or kind == &"" and Goods.of(rack.kind()):
+		var its := rack.kind()
+		if not counts.has(its):
+			counts[its] = its == kind or kind == &"" and not Goods.of(its).is_empty()
+		if counts[its]:
 			result += Vector2i(rack.slots.size() - rack.slots.count(null), rack.slots.size())
 	return result
 

@@ -192,6 +192,9 @@ func _ready() -> void:
 	Geo.far_twins(self, FAR_LOOK)
 	LoadRoom.trace(self, false)
 	Geo.join_shadows(self)
+	for shadow: MeshInstance3D in find_children("Shadow*", "MeshInstance3D", true, false):
+		# Im Luftbild ist ein Fahrzeug nur noch ein Punkt.
+		shadow.visibility_range_end = 100.0
 	if not shades.is_empty():
 		var spots := Geo.new()
 		for i in shades.size():

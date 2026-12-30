@@ -440,8 +440,13 @@ func _process(delta: float) -> void:
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y)
 	hall.set_open(0.5 if warm_up else maxf(height, smoothstep(0.03, 0.5, player.rig.lift())) * (1.0 - player.rig.aerial()))
 	_environment.fog_depth_begin = lerpf(_fog_begin, 240.0, player.rig.aerial())
-	# Aus der Luft liegt alles weiter weg, als die Schatten am Boden reichen müssen.
-	($Sun as DirectionalLight3D).directional_shadow_max_distance = lerpf(80.0, 230.0, player.rig.aerial())
+	# Aus der Luft liegt alles weiter weg, als die Schatten am Boden reichen müssen. In der geschlossenen Halle genügen
+	# INDOOR_SHADOWS: Weiter hinten verdeckt die Einrichtung, was unter ihr liegt.
+	const INDOOR_SHADOWS := 50.0
+	var eye := player.rig.camera.global_position
+	var out := maxf(absf(eye.x - Hall.MIDDLE) - Hall.HALF, maxf(Hall.NORTH - eye.z, eye.z - Hall.MAX_SOUTH))
+	($Sun as DirectionalLight3D).directional_shadow_max_distance = lerpf(lerpf(INDOOR_SHADOWS, 80.0,
+			maxf(height, smoothstep(-3.0, 3.0, out))), 230.0, player.rig.aerial())
 	($EveningSun as DirectionalLight3D).directional_shadow_max_distance = lerpf(70.0, 230.0, player.rig.aerial())
 	var racks := get_tree().get_nodes_in_group("stores")
 	# Der Balken sagt, wie voll ein Lagerplatz ist. Zahlen gibt es näher dran, unter der Maus und mit F1.
