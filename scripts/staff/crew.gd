@@ -416,7 +416,8 @@ func send_away(index: int, to: Vector3) -> CrewMember:
 		member.order = null
 	if member.hauling:
 		member.hauling.quit()
-		member.drop_duty()
+		if not _brings_away(member):
+			member.drop_duty()
 	_members.remove_at(index)
 	_pickers -= 1 if index < _pickers else 0
 	for order in _game.orders:
@@ -427,15 +428,34 @@ func send_away(index: int, to: Vector3) -> CrewMember:
 		if number != index:
 			bays[number - 1 if number > index else number] = Flow.bays[number]
 	Flow.bays = bays
-	member.rest(to)
+	if not _brings_away(member):
+		member.rest(to)
 	member.remove_from_group("crew")
-	_leaving.append([member, 40.0])
+	_leaving.append([member, 40.0, to, Balance.HAULER_BRINGS_AWAY])
 	return member
+
+
+## Ein BT-Fahrer mit Ware auf der Gabel.
+func _brings_away(member: CrewMember) -> bool:
+	return member.hauling != null and member.jack != null and not (member.jack as LongJack).loads().is_empty()
 
 
 func _see_off(delta: float) -> void:
 	for i in range(_leaving.size() - 1, -1, -1):
 		var member: CrewMember = _leaving[i][0]
+		if _brings_away(member):
+			# Erst bringt er zu Ende, was er geladen hat. Kommt er nicht durch, stellt er es ab, wo er steht.
+			_leaving[i][3] -= delta
+			if _leaving[i][3] > 0.0:
+				member.hauling.step(delta, [])
+			else:
+				member.drop_duty()
+				member.jack._drop(Transform3D.IDENTITY, {})
+			member.work(delta)
+			if not _brings_away(member):
+				member.drop_duty()
+				member.rest(_leaving[i][2])
+			continue
 		_leaving[i][1] -= delta
 		member.work(delta)
 		member.show_tag(0.0)

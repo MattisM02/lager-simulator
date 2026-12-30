@@ -503,6 +503,22 @@ func test_hauler_spot_is_free_again_when_he_is_gone() -> void:
 	check(_game.flow._spots_promised().is_empty(), "Nach der Entlassung noch vergeben: %s" % [_game.flow._spots_promised()])
 
 
+func test_hauler_spot_is_free_again_when_he_changes_his_role() -> void:
+	var driver := await _carrying()
+	var loads: Array[Pallet] = (driver.jack as LongJack).loads()
+	_game.progress.level = 20
+	_game.money = 1000000
+	check(_game.staff.move(&"fahrer_bt", &"personal"), "Lässt sich nicht umteilen")
+	for i in 60 * 70:
+		await _look(1)
+		if loads.all(func(pallet: Variant) -> bool: return not is_instance_valid(pallet) or pallet.collision_layer != 0):
+			break
+	await _look(60)
+	check(_game.flow._spots_promised().is_empty(), "Nach dem Umteilen noch vergeben: %s" % [_game.flow._spots_promised()])
+	# Die Ware, die er geladen hat, geht dabei nicht verloren.
+	check(loads.all(func(pallet: Variant) -> bool: return is_instance_valid(pallet) and pallet.collision_layer != 0), "Seine Paletten stehen nicht in der Halle")
+
+
 ## Verschwunden, oder der Spieler hat sie ihm vor der Nase weggenommen.
 func test_hauler_spot_is_free_again_when_the_pallet_is_gone() -> void:
 	for taken: bool in [false, true]:

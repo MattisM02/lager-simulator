@@ -858,6 +858,8 @@ const CREW_REPLANS := 45.0
 const HAULER_REPLANS := 30.0
 ## So viele Paletten holt er höchstens auf einmal aus dem Wareneingang, solange fertige Aufträge auf ihn warten.
 const HAULER_HURRIES := 2
+## So lange (s) bringt er zu Ende, was er geladen hat, wenn er entlassen oder umgeteilt wird.
+const HAULER_BRINGS_AWAY := 90.0
 ## Und so oft fährt er dafür, bevor der nächste fertige Auftrag drankommt.
 const HAULER_FETCHES_BETWEEN := 1
 ## So lange (s) fährt man um etwas herum, das einem im Weg stand, und lässt eine Palette liegen, die nicht wegzubringen war.
