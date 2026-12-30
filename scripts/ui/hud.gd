@@ -16,6 +16,7 @@ var _meeting: MeetingView
 var _draw: DrawView
 var _wardrobe: WardrobeView
 var _notices: Notices
+var _save_warning: SaveWarning
 ## Was die Pause aus dem Bild genommen hat.
 var _put_away: Array[CanvasItem] = []
 var _shop: Shop
@@ -163,6 +164,9 @@ func _ready() -> void:
 		_shop.show_milestones())
 	_pause = PauseMenu.new(_game)
 	_root.add_child(_pause)
+	_save_warning = SaveWarning.new(_game)
+	_root.add_child(_save_warning)
+	Ui.place(_save_warning, Control.PRESET_CENTER_TOP, Rect2(-SaveWarning.WIDTH / 2, Ui.MARGIN, SaveWarning.WIDTH, 0))
 	var photo := Photo.new(self)
 	add_child(photo)
 	photo.taken.connect(show_message)
@@ -328,7 +332,8 @@ func _process(delta: float) -> void:
 	# Vor einem Fenster in der Bildmitte tritt alles andere zurück, auch Feiern warten.
 	_notices.hold = menu
 	# Über dem Ausbaufenster stehen Meldungen unter dessen Reitern.
-	_notices.position.y = _shop.tabs_end() + Ui.GAP if _shop.is_open else float(Ui.MARGIN)
+	_save_warning.position.y = _shop.tabs_end() + Ui.GAP if _shop.is_open else float(Ui.MARGIN)
+	_notices.position.y = _save_warning.position.y + (_save_warning.size.y + Ui.GAP if _save_warning.visible else 0.0)
 	if _shop.warm != _game.warm_up:
 		_shop.warm = _game.warm_up
 		_status.warm = _game.warm_up
@@ -482,7 +487,7 @@ func _help_out(advice: Dictionary) -> void:
 ## In der Pause steht nur ihr Fenster im Bild. Das Spiel steht still, also muss sich niemand sonst darum kümmern.
 func _clear_for_pause() -> void:
 	for part: CanvasItem in _root.get_children():
-		if part != _pause and part.visible:
+		if part != _pause and part != _save_warning and part.visible:
 			part.hide()
 			_put_away.append(part)
 	_update_menu()

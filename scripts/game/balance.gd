@@ -209,6 +209,10 @@ const PUSH_FOOT_PACE := 1.1
 const PUSH_LEAVES := Vector2(0.4, 0.5)
 ## So weit rings um ein Fahrzeug wird nach Paletten gesehen (m).
 const PUSH_LOOK := 2.6
+## Hängt ein Fahrzeug an etwas fest, das nicht nachgibt, dreht es sich davon weg: turn (rad/s) beim Lenken, ease davon ohne Lenken.
+## Ohne Lenken nur, wenn die Berührung so weit außen liegt (Anteil der halben Breite); mitten davor bleibt es stehen.
+## give: So weit (m) darf es dabei je Schritt zurückweichen. steer: ab diesem Lenkausschlag gilt es als gewollt.
+const VEER := {"turn": 1.1, "ease": 0.6, "outside": 0.55, "give": 0.03, "steer": 0.2}
 ## Um lose Paletten macht das Personal einen Bogen: So viel weiter darf der Umweg sein.
 const PALLET_DETOUR := 6.0
 
@@ -427,7 +431,7 @@ const HAND_JACK := {"price": 500, "forward": 1.6, "reverse": 1.1, "acceleration"
 ## Gehen an der Hand-Ameise. push und pull: Stand neben den Griffen, wenn man zur Gabel schaut und beide Hände nimmt oder mit
 ## einer Hand hinter sich zieht. pace: So schnell (m/s) holt man die Deichsel ein, ab close Meter greift man zu, tilt neigt sie
 ## (rad/s). look: Ab diesem Kosinus des Blicks dreht sich der Körper um, mit turn rad/s. body: Platz, den man dabei braucht.
-const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.36), "pace": 2.8, "close": 0.45, "tilt": 3.5, "look": 0.25,
+const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.36), "pace": 2.8, "near_time": 1.5, "near_steer": 0.5, "near_room": 0.7, "grab": 0.3, "near_tilt": 0.8, "close": 0.45, "tilt": 3.5, "look": 0.25,
 	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36)}
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
 	"coasting": 2.1, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}

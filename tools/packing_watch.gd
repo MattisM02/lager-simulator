@@ -7,6 +7,11 @@ const NOTED := 100
 const FAILED := 180
 ## So lange (s) darf nichts Gepacktes hinausgehen, obwohl etwas bereitsteht.
 const WAITS := 240
+## Mit mehreren BT-Fahrern: So lange (s) darf eine fertige Palette liegen, und dieser Anteil muss hinaus sein.
+const LIES := 120
+const SHARE := 0.85
+## So lange (s) darf ein BT-Fahrer nichts tun, obwohl Arbeit offen ist.
+const IDLES := 20
 ## So lange (s) darf jemand mitten in der Arbeit am selben Fleck stehen.
 const STANDS := 60
 ## Alle so viele Sekunden der Stand.
@@ -50,6 +55,13 @@ var _still := {}
 ## Seit wann (s) Gepacktes liegt, ohne dass etwas hinausgeht.
 var _lies := 0
 var _lies_failed := false
+## Je fertigem Auftrag: seit wann er liegt; alle, die je fertig wurden; und was am längsten lag, mit Nummer.
+var _ready := {}
+var _finished := {}
+var _longest := Vector2i.ZERO
+var _haulers := 1
+## Je BT-Fahrer: seit wann er nichts tut.
+var _idle := {}
 var _outside := {}
 ## So viele Male nacheinander war jemand frei, obwohl ein Auftrag packbar war.
 var _wasted := 0
@@ -68,7 +80,8 @@ func _init(watched: Game, errors: ScriptErrors) -> void:
 
 
 ## busy: Einkäufer da, viermal „Mehr Kunden“, Geld genug: der Wareneingang ist immer voll.
-func open(saat: int, pickers: int, busy := false) -> void:
+func open(saat: int, pickers: int, busy := false, haulers := 1) -> void:
+	_haulers = haulers
 	game.weather._left = INF
 	game.day.phase = Day.Phase.WORK
 	game.progress.level = 7
@@ -85,7 +98,9 @@ func open(saat: int, pickers: int, busy := false) -> void:
 	game._order_count = 0
 	for i in 2:
 		game._new_order()
-	var posts: Array[StringName] = [&"fahrer_stapler", &"fahrer_bt"]
+	var posts: Array[StringName] = [&"fahrer_stapler"]
+	for i in haulers:
+		posts.append(&"fahrer_bt")
 	for i in pickers:
 		posts.push_front(&"personal")
 	for post in posts:
@@ -138,6 +153,17 @@ func close(title: String, with_player: bool) -> bool:
 	for good: StringName in _lost:
 		if _lost[good] != 0:
 			_faults.append("Bestand %s %+d" % [good, _lost[good]])
+	if _hauls:
+		_faults.append("BT klemmt %d-mal" % _hauls)
+	# Was eben erst fertig wurde, zählt noch nicht.
+	var due := _finished.keys().filter(func(order: int) -> bool: return _finished[order] <= _second - LIES)
+	var out := due.filter(func(order: int) -> bool: return order not in _ready)
+	print("HINAUS %d von %d fertigen Aufträgen, am längsten lag #%d: %d s" % [out.size(), due.size(), _longest.y, _longest.x])
+	if _haulers > 1:
+		if _longest.x > LIES:
+			_faults.append("#%d lag %d s" % [_longest.y, _longest.x])
+		if out.size() < due.size() * SHARE:
+			_faults.append("nur %d von %d fertigen Aufträgen hinaus" % [out.size(), due.size()])
 	print("== %s: Personal packt %d Einheiten, %d Paletten verladen, %+d €, davon bringt der Spieler %d und verdient selbst %+d €, Netz griff %d-mal, beim BT %d-mal" % [title, _packed, _staged, _earned, _brought, _own_earned, _nets, _hauls])
 	var errors := _errors.seen()
 	for text: String in errors:
@@ -264,6 +290,13 @@ func _check_picking() -> void:
 ## Gepackt ist erst die halbe Arbeit: Es muss auch hinaus.
 func _check_leaving() -> void:
 	var ready := game.orders.filter(func(order: Order) -> bool: return order.packed and not (order.job and order in order.job.staged))
+	var lying := {}
+	for order: Order in ready:
+		lying[order.number] = _ready.get(order.number, _second)
+		_finished[order.number] = lying[order.number]
+		_longest = _longer(_longest, Vector2i(_second - lying[order.number], order.number))
+	_ready = lying
+	_check_idle()
 	if ready.is_empty():
 		_lies = _second
 		return
@@ -282,6 +315,23 @@ func _check_leaving() -> void:
 	if long >= WAITS and not _lies_failed:
 		_lies_failed = true
 		_faults.append("Gepacktes liegt ab %d s" % _lies)
+
+
+static func _longer(one: Vector2i, other: Vector2i) -> Vector2i:
+	return other if other.x > one.x else one
+
+
+## Ist etwas zu fahren, muss jeder BT-Fahrer etwas davon haben.
+func _check_idle() -> void:
+	var open := game.flow.waiting([&"annahme", &"verladen"])
+	for member in game.crew.haulers():
+		if open.is_empty() or member.hauling == null or member.hauling._works or member.hauling.jack and member.hauling.jack.load_pallet:
+			_idle.erase(member)
+			continue
+		var since: int = _idle.get_or_add(member, _second)
+		if _second - since == IDLES:
+			_say("MUESSIG %s seit %d s, offen: %d, hakt an '%s'" % [member.nickname, IDLES, open.size(), member.hauling.stuck])
+			_faults.append("%s müßig ab %d s" % [member.nickname, since])
 
 
 ## Warum bekommt, wer frei ist, keinen der offenen Aufträge?
