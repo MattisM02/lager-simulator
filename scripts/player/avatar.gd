@@ -196,6 +196,16 @@ func _build() -> void:
 		_rig.face.mood.merge(outfit.get("mood", {}), true)
 	for item: StringName in outfit.get("gear", []):
 		_add_gear(item)
+	# Feste Figuren mit einer Frisur aus Strähnen, sonst macht das _restyle und equip.
+	if not _own and outfit.has("hairdo"):
+		for low: bool in [false, true]:
+			if HairStyles.has_part(outfit.hairdo, low) and (low or outfit.get("hat", &"") == &"ohne"):
+				var half := &"haar_unten" if low else &"haar_oben"
+				_add_gear(half, {"hat": half, "hairdo": outfit.hairdo, "hair": outfit.hair})
+		if outfit.hairdo in HairStyles.ON_SCALP:
+			_head_look.set_shader_parameter("colors", load(FOLDER + outfit.head + "_head_scalp.jpg"))
+			_head_look.set_shader_parameter("on_scalp", true)
+			_head_look.set_shader_parameter("hair_line", HairStyles.hairline_row(outfit.head, outfit.hairdo))
 	_style = WalkStyle.new(outfit, _own)
 	_player.play("worker/idle")
 	# Nicht alle atmen im selben Takt.
@@ -590,7 +600,7 @@ func equip(shoes: int, harness: int, level: int) -> void:
 		if on_scalp or head in BARE:
 			_head_look.set_shader_parameter("colors", load(FOLDER + head + ("_head_scalp.jpg" if on_scalp else "_head_bare.jpg" if off else "_head_color.jpg")))
 			_head_look.set_shader_parameter("on_scalp", on_scalp)
-			_head_look.set_shader_parameter("hair_line", HairStyles.hairline_row(head))
+			_head_look.set_shader_parameter("hair_line", HairStyles.hairline_row(head, outfit.get("hairdo", &"")))
 		_body_look.set_shader_parameter("gloves", _worn_color(&"haende", GLOVES))
 		_body_look.set_shader_parameter("glove_kind", 0 if not _worn.has(&"haende") else 2 if Wearables.LIST[_worn[&"haende"]].has("metal") else 1)
 	_body_look.set_shader_parameter("shoes_gold", _worn.has(&"schuhe") and Wearables.LIST[_worn[&"schuhe"]].has("metal"))
