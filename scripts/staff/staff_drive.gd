@@ -497,7 +497,7 @@ func _drive(goal: Vector3, delta: float) -> void:
 		return
 	if _is_blocked(delta):
 		return
-	while _way.size() > 1 and vehicle.position.distance_to(_way[0]) < Balance.CREW_DRIVE.ahead:
+	while _way.size() > 1 and _is_past(_way[0]):
 		_way.remove_at(0)
 	var next := _way[0]
 	var gap := next - vehicle.position
@@ -516,6 +516,12 @@ func _drive(goal: Vector3, delta: float) -> void:
 	vehicle.position += gap.normalized() * minf(_speed * delta, gap.length())
 	if _way.size() == 1 and gap.length() <= 0.04:
 		_way.clear()
+
+
+## Nah genug an diesem Wegpunkt? Die Ecke kürzt er nur ab, wenn dort nichts steht, sonst führe er immer wieder dagegen.
+func _is_past(point: Vector3) -> bool:
+	var far := vehicle.position.distance_to(point)
+	return far < 0.15 or far < Balance.CREW_DRIVE.ahead and not grid.is_cut([_way[1]], vehicle.position)
 
 
 ## Kein Platz zum Drehen: erst gerade ein Stück heraus, vorwärts oder rückwärts, sonst auf der eigenen Spur zurück.
