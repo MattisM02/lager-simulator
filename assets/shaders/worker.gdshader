@@ -433,7 +433,9 @@ void fragment() {
 			float slot = (turn / PI * 0.5 + 0.5) * 48.0;
 			int left = clamp(int(slot), 0, 47);
 			float over = asin(clamp(from.y / length(from), -1.0, 1.0)) - mix(hair_line[left], hair_line[left + 1], slot - float(left));
-			float dense = smoothstep(-0.06, 0.08, over) * mix(1.0, 0.45, smoothstep(0.24, 0.42, over));
+			float dense = smoothstep(-0.06, 0.08, over);
+			// Der Scheitel (HairStyles._bob_path): eine schmale Linie Haut
+			dense *= mix(1.0, 0.25, smoothstep(0.016, 0.008, abs(from.x / length(from) + 0.16)) * smoothstep(0.0, 0.05, over) * step(0.0, from.z + 0.05));
 			float ink = 0.0;
 			for (int layer = 0; layer < 2; layer++) {
 				// Schräg nach hinten gekämmte Striche
@@ -445,13 +447,22 @@ void fragment() {
 				// Von weitem bleibt nur der Mittelwert.
 				ink = max(ink, step(luck.x + 0.004, dense) * mix(stroke, 0.45, smoothstep(0.25, 0.8, fwidth(cell.x))));
 			}
+			if (shaved) {
+				// Rasiert: nur ein Hauch Stoppeln unter der Haut, Poren und Farbe kommen aus dem Bild.
+				float speck = texture(stains, rest.xz * 46.0 + rest.y * 31.0).r;
+				color = mix(color, hair_tint.rgb * 0.8 + 0.01, smoothstep(-0.04, 0.16, over) * mix(0.08, 0.3, speck));
+				ink = 0.0;
+				dense = 0.0;
+			}
 			// Das Haar wirft einen weichen Schatten auf die Haut davor.
-			color *= mix(vec3(1.0), vec3(0.74, 0.63, 0.58), smoothstep(-0.16, 0.03, over));
-			color = mix(color, hair_tint.rgb * 0.85 + 0.008, max(ink * 0.85, dense * dense * 0.8));
-			NORMAL_MAP_DEPTH *= 1.0 - smoothstep(-0.02, 0.06, over);
-			SPECULAR *= mix(1.0, 0.35, smoothstep(-0.05, 0.05, over));
+			color *= mix(vec3(1.0), vec3(0.74, 0.63, 0.58), smoothstep(-0.16, 0.03, over) * (shaved ? 0.0 : 1.0));
+			// Der Grund ist dunkler als die Striche: Wo keine Strähne liegt, wirkt es tief statt flach.
+			color = mix(color, (hair_tint.rgb * 0.85 + 0.008) * mix(0.5, 1.0, ink), max(ink * 0.85, dense * dense * 0.92));
+			// Das Relief zeigt noch das alte gemalte Haar.
+			NORMAL_MAP_DEPTH *= 1.0 - smoothstep(-0.22, -0.08, over);
+			SPECULAR *= mix(1.0, shaved ? 0.9 : 0.35, smoothstep(-0.05, 0.05, over));
 		}
-		if (shaved) {
+		if (shaved && !on_scalp) {
 			// Der kleine Kopf sitzt weiter hinten.
 			float back = rest.y - (raise > 0.0 ? 0.064 : 0.0);
 			float ear_here = smoothstep(0.066, 0.072, abs(rest.x)) * smoothstep(0.027, 0.019, back) * smoothstep(-0.026, -0.016, back) * smoothstep(1.692, 1.684, rest.z);

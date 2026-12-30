@@ -359,7 +359,7 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 			up = (up - along * up.dot(along)).normalized()
 			place = Transform3D(Basis(along, up, along.cross(up)), (index + middle) / 2 + along * 0.012)
 		&"haar_oben", &"haar_unten":
-			HairStyles.build(look.hairdo, geo, look.hair, on_skin, item == &"haar_unten")
+			HairStyles.build(look.hairdo, geo, look.hair, on_skin, item == &"haar_unten", outfit.get("head", "m107"))
 		_ when WearParts.BONES.has(item):
 			bone = WearParts.BONES[item]
 			WearParts.build(item, geo, look.get("hat_color", Color.WHITE), on_skin, _ear(lower) if item == &"einzelhoerer" else Vector3.ZERO)
@@ -387,7 +387,7 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 func _forehead() -> Vector2:
 	var mesh := _part_mesh(outfit.head, "head")
 	var from := Vector3(0.02, -0.3, 1.722) + (Vector3(0, 0.064, -0.073) if outfit.body[0] == "f" else Vector3.ZERO)
-	var hit := mesh.generate_triangle_mesh().intersect_ray(from, Vector3(0, 1, 0))
+	var hit := mesh.generate_triangle_mesh().intersect_ray(from, Vector3(0, 1000, 0))
 	if hit.is_empty():
 		return Vector2(0.5, 0.5)
 	var arrays := mesh.surface_get_arrays(0)
@@ -422,11 +422,11 @@ func _head_shape() -> TriangleMesh:
 
 ## Wo ein Strahl von from aus die Haut trifft, in den Achsen von _add_gear.
 static func _on_skin(shape: TriangleMesh, from: Vector3, way: Vector3) -> Vector3:
-	# Das Netz liegt: y zeigt nach hinten, z nach oben.
-	var hit := shape.intersect_ray(Vector3(from.x, -from.z, from.y), Vector3(way.x, -way.z, way.y))
+	# Das Netz liegt: y zeigt nach hinten, z nach oben. Mit einer Richtung der Länge 1 übersieht Godot sehr kleine Dreiecke.
+	var hit := shape.intersect_ray(Vector3(from.x, -from.z, from.y), Vector3(way.x, -way.z, way.y) * 1000.0)
 	if hit.is_empty():
 		# Genau zwischen zwei Dreiecken durch: eine Spur daneben noch einmal.
-		hit = shape.intersect_ray(Vector3(from.x + 0.0007, -from.z + 0.0005, from.y + 0.0009), Vector3(way.x, -way.z, way.y))
+		hit = shape.intersect_ray(Vector3(from.x + 0.0007, -from.z + 0.0005, from.y + 0.0009), Vector3(way.x, -way.z, way.y) * 1000.0)
 	if hit.is_empty():
 		return from + way * 0.16
 	var at: Vector3 = hit.position
@@ -551,7 +551,7 @@ func equip(shoes: int, harness: int, level: int) -> void:
 		if on_scalp or head in BARE:
 			_head_look.set_shader_parameter("colors", load(FOLDER + head + ("_head_scalp.jpg" if on_scalp else "_head_bare.jpg" if off else "_head_color.jpg")))
 			_head_look.set_shader_parameter("on_scalp", on_scalp)
-			_head_look.set_shader_parameter("hair_line", HairStyles.hairline_row())
+			_head_look.set_shader_parameter("hair_line", HairStyles.hairline_row(head))
 		_body_look.set_shader_parameter("gloves", _worn_color(&"haende", GLOVES))
 		_body_look.set_shader_parameter("glove_kind", 0 if not _worn.has(&"haende") else 2 if Wearables.LIST[_worn[&"haende"]].has("metal") else 1)
 	_body_look.set_shader_parameter("shoes_gold", _worn.has(&"schuhe") and Wearables.LIST[_worn[&"schuhe"]].has("metal"))

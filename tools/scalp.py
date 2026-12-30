@@ -10,6 +10,7 @@ FOLDER = "assets/characters/worker/"
 HEADS = {
     "m101": dict(face=[(0.5, 0.17), (0.40, 0.18), (0.355, 0.24), (0.335, 0.30), (0.33, 0.5)], ear=(0.235, 0.345, 0.045, 0.075), neck=0.44),
     "m102": dict(face=[(0.5, 0.17), (0.41, 0.185), (0.375, 0.235), (0.345, 0.27), (0.33, 0.31), (0.33, 0.5)], ear=(0.25, 0.355, 0.04, 0.07), neck=0.47),
+    "m105": dict(jaw=0.2, face=[(0.5, 0.21), (0.43, 0.22), (0.405, 0.24), (0.39, 0.27), (0.35, 0.33), (0.33, 0.5)], ear=(0.262, 0.375, 0.026, 0.05), neck=0.5),
     "m107": dict(face=[(0.5, 0.17), (0.40, 0.18), (0.36, 0.22), (0.345, 0.27), (0.34, 0.40), (0.33, 0.5)], ear=(0.242, 0.36, 0.045, 0.072), neck=0.47),
     "m108": dict(face=[(0.5, 0.17), (0.40, 0.18), (0.36, 0.22), (0.345, 0.27), (0.34, 0.40), (0.33, 0.5)], ear=(0.242, 0.36, 0.045, 0.072), neck=0.47),
     "sf003": dict(face=[(0.5, 0.155), (0.42, 0.175), (0.375, 0.215), (0.345, 0.26), (0.315, 0.32), (0.31, 0.5)], ear=(0.243, 0.36, 0.036, 0.062), neck=0.44),
@@ -75,6 +76,8 @@ for name in sys.argv[1:] or HEADS:
     keep = np.asarray(mask) > 0
     rim = np.zeros((size, size), bool)
     down, across = np.mgrid[0:size, 0:size] / size
+    # Kinn und Kiefer sind im Bild schon Haut, mit Bartschatten.
+    keep |= (down > 0.42) & (np.abs(across - 0.5) < place.get("jaw", 0.26))
     for side in (0, 1):
         x, y, wide, high = place["ear"]
         far = ((across - (1 - x if side else x)) / wide) ** 2 + ((down - y) / high) ** 2

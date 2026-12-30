@@ -27,7 +27,7 @@ void fragment() {
 	}
 	float base = 1.0 - card;
 	// Dunkles Haar ist nie ganz schwarz, sonst verschwinden die Strähnen.
-	vec3 color = tint + vec3(0.032, 0.025, 0.021) * (1.0 - smoothstep(0.0, 0.12, dot(tint, vec3(0.33))));
+	vec3 color = tint + vec3(0.038, 0.03, 0.025) * (1.0 - smoothstep(0.0, 0.12, dot(tint, vec3(0.33))));
 	color = mix(color, vec3(0.46, 0.45, 0.43), step(hair.b, gray));
 	color *= mix(0.55, 1.5, hair.r) * mix(0.86, 1.14, UV2.y);
 	// Am Ansatz dunkler, zu den Spitzen heller und etwas wärmer
@@ -35,7 +35,7 @@ void fragment() {
 	color *= mix(vec3(1.0), vec3(1.3, 1.22, 1.12), smoothstep(0.45, 1.0, reach) * card);
 	// Himmel und Decke geben auch ohne Lampe ein schwaches Glanzband, sonst ist dunkles Haar im Schatten eine Fläche.
 	float across = dot(along, normalize(normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz) + VIEW));
-	color += (tint * 0.5 + 0.022) * pow(max(1.0 - across * across, 0.0), 14.0) * smoothstep(0.1, 0.4, reach) * hair.r;
+	color += (tint * 0.5 + 0.034) * pow(max(1.0 - across * across, 0.0), 14.0) * smoothstep(0.1, 0.4, reach) * hair.r;
 	ALBEDO = color * mix(1.0, 0.78, base);
 	ROUGHNESS = 0.5;
 	SPECULAR = 0.32 * mix(0.3, 1.0, hair.r);
