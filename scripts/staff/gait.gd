@@ -263,7 +263,7 @@ func _turn(delta: float, faces: Vector3, off: float) -> void:
 		goal = atan2(-_choice.x, -_choice.y)
 	elif faces.is_finite() and Surroundings.flat(faces - who.position).length() > 0.05:
 		goal = atan2(who.position.x - faces.x, who.position.z - faces.z)
-	var most := Balance.CREW_TURN * brisk
+	var most := minf(Balance.CREW_TURN * brisk, Balance.CREW_TURN_MOST)
 	var wanted := clampf(angle_difference(yaw, goal) * 6.0 * brisk, -most, most)
 	_spin = move_toward(_spin, wanted, 22.0 * brisk * delta)
 	yaw = wrapf(yaw + _spin * delta, -PI, PI)
