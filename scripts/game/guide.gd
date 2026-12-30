@@ -55,7 +55,7 @@ static func own_work(game: Game) -> Dictionary:
 ## oder abgesetzt am Boden, und ihr Auftrag bleibt der eigene.
 static func left_work(game: Game) -> Dictionary:
 	var own := own_work(game)
-	if own:
+	if own and not own.pallet.by_crew:
 		return own
 	var player := game.player
 	var open: Array[Order] = game.orders.filter(func(order: Order) -> bool: return order.helper < 0)
@@ -576,7 +576,7 @@ static func _is_single(pallet: Pallet) -> bool:
 ## Die angefangene Auftragspalette, während man auf einem anderen Fahrzeug sitzt.
 static func _waiting(player: Player, open: Array[Order]) -> Pallet:
 	var begun := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
-			func(vehicle: Vehicle) -> bool: return vehicle != player.vehicle and vehicle.load_pallet != null and not vehicle.load_pallet.fresh)) as Vehicle
+			func(vehicle: Vehicle) -> bool: return vehicle != player.vehicle and vehicle.load_pallet != null and not vehicle.load_pallet.fresh and not vehicle.load_pallet.by_crew)) as Vehicle
 	return begun.load_pallet if begun else _started(player, open)
 
 
@@ -618,14 +618,14 @@ static func _started(player: Player, open: Array[Order]) -> Pallet:
 			return pallet.rack == null and pallet.collision_layer != 0 and pallet.staged == null and not _blocks_inbound(pallet) and _is_packed(pallet) and _is_begun(pallet, open))) as Pallet
 
 
-## Keine Lagerware? Sortenreine Ware, die nur vom Platz geschoben wurde, ist keine angefangene Palette.
+## Keine Lagerware? Sortenreine Ware, die nur geschoben oder vom Stapler abgestellt wurde, hat niemand angefangen.
 static func _is_packed(pallet: Pallet) -> bool:
-	return not pallet.shoved_off or pallet.begun >= 0.0 or pallet.stack != null or pallet.contents().size() > 1
+	return pallet.begun >= 0.0 or pallet.stack != null or pallet.contents().size() > 1
 
 
-## Liegt nur darauf, was einer der Aufträge will?
+## Liegt nur darauf, was einer der Aufträge will, und hat es nicht das Personal gepackt?
 static func _is_begun(pallet: Pallet, open: Array[Order]) -> bool:
-	if pallet.fresh or pallet.crates.is_empty():
+	if pallet.fresh or pallet.by_crew or pallet.crates.is_empty():
 		return false
 	var there := pallet.contents()
 	return open.any(func(order: Order) -> bool:
