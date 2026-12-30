@@ -2666,7 +2666,7 @@ func crate_hint(pallet: Pallet, puts: bool, seen := &"") -> Dictionary:
 		# Ein Umkarton bringt mehrere Packungen auf einmal.
 		var then := there + (player.carried.size() if puts else 0)
 		var over := then > wanted
-		var text := "%d/%d" % [then, wanted]
+		var text := Goods.share_text(good, then, wanted)
 		if puts and wanted > 0 and not over and _comes_early(work, good):
 			return {"text": "später", "tone": -1, "back": false, "own": true}
 		if wanted == 0:
@@ -2697,7 +2697,7 @@ func _fetch_hint(work: Dictionary, good: StringName) -> Dictionary:
 	if missing > 0 and _comes_early(work, good):
 		return {"text": "später", "tone": -1, "back": false}
 	if missing > 0:
-		return {"text": tr("noch %d") % missing, "tone": 1, "back": false, "left": missing}
+		return {"text": tr("noch %d") % Goods.units_in(good, missing), "tone": 1, "back": false, "left": missing}
 	for other in orders:
 		# Mit leerer Palette ist noch alles offen.
 		if work.has("fresh") and other.helper < 0 and other.lines.has(good):
@@ -2774,7 +2774,7 @@ func _show_packed(pallet: Pallet) -> void:
 	var good: StringName = pallet.crates.back()
 	var have: int = pallet.contents()[good]
 	var wanted: int = order.lines.get(good, 0)
-	var text := "%d/%d %s" % [have, wanted, Goods.title(good)]
+	var text := "%s %s" % [Goods.share_text(good, have, wanted), Goods.title(good)]
 	if pallet.stack and wanted > 0 and have <= wanted and pallet.stack.risk() < 0.5:
 		var even := pallet.stack.even()
 		if even > pallet.evened + 0.1:

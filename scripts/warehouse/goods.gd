@@ -159,6 +159,21 @@ static func unit(good: StringName) -> int:
 	return Stack.grip(good) if is_pack(good) else 1
 
 
+## So viele Griffe sind das: volle Umkartons und ein angefangener, bei Obst einfach Kisten. So zählt jede Anzeige zum Auftrag.
+static func units_in(good: StringName, packs: int) -> int:
+	return ceili(float(packs) / unit(good))
+
+
+## So viele der bestellten Griffe sind geschafft: alle außer denen, die für das Fehlende noch nötig sind.
+static func units_done(good: StringName, have: int, wanted: int) -> int:
+	return units_in(good, wanted) + units_in(good, have - wanted) if have > wanted else units_in(good, wanted) - units_in(good, wanted - have)
+
+
+## „2/4“ für Auftrag und Hinweise.
+static func share_text(good: StringName, have: int, wanted: int) -> String:
+	return "%d/%d" % [units_done(good, have, wanted), units_in(good, wanted)]
+
+
 ## Eine Liste als Einheiten: [[Ware, Packungen darin]].
 static func units(goods: Array[StringName]) -> Array[Array]:
 	var result: Array[Array] = []

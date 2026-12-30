@@ -316,6 +316,7 @@ func work(delta: float) -> void:
 	if errand.rides():
 		_ride(delta)
 		return
+	gait.brisk = errand.brisk()
 	gait.step(delta, _pace_now() if _wait <= 0.0 else 0.0, _looks_at(), around, grid)
 	_give_up_if_stuck()
 	rotation.y = gait.yaw
@@ -437,6 +438,9 @@ func _size_badge(distance: float) -> void:
 
 ## Name und Tätigkeit, nur von oben zu sehen: 0 = aus.
 func show_tag(amount: float) -> void:
+	# Schilder blenden weich, da genügt jedes dritte Bild.
+	if (Engine.get_process_frames() + get_index()) % 3:
+		return
 	tag.visible = amount > 0.01 and not is_resting()
 	if tag.visible:
 		tag.transparency = 1.0 - amount

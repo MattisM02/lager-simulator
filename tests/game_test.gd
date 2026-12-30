@@ -1,6 +1,9 @@
 extends TestCase
 ## Spielablauf in der echten Hauptszene, gesteuert über echte Tasten.
 
+## Zwei Minuten Spielzeit: Das Personal läuft eine ganze Runde.
+const LONG := {&"test_whole_staff_walks_around_racks": 60.0}
+
 var _game: Game
 var _player: Player
 
@@ -475,8 +478,36 @@ func test_forklift_stores_delivery_in_top_level() -> void:
 	check(pallet.global_position.distance_to(slot) < 0.01, "Palette sitzt schief")
 
 
-## Der Hinweis beim Abstellen sagt, wie viele Packungen danach darauf stehen, und warnt, wenn der Umkarton zu viel bringt.
-func test_the_hint_counts_every_pack_in_the_case() -> void:
+## Karte und Fortschritt zählen Umkartons, der flachere letzte ist einer. Die Packungen stehen klein dahinter.
+func test_the_card_counts_cases() -> void:
+	await _start()
+	check(Goods.unit(&"mehl") == 9 and Goods.unit(&"aepfel") == 1, "Andere Umkartons")
+	for case: Array in [[0, 20, "0/3"], [2, 20, "1/3"], [9, 20, "1/3"], [18, 20, "2/3"], [19, 20, "2/3"], [20, 20, "3/3"], [29, 20, "4/3"]]:
+		check(Goods.share_text(&"mehl", case[0], case[1]) == case[2], "%d von %d: %s" % [case[0], case[1], Goods.share_text(&"mehl", case[0], case[1])])
+	check(Goods.share_text(&"aepfel", 3, 8) == "3/8", "Obst zählt Kisten")
+	var order := _game.orders[0]
+	order.quirks.clear()
+	order.lines = {&"mehl": 20, &"mais": 6}
+	_game.orders.assign([order])
+	check(order.units() == 4 and order.crates() == 26, "%d Umkartons, %d Packungen" % [order.units(), order.crates()])
+	var hud: Hud = _game.get_node("Hud")
+	hud._refresh()
+	await physics_frames(3)
+	var text := texts_of(hud._orders)
+	check(("3× Mehl" in text or "0/3 Mehl" in text) and "20 Packungen" in text and "6 Packungen" in text, "Karte: %s" % text)
+	# Kommt das Bild einer Ware erst später, zeigt die Karte es trotzdem.
+	var pictures: Dictionary = hud._orders._pictures
+	var picture := PlaceholderTexture2D.new()
+	pictures.erase(&"mehl")
+	hud._orders._shown = []
+	hud._refresh()
+	pictures[&"mehl"] = picture
+	hud._refresh()
+	check((hud._orders.cards()[0]._cells[0].get_child(0) as TextureRect).texture == picture, "Die Karte bleibt ohne Bild")
+
+
+## Der Hinweis beim Abstellen sagt, wie viele Umkartons danach darauf stehen, und warnt, wenn der Umkarton zu viel bringt.
+func test_the_hint_counts_cases() -> void:
 	await _start()
 	var order := _game.orders[0]
 	order.lines = {&"mehl": 20}
@@ -492,7 +523,7 @@ func test_the_hint_counts_every_pack_in_the_case() -> void:
 	hand.resize(Goods.unit(&"mehl"))
 	hand.fill(&"mehl")
 	_player.carry(hand)
-	check(_game.crate_hint(jack.load_pallet, true).text == "%d/20" % hand.size(), "Hinweis: %s" % _game.crate_hint(jack.load_pallet, true))
+	check(_game.crate_hint(jack.load_pallet, true).text == "1/3", "Hinweis: %s" % _game.crate_hint(jack.load_pallet, true))
 	order.lines = {&"mehl": hand.size() - 1}
 	check(_game.crate_hint(jack.load_pallet, true).text == "zu viel", "Hinweis: %s" % _game.crate_hint(jack.load_pallet, true))
 

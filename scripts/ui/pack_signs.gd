@@ -4,7 +4,7 @@ extends Object
 ## Sie kennen das Packen nicht, man gibt ihnen nur Werte. Zu sehen sind sie im Prüfbogen (tools/ui_proof.gd).
 ##   var stand := PackSigns.Stand.new();  stand.show_state(Stack.SHAKY)
 ##   var gauge := PackSigns.Height.new(); gauge.show_height(1.42)
-##   var next := PackSigns.Next.new();    next.show_packs([{"picture": bild, "count": 6, "fragile": true}])
+##   var next := PackSigns.Next.new();    next.show_packs([{"picture": bild, "fragile": true}])
 ##   var kind := PackSigns.Kind.new();    kind.show_kind(true)
 
 ## Zielhöhe einer gepackten Palette, in Metern ab Boden.
@@ -138,10 +138,7 @@ class Next extends PanelContainer:
 			picture.size_flags_horizontal = SIZE_SHRINK_CENTER
 			picture.modulate.a = 1.0 if i == 0 else 0.75
 			lines.add_child(picture)
-			# Zahl und Glas sind eine Gruppe unter dem Bild.
 			var below := Ui.row(lines, 3)
 			below.alignment = BoxContainer.ALIGNMENT_CENTER
 			if pack.get("fragile", false):
 				below.add_child(Glyph.new(&"zerbrechlich", 16, Ui.TEXT))
-			var count := Ui.label(below, Ui.SMALL, Ui.TEXT if i == 0 else Ui.MUTED, Ui.BOLD)
-			count.text = "%d×" % pack.count

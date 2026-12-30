@@ -784,6 +784,8 @@ const CREW_HURRY := 2.3
 ## So kommt man in Gang (m/s²), und so schnell dreht man sich höchstens (rad/s).
 const CREW_START := 4.0
 const CREW_TURN := 4.2
+## Schneller (rad/s) dreht sich auch beim flottesten Packen niemand, sonst wirkt es ruckartig. CrewWatch meldet ab 7.
+const CREW_TURN_MOST := 6.0
 ## Halbe Breite des Körpers beim Gehen (Meter), und ab diesem Abstand zur Ecke geht es schon in den nächsten Abschnitt.
 const CREW_BODY := 0.23
 const CREW_CORNER := 0.5
@@ -801,6 +803,13 @@ const CREW_DETOUR := 1.25
 const CREW_TRIES := 4
 ## Sekunden für hinlangen, anheben, absetzen, loslassen, nach Grip.Phase.
 const CREW_GRIP: Array[float] = [1.0, 0.45, 0.55, 0.6, 0.25]
+## So lange (s) braucht das Personal je Obstkiste, wenn die Palette daneben steht. Danach richten sich Handgriffe und Drehen.
+const CREW_CRATE := 2.0
+## So lange (s) dauerte dasselbe, bevor Greifen und Drehen ineinander übergingen, gemessen.
+const CREW_CRATE_EASY := 3.5
+## Ab so viel vom Anheben dreht man sich bei Obst schon weiter, und bis zu diesem Winkel (rad) setzt man schon an.
+const CREW_TURNS_ON := 0.45
+const CREW_LEANS_IN := 0.8
 ## So weit auseinander (m) greifen die Hände höchstens.
 const CREW_SPAN := 0.62
 ## So nah (m) tritt man an eine Palette heran, von ihrem Rand.

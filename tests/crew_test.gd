@@ -302,14 +302,22 @@ func test_crew_packs_an_order_crate_by_crate() -> void:
 	_watch = CrewWatch.new(_game)
 	_game.orders[0].lines = {&"zitronen": 8} as Dictionary[StringName, int]
 	var order: Order = null
+	var put: Array[float] = []
+	var there := 0
 	for i in 60 * 120:
 		await _look(1)
+		if member.picking and is_instance_valid(member.picking.pallet) and member.picking.pallet.crates.size() > there:
+			there = member.picking.pallet.crates.size()
+			put.append(i / 60.0)
 		order = member.order if member.order else order
 		if _game.crew.finished > 0:
 			break
 	check(_game.crew.finished > 0, "Nicht fertig")
+	var gaps := range(1, put.size()).map(func(k: int) -> float: return put[k] - put[k - 1])
+	gaps.sort()
+	check(gaps.size() == 7 and absf(gaps[3] - Balance.CREW_CRATE) < 0.25, "Takt je Kiste: %s" % [gaps])
 	check(_watch.carried == order.crates() if order else false, "%d Kisten getragen" % _watch.carried)
-	for kind: String in BODIES + ["kiste_neu", "kiste_weg", "kiste_springt", "wagen_fest"]:
+	for kind: String in BODIES + ["kiste_neu", "kiste_weg", "kiste_springt", "wagen_fest", "drehung"]:
 		check(_watch.total([kind]) == 0, "%s: %s" % [kind, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == kind).slice(0, 3)])
 
 
@@ -360,6 +368,35 @@ func test_hauler_drives_from_the_inbound() -> void:
 		if brought:
 			break
 	check(brought.size() == 1 and Flow.station_at(brought[0].pallet.global_position) == Flow.BEREIT, "Nichts bei „Sonstige ab“ angekommen")
+	check(_watch.total(BODIES + ["sprung"]) == 0, "%s" % [_watch.events.filter(func(event: Dictionary) -> bool: return event.art in BODIES + ["sprung"]).slice(0, 5)])
+	check(_watch.seconds.wagen_fest < 0.3, "BT %.1f s in etwas Festem: %s" % [_watch.seconds.wagen_fest, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == "wagen_fest").slice(0, 4)])
+
+
+## Drei Paletten nebeneinander: Er nimmt alle auf einmal mit und stellt jede auf ihren eigenen Platz.
+func test_hauler_takes_three_at_once() -> void:
+	await _start(0)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_bt"] = 1
+	_game.progress.changed.emit()
+	_game.flow.phase = maxi(_game.flow.phase, 3)
+	for i in 3:
+		_pallet(Hall.inbound_slot(1 + i), 12).fresh = true
+	var brought: Array[Pallet] = []
+	_game.flow.work_done.connect(func(work: Flow.Work) -> void: brought.append(work.pallet))
+	await _look(120)
+	_watch = CrewWatch.new(_game)
+	var driver := _game.crew.haulers()[0]
+	var most := 0
+	for i in 60 * 150:
+		await _look(1)
+		most = maxi(most, (driver.jack as LongJack).loads().size() if driver.jack else 0)
+		if brought.size() == 3:
+			break
+	check(most == 3, "Nur %d auf einmal geladen" % most)
+	check(brought.size() == 3 and brought.all(func(pallet: Pallet) -> bool: return Flow.station_at(pallet.global_position) == Flow.BEREIT), "Nur %d angekommen" % brought.size())
+	for i in brought.size():
+		for k in i:
+			check(brought[i].global_position.distance_to(brought[k].global_position) > 0.9, "Zwei Paletten ineinander")
 	check(_watch.total(BODIES + ["sprung"]) == 0, "%s" % [_watch.events.filter(func(event: Dictionary) -> bool: return event.art in BODIES + ["sprung"]).slice(0, 5)])
 	check(_watch.seconds.wagen_fest < 0.3, "BT %.1f s in etwas Festem: %s" % [_watch.seconds.wagen_fest, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == "wagen_fest").slice(0, 4)])
 
