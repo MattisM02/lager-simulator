@@ -206,10 +206,6 @@ void vertex() {
 		// Netz: x quer, y oben, z vorn
 		VERTEX += trunk * muscle;
 	}
-	if (shirt_color.a > 0.0 && abs(rest.x) < 0.1 && rest.y < -0.155 && rest.z > 1.12 && rest.z < 1.22) {
-		// Der Knoten der Weste verschwindet hinter dem Hemd.
-		VERTEX -= NORMAL * 0.02;
-	}
 	if ((jersey > 0 || shirt_color.a > 0.0) && abs(rest.x) > 0.25) {
 		// Bloßer Unterarm: dünner als der Ärmel, der ihn sonst umgibt.
 		VERTEX -= NORMAL * 0.013 * smoothstep(SLEEVE, SLEEVE + 0.015, arm(rest)) * (1.0 - smoothstep(wrist - (shirt_color.a > 0.0 ? 0.012 : 0.06), wrist, arm(rest)));
@@ -282,7 +278,7 @@ void fragment() {
 	}
 	float warm = smoothstep(0.12, 0.25, strong) * step(color.g, color.r) * (1.0 - orange);
 	float leather = warm;
-	if (girth > 0.05 && rest.z > 1.1) {
+	if ((girth > 0.05 || shirt_color.a > 0.0) && rest.z > 1.1) {
 		// Ohne Bändel bleibt auch ihr gemalter Schatten weg.
 		float knot = smoothstep(0.1, 0.08, abs(rest.x)) * smoothstep(1.135, 1.15, rest.z) * smoothstep(1.215, 1.2, rest.z) * smoothstep(-0.08, -0.1, rest.y);
 		knot *= 1.0 - smoothstep(0.55, 0.75, color.r);
@@ -349,12 +345,11 @@ void fragment() {
 			}
 			shirt *= 1.0 - 0.5 * outer * band(along - SLEEVE + 0.032, 0.0018);
 			shirt *= mix(1.0, 0.8, outer * smoothstep(SLEEVE - 0.033, SLEEVE - 0.031, along));
-			shirt *= mix(1.0, 0.75, smoothstep(1.452, 1.456, rest.z));
 		}
 		float palm = smoothstep(-0.045, -0.035, along - wrist) * outer;
 		vec3 arm_skin = vec3(0.54, 0.325, 0.225) * mix(0.92, 1.06, texture(stains, rest.xy * 7.0).r);
 		if (shirt_color.a > 0.0) {
-			arm_skin *= vec3(0.97, 0.83, 0.75);
+			arm_skin *= vec3(1.15, 1.26, 1.33);
 			// Lederband über der Kante, an der Unterarm und Hand zusammenstoßen
 			float strap = band(along - wrist + 0.028, 0.02);
 			arm_skin = mix(arm_skin, vec3(0.07, 0.035, 0.018) * mix(0.7, 1.3, texture(stains, rest.xz * 14.0).r), strap);
@@ -373,9 +368,11 @@ void fragment() {
 	vec2 joint = vec2(0.0);
 	ROUGHNESS = rough;
 	NORMAL_MAP = texture(bumps, UV).rgb;
-	if (shirt_color.a > 0.0 && blue < 0.5 && rest.z < 1.26 && abs(rest.x) < 0.25) {
-		// Knoten und Reflexband der Weste gehören nicht aufs Hemd, nur ihre weichen Falten.
-		NORMAL_MAP = textureLod(bumps, UV, 4.5).rgb;
+	// Ein Hemd aus einem Stück: Wo im Bild die Weste liegt, gelten Gewebe und Falten des Hemds, ohne ihre Nähte, Bänder und Knoten.
+	bool under = shirt_color.a > 0.0 && fabric && blue < 0.5 && warm < 0.5 && rest.z > 0.8 && abs(rest.x) < 0.3;
+	if (under) {
+		blue = 1.0;
+		tape = 0.0;
 	}
 	if (fabric) {
 		// In den Falten sammelt sich Schatten, auf den Kanten ist der Stoff heller gescheuert.
@@ -387,6 +384,9 @@ void fragment() {
 				vec2 broad = textureLod(bumps, UV, 4.5).rg;
 				NORMAL_MAP.rg -= (broad - 0.5) * (1.0 - mix(leftover, 0.5, joint.y)) * blue;
 			}
+		}
+		if (under) {
+			NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), textureLod(bumps, UV, 4.5).rgb, 0.6);
 		}
 		vec2 slope = NORMAL_MAP.rg * 2.0 - 1.0;
 		float fold = smoothstep(0.02, 0.55, length(slope));
