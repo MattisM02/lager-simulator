@@ -180,8 +180,7 @@ func refresh() -> void:
 	_cap_sign.visible = _cap.visible
 	if _cap.visible:
 		_cap_sign.id = ReportRow.CAPS[basket.cap][0]
-		# Was trotzdem geht, steht dabei.
-		_cap.text = ReportRow.CAPS[basket.cap][1] if now == 0 else (tr("Platz für %d") if basket.cap == &"platz" else tr("Geld für %d")) % now
+		_cap.text = ReportRow.cap_text(basket)
 	_missing_price.text = Ui.euro(basket.price)
 	for good: StringName in _tiles:
 		if _bar.supply.has(good):
@@ -216,6 +215,9 @@ func _build(good: StringName) -> void:
 		_tiles[good] = more
 		_board.add_child(more)
 		more.size = PlanBar.TILE
+		var lock := Glyph.new(&"schloss", 18, Ui.MUTED)
+		lock.position = Vector2(12, (PlanBar.TILE.y - 18) / 2)
+		more.add_child(lock)
 		more.show_sub(tr("ab Stufe %d") % Goods.level_of(_folded[0]))
 		return
 	var tile := _bar.new_tile(good)

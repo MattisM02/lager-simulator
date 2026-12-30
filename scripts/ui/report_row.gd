@@ -160,7 +160,7 @@ func refresh(stock: Dictionary, worded := false) -> void:
 	_cap_sign.visible = _cap.visible
 	if _cap.visible:
 		_cap_sign.id = CAPS[basket.cap][0]
-		_cap.text = CAPS[basket.cap][1]
+		_cap.text = cap_text(basket)
 	_help_price.visible = orders and basket.price > 0
 	_help_price.text = Ui.euro(basket.price) if _help_price.visible else ""
 	_show_missing()
@@ -169,6 +169,14 @@ func refresh(stock: Dictionary, worded := false) -> void:
 	_help.modulate.a = 1.0 if advice.action != &"" else 0.0
 	_help.mouse_filter = MOUSE_FILTER_STOP if advice.action != &"" else MOUSE_FILTER_IGNORE
 	_game.marks.point(advice)
+
+
+## Was trotzdem geht, wenn Platz oder Geld nicht für alles reicht.
+static func cap_text(from: Dictionary) -> String:
+	var now: int = from.goods.size()
+	if now == 0:
+		return TranslationServer.translate(CAPS[from.cap][1])
+	return TranslationServer.translate("Platz für %d" if from.cap == &"platz" else "Geld für %d") % now
 
 
 ## Was der Knopf bestellt: Bild und Paletten; geht gerade gar nichts, was fehlt. Ein Name steht nur da, wo er hineinpasst.

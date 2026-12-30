@@ -593,7 +593,8 @@ func test_whole_staff_can_be_cheered_on() -> void:
 	check(_player.prompt().begins_with("E  %s anspornen" % member.nickname), "Angebot: '%s'" % _player.prompt())
 	_player.interact()
 	check(member.boost > 0.0 and _game.crew.pace(0) == CrewMember.BOOST_PACE and _game.crew.pace(1) == 1.0, "nicht angespornt")
-	await _frames(2)
+	# Schilder werden nur jedes dritte Bild erneuert.
+	await _frames(3)
 	check(member._bar.visible and not member.badge.visible, "Name und Restzeit liegen übereinander")
 	# Die andere Person kann zufällig auch in Reichweite stehen.
 	check(not "%s anspornen" % member.nickname in _player.prompt(), "bietet es gleich wieder an: %s" % _player.prompt())

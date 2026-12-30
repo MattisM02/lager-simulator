@@ -992,7 +992,7 @@ func test_goods_sheet_shows_locked_goods_last() -> void:
 	sheet._glide.jump(sheet._spots[good].y)
 	await physics_frames(3)
 	var tile: PlanBar.Tile = sheet._tiles[good]
-	check(tile.disabled and tile._sub.text == tr("Stufe %d") % Goods.level_of(good) and tile._lock.visible, "Kachel: %s" % tile._sub.text)
+	check(tile.disabled and tile._sub.text == tr("ab Stufe %d") % Goods.level_of(good) and tile._lock.visible, "Kachel: %s" % tile._sub.text)
 	check(Goods.listed().all(func(one: StringName) -> bool: return sheet._spots[one].y < sheet._spots[good].y), "Gesperrtes steht zwischen dem Übrigen")
 	Goods.level += 1
 	_game.progress.changed.emit()

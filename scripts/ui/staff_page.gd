@@ -161,7 +161,7 @@ class Row extends PanelContainer:
 		minus.modulate.a = 0.0 if locked or to.has("fixed") else 1.0
 		minus.disabled = to.count == 0 or to.has("fixed")
 		var full: bool = to.count >= to.most and not locked
-		plus.text = tr("Stufe %d") % to.level if locked else tr("Voll") if full else "+  " + Ui.euro(to.price)
+		plus.text = tr("ab Stufe %d") % to.level if locked else tr("Voll") if full else "+  " + Ui.euro(to.price)
 		plus.disabled = locked or full or money < to.price
 		if lift == 1 and not locked and not full:
 			# Kostet der Wechsel einen Aufpreis, steht er dabei.
