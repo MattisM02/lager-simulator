@@ -135,6 +135,8 @@ var sold := {}
 var practice := {}
 ## Bestes eigenes Tempo in Sekunden je Kiste, 0 = noch keine Zeit gemessen. Gilt bis zum Umzug.
 var pace := 0.0
+## Dasselbe für Regalware: Der Vierergriff macht nur Obst schneller und darf ihr den Zuschlag nicht nehmen.
+var shelf_pace := 0.0
 ## So viele Sekunden braucht der Spieler zuletzt für eine eigene Palette. 0 = noch keine gepackt.
 var pallet_time := 0.0
 var streak := 0
@@ -531,16 +533,16 @@ func ship(crates: int, earned: int, by_hand: bool) -> void:
 
 
 ## So lange darf ein Auftrag dieser Größe dauern, um so weit an der Bestzeit zu bleiben.
-func time_for(crates: int, within := 1.0) -> float:
-	return pace * (crates + WAY_CRATES) * within
+func time_for(crates: int, within := 1.0, shelf := false) -> float:
+	return (shelf_pace if shelf else pace) * (crates + WAY_CRATES) * within
 
 
 ## Welchen Zuschlag es nach dieser Zeit noch gibt, oder leer.
-func haste(crates: int, seconds: float) -> Dictionary:
+func haste(crates: int, seconds: float, shelf := false) -> Dictionary:
 	if seconds < 0.0:
 		return {}
 	for step in HASTE:
-		if seconds < time_for(crates, step.within):
+		if seconds < time_for(crates, step.within, shelf):
 			return step
 	return {}
 
@@ -642,10 +644,14 @@ func train(index: int, amount: int) -> bool:
 
 
 ## Merkt sich die Zeit, wenn sie die beste ist.
-func note_time(crates: int, seconds: float) -> void:
+func note_time(crates: int, seconds: float, shelf := false) -> void:
 	var now := seconds / (crates + WAY_CRATES)
-	if seconds >= 0.0 and (pace == 0.0 or now < pace):
-		pace = now
+	var best := shelf_pace if shelf else pace
+	if seconds >= 0.0 and (best == 0.0 or now < best):
+		if shelf:
+			shelf_pace = now
+		else:
+			pace = now
 	if seconds > 0.0:
 		pallet_time = lerpf(pallet_time, seconds, Balance.PALLET_TIME_LEARNS) if pallet_time > 0.0 else seconds
 
@@ -717,6 +723,7 @@ func move() -> void:
 	xp = 0
 	# Ohne die Ausbauten wäre die alte Bestzeit nicht zu schlagen.
 	pace = 0.0
+	shelf_pace = 0.0
 	pallet_time = 0.0
 	owned.clear()
 	for item in luggage(stars):
@@ -898,7 +905,7 @@ func _is_tier_due(id: StringName) -> bool:
 
 func to_save() -> Dictionary:
 	return {"pack": Repack.NOW, "zones": true, "level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
-		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "pallet_time": pallet_time, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "star_earned": star_earned, "learned": learned.duplicate(), "variety": variety.to_save()}
+		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "shelf_pace": shelf_pace, "pallet_time": pallet_time, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "star_earned": star_earned, "learned": learned.duplicate(), "variety": variety.to_save()}
 
 
 func from_save(data: Dictionary) -> void:
@@ -914,6 +921,8 @@ func from_save(data: Dictionary) -> void:
 	site = data.get("site", 0)
 	stars = data.get("stars", 0)
 	pace = data.get("pace", 0.0)
+	# Ältere Stände kannten nur eine Bestzeit für beides.
+	shelf_pace = data.get("shelf_pace", pace)
 	pallet_time = data.get("pallet_time", 0.0)
 	skill.assign(data.get("skill", []))
 	sold = data.get("sold", {}).duplicate()
@@ -957,6 +966,7 @@ func _repack() -> void:
 	for good: StringName in sold:
 		sold[good] *= Repack.MORE
 	pace /= Repack.MORE
+	shelf_pace /= Repack.MORE
 	if goal >= GOALS.size() and TASKS[(goal - GOALS.size()) % TASKS.size()].stat in [&"crates", &"gripped"]:
 		_task_from *= Repack.MORE
 

@@ -1477,9 +1477,9 @@ func count_by_hand(order: Order, pallet: Pallet) -> void:
 	if order.counted or order.flaws.has("missing") or order.flaws.has("wrong"):
 		return
 	_count_streak(order)
-	var record: bool = progress.haste(order.effort(), order.seconds) == Progress.HASTE[0]
+	var record: bool = progress.haste(order.effort(), order.seconds, order.is_stacked()) == Progress.HASTE[0]
 	quirk_watch.settle(order, pallet)
-	progress.note_time(order.effort(), order.seconds)
+	progress.note_time(order.effort(), order.seconds, order.is_stacked())
 	if record:
 		Confetti.rain(self, pallet.global_position + Vector3.UP * 4.5, 6.0, 140)
 		message.emit(tr("Neue Bestzeit: %s") % Order.clock(order.seconds))
@@ -1538,7 +1538,7 @@ func receipt_steps(order: Order, amount: int) -> Array[String]:
 	if order.rush > 0.0:
 		steps.append(tr("Eilauftrag  %s") % Ui.times(RUSH_FACTOR))
 	if order.haste > 1.0:
-		steps.append("%s  %s" % [tr(progress.haste(order.effort(), order.seconds).get("name", "")), Ui.times(order.haste)])
+		steps.append("%s  %s" % [tr(progress.haste(order.effort(), order.seconds, order.is_stacked()).get("name", "")), Ui.times(order.haste)])
 	if order.clean > 1.0:
 		steps.append(tr("Saubere Fahrt  %s") % Ui.times(order.clean))
 	if order.neat > 1.0:
@@ -2303,12 +2303,12 @@ func drop_hint(vehicle: Vehicle) -> String:
 func _ship(order: Order, pallet: Pallet) -> void:
 	appraise(order, pallet)
 	var again := order.counted
-	var first := progress.pace == 0.0 and order.seconds >= 0.0
-	var record: bool = progress.haste(order.effort(), order.seconds) == Progress.HASTE[0]
+	var first := (progress.shelf_pace if order.is_stacked() else progress.pace) == 0.0 and order.seconds >= 0.0
+	var record: bool = progress.haste(order.effort(), order.seconds, order.is_stacked()) == Progress.HASTE[0]
 	_settle_order(order, pallet.global_position, true)
 	if not again:
 		quirk_watch.settle(order, pallet)
-		progress.note_time(order.effort(), order.seconds)
+		progress.note_time(order.effort(), order.seconds, order.is_stacked())
 	if record:
 		Confetti.rain(self, pallet.global_position + Vector3.UP * 4.5, 6.0, 140)
 		message.emit(tr("Neue Bestzeit: %s") % Order.clock(order.seconds))
@@ -2328,7 +2328,7 @@ func appraise(order: Order, pallet: Pallet) -> void:
 ## Die Uhr des Auftrags läuft seit der ersten Kiste, die man selbst auf die Palette gestellt hat.
 func _time(order: Order, pallet: Pallet) -> void:
 	order.seconds = _clock - pallet.begun if pallet.begun >= 0.0 else -1.0
-	order.haste = progress.haste(order.effort(), order.seconds).get("factor", 1.0)
+	order.haste = progress.haste(order.effort(), order.seconds, order.is_stacked()).get("factor", 1.0)
 	if order.haste > 1.0:
 		order.haste *= progress.variety.effect(&"haste")
 	order.clean = Progress.CLEAN_FACTOR * progress.variety.effect(&"clean") if pallet.rides_clean() else 1.0

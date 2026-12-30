@@ -290,13 +290,13 @@ class Card extends PanelContainer:
 
 	## Wie lange es für den nächsten Zuschlag noch reicht. Danach läuft die Uhr nur noch mit.
 	func _show_time(order: Order, progress: Progress) -> void:
-		var step := progress.haste(order.effort(), order.seconds)
+		var step := progress.haste(order.effort(), order.seconds, order.is_stacked())
 		Ui.tint(_worker, Ui.MUTED if step.is_empty() else Ui.ACCENT)
 		if step.is_empty():
 			_worker.text = tr("ZEIT · %s") % Order.clock(order.seconds)
 			_work.show_value(0.0, false)
 			return
-		var end := progress.time_for(order.effort(), step.within)
+		var end := progress.time_for(order.effort(), step.within, order.is_stacked())
 		_worker.text = "%s · %s · %s" % [tr(step.short).to_upper(), Ui.times(step.factor), Order.clock(end - order.seconds)]
 		_work.show_value((end - order.seconds) / end, false)
 

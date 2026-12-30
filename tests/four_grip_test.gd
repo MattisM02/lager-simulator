@@ -237,3 +237,21 @@ func test_same_order_pays_the_same_with_the_upgrade() -> void:
 			_game.free()
 		check(wages[0] == wages[1] and wages[0] > 0, "Lohn %s" % [wages])
 		check(grips[1] == grips[0] if pace < Balance.GRIP_TIME else grips[1] >= grips[0], "%s s je Kiste: Griffbonus %s" % [pace, grips])
+
+
+## Mit dem Ausbau wird Obst viel schneller. Die Bestzeit für Regalware bleibt davon unberührt, sonst fiele dort der Zuschlag weg.
+func test_fast_fruit_does_not_spoil_the_shelf_bonus() -> void:
+	var progress := Progress.new()
+	progress.note_time(28, 130.0)
+	progress.note_time(28, 140.0, true)
+	progress.note_time(28, 44.0)
+	check(progress.haste(28, 120.0, true).get("factor", 1.0) == 1.5, "Regalware: %s" % [progress.haste(28, 120.0, true)])
+	check(progress.haste(28, 120.0).is_empty(), "Obst misst sich nicht an der neuen Bestzeit")
+	var copy := Progress.new()
+	copy.from_save(progress.to_save())
+	check(copy.shelf_pace == progress.shelf_pace and copy.pace == progress.pace, "Bestzeiten nicht gespeichert")
+	var old := progress.to_save()
+	old.erase("shelf_pace")
+	copy = Progress.new()
+	copy.from_save(old)
+	check(copy.shelf_pace == progress.pace, "Alter Stand verliert seine Bestzeit")
