@@ -452,14 +452,22 @@ const HAND_JACK := {"price": 500, "forward": 1.6, "reverse": 1.1, "acceleration"
 ## reach: kürzester und längster Abstand der Person vom Gelenk (m); dazwischen bewegt sie sich frei, darüber zieht sie, darunter
 ## schiebt sie. nimble: So viel flotter als das Gerät setzt sie an. guide: Wie kräftig die Gabel beim Schieben dorthin lenkt, wohin
 ## man geht, swaps: Ab diesem Winkel zur Deichsel zieht die andere Hand (rad), twists: So weit dreht sich der Körper höchstens aus
-## ihr heraus, hip: So viel weiter
-## neben ihr geht man dicht am Gerät (m), low: Steiler steht sie beim Ziehen nie (rad). beside: So dicht kommt man mit steiler Deichsel vor dem Gerät vorbei (m), gives_up: Kommt man so lange
+## ihr heraus, low: Steiler steht sie beim Ziehen nie (rad). beside: So dicht kommt man mit steiler Deichsel vor dem Gerät vorbei (m), gives_up: Kommt man so lange
 ## nicht herum (s), schiebt man. grazes: So tief darf der Rollkopf
 ## beim Schwenken etwas berühren (m). sideways: Hängt das Gerät
 ## und will man wenigstens so weit zur Seite (0 bis 1), geht man um den Griff herum statt gegen den Zug an. begins und stays: ab welchem Kosinus zur Deichsel man schiebt und bis zu welchem zur Gabel es dabei bleibt. round: wie schnell man dafür um die Deichsel herumgeht, straight: Bis zu diesem Winkel (Bogenmaß) hilft das Andocken.
 ## figure: So viel Platz braucht die Figur ringsum (Halbmesser, m); aside: höchstens so weit rückt sie dafür zur Seite (m).
-const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.46), "pace": 2.8, "near_time": 1.5, "near_steer": 0.5, "near_room": 0.7, "grab": 0.3, "near_tilt": 0.8, "figure": 0.35, "aside": 0.45, "close": 0.45, "tilt": 3.5, "look": 0.25,
-	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36), "reach": Vector2(1.18, 1.58), "nimble": 2.4, "guide": 1.8, "round": 1.1, "straight": 0.35, "swaps": 0.3, "twists": 0.4, "hip": 0.08, "low": 1.31, "beside": 0.8, "gives_up": 0.4, "grazes": 0.02, "sideways": 0.25, "begins": 0.6, "stays": 0.1}
+const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.46), "pace": 2.8, "near_time": 1.5, "near_steer": 0.5, "near_room": 0.7, "grab": 0.3, "near_tilt": 0.8, "figure": 0.35, "aside": 0.75, "close": 0.45, "tilt": 3.5, "look": 0.25,
+	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36), "reach": Vector2(1.18, 1.58), "nimble": 2.4, "guide": 1.8, "round": 1.1, "straight": 0.35, "swaps": 0.9, "twists": 0.4, "low": 1.31, "beside": 0.8, "gives_up": 0.4, "grazes": 0.02, "sideways": 0.25, "begins": 0.6, "stays": 0.1}
+## Haltung an der Deichsel nach den Referenzvideos (echte Hand-Ameisen, abgelesen auf etwa 10° genau). beside: So weit neben der
+## Deichsel geht man beim Ziehen mit einer Hand (m), sidles: so schnell rückt man dorthin (m/s). backs: Erst geht man so weit
+## rückwärts, mit beiden Händen und Blick zum Gerät (m), slow: und immer, solange man langsamer geht (m/s). arms: So weit steht man dabei vom Griff
+## entfernt (m). waits: So lange nach dem Anhalten (s) dreht man sich zum Gerät, steps_in: und geht so schnell (m/s) heran, bis man
+## stands Meter vom Gelenk entfernt steht; der Griff liegt dann knapp über der Taille. turns: so weich (rad/s²) dreht man sich um. overlap: In der Mitte vor
+## dem Griff halten beide Hände, wenn man die Seite wechselt (m).
+## Abgeleitet, in den Videos nicht zu sehen: Rennen, schwere Last, Rampe, Fahrt unter die Palette, Zusammenstoß.
+const HAND_POSE := {"beside": 0.42, "sidles": 0.7, "backs": 0.7, "slow": 0.6, "arms": 0.54, "waits": 0.5, "steps_in": 0.5, "stands": 1.32,
+	"turns": 45.0, "overlap": 0.15}
 ## Rennen mit der Hand-Ameise: so viel schneller als Gehen.
 const HAND_RUN := 1.2
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,

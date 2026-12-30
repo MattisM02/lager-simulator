@@ -17,13 +17,15 @@ const UPRIGHT := deg_to_rad(7.0)
 const HELD := deg_to_rad(61.0)
 const PULLED := deg_to_rad(76.0)
 ## Griffstange eines Bügels: Halbmesser und Mitte neben der Deichsel.
-const LOOSE := 0.25
 const TUBE := 0.0155
 const GRIP := 0.118
 
 ## [bei −x, bei +x]
 var grips: Array[HandGrip] = []
-var _rests: Array[Basis] = []
+var _thumbs: Array[Node3D] = []
+var _stay := 0.0
+var _pressed := 0.0
+var _key := 1
 var fork := Node3D.new()
 ## Lacke für die Schwingen der Lastrollen
 var metal: Material
@@ -47,13 +49,18 @@ func point(swing: float, tilt: float, wish := 0.0) -> void:
 	_switch.rotation.x = wish * Balance.THUMB_TURN
 
 
-## Beim Ziehen liegt der Bügel locker und schräg in der Hand: Sie dreht sich mit dem Körper und nach außen, statt das
-## Handgelenk zu knicken. pulls 0 bis 1, turn: So weit ist der Körper aus der Deichsel gedreht.
-func loosen(pulls: float, turn: float) -> void:
-	var up := _lean.basis.inverse() * Vector3.UP
-	for i in grips.size():
-		grips[i].basis = Basis(up, pulls * (turn + LOOSE * (1 - i * 2))) * _rests[i]
-		grips[i].slant = lerpf(0.3, -0.45, pulls)
+## Der Daumen dieses Griffs geht vom Fahrschalter zur Taste auf dem Kopf, solange die Gabel hebt oder senkt.
+func press(which: int, lift: int, delta: float) -> void:
+	_stay = Balance.THUMB_STAY if lift else maxf(_stay - delta, 0.0)
+	if lift:
+		_key = lift
+	_pressed = move_toward(_pressed, 1.0 if _stay > 0.0 else 0.0, delta / Balance.THUMB_TIME)
+	for i in _thumbs.size():
+		var side := i * 2.0 - 1.0
+		# Heben oben, Senken unten. Auf dem Weg hebt der Daumen kurz ab.
+		var button := _switch.transform.affine_inverse() * Vector3(side * 0.03, LONG + (0.045 if _key > 0 else 0.02), 0.036)
+		var share := smoothstep(0.0, 1.0, _pressed) if i == 1 - which else 0.0
+		_thumbs[i].position = Vector3(side * 0.053, 0.022, 0.006).lerp(button, share) + Vector3(0, 0, 0.012 * sin(share * PI))
 
 
 ## Wo die Mitte zwischen den Griffen dabei liegt, im Raum des Modells.
@@ -173,4 +180,4 @@ func _build_tiller(yellow: Material, dark: Material, steel: Material) -> void:
 		_switch.add_child(thumb)
 		# In der Hand liegt die Deichsel flach: Ihr +z zeigt dann nach oben.
 		grips.append(HandGrip.create(_lean, Vector3(side * GRIP, LONG, 0), Vector3(-side, 0, 0), Vector3(0, 0.55, 0.85), TUBE, thumb))
-		_rests.append(grips[-1].basis)
+		_thumbs.append(thumb)
