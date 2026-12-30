@@ -52,6 +52,8 @@ const VIEWS := {
 	"umziehen": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"besprechung": [Vector3(0, 1.65, 0), -6.0, 90.0, 75.0, false],
 	"mittag": [Vector3(30.2, 1.65, 50.6), -8.0, -75.0, 80.0, false],
+	"mittag_nah": [Vector3(34.4, 1.45, 51.3), -14.0, 38.0, 62.0, false],
+	"mittag_essen": [Vector3(32.9, 1.55, 47.75), -20.0, 180.0, 62.0, false],
 }
 
 
@@ -201,7 +203,7 @@ func _run() -> void:
 			await _radio(game, args[0])
 			camera.make_current()
 			continue
-		if name == "mittag":
+		if name.begins_with("mittag"):
 			game.progress.owned[&"personal"] = 7
 			game.orders.clear()
 			game._order_timer = INF
@@ -212,8 +214,10 @@ func _run() -> void:
 				await process_frame
 			for i in game.crew.members().size():
 				var member := game.crew.members()[i]
-				member.position = game.crew.canteen_spot(i)
-				member.rest(member.position)
+				member.arrive_now()
+			# Bis alle sitzen
+			for i in 150:
+				await process_frame
 		camera.position = view[0]
 		camera.rotation_degrees = Vector3(view[1], view[2], 0)
 		camera.fov = view[3]

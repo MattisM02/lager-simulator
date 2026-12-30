@@ -93,6 +93,21 @@ var _wait := 0.0
 var _late := false
 
 
+## Stuhl für die Pause. _seated: 0 steht daneben, 1 sitzt. _stood: dort stand sie und steht sie wieder auf.
+var _seat := Transform3D.IDENTITY
+var _next_seat := Transform3D.IDENTITY
+var _has_seat := false
+var _seated := 0.0
+var _stood := Transform3D.IDENTITY
+var _sit_feet: Array[Node3D] = []
+## Mittagessen: null heißt, es gibt keins. Der Platz ist auf dem Tisch.
+var _tray: LunchTray
+var _tray_place := Transform3D.IDENTITY
+## Helm und Handschuhe beim Essen: 0 an, 1 ab
+var _bared := 0.0
+var _baring: Bared
+
+
 func _init() -> void:
 	gait = Gait.new(self)
 
@@ -131,6 +146,7 @@ func _ready() -> void:
 
 ## Gibt ihr einen Auftrag. Der laufende endet als abgelöst; der neue beginnt, sobald sie die Hände frei hat.
 func give(task: Duty) -> void:
+	_has_seat = false
 	drop_duty()
 	if duty:
 		_next_duty = task
@@ -181,6 +197,7 @@ func rest(to: Vector3, wait := 0.0) -> void:
 		give(Duty.new().dismount())
 		return
 	order = null
+	_has_seat = false
 	_wait = wait
 	_late = false
 	gait.stop()
@@ -188,6 +205,46 @@ func rest(to: Vector3, wait := 0.0) -> void:
 	wants = to
 	_in_meeting = false
 	heeds = Vector3.INF
+
+
+## Nach rest(): Dort angekommen, setzt sie sich auf diesen Stuhl. −Z der Lage zeigt zum Tisch.
+func take_seat(chair: Transform3D) -> void:
+	_has_seat = true
+	# Wer noch auf einem anderen Stuhl sitzt, steht erst dort auf.
+	if _seated == 0.0:
+		_seat = chair
+	_next_seat = chair
+
+
+## Nach take_seat(): bringt sich etwas zu essen mit an diesen Platz.
+func take_tray(place: Transform3D, kind: int) -> void:
+	# Sitzt sie schon davor, isst sie einfach weiter.
+	if _tray and _tray_place.is_equal_approx(place):
+		return
+	_drop_tray()
+	_tray_place = place
+	_tray = LunchTray.new(kind)
+	# Der Nachbar an derselben Tischseite: Stuhl 0 und 3 haben ihn rechts, 1 und 2 links.
+	_tray.neighbour = 1.0 if kind % 4 in [1, 2] else -1.0
+	_tray.hide()
+	add_child(_tray)
+	# Außen ist da, wo kein Nachbar sitzt.
+	_baring = Bared.new(_avatar, _tray, _next_seat, _tray.neighbour)
+	add_child(_baring)
+
+
+func _drop_tray() -> void:
+	if _tray:
+		_baring.queue_free()
+		_tray.queue_free()
+	_tray = null
+	_baring = null
+	_bared = 0.0
+	_avatar.at_table = null
+
+
+func is_seated() -> bool:
+	return _seated > 0.0
 
 
 ## Am Morgen in den Kreis, nach so vielen Sekunden. centre: wohin man dort schaut.
@@ -207,6 +264,13 @@ func hurry() -> void:
 func arrive_now() -> void:
 	_wait = 0.0
 	if order == null and _goal.is_finite():
+		_seated = 0.0
+		_avatar.at_table = null
+		if _tray:
+			_tray.hide()
+			_bared = 0.0
+			_baring.step(0.0)
+		_avatar.sit(Vector3.INF, [])
 		position = _goal
 		wants = Vector3.INF
 		gait.stop()
@@ -270,7 +334,7 @@ func take_way(path: PackedVector3Array) -> void:
 
 ## Sucht gerade einen anderen Weg, weil es hier nicht weitergeht?
 func needs_way() -> bool:
-	return wants.is_finite() and _wait <= 0.0 or gait.wants_way
+	return _seated == 0.0 and (wants.is_finite() and _wait <= 0.0 or gait.wants_way)
 
 
 ## Wohin der nächste Weg führen soll.
@@ -312,6 +376,8 @@ func work(delta: float) -> void:
 	_boost_rest = maxf(_boost_rest - delta, 0.0)
 	_alarmed = maxf(_alarmed - delta, 0.0)
 	_wait -= delta
+	if (_has_seat or _seated > 0.0) and _sits(delta):
+		return
 	var before := position
 	errand.step(delta)
 	if errand.rides():
@@ -335,6 +401,76 @@ func work(delta: float) -> void:
 	_avatar.has_break = is_resting() and not _in_meeting
 	_avatar.steps_in_place = true
 	_avatar.update(null, minf(_speed / scale.x, 5.0), grip.uses_hands() or errand.reaches(), _head_turn(delta) if _in_meeting else 0.0, false)
+
+
+## So lange dauern Hinsetzen und Aufstehen. In der ersten Hälfte tritt sie neben den Stuhl vor, in der zweiten sinkt sie.
+const SIT_TIME := 1.5
+## Hüfte über der Sitzfläche, Füße unter dem Tisch, beides wie bei Keni.
+const SIT_HIP := 0.105
+## So weit vorn auf dem Stuhl, dass die Lehne hinter dem Rücken bleibt
+const SIT_AHEAD := -0.02
+## So weit kippt das Becken nach vorn. Ohne das lehnt der Rücken durch die Lehne oder das Gesäß rutscht auf die Vorderkante.
+const SIT_TIP := 0.35
+## Mund über der Hüfte und vor der Mitte
+const MOUTH := Vector3(0, 0.62, -0.38)
+const SIT_FEET: Array[Vector3] = [Vector3(-0.13, 0.01, -0.46), Vector3(0.12, 0.01, -0.36)]
+
+## Ein Bild auf dem Weg zum Stuhl, darauf oder zurück. false: Sie steht und macht weiter wie sonst.
+func _sits(delta: float) -> bool:
+	var stays := _has_seat and is_resting() and duty == null and _wait <= 0.0
+	if _seated == 0.0:
+		if not stays or Surroundings.flat(position - _goal).length() > 0.45:
+			return false
+		_seat = _next_seat
+		_stood = Transform3D(Basis(Vector3.UP, rotation.y), position)
+	var goal := 1.0 if stays and _seat == _next_seat else 0.0
+	var eats := goal == 1.0
+	# Erst den Helm auf, dann aufstehen.
+	if _bared > 0.0:
+		goal = _seated
+	var moves := _seated != goal
+	_seated = move_toward(_seated, goal, delta / SIT_TIME)
+	if _seated == 0.0:
+		position = _stood.origin
+		_avatar.sit(Vector3.INF, [])
+		_drop_tray()
+		return false
+	var step := smoothstep(0.0, 0.55, _seated)
+	var sink := smoothstep(0.5, 1.0, _seated)
+	if moves:
+		position = _stood.origin.lerp(_seat.origin, step)
+		gait.yaw = lerp_angle(_stood.basis.get_euler().y, _seat.basis.get_euler().y, step)
+		rotation.y = gait.yaw
+		if sink > 0.0:
+			_place_feet()
+			var low := (Entrance.CHAIR.y + SIT_HIP) / _size
+			_avatar.sit(Vector3(0, lerpf(0.94, low, sink), SIT_AHEAD * sink), _sit_feet, 0.0, Vector3.INF, SIT_TIP * sink)
+		else:
+			_avatar.sit(Vector3.INF, [])
+	if _tray:
+		_tray.show()
+		_avatar.at_table = _tray
+		if moves:
+			_tray.carry(global_transform, _tray_place, sink)
+		elif not eats or _bared < 1.0:
+			_bared = move_toward(_bared, 1.0 if eats else 0.0, delta / Bared.TIME)
+			_baring.step(_bared)
+			_tray.look = 0.0
+		else:
+			_tray.eat(delta, global_transform * Vector3(0, (Entrance.CHAIR.y + SIT_HIP) / _size + MOUTH.y, MOUTH.z))
+	_far_shadow.update()
+	_avatar.has_break = true
+	_avatar.update(null, Entrance.BESIDE_CHAIR.x / SIT_TIME if moves and sink == 0.0 else 0.0, false, _tray.look if _tray else 0.0, false)
+	return true
+
+
+func _place_feet() -> void:
+	if _sit_feet.is_empty():
+		for at in SIT_FEET:
+			var foot := Node3D.new()
+			foot.position = at
+			_avatar.add_child(foot)
+			_sit_feet.append(foot)
 
 
 ## Auf dem Fahrzeug: Sie sitzt oder steht, wo es sie hinträgt.
@@ -376,6 +512,9 @@ func _looks_at() -> Vector3:
 	return rest_look
 
 
+## So lange wartet, wer auf dem Weg in die Pause oder zurück im Gedränge aufgegeben hat.
+const PATIENCE := 2.0
+
 ## Führt nach mehreren Versuchen kein Weg hin: Nah genug zählt als da, sonst drängelt er sich kurz durch die Kollegen.
 func _give_up_if_stuck() -> void:
 	if gait.blocked < Balance.CREW_TRIES or gait.is_there():
@@ -383,6 +522,10 @@ func _give_up_if_stuck() -> void:
 	var far := position.distance_to(gait.way[-1])
 	if far < 1.3 or gait.blocked > Balance.CREW_TRIES * 2:
 		gait.stop()
+		# In der Pause nicht irgendwo stehen bleiben, nur weil vor der Tür Gedränge war: kurz warten, neuer Weg.
+		if far >= 1.3 and order == null and duty == null and not errand.is_busy() and _goal.is_finite():
+			wants = _goal
+			_wait = PATIENCE
 
 
 ## Kopfdrehung zu dem, dem man zuhört.

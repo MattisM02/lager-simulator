@@ -36,8 +36,8 @@ uniform vec3 tint : source_color = vec3(0.5, 0.49, 0.47);
 /** Wie weit die Beschichtung abgefahren ist: 0 = neu, 1 = in den Fahrspuren bis auf den Beton. */
 uniform float coat_wear : hint_range(0.0, 1.0) = 0.6;
 /** Anteil der Felder mit Reifenspur und wie dunkel die kräftigste ist. */
-uniform float skid_share : hint_range(0.0, 1.0) = 0.42;
-uniform float skid_strength : hint_range(0.0, 1.0) = 0.42;
+uniform float skid_share : hint_range(0.0, 1.0) = 0.85;
+uniform float skid_strength : hint_range(0.0, 1.0) = 0.75;
 
 /** Gewischte Bahnen aus FloorCare: r sauber, g noch feucht. Das Feld beginnt bei (-24, -18). */
 uniform sampler2D care : filter_linear, repeat_disable, hint_default_black;
@@ -69,11 +69,9 @@ float seam(float at) {
 float skids(vec2 spot, float side, float share) {
 	vec2 cell = floor(spot / side);
 	float dice = plate(cell + 1.0);
-	// Vor den Toren wird am meisten gedreht.
 	vec2 middle = (cell + 0.5) * side - 2.1;
-	float dock = 1.0 - smoothstep(0.0, 7.0, middle.y + 10.0);
 	float wear_level = mix(wear_stages.x, wear_stages.y, wear_at(middle, PATCH));
-	if (plate(cell + 4.0) > share * (0.4 + wear_level) * (1.0 + dock)) {
+	if (plate(cell + 4.0) > share * (0.4 + wear_level)) {
 		return 0.0;
 	}
 	vec2 inside = (fract(spot / side) - 0.5) * side;
@@ -124,6 +122,11 @@ float field(vec4 area) {
 	return (1.0 - smoothstep(-soft, soft, edge)) * step(0.001, area.z);
 }
 
+/** Abstand zu einer Fläche in Metern, darin 0. */
+float reach(vec4 area) {
+	return length(max(abs(world.xz - area.xy) - area.zw, 0.0));
+}
+
 void fragment() {
 	float worn = wear_at(world.xz, PATCH);
 	float wear_level = mix(wear_stages.x, wear_stages.y, worn);
@@ -155,13 +158,15 @@ void fragment() {
 	color *= mix(0.72, 1.18, spots) * mix(0.7, 1.22, clouds);
 	// Vor den Toren kommen kürzere, kräftigere Bögen und die Spur aus dem Tor heraus dazu.
 	float dock = 1.0 - smoothstep(13.0, 19.0, world.x - hall.x + 3.0 * (spots - 0.45));
-	float skid = skids(world.xz + 2.1, 7.3, skid_share);
+	// Nur wo wirklich gefahren wird: vor den Toren, auf den Fahrwegen und wo man von ihnen abbiegt.
+	float driven = max(dock, 1.0 - smoothstep(1.5, 6.0, min(reach(ways[0]), reach(ways[1]))));
+	float skid = max(skids(world.xz + 2.1, 7.3, skid_share), skids(world.zx + 3.7, 5.3, skid_share) * step(0.5, driven)) * mix(0.1, 1.0, driven);
 	skid = max(skid, max(skids(world.zx + 1.3, 3.9, 0.5), skids(world.xz + 4.0, 5.1, 0.5)) * dock);
 	float away = min(min(abs(world.z - outbound[0].y), abs(world.z - outbound[1].y)), min(abs(world.z - inbound.y - 3.0), abs(world.z - inbound.y + 3.0)));
 	skid = max(skid, (1.0 - smoothstep(0.06, 0.3, abs(away - 0.42 - 0.2 * (clouds - 0.4)))) * dock * smoothstep(0.36, 0.55, tracks) * 0.75);
 	skid *= mix(0.45, 1.0, smoothstep(0.2, 0.5, spots)) * mix(1.0, 0.25, polish);
 	// Auf dem Fahrweg dreht niemand auf der Stelle.
-	skid *= 1.0 - 0.85 * max(field(ways[0]), field(ways[1]));
+	skid *= 1.0 - 0.6 * max(field(ways[0]), field(ways[1]));
 	rubber = max(rubber, skid * min(skid_strength * (0.4 + 1.5 * wear_level), 0.9));
 	// Gummiabrieb geht unter den Bürsten nur zum Teil ab.
 	rubber *= 1.0 - 0.6 * clean;
