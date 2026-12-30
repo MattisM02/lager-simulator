@@ -73,7 +73,6 @@ class Row extends PanelContainer:
 		words.custom_minimum_size.x = 290
 		_name = Ui.label(words, 18, Ui.TEXT, Ui.BOLD)
 		_about = Ui.label(words, Ui.BODY, Ui.MUTED)
-		heads.size_flags_horizontal = SIZE_EXPAND_FILL
 		heads.custom_minimum_size = Vector2(8 * HEAD, HEAD_HIGH)
 		heads.mouse_filter = MOUSE_FILTER_STOP
 		heads.draw.connect(_draw_heads)
@@ -82,6 +81,7 @@ class Row extends PanelContainer:
 		_wait = Glyph.new(&"einkaeufer", 22, Ui.ACCENT)
 		_wait.mouse_filter = MOUSE_FILTER_STOP
 		line.add_child(_wait)
+		Ui.spring(line)
 		gear.focus_mode = FOCUS_NONE
 		gear.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		gear.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -158,7 +158,7 @@ class Row extends PanelContainer:
 			if people[i].get("up", false) or named.is_empty() and i in [hover, ringed]:
 				named = people[i]
 		_about.visible = post.level == 0
-		_about.text = tr("−%s am Tag") % Ui.euro(post.wage * post.count) if post.count > 0 else tr("%s je Person") % Ui.euro(post.wage)
+		_about.text = tr("−%s am Tag") % Ui.euro(post.wage * post.count) if post.count > 0 else tr("%s am Tag je Person") % Ui.euro(post.wage)
 		if named:
 			_about.text = named.get("name", "")
 			if named.get("idle", false) and WAIT_WORDS.has(named.waits):

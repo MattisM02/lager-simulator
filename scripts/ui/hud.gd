@@ -166,6 +166,7 @@ func _ready() -> void:
 	_pause.closed.connect(_sounds.play.bind(&"close"))
 
 	_game.message.connect(show_message)
+	_game.warned.connect(_notices.show_message.bind(true))
 	_game.paid.connect(_on_paid)
 	_game.staged.connect(func(order: Order) -> void:
 		if order.by_hand:

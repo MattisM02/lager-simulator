@@ -96,6 +96,29 @@ func test_scale_upgrade_names_are_there_on_opening() -> void:
 				_hud._shop.close()
 
 
+## Über dem Laden stehen nur Antworten und Dringendes, Neuigkeiten kommen danach.
+func test_scale_news_wait_until_the_window_is_closed() -> void:
+	await _start()
+	var notices := _hud._notices
+	await _frames(300)
+	_hud._shop.open()
+	await _frames(3)
+	var shown := func() -> Array: return notices.toasts().filter(func(toast: Control) -> bool: return toast.visible).map(func(toast: Control) -> String: return toast.get_meta(&"text"))
+	notices._pressed = -10000
+	for i in 5:
+		_game.message.emit("Neues %d" % i)
+	check(shown.call().is_empty(), "Verdeckt den Laden: %s" % [shown.call()])
+	_game.warned.emit("Dringend")
+	check(shown.call() == ["Dringend"], "Dringendes fehlt: %s" % [shown.call()])
+	notices._pressed = Time.get_ticks_msec()
+	_game.message.emit("Zu teuer")
+	check(shown.call() == ["Dringend", "Zu teuer"], "Antwort fehlt: %s" % [shown.call()])
+	_hud._shop.close()
+	await _frames(3)
+	# Die drei neuesten, so viele wie Platz haben, der Rest danach.
+	check(shown.call() + notices._waiting == ["Dringend", "Zu teuer", "Neues 2", "Neues 3", "Neues 4"], "Nach dem Schließen: %s, dann %s" % [shown.call(), notices._waiting])
+
+
 func clean_up() -> void:
 	Settings.close()
 	get_window().size = Vector2i(1280, 720)

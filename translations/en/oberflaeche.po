@@ -593,8 +593,8 @@ msgstr "waiting for space"
 msgid "kommt nicht durch"
 msgstr "cannot get through"
 
-msgid "%s je Person"
-msgstr "%s per person"
+msgid "%s am Tag je Person"
+msgstr "%s a day each"
 
 msgid "−%s am Tag"
 msgstr "−%s a day"

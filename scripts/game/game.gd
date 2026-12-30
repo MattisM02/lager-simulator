@@ -7,6 +7,8 @@ signal moved_in
 ## Ein Hallenteil steht.
 signal built
 signal message(text: String)
+## Wie message, steht aber auch über einem offenen Fenster sofort da.
+signal warned(text: String)
 ## Lohn fürs Einlagern, fertig zum Anzeigen.
 signal storing_paid(text: String)
 ## Eine richtige Kiste von Hand gepackt, die wievielte in Folge.
