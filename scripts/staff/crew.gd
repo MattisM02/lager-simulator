@@ -249,7 +249,7 @@ func _run(delta: float) -> void:
 				fresh.hauling.note(duty, reason)
 				return
 			# Kommt gleich nichts Neues, geht sie an den Stehtisch.
-			if fresh.duty == null and fresh.order == null:
+			if fresh.duty == null and fresh.order == null and fresh in _members:
 				_send_to_break(_members.find(fresh), Balance.CREW_STAGGER))
 		fresh.show_rank(_rank)
 		var place := _pickers if packs else _members.size()
@@ -433,6 +433,51 @@ func send_away(index: int, to: Vector3) -> CrewMember:
 	member.remove_from_group("crew")
 	_leaving.append([member, 40.0, to, Balance.HAULER_BRINGS_AWAY])
 	return member
+
+
+## Für den Spielstand: was das Team auf Gabeln und in den Händen hat, als stünde es am Boden. Beim Laden fangen alle neu an.
+func cargo() -> Array[Array]:
+	var result: Array[Array] = []
+	for member: CrewMember in _members + _leaving.map(func(entry: Array) -> CrewMember: return entry[0]):
+		if member.hauling and member.jack:
+			for pallet in (member.jack as LongJack).loads():
+				# Am liebsten zurück an den alten Platz: Dort findet sie der Nächste.
+				var place := member.hauling.home_of(pallet)
+				if place == Transform3D.IDENTITY or not is_bay_free(place, member):
+					place = _on_the_floor(pallet)
+				result.append([place, pallet.data(), pallet.fresh, pallet.begun >= 0.0, pallet.by_crew])
+			continue
+		var picking := member.picking
+		var hands := member.grip.goods.duplicate()
+		if picking and is_instance_valid(picking.pallet) and picking.pallet.collision_layer == 0:
+			var goods := _with(picking.pallet, hands)
+			if goods:
+				hands.clear()
+			else:
+				goods = picking.pallet.data()
+			if goods:
+				result.append([_on_the_floor(picking.pallet), goods, false, true, true])
+		if hands:
+			result.append([Transform3D(Basis.IDENTITY, member.position * Vector3(1, 0, 1)), hands, false, false, true])
+	return result
+
+
+## Die Ladung samt dem, was er gerade noch in den Händen hält; leer, wenn es nicht mehr darauf passt.
+func _with(pallet: Pallet, hands: Array[StringName]) -> Array:
+	if hands.is_empty() or pallet.stack == null and not Goods.is_pack(hands[0]):
+		return pallet.data() + hands
+	var stack := pallet.stack.copy() if pallet.stack else Stack.new()
+	var left := hands.size()
+	while left > 0:
+		var grip := mini(left, Goods.grip(hands[0]))
+		if stack.place(hands[0], grip) == null:
+			return []
+		left -= grip
+	return stack.pieces.map(func(piece: Stack.Piece) -> Array: return piece.to_data())
+
+
+func _on_the_floor(pallet: Pallet) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, pallet.global_rotation.y), pallet.global_position * Vector3(1, 0, 1))
 
 
 ## Ein BT-Fahrer mit Ware auf der Gabel.

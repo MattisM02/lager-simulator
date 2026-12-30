@@ -519,6 +519,154 @@ func test_hauler_spot_is_free_again_when_he_changes_his_role() -> void:
 	check(loads.all(func(pallet: Variant) -> bool: return is_instance_valid(pallet) and pallet.collision_layer != 0), "Seine Paletten stehen nicht in der Halle")
 
 
+## Alle Ware, die irgendwo liegt, steht, gefahren oder getragen wird, nach Sorten.
+func _all_goods() -> Dictionary:
+	var result := {}
+	for pallet: Node in _game.find_children("*", "", true, false):
+		if pallet is Pallet and not pallet.is_queued_for_deletion():
+			for good: StringName in pallet.crates:
+				result[good] = int(result.get(good, 0)) + 1
+		elif pallet is LooseCrate or pallet is Fallen:
+			result[pallet.good] = int(result.get(pallet.good, 0)) + (pallet.count if pallet is Fallen else 1)
+	for member in _game.crew.members():
+		for good: StringName in member.grip.goods:
+			result[good] = int(result.get(good, 0)) + 1
+	return result
+
+
+func _load_again() -> void:
+	var save: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
+	_game.free()
+	_game = load("res://scenes/main.tscn").instantiate()
+	_game._saved = save
+	add_child(_game)
+	await physics_frames(20)
+
+
+## Wer mitten in der Arbeit speichert, findet danach genau dieselbe Ware vor: nichts fehlt, nichts ist doppelt.
+func test_saving_keeps_what_the_hauler_carries() -> void:
+	for count: int in [1, 2, 3]:
+		await _start(0)
+		_send_player_away()
+		for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+			if Flow.station_at(pallet.global_position) == Flow.ANNAHME:
+				pallet.free()
+		_game.progress.owned[&"fahrer_bt"] = 1
+		_game.progress.changed.emit()
+		for i in 300:
+			await _look(1)
+			if _game.crew.haulers() and _game.crew.haulers()[0].jack:
+				break
+		var jack: LongJack = _game.crew.haulers()[0].jack
+		for i in count:
+			var at: Vector3 = jack.global_transform * Vector3(0, 0, [0.86, 2.08, 3.3][i])
+			jack.grab(_pallet(at * Vector3(1, 0, 1), 12))
+		check(jack.loads().size() == count, "Trägt %d statt %d" % [jack.loads().size(), count])
+		var before := _all_goods()
+		await _load_again()
+		check(_all_goods() == before, "%d Paletten auf der Gabel: vorher %s, nachher %s" % [count, before, _all_goods()])
+		_game.free()
+
+
+func test_saving_keeps_what_the_picker_packs() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := _game.crew.members()[0]
+	_game.orders.resize(1)
+	_game.orders[0].lines = {&"zitronen": 6} as Dictionary[StringName, int]
+	# Einmal mit Ware in den Händen, einmal mit Ware auf der angefangenen Palette.
+	for hands: bool in [true, false]:
+		for i in 60 * 80:
+			await _look(1)
+			if (not member.grip.goods.is_empty()) if hands else (member.pallet and member.grip.goods.is_empty() and member.pallet.crates.size() > 0):
+				break
+		var before := _all_goods()
+		var carried: Array = member.grip.goods + (member.pallet.crates if member.pallet else [] as Array[StringName])
+		check(not carried.is_empty(), "Er trägt noch nichts")
+		var sum := {}
+		var data := _game.to_save()
+		for entry: Array in data.pallets:
+			for thing: Variant in entry[1]:
+				var good: StringName = thing[0] if thing is Array else thing
+				sum[good] = int(sum.get(good, 0)) + (int(thing[1]) if thing is Array else 1)
+		if not hands:
+			await _load_again()
+			check(_all_goods() == before, "Vorher %s, nachher %s" % [before, _all_goods()])
+		else:
+			check(sum.get(&"zitronen", 0) >= carried.size(), "In den Händen %s, gespeichert %s" % [carried, sum])
+
+
+## Entlassen, umgeteilt oder Feierabend mitten in der Arbeit: Die Ware bleibt im Lager, bei Packern wie beim Stapler.
+func _loses_nothing(post: StringName, how: StringName, in_hands := false) -> void:
+	await _start(1 if post == &"personal" else 0)
+	_send_player_away()
+	_game.progress.level = 20
+	_game.money = 1000000
+	if post == &"fahrer_stapler":
+		_game.progress.owned[post] = 1
+		_game.progress.changed.emit()
+		_game._spawn_inbound(&"mehl", 7)
+	_game.orders.resize(1)
+	_game.orders[0].lines = {&"zitronen": 6} as Dictionary[StringName, int]
+	var ready := false
+	for i in 60 * 80:
+		await _look(1)
+		if post == &"personal":
+			var member := _game.crew.members()[0]
+			ready = not member.grip.goods.is_empty() if in_hands else member.pallet != null and member.grip.goods.is_empty() and member.pallet.crates.size() > 0
+		else:
+			var stower := _game.stowers()[0]
+			ready = not stower.cargo().is_empty() and stower.truck.fork_height > (0.8 if in_hands else 0.1)
+		if ready:
+			break
+	check(ready, "%s hat noch nichts" % post)
+	var before := _all_goods()
+	match how:
+		&"entlassen":
+			_game.progress.owned[post] = 0
+			_game.progress.changed.emit()
+		&"umgeteilt":
+			check(_game.staff.move(post, &"personal" if post == &"fahrer_stapler" else &"fahrer_stapler"), "Lässt sich nicht umteilen")
+		&"feierabend":
+			_game.day.running = true
+			_game.day._stamp_out()
+	await _look(60 * 25)
+	check(_all_goods() == before, "%s %s: vorher %s, nachher %s" % [post, how, before, _all_goods()])
+	_game.free()
+
+
+func test_goods_stay_picker_dismissed_with_full_hands() -> void:
+	await _loses_nothing(&"personal", &"entlassen", true)
+
+
+func test_goods_stay_picker_dismissed_with_a_begun_pallet() -> void:
+	await _loses_nothing(&"personal", &"entlassen", false)
+
+
+func test_goods_stay_picker_with_a_new_role_and_full_hands() -> void:
+	await _loses_nothing(&"personal", &"umgeteilt", true)
+
+
+func test_goods_stay_picker_with_a_new_role_and_a_begun_pallet() -> void:
+	await _loses_nothing(&"personal", &"umgeteilt", false)
+
+
+func test_goods_stay_picker_at_the_end_of_the_day() -> void:
+	await _loses_nothing(&"personal", &"feierabend", true)
+
+
+func test_goods_stay_stower_dismissed() -> void:
+	await _loses_nothing(&"fahrer_stapler", &"entlassen", true)
+
+
+func test_goods_stay_stower_with_a_new_role() -> void:
+	await _loses_nothing(&"fahrer_stapler", &"umgeteilt", true)
+
+
+func test_goods_stay_stower_at_the_end_of_the_day() -> void:
+	await _loses_nothing(&"fahrer_stapler", &"feierabend", true)
+
+
 ## Verschwunden, oder der Spieler hat sie ihm vor der Nase weggenommen.
 func test_hauler_spot_is_free_again_when_the_pallet_is_gone() -> void:
 	for taken: bool in [false, true]:

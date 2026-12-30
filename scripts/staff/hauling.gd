@@ -96,6 +96,11 @@ func quit() -> void:
 			_works.erase(work)
 
 
+## Wo er diese Palette geholt hat, sonst die Identität.
+func home_of(pallet: Pallet) -> Transform3D:
+	return _homes.get(pallet, Transform3D.IDENTITY)
+
+
 func task() -> StringName:
 	return _works[0].task if _works else &""
 
