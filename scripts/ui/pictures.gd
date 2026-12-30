@@ -82,7 +82,8 @@ func _keep(shot: ViewportTexture, picture: ImageTexture) -> void:
 	var there := RenderingServer.texture_get_rd_texture(shot.get_rid()) if device else RID()
 	if there.is_valid() and device.texture_get_format(there).format == RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM:
 		device.texture_get_data_async(there, 0, func(data: PackedByteArray) -> void:
-			_develop(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RGBA8, data), picture)
+			# Die Antwort kommt mitten im Bildwechsel, da ginge ein neues Bild verloren.
+			_develop.call_deferred(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RGBA8, data), picture)
 			if is_instance_valid(studio):
 				studio.queue_free())
 		return
