@@ -25,7 +25,7 @@ func _wear(look: Dictionary, id: StringName) -> String:
 
 ## skin(von, Richtung) wie in Avatar._add_gear, für den Kopf, den die Figur gerade hat.
 func _skin() -> Callable:
-	var shape := _avatar._head_shape()
+	var shape := Avatar._head_shape(_avatar.outfit)
 	var lower := _lower
 	return func(from: Vector3, way: Vector3) -> Vector3: return Avatar._on_skin(shape, from + lower, way) - lower
 
