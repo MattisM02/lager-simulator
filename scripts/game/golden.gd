@@ -37,6 +37,22 @@ static func goal_for(size: int, pallet_time: float) -> float:
 	return ceilf(size * (each * Balance.GOLDEN_SPARE + Balance.GOLDEN_WAY) / 15.0) * 15.0
 
 
+## So viel länger als eine gewohnte dauert eine Palette mit mehr Aufwand. Eine leichtere kürzt die Zeit nicht.
+static func extra_for(effort: int, pallet_time: float, usual: float) -> float:
+	if usual <= 0.0 or effort <= usual:
+		return 0.0
+	var pace := Balance.GOLDEN_PACE
+	var each := clampf(pallet_time, pace.x, pace.y) * Balance.GOLDEN_SPARE
+	return ceilf(each * ((effort + Progress.WAY_CRATES) / (usual + Progress.WAY_CRATES) - 1.0) / 5.0) * 5.0
+
+
+## Was auf der Palette steht, weiß man erst, wenn sie ausgedacht ist: Eine schwere bringt ihre Zeit dann mit.
+func allow_for(golden: Job, order: Order) -> void:
+	var more := extra_for(order.effort(), _game.progress.pallet_time, _game.progress.pallet_effort)
+	golden.goal += more
+	golden.left += more
+
+
 ## So viele Paletten sind bei diesem Tempo zu schaffen, 0 = noch keiner. Ohne Personal, das den Rest macht, eine weniger.
 static func size_for(level: int, pallet_time: float, helped: bool) -> int:
 	if pallet_time > Balance.GOLDEN_PACE.y:
@@ -94,6 +110,7 @@ func call_in() -> Job:
 	made.golden = true
 	made.goal = goal_for(size, _game.progress.pallet_time)
 	made.left = made.goal
+	allow_for(made, _game.orders[0])
 	came.emit(made)
 	return made
 

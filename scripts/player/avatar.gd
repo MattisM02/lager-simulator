@@ -380,13 +380,19 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 ## Wo im Bild des Kopfes die Stirn liegt.
 func _forehead() -> Vector2:
 	var mesh := _part_mesh(outfit.head, "head")
-	var from := Vector3(0.012, -0.3, 1.716) + (Vector3(0, 0.064, -0.073) if outfit.body[0] == "f" else Vector3.ZERO)
+	var from := Vector3(0.02, -0.3, 1.722) + (Vector3(0, 0.064, -0.073) if outfit.body[0] == "f" else Vector3.ZERO)
 	var hit := mesh.generate_triangle_mesh().intersect_ray(from, Vector3(0, 1, 0))
 	if hit.is_empty():
 		return Vector2(0.5, 0.5)
 	var arrays := mesh.surface_get_arrays(0)
 	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	return (arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[corners[hit.face_index * 3]]
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var spots: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var a := corners[hit.face_index * 3]
+	var b := corners[hit.face_index * 3 + 1]
+	var c := corners[hit.face_index * 3 + 2]
+	var share := Geometry3D.get_triangle_barycentric_coords(hit.position, points[a], points[b], points[c])
+	return spots[a] * share.x + spots[b] * share.y + spots[c] * share.z
 
 
 ## Der Kopf in der Ruhepose, um etwas genau auf die Haut zu setzen.

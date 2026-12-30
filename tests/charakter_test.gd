@@ -48,6 +48,8 @@ func test_golden_is_bigger_than_usual_and_fits_the_gate() -> void:
 		check(size < Balance.JOB_BONUS.size(), "Kein Zuschlag für %d Paletten" % size)
 	check(Golden.goal_for(4, 100.0) == 660.0, "Zeit für 4 Paletten: %s" % Golden.goal_for(4, 100.0))
 	check(Golden.goal_for(4, 5.0) == Golden.goal_for(4, Balance.GOLDEN_PACE.x), "Zu schnelles Tempo zählt voll")
+	check(Golden.extra_for(28, 100.0, 28.0) == 0.0 and Golden.extra_for(12, 100.0, 28.0) == 0.0 and Golden.extra_for(28, 100.0, 0.0) == 0.0, "Zeit für eine gewohnte Palette dazu")
+	check(Golden.extra_for(50, 100.0, 28.0) == 65.0, "Schwere Palette: %s" % Golden.extra_for(50, 100.0, 28.0))
 	check(Golden.goal_for(4, 0.0) > Golden.goal_for(4, 100.0), "Ohne Übung nicht mehr Zeit")
 
 

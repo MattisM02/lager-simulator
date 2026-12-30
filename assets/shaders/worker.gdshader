@@ -156,7 +156,7 @@ void vertex() {
 	if (trim > 0.0) {
 		VERTEX -= NORMAL * 0.009 * trim * smoothstep(1.735, 1.775, rest.z);
 	}
-	if (cut > 0.0 && rest.y > cut - 0.025 * step(rest.z, 1.62)) {
+	if (cut > 0.0 && rest.y > cut - 0.06 * smoothstep(1.603, 1.543, rest.z)) {
 		// In den Kopf hinein, ein discard würde alle Figuren bremsen.
 		VERTEX += vec3(0.0, cut - 0.04, 1.69) - rest;
 	}
@@ -322,9 +322,14 @@ void fragment() {
 		float eyes = 1.0 - smoothstep(0.7, 1.0, length((mid - vec2(0.0325, 1.6855)) / vec2(0.0165, 0.0075)));
 		eyes *= front;
 		if (iris.a > 0.0) {
-			float ring = (1.0 - smoothstep(0.0052, 0.0064, length(mid - vec2(0.0325, 1.6855)))) * front;
+			// Nur der Augapfel, nicht das Lid darüber: eine Kugel, an allen Köpfen derselben Größe gleich.
+			bool little = raise > 0.0;
+			vec3 ball = vec3(abs(rest.x), rest.yz) - (little ? vec3(0.0303, -0.0296, 1.613 + raise) : vec3(0.0324, -0.0946, 1.686));
+			float size = little ? 0.0152 : 0.0174;
+			float ring = 1.0 - smoothstep(size * 0.37, size * 0.43, length(ball.xz));
+			ring *= 1.0 - smoothstep(size + 0.0002, size + 0.0006, length(ball));
 			float white = smoothstep(0.3, 0.45, min(color.r, min(color.g, color.b)));
-			color = mix(color, iris.rgb * clamp(dot(color, vec3(1.8)), 0.08, 1.6), ring * (1.0 - white));
+			color = mix(color, iris.rgb * clamp(dot(color, vec3(2.4)) - 0.12, 0.0, 1.6), ring * (1.0 - white));
 		}
 		float lips = (1.0 - smoothstep(0.7, 1.0, length((mid - vec2(0.0, 1.612)) / vec2(0.03, 0.013)))) * front;
 		float cheek = (1.0 - smoothstep(0.0, 0.036, length(mid - vec2(0.045, 1.648)))) * front;
@@ -385,7 +390,7 @@ void fragment() {
 			vec2 off = abs(vec2(abs(rest.x) - 0.036, rest.z - 1.706)) / vec2(0.024, 0.008);
 			float brows = (1.0 - smoothstep(0.7, 1.1, max(off.x, off.y))) * smoothstep(0.0, -0.05, rest.y) * (1.0 - smoothstep(0.12, 0.3, high));
 			float gray = dot(color, vec3(0.3, 0.55, 0.15));
-			color = mix(color, hair_tint.rgb * (0.35 + 2.6 * gray), hair_tint.a * max(grows, brows * 0.7));
+			color = mix(color, hair_tint.rgb * (0.35 + 2.6 * gray), hair_tint.a * max(shaved ? 0.0 : grows, brows * 0.7));
 			if (cropped > 0.0) {
 				// Buschige graue Brauen, Haar für Haar.
 				vec2 bushy = abs(vec2(abs(rest.x) - 0.037, rest.z - 1.7065 + (abs(rest.x) - 0.037) * 0.05)) / vec2(0.028, 0.0085);
@@ -397,9 +402,9 @@ void fragment() {
 		if (shaved) {
 			// Der kleine Kopf sitzt weiter hinten.
 			float back = rest.y - (raise > 0.0 ? 0.064 : 0.0);
-			float ear_here = smoothstep(0.066, 0.072, abs(rest.x)) * smoothstep(0.03, 0.018, back) * smoothstep(1.716, 1.704, rest.z);
-			float bare_here = max(smoothstep(0.004, 0.03, back) * smoothstep(1.6, 1.64, rest.z), smoothstep(1.725, 1.752, rest.z));
-			bare_here = max(bare_here, smoothstep(0.052, 0.06, abs(rest.x)) * smoothstep(1.7, 1.712, rest.z) * smoothstep(-0.075, -0.06, back));
+			float ear_here = smoothstep(0.066, 0.072, abs(rest.x)) * smoothstep(0.03, 0.018, back) * smoothstep(1.704, 1.694, rest.z);
+			float bare_here = max(smoothstep(-0.02, 0.035, back) * smoothstep(1.59, 1.65, rest.z), smoothstep(1.715, 1.765, rest.z));
+			bare_here = max(bare_here, smoothstep(0.044, 0.06, abs(rest.x)) * smoothstep(1.674, 1.694, rest.z) * smoothstep(-0.075, -0.045, back));
 			bare_here = max(bare_here, smoothstep(0.08, 0.1, back) * smoothstep(1.57, 1.62, rest.z));
 			bare_here = max(bare_here, (1.0 - smoothstep(0.1, 0.25, high)) * max(smoothstep(1.712, 1.722, rest.z), smoothstep(0.05, 0.058, abs(rest.x)) * smoothstep(1.62, 1.64, rest.z))) * (1.0 - ear_here);
 			float speck_here = texture(stains, rest.xz * 46.0 + back * 31.0).r;

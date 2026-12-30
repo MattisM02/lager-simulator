@@ -97,6 +97,8 @@ func think_ahead(job: Job) -> bool:
 		return false
 	job.drawn += 1
 	job.ahead.append(_game.draw_part(job))
+	if job.golden:
+		_game.golden.allow_for(job, job.ahead[-1])
 	return true
 
 
