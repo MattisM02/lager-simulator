@@ -35,6 +35,11 @@ const LOOKS := [
 ]
 ## Stehtische der Pausenecke an der Westwand neben den Warenausgängen, je vier Leute.
 const TABLES: Array[Vector3] = [Vector3(-37.0, 0, -13.9), Vector3(-37.0, 0, -11.6)]
+## Sind alle Tische voll, steht der Rest daneben, jeder für sich: in der Halle in Reihen ab hier, in der Kantine an diesen Stellen
+## neben dem ersten Tisch, die Tür bleibt frei.
+const BREAK_STANDS := Vector3(-34.6, 0, -15.3)
+const CANTEEN_STANDS: Array[Vector3] = [Vector3(-2, 0, 0.6), Vector3(-2, 0, 1.7), Vector3(-2.95, 0, 0.6), Vector3(-2.95, 0, 1.7), Vector3(-2, 0, -3),
+		Vector3(-2.95, 0, -3), Vector3(-2, 0, -2), Vector3(-2.95, 0, -2), Vector3(-2, 0, 2.8), Vector3(1.5, 0, -3)]
 
 ## So viele Stufen Schulung bringen einen Rang, den man an Weste und Helm sieht.
 const RANK_STEP := 3
@@ -803,6 +808,9 @@ func _canteen_table(index: int) -> Vector3:
 
 
 func canteen_spot(index: int) -> Vector3:
+	var more := index - Entrance.CANTEEN_TABLES.size() * 4
+	if more >= 0:
+		return Entrance.CANTEEN_TABLES[0] + CANTEEN_STANDS[more % CANTEEN_STANDS.size()]
 	return _canteen_table(index) + Vector3(0.95 if index % 2 else -0.95, 0, 0.3 if index % 4 < 2 else -0.3)
 
 
@@ -833,6 +841,9 @@ func _scan_rooms() -> void:
 
 
 func _break_spot(index: int) -> Vector3:
+	var more := index - TABLES.size() * 4
+	if more >= 0:
+		return BREAK_STANDS + Vector3(more / 3 * 1.1, 0, more % 3 * 1.2)
 	return _table_of(index) + Vector3(0, 0, 0.9).rotated(Vector3.UP, (index % 4 + 0.5) * PI / 2)
 
 

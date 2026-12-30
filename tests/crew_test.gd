@@ -1344,6 +1344,19 @@ func test_picker_stops_the_way_he_arrives() -> void:
 	check(tried > 0, "Nie ging es auf die andere Seite")
 
 
+## Mehr Leute als Stühle: Früher standen sie in der Pause ineinander und kamen nicht mehr voneinander los.
+func test_big_crew_has_a_spot_each() -> void:
+	await _start(8)
+	for places: Array in [[_game.crew._break_spot, _game.crew.grid(), 8], [_game.crew.canteen_spot, _game.crew._rooms, 16]]:
+		var taken: Array[Vector3] = []
+		for i in 26:
+			var at: Vector3 = places[0].call(i)
+			check(i < places[2] or places[1].is_free(at), "Platz %d ist verstellt: %s" % [i, at])
+			for other in taken:
+				check(at.distance_to(other) > 0.55, "Platz %d liegt auf einem anderen: %s" % [i, at])
+			taken.append(at)
+
+
 ## Wer erst quer durch die Halle kommt, hält niemandem den Platz frei, der schon da ist. Er sucht sich nachher einen anderen.
 func test_picker_far_away_holds_no_stop() -> void:
 	var both := await _two_pickers()
