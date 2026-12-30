@@ -271,8 +271,8 @@ func _run(delta: float) -> void:
 	_watch_lunch()
 	var seconds := _game.progress.work_time()
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, _game.player.rig.global_position.y) * (1.0 - _game.player.rig.aerial())
-	# Vierzigstel Sekunden machen beim Ausweichen keinen Unterschied, die Rechenzeit schon.
-	if Engine.get_process_frames() % 2 == 0:
+	# Zwanzigstel Sekunden machen beim Ausweichen keinen Unterschied, die Rechenzeit schon.
+	if Engine.get_process_frames() % 3 == 0:
 		_around.refresh(_game, _members)
 	else:
 		_find_a_way()
@@ -287,7 +287,9 @@ func _run(delta: float) -> void:
 			member.show_tag(height)
 			continue
 		# Vor der Ansage ruht auch, was gestern liegen blieb.
-		var order := _order_of(i) if not _game.day.is_before_work() else null
+		var order := member.order
+		if (Engine.get_process_frames() + i) % 3 == 0:
+			order = _order_of(i) if not _game.day.is_before_work() else null
 		if (Engine.get_process_frames() + i) % KNOWS == 0 or member.skill == 0.0:
 			member.skill = _game.progress.skill_pace(i) * _game.staff.picker_pace(i) * _game.progress.variety.effect(&"staff") * Balance.WORK_TIME / seconds
 			member.level = _game.progress.skill_level(i)

@@ -57,6 +57,9 @@ var _pace := 0.0
 var _heading := 0.0
 ## Hält Packungen seitlich statt Kisten am Griff.
 var hugs := false
+## Langsamer als WALKS_FROM setzt er einzelne Schritte, statt im Gehen über den Boden zu rutschen.
+var steps_in_place := false
+const WALKS_FROM := 0.55
 var _carry_hands: Array[PalmRest] = []
 var _free: Array[bool] = [false, false]
 ## Lehnt sich gegen das Gewicht zurück (rad) und geht unter der Last in die Knie (0 bis 1).
@@ -714,7 +717,8 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 			_rig.hands = _cheer_hands
 		elif has_break and speed < 0.2:
 			_hold_cup()
-		if speed > 0.2 and flat < 0.5:
+		_rig.plants = steps_in_place and speed < WALKS_FROM and leap.state == Leap.GROUND
+		if speed > (WALKS_FROM if steps_in_place else 0.2) and flat < 0.5:
 			clip = "worker/run" if speed > RUN_FROM else "worker/walk"
 			pace = speed / float(_player.get_animation(clip).get_meta("speed"))
 	if _player.current_animation != clip:

@@ -8,6 +8,8 @@ enum Move {DRIVE, LIFT, SLIDE, GRAB, DROP}
 const MASK := Layers.SOLID | Layers.LOOSE | Layers.PLAYER | Layers.STAFF
 ## So weit voraus schaut er auf seinem Weg (m).
 const SIGHT: Array[float] = [0.6, 1.3, 2.1]
+## Wer die Hand-Ameise zieht, geht weit vor ihr: Er muss auch vor sich selbst rechtzeitig halten.
+const SIGHT_ON_FOOT: Array[float] = [0.6, 1.3, 2.1, 2.9]
 ## So viel Weg zum Ausrichten vor einem Platz.
 const RUN_UP := 1.45
 ## So viele Punkte seiner Spur setzt er zurück, und so weit liegen sie auseinander (m).
@@ -37,6 +39,8 @@ var _moves: Array[Array] = []
 var _way := PackedVector3Array()
 var _speed := 0.0
 var _blocked := 0.0
+## Was ihm im Weg stand, wo und bis zu welchem Bild er darum herumfährt: Die Karte kennt nur, was immer dort steht.
+var _avoids: Array[Array] = []
 var _tries := 0
 ## Beim Drehen gestreift: so lange schon, und ob er es gerade andersherum versucht.
 var _stopped := 0.0
@@ -563,6 +567,7 @@ func _find_way(goal: Vector3) -> bool:
 	_tries += 1
 	if _tries > Balance.CREW_DRIVE.tries:
 		return false
+	_mind_others()
 	var way := grid.path(vehicle.position, goal)
 	way.remove_at(0)
 	var first := (way[0] if way else goal) - vehicle.position
@@ -575,6 +580,20 @@ func _find_way(goal: Vector3) -> bool:
 				break
 	_way = way if way else PackedVector3Array([goal])
 	return true
+
+
+func _avoid(thing: Node3D) -> void:
+	_avoids = _avoids.filter(func(entry: Array) -> bool: return is_instance_valid(entry[0]) and entry[0] != thing)
+	_avoids.append([thing, thing.global_position, Engine.get_physics_frames() + int(Balance.CREW_SHUNS * Engine.physics_ticks_per_second)])
+
+
+## Sperrt vor jedem neuen Weg, was ihm eben im Weg stand und noch dort steht. Die Karte wird laufend neu gelesen und vergisst
+## es sonst, bis er zurückgesetzt hat.
+func _mind_others() -> void:
+	_avoids = _avoids.filter(func(entry: Array) -> bool:
+		return is_instance_valid(entry[0]) and entry[2] > Engine.get_physics_frames() and entry[1].distance_to((entry[0] as Node3D).global_position) < 0.5)
+	for entry in _avoids:
+		grid.bar(entry[1], 1.3)
 
 
 ## Hält an, bevor es eng wird, und sucht nach einer Weile einen Weg außen herum.
@@ -592,7 +611,7 @@ func _is_blocked(delta: float) -> bool:
 	# Stehen sich zwei gegenüber, gibt einer zuerst nach.
 	if _blocked > Balance.CREW_DRIVE.patience + who.get_index() % 4 * 0.6:
 		_blocked = 0.0
-		grid.bar(thing.global_position, 1.3)
+		_avoid(thing)
 		if _tries % 2 == 1:
 			_retreat = BACK
 		_way.clear()
@@ -600,7 +619,14 @@ func _is_blocked(delta: float) -> bool:
 
 
 func _in_sight() -> Node3D:
-	for far in SIGHT:
+	var looks := SIGHT_ON_FOOT if vehicle is HandJack else SIGHT
+	var straight := (_way[0] - vehicle.position) * Vector3(1, 0, 1)
+	if straight.length() > looks[-1]:
+		# Geradeaus genügt ein langer Blick statt vieler kurzer.
+		var from := looks[0] - 0.5
+		var to := looks[-1] + 0.5
+		return _hit(vehicle.position + straight.normalized() * (from + to) / 2.0, atan2(-straight.x, -straight.z), Vector3(1.0, 1.0, to - from))
+	for far in looks:
 		var at := vehicle.position
 		for next in _way:
 			var length := at.distance_to(next)
