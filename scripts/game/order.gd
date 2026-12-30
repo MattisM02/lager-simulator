@@ -386,6 +386,14 @@ static func clock(time: float) -> String:
 	return "%d:%02d" % [left / 60, left % 60]
 
 
+## So viele Griffe sind es, siehe Goods.units_in().
+func units() -> int:
+	var result := 0
+	for good: StringName in lines:
+		result += Goods.units_in(good, lines[good])
+	return result
+
+
 func crates() -> int:
 	var result := 0
 	for amount: int in lines.values():
@@ -504,7 +512,7 @@ func difference(pallet: Pallet) -> String:
 	for good: StringName in goods:
 		var missing: int = lines.get(good, 0) - contents.get(good, 0)
 		if missing > 0:
-			parts.append(tr("%d× %s fehlt") % [missing, Goods.title(good)])
+			parts.append(tr("%d× %s fehlt") % [Goods.units_in(good, missing), Goods.title(good)])
 		elif missing < 0:
-			parts.append(tr("%d× %s zu viel") % [-missing, Goods.title(good)])
+			parts.append(tr("%d× %s zu viel") % [Goods.units_in(good, -missing), Goods.title(good)])
 	return ", ".join(parts)

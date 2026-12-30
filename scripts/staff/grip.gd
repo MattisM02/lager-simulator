@@ -35,6 +35,11 @@ func is_busy() -> bool:
 	return phase != Phase.NONE
 
 
+## Ist die Ware so weit angehoben oder schon abgestellt? Dann darf der Körper sich weiterdrehen.
+func is_past(part: float) -> bool:
+	return phase == Phase.RELEASE or phase == Phase.LIFT and _part > part
+
+
 ## Greift die obersten Kisten dieser Ware. false: Es sind nicht genug da.
 func take(pallet: Pallet, amount: int, good: StringName) -> bool:
 	if good == &"" and pallet.crates:
@@ -124,6 +129,8 @@ func _next_places(pallet: Pallet, plan: Stack) -> Array[Transform3D]:
 
 ## Ein Bild weiter. pace: so viel schneller als gemütlich.
 func step(delta: float, pace := 1.0) -> void:
+	if phase == Phase.NONE and goods.is_empty() and (_nodes.is_empty() or not _nodes[0].visible) and _stoop < 0.001 and _avatar.strain == 0.0:
+		return
 	if phase != Phase.NONE:
 		_part += delta * pace / float(Balance.CREW_GRIP[phase])
 		if _part >= 1.0:

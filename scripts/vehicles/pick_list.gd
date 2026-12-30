@@ -76,7 +76,7 @@ func show_order(order: Order, on_pallet: Pallet, pay := "", team := []) -> void:
 	for good: StringName in order.lines:
 		var wanted: int = order.lines[good]
 		var there: int = have.get(good, 0)
-		_row(geo, at, "%d/%d %s" % [there, wanted, Goods.title(good)] if on_pallet else "%d × %s" % [wanted, Goods.title(good)],
+		_row(geo, at, "%s %s" % [Goods.share_text(good, there, wanted), Goods.title(good)] if on_pallet else "%d × %s" % [Goods.units_in(good, wanted), Goods.title(good)],
 				DONE if there == wanted else WRONG if there > wanted else INK, good)
 		if there == wanted:
 			_tick(geo, at)

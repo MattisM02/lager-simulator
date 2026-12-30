@@ -15,6 +15,10 @@ const BACK := 8
 const TRAIL := 0.2
 ## So weit gerade heraus, bevor er wieder dreht (m).
 const CREEP := 0.9
+## Abstand zweier Paletten auf der Gabel des BT, mit etwas Luft.
+const PLACE := BtModel.SPACING + 0.01
+## Alle so viele Bilder sieht er nach, was vor ihm ist: Bei Schritttempo sind das keine 20 cm.
+const SIGHT_EVERY := 4
 ## So weit hinaus zum Umkehren (m, voraus und zur Seite).
 const WIDE := 1.4
 const TRAVEL_HEIGHT := 0.12
@@ -41,6 +45,14 @@ var _other_way := false
 var _trail: Array[Transform3D] = []
 var _retreat := 0
 var _tugs := 0
+## Bleibt er nach dem Aufnehmen mit der Gabel zwischen den Paletten, und steht er jetzt noch dort?
+var _stays_in := false
+var _inside := false
+## Was ihm zuletzt im Weg stand, und in wie vielen Bildern er wieder hinsieht.
+var _seen: Variant = null
+var _looks := 0
+var _tight := false
+var _tight_looks := 0
 ## Drehsinn auf dem langen Weg.
 var _spin := 0.0
 var _creep := Vector3.ZERO
@@ -104,11 +116,13 @@ func cargo() -> Pallet:
 func drive(to: Vector3, look := Vector3.INF) -> void:
 	_begin()
 	if not look.is_finite():
-		_moves = [[Move.DRIVE, to]]
+		_moves = _way_out()
+		_moves.append([Move.DRIVE, to])
 		return
 	var yaw := atan2(to.x - look.x, to.z - look.z)
 	var turns := _turns_before(to, yaw)
-	_moves = [[Move.DRIVE, turns], [Move.LIFT, vehicle.fork_height, yaw]]
+	_moves = _way_out()
+	_moves.append_array([[Move.DRIVE, turns], [Move.LIFT, vehicle.fork_height, yaw]])
 	if turns != to:
 		_moves.append([Move.SLIDE, to])
 
@@ -142,21 +156,82 @@ func _turns_free(there: Vector3, yaw: float) -> bool:
 	return false
 
 
+## Alles auf der Gabel, von innen nach außen.
+func loads() -> Array[Pallet]:
+	if vehicle is LongJack:
+		return (vehicle as LongJack).loads()
+	var one: Array[Pallet] = []
+	if cargo():
+		one.append(cargo())
+	return one
+
+
+## Wo auf der Gabel die nächste Palette hinkommt: beim BT immer an die Spitze.
+func _room_for_next() -> float:
+	return BtModel.LOADS[-1] if vehicle is LongJack else _deep()
+
+
+## Liegt vorn auf der langen Gabel schon eine, setzt er sie kurz ab, schiebt die Gabel einen Platz weiter darunter und hebt wieder an.
+func _shift() -> Array[Array]:
+	var moves: Array[Array] = []
+	if not vehicle is LongJack or cargo() == null or _deep() < BtModel.LOADS[-1] - 0.4:
+		return moves
+	var here := vehicle.position * Vector3(1, 0, 1)
+	var yaw := vehicle.rotation.y
+	moves = [[Move.LIFT, CLEARANCE, yaw], [Move.DROP, cargo().global_transform, {}], [Move.SLIDE, here + vehicle.basis.z * PLACE],
+			[Move.GRAB, cargo(), Vector3.INF, loads()], [Move.LIFT, TRAVEL_HEIGHT, yaw]]
+	return moves
+
+
 func lift(height: float) -> void:
 	_begin()
 	_moves = [[Move.LIFT, clampf(height, 0.0, vehicle.fork_max), vehicle.rotation.y]]
 
 
-func grab(pallet: Pallet) -> void:
+## stays: Gleich kommt die nächste dran, er bleibt mit der Gabel darunter stehen.
+func grab(pallet: Pallet, stays := false) -> void:
 	_begin()
-	var ends := _ends(pallet.global_transform, _deep())
+	var ends := _ends(pallet.global_transform, _room_for_next(), pallet)
 	if ends.is_empty():
 		result = Duty.NO_WAY
 		return
 	var end := ends[0]
 	var high := maxf(pallet.global_position.y, 0.0)
-	_moves = [[Move.DRIVE, end.at], [Move.LIFT, high, end.yaw], [Move.SLIDE, end.goal], [Move.GRAB, pallet, pallet.global_position],
-			[Move.LIFT, minf(high + TRAVEL_HEIGHT, vehicle.fork_max), end.yaw], [Move.SLIDE, end.at], [Move.LIFT, TRAVEL_HEIGHT, end.yaw]]
+	var from := vehicle.position * Vector3(1, 0, 1)
+	var here := _shift()
+	if here:
+		from += vehicle.basis.z * PLACE
+	var ahead := ends.filter(func(one: Dictionary) -> bool: return _is_in_line(one, from))
+	if ahead and _inside:
+		# Sie steht gleich dahinter: einfach geradeaus weiter.
+		end = ahead[0]
+		_moves = here
+	else:
+		_moves = _way_out()
+		if here and _inside:
+			(here[2] as Array)[1] -= vehicle.basis.z * RUN_UP
+			(here[1] as Array)[1] = (here[1][1] as Transform3D).translated(-vehicle.basis.z * RUN_UP)
+		_moves.append_array(here)
+		_moves.append([Move.DRIVE, end.at])
+	_moves.append_array([[Move.LIFT, high, end.yaw], [Move.SLIDE, end.goal], [Move.GRAB, pallet, pallet.global_position],
+			[Move.LIFT, minf(high + TRAVEL_HEIGHT, vehicle.fork_max), end.yaw]])
+	if not stays:
+		_moves.append_array([[Move.SLIDE, end.at], [Move.LIFT, TRAVEL_HEIGHT, end.yaw]])
+	_stays_in = stays
+
+
+## Steht er noch zwischen den Paletten, setzt er zuerst gerade zurück.
+func _way_out() -> Array[Array]:
+	var moves: Array[Array] = []
+	if _inside:
+		moves = [[Move.SLIDE, vehicle.position * Vector3(1, 0, 1) - vehicle.basis.z * RUN_UP]]
+	return moves
+
+
+func _is_in_line(end: Dictionary, from: Vector3) -> bool:
+	var way: Vector3 = end.goal - from
+	return absf(angle_difference(vehicle.rotation.y, end.yaw)) < 0.06 and absf(way.dot(vehicle.basis.x)) < 0.08 and way.dot(vehicle.basis.z) > 0.0 and way.length() < 3.0
+
 
 
 ## slot: {rack, index} oder leer für den Boden.
@@ -173,11 +248,21 @@ func drop(place: Transform3D, slot := {}) -> void:
 		result = Duty.NO_WAY
 		return
 	var end := ends[0]
-	_moves = [[Move.DRIVE, end.at], [Move.LIFT, minf(maxf(place.origin.y, 0.0) + CLEARANCE, vehicle.fork_max), end.yaw], [Move.SLIDE, end.goal],
-			[Move.DROP, place, slot], [Move.SLIDE, end.at], [Move.LIFT, 0.0, end.yaw]]
+	_moves = _way_out()
+	_moves.append_array([[Move.DRIVE, end.at], [Move.LIFT, minf(maxf(place.origin.y, 0.0) + CLEARANCE, vehicle.fork_max), end.yaw], [Move.SLIDE, end.goal],
+			[Move.DROP, place, slot]])
+	var more := loads()
+	if more.size() > 1 and slot.is_empty():
+		# Am Boden stehen erst einmal alle. Er zieht die Gabel unter der äußeren heraus und nimmt die anderen wieder auf.
+		var out: Vector3 = (end.at - end.goal).normalized()
+		_moves.append_array([[Move.SLIDE, end.goal + out * PLACE], [Move.GRAB, more[-2], Vector3.INF, more.slice(0, -1)], [Move.LIFT, TRAVEL_HEIGHT, end.yaw], [Move.SLIDE, end.goal + out * (PLACE + 0.4)]])
+	else:
+		_moves.append_array([[Move.SLIDE, end.at], [Move.LIFT, 0.0, end.yaw]])
 
 
 func _begin() -> void:
+	_inside = _stays_in and cargo() != null
+	_stays_in = false
 	result = &""
 	_end = Duty.DONE
 	_way.clear()
@@ -202,7 +287,8 @@ static func _is_open(slot: Dictionary) -> bool:
 
 
 ## Von welcher Seite er herankommt, die nächste zuerst: [{at, goal, yaw}]. deep: Lage der Last am Fahrzeug.
-func _ends(place: Transform3D, deep: float) -> Array[Dictionary]:
+## pallet: die er holen will. Steht eine andere davor, fährt er lieber von der anderen Seite heran.
+func _ends(place: Transform3D, deep: float, pallet: Pallet = null) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for side: float in [1.0, -1.0]:
 		var out := (place.basis.z * side).normalized()
@@ -212,10 +298,37 @@ func _ends(place: Transform3D, deep: float) -> Array[Dictionary]:
 		var goal := Vector3(place.origin.x, 0, place.origin.z) - back * deep
 		var at := goal + out * RUN_UP
 		if grid.is_free(at):
-			found.append({"at": at, "goal": goal, "yaw": atan2(back.x, back.z)})
+			at = _turning_place(at, out, atan2(back.x, back.z))
+			found.append({"at": at, "goal": goal, "yaw": atan2(back.x, back.z), "full": pallet != null and _is_barred(pallet, out, absf(deep) + RUN_UP)})
 	found.sort_custom(func(one: Dictionary, other: Dictionary) -> bool:
+		if one.full != other.full:
+			return other.full
 		return vehicle.position.distance_squared_to(one.at) < vehicle.position.distance_squared_to(other.at))
 	return found
+
+
+## Mit der langen Gabel dreht er erst dort ein, wo er herumkommt, und fährt das letzte Stück gerade.
+func _turning_place(at: Vector3, out: Vector3, yaw: float) -> Vector3:
+	if not vehicle is LongJack:
+		return at
+	for far: float in [0.0, 1.5, 3.0, 4.5, 6.0]:
+		var there := at + out * far
+		if not grid.is_free(there):
+			break
+		if _turns_free(there, yaw):
+			return there
+	return at
+
+
+## Steht zwischen ihm und der Palette noch eine andere am Boden?
+func _is_barred(pallet: Pallet, out: Vector3, far: float) -> bool:
+	for other: Pallet in vehicle.get_tree().get_nodes_in_group("pallets"):
+		if other == pallet or other.collision_layer == 0 or other.global_position.y > 0.5:
+			continue
+		var gap := other.global_position - pallet.global_position
+		if gap.dot(out) > 0.3 and gap.dot(out) < far and absf(gap.dot(out.cross(Vector3.UP))) < 0.8:
+			return true
+	return false
 
 
 # --- Fahren -------------------------------------------------------------------------------------
@@ -262,7 +375,7 @@ func _do(move: Array, delta: float) -> void:
 		Move.SLIDE:
 			_slide(move[1], delta)
 		Move.GRAB:
-			_grab(move[1], move[2])
+			_grab(move[1], move[2], move[3] if move.size() > 3 else [])
 		Move.DROP:
 			_drop(move[1], move[2])
 
@@ -283,6 +396,10 @@ func _is_close_in(yaw: float) -> bool:
 
 ## Ist vor der Deichsel in voller Länge kein Platz?
 func _is_tight(led: HandJack) -> bool:
+	_tight_looks -= 1
+	if _tight_looks > 0:
+		return _tight
+	_tight_looks = SIGHT_EVERY
 	var was := led.nearness
 	led.nearness = 0.0
 	# Auch keine Wand dazwischen.
@@ -290,7 +407,8 @@ func _is_tight(led: HandJack) -> bool:
 	var ray := PhysicsRayQueryParameters3D.create(led.position + up, led.to_global(led._goal()) + up, Layers.WORLD)
 	var free := led._room_at(led._goal()) and led.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 	led.nearness = was
-	return not free
+	_tight = not free
+	return _tight
 
 
 func _brake(delta: float) -> void:
@@ -357,7 +475,7 @@ func _get_loose(yaw: float) -> void:
 		return
 	var known := _touches(vehicle.rotation.y)
 	# Am besten dorthin, wo er danach ganz herumkommt, notfalls andersherum.
-	for far: float in [0.0, CREEP, CREEP * 2.0]:
+	for far: float in ([0.0, CREEP, CREEP * 2.0, CREEP * 3.0, CREEP * 4.0] if vehicle is LongJack else [0.0, CREEP, CREEP * 2.0]):
 		for way: float in [-1.0, 1.0]:
 			var by := vehicle.basis.z * way * far
 			if far > 0.0 and range(1, 5).any(func(i: int) -> bool: return not _touches(vehicle.rotation.y, known, vehicle.position + by * i / 4.0).is_empty()):
@@ -461,7 +579,11 @@ func _find_way(goal: Vector3) -> bool:
 
 ## Hält an, bevor es eng wird, und sucht nach einer Weile einen Weg außen herum.
 func _is_blocked(delta: float) -> bool:
-	var thing := _in_sight()
+	_looks -= 1
+	if _looks <= 0 or not is_instance_valid(_seen) and _seen != null:
+		_looks = SIGHT_EVERY
+		_seen = _in_sight()
+	var thing: Variant = _seen
 	if thing == null:
 		_blocked = maxf(_blocked - delta * 0.5, 0.0)
 		return false
@@ -495,7 +617,8 @@ func _in_sight() -> Node3D:
 
 func _hit(at: Vector3, yaw: float, room: Vector3) -> Node3D:
 	_box.size = room
-	_query.collision_mask = MASK & ~Layers.WORLD
+	# Die lange Gabel des BT reicht beim Schwenken bis an die Wand.
+	_query.collision_mask = MASK if vehicle is LongJack else MASK & ~Layers.WORLD
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
 	_query.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * 0.75)
 	var hits := vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 4).filter(_counts)
@@ -563,10 +686,11 @@ func _turning() -> float:
 func _touches(yaw: float, known: Array = [], at := vehicle.position) -> Array:
 	var deep := _deep()
 	# Von der Stirn bis hinter die Last.
-	var tip := deep + signf(deep) * (0.7 if cargo() else 0.3)
+	var tip := BtModel.FORK_TIP + 0.1 if vehicle is LongJack else deep + signf(deep) * (0.7 if cargo() else 0.3)
 	var nose := BtModel.FRONT if vehicle is LongJack else -signf(deep) * 0.3
 	_box.size = Vector3(BtModel.HALF * 2.0 if vehicle is LongJack else 0.84, 1.0, absf(tip - nose))
-	_query.collision_mask = MASK & ~Layers.WORLD
+	# Die lange Gabel des BT reicht beim Schwenken bis an die Wand.
+	_query.collision_mask = MASK if vehicle is LongJack else MASK & ~Layers.WORLD
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
 	var turned := Basis(Vector3.UP, yaw)
 	_query.transform = Transform3D(turned, at + turned * Vector3(0, 0.75, (tip + nose) * 0.5))
@@ -589,12 +713,15 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position) -> Array:
 	return found.filter(func(what: Variant) -> bool: return what not in known)
 
 
-func _grab(pallet: Variant, from: Vector3) -> void:
-	if not is_instance_valid(pallet) or not (pallet as Pallet).is_inside_tree() or (pallet as Pallet).global_position.distance_to(from) > 0.08:
+## all: was er nur kurz abgesetzt hatte, von innen nach außen.
+func _grab(pallet: Variant, from: Vector3, all: Array = []) -> void:
+	if not is_instance_valid(pallet) or not (pallet as Pallet).is_inside_tree() or from.is_finite() and (pallet as Pallet).global_position.distance_to(from) > 0.08:
 		_end = Duty.NO_GOODS
 		_moves.pop_front()
 		return
-	vehicle.grab(pallet)
+	for each: Pallet in all if all else [pallet]:
+		if each not in loads():
+			vehicle.grab(each)
 	_trail.clear()
 	_moves.pop_front()
 
