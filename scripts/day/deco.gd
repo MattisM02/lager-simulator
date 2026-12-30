@@ -446,7 +446,7 @@ func _parking() -> void:
 	var line := Geo.material(Color(0.8, 0.8, 0.77), 0.8)
 	for i in Entrance.BAYS:
 		_by._geo.box(line, Vector3(0.75, 0.004, 0.55), Vector3(14.95, low + 0.0015, Entrance.BAYS_NORTH + (i + 0.5) * Entrance.BAY))
-		RoomPrint.number(_by._geo, "%d" % (i + 1), 0.5, Transform3D(Basis.from_euler(Vector3(-PI / 2, PI / 2, 0)), Vector3(14.95, low + 0.0045, Entrance.BAYS_NORTH + (i + 0.5) * Entrance.BAY)))
+		RoomPrint.number(_by._geo, "%d" % (i + 1), 0.5, Transform3D(Basis.from_euler(Vector3(-PI / 2, -PI / 2, 0)), Vector3(14.95, low + 0.0045, Entrance.BAYS_NORTH + (i + 0.5) * Entrance.BAY)))
 	# Pfeile in der Fahrgasse, Sperrfläche hinter der letzten Bucht
 	for part: Array in [[Vector2(11.0, 66.5), 1.0], [Vector2(12.8, 74.0), -1.0]]:
 		var at: Vector2 = part[0]

@@ -58,6 +58,8 @@ const VIEWS := {
 	"werkstatt_zeichen": [Vector3(18.6, 1.65, 41.5), Vector3(23.8, 1.7, 39.6), 80.0],
 	"unterstand": [Vector3(12.6, -1.35, 78.5), Vector3(18.2, -2.0, 83.0), 75.0],
 	"gruenstreifen": [Vector3(14.2, -1.35, 72.0), Vector3(8.6, -2.0, 60.0), 75.0],
+	"spuren_annahme": [Vector3(-30.0, 3.2, 20.0), Vector3(-38.0, 0.0, 29.0), 75.0],
+	"spuren_kreuzung": [Vector3(-6.0, 4.5, 26.0), Vector3(4.0, 0.0, 12.0), 75.0],
 	"podest_tuer": [Vector3(17.0, 1.65, 53.6), Vector3(19.3, 1.1, 53.5), 85.0],
 	"raeder": [Vector3(14.0, -1.4, 58.2), Vector3(17.8, -2.5, 56.2), 75.0],
 	"streugut": [Vector3(12.6, -1.4, 56.2), Vector3(9.4, -2.6, 53.0), 75.0],
