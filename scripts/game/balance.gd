@@ -808,6 +808,10 @@ const CREW_AT_THE_DRAWBAR := 2.0
 ## Neigung der Deichsel, wenn es eng ist (Bogenmaß von der Senkrechten).
 ## So lange (s) darf jemand mitten in der Arbeit nicht vorankommen, dann setzt er neu an.
 const CREW_STALLS := 25.0
+## Warten zwei so lange (s) aufeinander und näher als so viele Meter, weicht einer, höchstens alle so viele Sekunden.
+const CREW_JAM := {"after": 6.0, "near": 5.0, "rest": 10.0, "away": 6.0, "pause": 4.0}
+## Abstand (m) zwischen zwei Halteplätzen an der Ware.
+const CREW_STAND_GAP := 1.7
 const CREW_DRAWBAR_NEAR := 0.45
 ## So lange überlegt jemand, wenn es nicht weitergeht (s).
 const CREW_THINKS := 1.0
