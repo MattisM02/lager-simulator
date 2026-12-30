@@ -708,12 +708,7 @@ func fly_in(from: Array[Transform3D]) -> void:
 		_flight.chain().tween_callback(_show_packs)
 		return
 	# So lange fehlen sie im Stapel.
-	_near_crates.visible = first > 0
-	if first > 0:
-		_near_crates.mesh = stack_mesh(_variant, first, false)
-	var open := maxi(crates.size() - 4, 0)
-	for i in range(maxi(first, open), crates.size()):
-		_near_loads[i - open].hide()
+	_show_first(first)
 	_flight.chain().tween_callback(_show_near)
 
 
@@ -937,11 +932,16 @@ func _fit() -> void:
 func _show_near() -> void:
 	for node in _flying:
 		node.hide()
-	_near_crates.visible = not crates.is_empty()
-	if not crates.is_empty():
-		_near_crates.mesh = stack_mesh(_variant, crates.size(), false)
-	var open := maxi(crates.size() - 4, 0)
-	for i in range(open, crates.size()):
+	_show_first(crates.size())
+
+
+## Aus der Nähe nur die ersten count Kisten, die obersten vier davon mit Ware.
+func _show_first(count: int) -> void:
+	_near_crates.visible = count > 0
+	if count > 0:
+		_near_crates.mesh = stack_mesh(_variant, count, false)
+	var open := maxi(count - 4, 0)
+	for i in range(open, count):
 		if _near_loads.size() <= i - open:
 			var node := MeshInstance3D.new()
 			node.layers = Layers.INDOOR
@@ -954,7 +954,7 @@ func _show_near() -> void:
 		node.transform = crate_place(_variant, i)[0]
 		node.reset_physics_interpolation()
 	for i in _near_loads.size():
-		_near_loads[i].visible = i < crates.size() - open
+		_near_loads[i].visible = i < count - open
 
 
 ## Knoten für diese Ware mit einem gemeinsamen Netz.
