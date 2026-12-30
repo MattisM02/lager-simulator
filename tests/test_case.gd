@@ -32,6 +32,7 @@ func _hand_out_jack(game: Game) -> void:
 			var jack := game.add_vehicle(PalletJack.new(), old.global_position, old.global_rotation.y)
 			old.get_parent().move_child(jack, old.get_index())
 			old.free()
+			game.fit_out_aisle(true)
 
 
 func physics_frames(count: int) -> void:
@@ -48,6 +49,7 @@ func take_failures() -> PackedStringArray:
 func clean_up() -> void:
 	# Was ein Test einstellt, gilt nicht für den nächsten.
 	Settings.close()
+	Goods.shelved = true
 	for child in get_children():
 		child.queue_free()
 	await get_tree().process_frame

@@ -29,6 +29,8 @@ const SINGLE := -1
 static var only_fruit := false
 ## Lagerstufe, mit der das Sortiment wächst; setzt das Spiel.
 static var level := 1
+## Regalware gibt es erst mit Gang 1; setzt das Spiel.
+static var shelved := true
 ## Ausbaustufe der Kühle: 0 = keine Kühlware.
 static var cool := 0
 ## Ware aus einem älteren Spielstand, die noch im Lager steht oder bestellt ist: Sie bleibt zu haben, auch vor ihrer Stufe.
@@ -57,7 +59,7 @@ static func listed() -> Array[StringName]:
 	var result: Array[StringName] = []
 	result.assign(CATALOG.keys())
 	if not only_fruit:
-		result.append_array(Packs.listing().filter(func(good: StringName) -> bool: return level_of(good) <= level or good in kept))
+		result.append_array(Packs.listing().filter(func(good: StringName) -> bool: return shelved and level_of(good) <= level or good in kept))
 		result.append_array(cool_goods(cool))
 	return result
 
@@ -75,7 +77,7 @@ static func level_of(good: StringName) -> int:
 static func locked() -> Array[StringName]:
 	var result: Array[StringName] = []
 	if not only_fruit:
-		result.assign(Packs.listing().filter(func(good: StringName) -> bool: return level_of(good) > level and good not in kept))
+		result.assign(Packs.listing().filter(func(good: StringName) -> bool: return (not shelved or level_of(good) > level) and good not in kept))
 	return result
 
 

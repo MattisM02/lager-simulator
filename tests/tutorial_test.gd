@@ -100,12 +100,35 @@ func test_tutorial_first_order_is_urgent() -> void:
 	var order := _game.rush_order()
 	check(order != null and order.rush > Balance.TUTORIAL_TIME - 2.0, "Der erste Auftrag eilt nicht")
 	check(order == Order.best_for(_game.orders, null), "Es eilt ein anderer Auftrag als der, zu dem der Wegweiser führt")
+	check(order.crates() <= Balance.TUTORIAL_CRATES and order.lines.size() == 2, "Der erste Auftrag ist zu groß oder nicht aus zwei Sorten: %s" % order.lines)
+	check(_game.money + _game.reward_for(order) >= _game.progress.price(&"gang"), "Für Gang 1 reicht es danach nicht")
 	order.rush = 0.0
 	await physics_frames(3)
 	check(_game.rush_order() == null, "Die Uhr beginnt von vorn")
 
 
 ## Zuletzt führt er vor Gang 1, dort kauft man ihn mit der angezeigten Taste.
+## Gang 1 ist bis zum Kauf leer, und niemand verlangt vorher Regalware.
+func test_racks_come_with_the_aisle() -> void:
+	starts_new = true
+	await _start()
+	starts_new = false
+	var racks := func() -> int: return get_tree().get_nodes_in_group("racks").size()
+	check(racks.call() == 0, "Vor dem Kauf stehen schon Regale")
+	check(Goods.of(&"regal").is_empty(), "Regalware gibt es vor Gang 1")
+	for i in 12:
+		check(_game._draw_order(&"", [] as Array[StringName]).kind() == &"boden", "Ein Auftrag verlangt Regalware ohne Regale")
+	check(not _game.order_goods(Goods.locked()[0]), "Regalware lässt sich vor Gang 1 bestellen")
+	_game.money = 10000
+	check(_game.buy_upgrade(&"gang"), "Gang 1 lässt sich nicht kaufen")
+	await physics_frames(3)
+	check(racks.call() == Game.FIRST_RACKS, "Mit Gang 1 kommen %d Regale" % racks.call())
+	for good in Goods.of(&"regal").slice(0, 3):
+		check(_game.stock().get(good, 0) > 0, "%s fehlt in den neuen Regalen" % Goods.title(good))
+	_game.fit_out_aisle()
+	check(racks.call() == Game.FIRST_RACKS, "Regale kommen doppelt")
+
+
 func test_tutorial_ends_with_the_first_aisle() -> void:
 	await _start()
 	_day.changed = true

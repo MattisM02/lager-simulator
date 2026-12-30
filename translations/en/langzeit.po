@@ -415,6 +415,9 @@ msgstr "%d broken"
 msgid "wackelt"
 msgstr "wobbly"
 
+msgid "%s gibt es ab Gang 1"
+msgstr "%s unlocks with Aisle 1"
+
 msgid "%s gibt es ab Lagerstufe %d"
 msgstr "%s unlocks at warehouse level %d"
 

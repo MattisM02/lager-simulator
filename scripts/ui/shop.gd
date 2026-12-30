@@ -292,6 +292,11 @@ func cancel() -> void:
 		close()
 
 
+## Unterkante der Reiter.
+func tabs_end() -> float:
+	return _tabs[0].get_global_rect().end.y
+
+
 func close() -> void:
 	_show_page(0)
 	_let_go()
