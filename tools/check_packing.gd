@@ -3,12 +3,15 @@ extends SceneTree
 ##   godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/check_packing.gd -- [saat=3] [sekunden=930] [packer=2]
 ## Endet mit „BESTANDEN“ und Code 0 oder „NICHT BESTANDEN“, den Gründen und Code 1. Fasst keinen Spielstand an.
 ## STOCKT: nichts auf die Palette gebracht. NETZ: Das Auffangnetz des Packers griff. FREI: Ein Packer hat keinen Auftrag, mit Grund.
+## LIEGT: Gepacktes geht nicht hinaus, mit dem, was der BT-Fahrer tut.
 ## BESTAND: Ware verschwand oder entstand. HAENGT: steht mitten in der Arbeit still. DRAUSSEN: außerhalb der Halle.
 ## Niemand bestellt nach und der Eilauftrag bleibt dem Spieler: Fehlt Ware, darf ein Packer frei sein.
 
 ## So lange (s) ohne Fortschritt wird gemeldet, so lange gilt es als Fehler.
 const NOTED := 100
 const FAILED := 180
+## So lange (s) darf nichts Gepacktes hinausgehen, obwohl etwas bereitsteht.
+const WAITS := 240
 ## So lange (s) darf jemand mitten in der Arbeit am selben Fleck stehen.
 const STANDS := 60
 ## Alle so viele Sekunden der Stand.
@@ -25,6 +28,9 @@ var _lost := {}
 ## Je Person: Auftrag, gepackte Einheiten, seit wann.
 var _progress := {}
 var _still := {}
+## Seit wann (s) Gepacktes liegt, ohne dass etwas hinausgeht.
+var _lies := 0
+var _lies_failed := false
 var _outside := {}
 ## So viele Male nacheinander war jemand frei, obwohl ein Auftrag packbar war.
 var _wasted := 0
@@ -59,6 +65,7 @@ func _run() -> void:
 		pallets = shown
 		_tell_nets()
 		_check_people()
+		_check_leaving()
 		if i % EVERY == 0:
 			_check_free()
 			_check_picking()
@@ -103,6 +110,7 @@ func _open(saat: int, pickers: int) -> void:
 			_faults.append("%s nicht einzustellen" % post)
 	_game.staged.connect(func(_order: Order) -> void:
 		_staged += 1
+		_lies = _second
 		_say("VERLADEN, Palette %d" % _staged))
 	_game.paid.connect(func(amount: int, _at: Variant, _by_hand: Variant) -> void:
 		_earned += amount
@@ -211,6 +219,29 @@ func _check_picking() -> void:
 		if idle >= FAILED and not _progress[member].failed:
 			_progress[member].failed = true
 			_faults.append("#%d stockt ab %d s bei %d von %d" % [picking.order.number, _second - idle, count, picking.goods.size()])
+
+
+## Gepackt ist erst die halbe Arbeit: Es muss auch hinaus.
+func _check_leaving() -> void:
+	var ready := _game.orders.filter(func(order: Order) -> bool: return order.packed and not (order.job and order in order.job.staged))
+	if ready.is_empty():
+		_lies = _second
+		return
+	var long := _second - _lies
+	if long < NOTED or long % EVERY != 0:
+		return
+	_say("LIEGT seit %d s: Aufträge %s" % [long, ready.map(func(order: Order) -> int: return order.number)])
+	for work in _game.flow.open():
+		if work.task != Flow.PACKEN:
+			print("        %s %s, Palette %s, Ziel %s, vergeben an %d" % [work.task, work.good, work.pallet.global_position.snappedf(0.1) if is_instance_valid(work.pallet) else "-", work.to.snappedf(0.1), work.taker])
+	for member in _game.crew.haulers():
+		var hauling := member.hauling
+		if hauling:
+			print("        %s: hat %d Arbeiten, lädt %s, hakt an '%s'" % [member.nickname, hauling._works.size(), hauling.jack.load_pallet, hauling.stuck])
+			_tell(member)
+	if long >= WAITS and not _lies_failed:
+		_lies_failed = true
+		_faults.append("Gepacktes liegt ab %d s" % _lies)
 
 
 ## Warum bekommt, wer frei ist, keinen der offenen Aufträge?
