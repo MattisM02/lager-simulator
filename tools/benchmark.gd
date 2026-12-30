@@ -156,7 +156,7 @@ func _run() -> void:
 
 ## Was der Rechner zu tun bekommt, statt wie lange er braucht: gleich auch dann, wenn nebenher viel läuft.
 func _count_load() -> void:
-	var places := {"gasse": [Vector3(14, 0, 5), 0.0, 0.0], "halle": [Vector3(-5, 0, 30), -0.36, 0.0], "planung": [Vector3(0, 0, 18), 0.0, 0.82], "luftbild": [Vector3(0, 0, 18), 0.0, CameraRig.AERIAL], "tore": [Vector3(-31, 0, 14), -PI / 2, 0.0], "büro": [Office.DESK, 0.4, 0.0], "obst": [Vector3(-22, 0, 2.5), -PI / 2, 0.0]}
+	var places := {"gasse": [Vector3(14, 0, 5), 0.0, 0.0], "halle": [Vector3(-5, 0, 30), -0.36, 0.0], "planung": [Vector3(0, 0, 18), 0.0, 0.82], "luftbild": [Vector3(0, 0, 18), 0.0, CameraRig.AERIAL], "tore": [Vector3(-31, 0, 14), -PI / 2, 0.0], "büro": [Office.DESK, 0.4, 0.0], "obst": [Vector3(-26, 0, 2.5), -PI / 2, 0.0]}
 	print("%d Paletten, %d ruhende und %d wache Körper" % [get_nodes_in_group("pallets").size(), root.find_children("*", "RigidBody3D", true, false).size(),
 			Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)])
 	for title: String in places:

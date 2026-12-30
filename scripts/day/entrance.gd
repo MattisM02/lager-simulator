@@ -344,11 +344,12 @@ func _process(_delta: float) -> void:
 	if open == 0.0 and _game.hall.room_rect().has_point(Vector2(at.x, at.z)) and not STORE.has_point(Vector2(at.x, at.z)):
 		near = _sees_passage(camera)
 	_inside.visible = near and not _game.hall.is_shut_below(at) or open > 0.0 and at.y < 70.0 or _game.warm_up
-	# Von weit hinten in der Halle erkennt man durch die Öffnung nur noch Boden, Wände und Licht.
+	# Von weit hinten in der Halle erkennt man durch die Öffnung nur noch Boden, Wände und Licht. Das Büro liegt an derselben
+	# Wand wie die Öffnung, von dort sieht man gar nicht hinein.
 	var things := _inside.get_node_or_null("Things") as Node3D
 	if things:
 		things.visible = open > 0.0 or _game.warm_up or not _game.hall.room_rect().has_point(Vector2(at.x, at.z)) \
-				or at.distance_to(Vector3(WEST, 1.2, HALL_DOOR)) < THINGS_RANGE
+				or at.distance_to(Vector3(WEST, 1.2, HALL_DOOR)) < THINGS_RANGE and not Office.covers(at)
 	var lit := _inside.visible and (at.y < CEILING + 4.0 or open > 0.0)
 	# Das Büro sieht man auch aus der Halle durch seine Scheiben.
 	upper.visible = open < 0.99
