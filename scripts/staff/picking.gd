@@ -162,6 +162,10 @@ func note(duty: Duty, reason: StringName) -> void:
 
 
 func _next() -> Duty:
+	if _plans > 1 and is_instance_valid(pallet) and jack.load_pallet == pallet and pallet.crates.size() < goods.size():
+		# Zu Fuß geht alles ohne das Gerät, sonst käme er hier nie weiter, wenn er gerade nicht an die Deichsel kommt.
+		_backs_off = false
+		return _pick(pallet.crates.size())
 	if _backs_off:
 		# Verkeilt: erst einmal Platz machen.
 		_backs_off = false
@@ -249,7 +253,9 @@ func _pick(there: int) -> Duty:
 	claim.assign(stop.get("stands", []))
 	stuck = &""
 	_from = source
-	var duty := Duty.new(&"packen", order).mount(jack)
+	var duty := Duty.new(&"packen", order)
+	if not walks:
+		duty.mount(jack)
 	if not walks and jack.position.distance_to(stop.at) > 0.3:
 		duty.drive(stop.at, stop.look)
 	# Alles, was hier liegt, in einem Halt, Einheit für Einheit.

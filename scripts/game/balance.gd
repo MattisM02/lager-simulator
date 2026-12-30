@@ -817,6 +817,11 @@ const CREW_STALLS := 25.0
 ## So lange (s) darf ein Packer nichts auf seine Palette bringen und der Ware nicht näher kommen, obwohl sie da ist. Dann
 ## plant er neu: erst ein anderer Halteplatz, dann zu Fuß.
 const CREW_REPLANS := 45.0
+## So lange (s) darf ein BT-Fahrer seinem Ziel nicht näher kommen. Dann setzt er neu an, beim zweiten Mal bringt er die Palette
+## zurück und nimmt eine andere.
+const HAULER_REPLANS := 30.0
+## So lange (s) fährt man um etwas herum, das einem im Weg stand, und lässt eine Palette liegen, die nicht wegzubringen war.
+const CREW_SHUNS := 30.0
 ## Warten zwei so lange (s) aufeinander und näher als so viele Meter, weicht einer, höchstens alle so viele Sekunden.
 const CREW_JAM := {"after": 6.0, "near": 9.0, "rest": 10.0, "away": 6.0, "pause": 4.0}
 ## Abstand (m) zwischen zwei Halteplätzen an der Ware.

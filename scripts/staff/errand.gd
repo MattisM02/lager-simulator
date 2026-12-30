@@ -26,6 +26,9 @@ var _climb_from := Transform3D.IDENTITY
 var _climbs := 0
 var _mounted := false
 var _tries := 0
+## Stellen am Gerät, die er nicht erreicht hat: Beim nächsten Mal geht er an eine andere Seite.
+var _shut: Array[Vector3] = []
+var _mount_at := Vector3.INF
 ## Wie lange sie schon nicht vorankommt, seit wo und bei welchem Schritt.
 var _stall := 0.0
 var _stall_at := Vector3.ZERO
@@ -165,6 +168,8 @@ func restart() -> void:
 		return
 	_stall = 0.0
 	_restarts += 1
+	if _duty.step() and _duty.step()[0] == Duty.Step.MOUNT and _mount_at.is_finite():
+		_shut.append(_mount_at)
 	restarted.append("%s %s %s %s" % [who.nickname, _duty.kind, _duty.step().slice(0, 1), who.position.snappedf(0.1)])
 	if _restarts > 2:
 		# Auch der Weg zurück zur Ware ist zu: Dann stellt sie sie hier ab.
@@ -374,6 +379,10 @@ func _do_use(now: Array, delta: float) -> void:
 # --- Fahrzeug -----------------------------------------------------------------------------------
 
 
+func _is_shut(at: Vector3) -> bool:
+	return _shut.any(func(spot: Vector3) -> bool: return Surroundings.flat(spot).distance_to(Surroundings.flat(at)) < 0.4)
+
+
 ## Wo man neben dem Fahrzeug steht, der nächste freie Platz.
 func _beside(vehicle: Vehicle) -> Vector3:
 	var best := Vector3.INF
@@ -382,13 +391,13 @@ func _beside(vehicle: Vehicle) -> Vector3:
 		var at := vehicle.to_global(vehicle.seat)
 		at.y = Hall.ground_at(at)
 		var stand := Surroundings.flat(at)
-		if who.grid.is_free(at) and not who.around.blocks.any(func(block: Surroundings.Block) -> bool: return block.thing != vehicle and block.gap(stand) < Balance.CREW_BODY):
+		if not _is_shut(at) and who.grid.is_free(at) and not who.around.blocks.any(func(block: Surroundings.Block) -> bool: return block.thing != vehicle and block.gap(stand) < Balance.CREW_BODY):
 			return at
 	for offset: Vector3 in [Vector3(-1.05, 0, 0), Vector3(1.05, 0, 0), Vector3(0, 0, 1.9), Vector3(0, 0, -1.9)]:
 		var at := vehicle.global_transform * (offset + Vector3(vehicle.seat.x, 0, vehicle.seat.z) * 0.6)
 		at.y = Hall.ground_at(at)
 		var spot := Surroundings.flat(at)
-		if who.around.blocks.any(func(block: Surroundings.Block) -> bool: return block.gap(spot) < Balance.CREW_BODY + 0.02) or not who.grid.is_free(at):
+		if who.around.blocks.any(func(block: Surroundings.Block) -> bool: return block.gap(spot) < Balance.CREW_BODY + 0.02) or not who.grid.is_free(at) or _is_shut(at):
 			continue
 		if at.distance_to(who.position) < least:
 			least = at.distance_to(who.position)
@@ -418,8 +427,11 @@ func _do_mount(target: Variant) -> void:
 	look = vehicle.global_position
 	var spot := _beside(vehicle) if not _walks else Vector3.INF
 	if not _walks and not spot.is_finite():
+		_shut.clear()
 		_fail(Duty.NO_WAY)
 		return
+	if spot.is_finite():
+		_mount_at = spot
 	if _walk(spot if not _walks else (who.wants if who.wants.is_finite() else who.position), 0.8):
 		drive.board(vehicle)
 		if vehicle is HandJack:
@@ -472,6 +484,7 @@ func _is_walled_off(vehicle: Vehicle) -> bool:
 
 
 func _done_mounting() -> void:
+	_shut.clear()
 	if _duty.step() and _duty.step()[0] == Duty.Step.MOUNT:
 		_done()
 
