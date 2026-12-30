@@ -46,7 +46,11 @@ uniform float folds = 0.006;
 // Kopf: Poren, Röte, fettiger Glanz auf Stirn und Nase, feuchte Augen.
 uniform bool face = false;
 /** Wie stark Poren und feine Fältchen die Haut aufrauen. */
-uniform float pores = 0.55;
+uniform float pores = 0.35;
+/** Glanzkarte des Kopfes: wo die Haut fettig oder feucht ist. */
+uniform sampler2D gloss : hint_default_black, filter_linear_mipmap;
+/** Wie weit Licht unter die Haut dringt. */
+uniform float soft_skin = 0.25;
 /** Durchblutung an Wangen, Nase und Ohren, 0 bis 1 */
 uniform float flush = 0.22;
 // Körper statt Kopf oder Helm: Falten, Schmutz und Handschuhe gelten nur hier.
@@ -101,6 +105,9 @@ uniform float lip_hair = 0.0;
 /** Trikot mit kurzen Ärmeln statt Weste und Hemd, mit dieser Nummer auf dem Rücken. 0 = keins. Farben und Wappen sind erfunden. */
 uniform int jersey = 0;
 const float SLEEVE = -0.7;
+/** Alle Köpfe haben dasselbe Auge an derselben Stelle im Bild: Mitte und Halbmesser der Iris. */
+const vec2 EYE_AT = vec2(0.2637, 0.9326);
+const float EYE_WIDE = 0.0176;
 varying vec3 rest;
 
 /** Nähe zur Strecke von a nach b, 1 auf der Linie. */
@@ -320,22 +327,38 @@ void fragment() {
 		}
 		color = mix(color, vec3(0.075, 0.065, 0.052), grime * 0.62 * (1.0 - hand * 0.5));
 	}
+	float ball = 0.0;
 	if (face) {
 		// Höhen in der Ruhepose: Mund 1.61, Augen 1.686, Stirn ab 1.70; y ist vorn negativ.
 		vec2 mid = vec2(abs(rest.x), rest.z);
 		float front = smoothstep(0.0, -0.06, rest.y);
 		float skin_only = smoothstep(0.1, 0.22, strong) * step(color.b, color.r);
-		float eyes = 1.0 - smoothstep(0.7, 1.0, length((mid - vec2(0.0325, 1.6855)) / vec2(0.0165, 0.0075)));
-		eyes *= front;
-		if (iris.a > 0.0) {
-			// Nur der Augapfel, nicht das Lid darüber: eine Kugel, an allen Köpfen derselben Größe gleich.
-			bool little = raise > 0.0;
-			vec3 ball = vec3(abs(rest.x), rest.yz) - (little ? vec3(0.0303, -0.0296, 1.613 + raise) : vec3(0.0324, -0.0946, 1.686));
-			float size = little ? 0.0152 : 0.0174;
-			float ring = 1.0 - smoothstep(size * 0.37, size * 0.43, length(ball.xz));
-			ring *= 1.0 - smoothstep(size + 0.0002, size + 0.0006, length(ball));
-			float white = smoothstep(0.3, 0.45, min(color.r, min(color.g, color.b)));
-			color = mix(color, iris.rgb * clamp(dot(color, vec3(2.4)) - 0.12, 0.0, 1.6), ring * (1.0 - white));
+		// Der Augapfel: Iris mit Fasern hinter der gewölbten Hornhaut, gezeichnet statt fotografiert, denn das Foto hat feste Spiegelungen.
+		vec2 on_ball = (UV - EYE_AT) / EYE_WIDE;
+		float from_middle = length(on_ball);
+		ball = step(from_middle, 3.1);
+		float eyes = ball;
+		if (ball > 0.5) {
+			vec2 slant = vec2(dot(VIEW, TANGENT), -dot(VIEW, BINORMAL)) / max(dot(VIEW, NORMAL), 0.35);
+			vec2 behind = on_ball - slant * 0.32 * max(1.0 - from_middle * from_middle, 0.0);
+			float ring = length(behind);
+			float around = atan(behind.y, behind.x) / TAU;
+			float fiber = 0.6 * textureLod(stains, vec2(around * 4.0, ring * 0.07), 0.0).r + 0.4 * textureLod(stains, vec2(around * 9.0, 0.4 + ring * 0.05), 0.0).r;
+			vec3 own = textureLod(colors, EYE_AT + vec2(0.0, 0.7) * EYE_WIDE, 2.0).rgb;
+			vec3 hue = iris.a > 0.0 ? mix(vec3(dot(iris.rgb, vec3(0.3, 0.55, 0.15))), iris.rgb, 0.5) * 0.6 : own;
+			hue *= mix(0.45, 1.55, fiber) * mix(1.3, 0.9, smoothstep(0.4, 0.65, ring));
+			hue *= 1.0 - 0.8 * smoothstep(0.74, 1.0, from_middle);
+			hue = mix(vec3(0.003), hue, smoothstep(0.34, 0.41, ring));
+			vec3 white = mix(vec3(dot(color, vec3(0.33))), color, 0.8) * 0.82;
+			color = mix(hue, white, smoothstep(0.95, 1.08, from_middle));
+			// Das obere Lid und die Wimpern werfen Schatten.
+			float up = (rest.z - (raise > 0.0 ? 1.681 : 1.686)) / 0.0174;
+			color *= mix(1.0, 0.4, smoothstep(0.02, 0.4, up)) * mix(1.0, 0.75, smoothstep(-0.15, -0.4, up));
+			// Lichtpunkt von oben. Er steckt in der Farbe, damit er im Dunkeln nicht leuchtet.
+			vec3 bent = normalize(NORMAL + (TANGENT * on_ball.x - BINORMAL * on_ball.y) * 0.28 * (1.0 - smoothstep(0.9, 1.4, from_middle)));
+			vec3 lamp = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz * 0.55 + VIEW + vec3(0.32, 0.0, 0.0));
+			color = mix(color, vec3(1.0), 0.9 * smoothstep(0.985, 0.994, dot(bent, normalize(lamp + VIEW))));
+			NORMAL_MAP = vec3(vec2(0.5) + vec2(on_ball.x, -on_ball.y) * 0.16 * (1.0 - smoothstep(0.85, 1.25, from_middle)), 1.0);
 		}
 		float lips = (1.0 - smoothstep(0.7, 1.0, length((mid - vec2(0.0, 1.612)) / vec2(0.03, 0.013)))) * front;
 		float cheek = (1.0 - smoothstep(0.0, 0.036, length(mid - vec2(0.045, 1.648)))) * front;
@@ -351,12 +374,15 @@ void fragment() {
 		float tip = texture(stains, grain).r;
 		vec2 dent = vec2(texture(stains, grain + vec2(0.004, 0.0)).r, texture(stains, grain + vec2(0.0, 0.004)).r) - tip;
 		NORMAL_MAP.xy += dent * close * 0.9;
-		color *= mix(1.0, mix(0.9, 1.06, tip), close * skin_only);
+		color *= mix(1.0, mix(0.95, 1.04, tip), close * skin_only);
 		float oily = clamp(0.8 * nose + 0.7 * brow + 0.3 * cheek, 0.0, 1.0);
-		ROUGHNESS = mix(mix(0.62, 0.42, oily), 0.85, 1.0 - skin_only) + 0.12 * (0.5 - tip) * close;
-		ROUGHNESS = mix(ROUGHNESS, 0.38, lips);
-		ROUGHNESS = mix(ROUGHNESS, 0.07, eyes);
-		SPECULAR = mix(0.42, 0.6, eyes);
+		// Wo die Haut glänzt, sagt die Karte; Stirn und Nase etwas mehr.
+		float shine_here = smoothstep(0.02, 0.5, texture(gloss, UV).r + 0.07 * oily);
+		ROUGHNESS = mix(mix(0.66, 0.36, shine_here), 0.85, 1.0 - skin_only) + 0.12 * (0.5 - tip) * close;
+		ROUGHNESS = mix(ROUGHNESS, 0.4, lips);
+		ROUGHNESS = mix(ROUGHNESS, 0.05, eyes);
+		SPECULAR = mix(mix(0.22, 0.5, shine_here), 0.55, eyes);
+		SSS_STRENGTH = soft_skin * skin_only * (1.0 - eyes);
 		if (freckles > 0.0) {
 			float dots = smoothstep(0.62, 0.72, texture(stains, rest.xz * 34.0).r) * smoothstep(0.075, 0.03, length(mid - vec2(0.025, 1.66)));
 			color *= mix(vec3(1.0), vec3(0.72, 0.52, 0.4), dots * freckles * skin_only * (1.0 - lips) * (1.0 - eyes) * front);
@@ -385,7 +411,7 @@ void fragment() {
 	if (face) {
 		// Haare: Strähnen von oben nach unten mit eigenem Glanz statt einer matten Fläche
 		float hair = (1.0 - smoothstep(0.35, 0.6, strong) * step(0.16, high)) * smoothstep(-0.055, -0.02, rest.y) * (1.0 - smoothstep(0.22, 0.4, high));
-		hair *= smoothstep(1.6, 1.63, rest.z);
+		hair *= smoothstep(1.6, 1.63, rest.z) * (1.0 - ball);
 		float strand = texture(stains, vec2(atan(rest.x, rest.y) * 7.0, rest.z * 1.6)).r;
 		color *= mix(1.0, mix(0.55, 1.6, strand), hair);
 		if (hair_tint.a > 0.0) {

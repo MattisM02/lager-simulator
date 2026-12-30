@@ -1,0 +1,169 @@
+extends SceneTree
+## Rundet die Netze der Figuren: Wo eine Kante sichtbar knickt, wird sie geteilt, und der neue Punkt liegt auf der Wölbung,
+## die die Normalen an beiden Enden vorgeben (PN-Dreiecke). Das alte Netz bleibt als erste Fernstufe, dahinter gröbere.
+## Schreibt parts/*.res neu; schon gerundete bleiben, wie sie sind. Danach die Bilder ansehen (tools/figures_show.gd):
+##   godot --headless --path . -s res://tools/refine_people.gd -- [Teil des Dateinamens] [messen]
+
+const PARTS := Avatar.FOLDER + "parts/"
+## So weit (Meter) darf eine Kante von der Wölbung abweichen: an Kopf und Händen wenig, an der Kleidung mehr.
+const SAG := 0.0003
+const SAG_CLOTH := 0.0011
+## Ab diesem Abstand von der Mitte sind es am Körper die Hände.
+const HANDS := 0.45
+const SHORTEST := 0.0035
+const ROUNDS := 2
+## Abweichung der alten Netze, ab der Godot auf sie wechselt.
+const OLD_ERROR := 0.004
+
+
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	if not FileAccess.file_exists(PARTS + "m107_head.res"):
+		var whole := Avatar._part_mesh("m107", "head")
+		ResourceSaver.save(whole, PARTS + "m107_head.res", ResourceSaver.FLAG_COMPRESS)
+	for file in DirAccess.get_files_at(PARTS):
+		if not file.ends_with(".res") or (args and args[0] != "messen" and not args[0] in file):
+			continue
+		var source: ArrayMesh = load(PARTS + file)
+		if source.has_meta("lods"):
+			continue
+		var arrays := source.surface_get_arrays(0)
+		# Zweite Bildlage und Punktfarben nutzt der Shader nicht.
+		arrays[Mesh.ARRAY_TEX_UV2] = null
+		arrays[Mesh.ARRAY_COLOR] = null
+		var coarse: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+		var gaps := _weld_normals(arrays)
+		var far := _far(arrays.duplicate(true))
+		for i in ROUNDS:
+			_split(arrays, "body" in file)
+		var lods := {OLD_ERROR: coarse}
+		lods.merge(far)
+		var result := ArrayMesh.new()
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		result.set_meta("skin", source.get_meta("skin"))
+		result.set_meta("lods", lods)
+		var steps := lods.keys().map(func(key: float) -> String: return "%d ab %.1f mm" % [lods[key].size() / 3, key * 1000])
+		print("%s: Punkte %d -> %d, Dreiecke %d -> %d, Fernstufen %s, harte Kanten %d" % [file, count, arrays[Mesh.ARRAY_VERTEX].size(),
+				coarse.size() / 3, arrays[Mesh.ARRAY_INDEX].size() / 3, steps, gaps])
+		if not "messen" in args:
+			ResourceSaver.save(result, PARTS + file, ResourceSaver.FLAG_COMPRESS)
+	quit()
+
+
+static func _key(at: Vector3) -> Vector3i:
+	return Vector3i((at * 20000.0).round())
+
+
+## Punkte an Bildnähten liegen doppelt. Sie brauchen dieselbe Normale, sonst reißt das Netz beim Teilen auf.
+func _weld_normals(arrays: Array) -> int:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var same := {}
+	for i in points.size():
+		same.get_or_add(_key(points[i]), []).append(i)
+	var hard := 0
+	for group: Array in same.values():
+		var sum := Vector3.ZERO
+		for i: int in group:
+			sum += normals[i]
+		if group.any(func(i: int) -> bool: return normals[i].dot(sum.normalized()) < 0.5):
+			hard += 1
+			continue
+		for i: int in group:
+			normals[i] = sum.normalized()
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	return hard
+
+
+func _split(arrays: Array, cloth: bool) -> void:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var each := bones.size() / points.size()
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var hard := {}
+	var facing := {}
+	for i in points.size():
+		var key := _key(points[i])
+		if facing.has(key) and facing[key].dot(normals[i]) < 0.999:
+			hard[key] = true
+		facing[key] = normals[i]
+	# Beide Seiten einer Naht entscheiden gleich, denn es zählen nur Ort und Normale.
+	var made := {}
+	var middle := func(a: int, b: int) -> int:
+		var pair := Vector2i(mini(a, b), maxi(a, b))
+		if made.has(pair):
+			return made[pair]
+		var way := points[b] - points[a]
+		var bow := -(normals[a] * way.dot(normals[a]) - normals[b] * way.dot(normals[b])) / 8.0
+		if way.length() < SHORTEST or bow.length() < (SAG_CLOTH if cloth and absf(points[a].x) < HANDS else SAG) or normals[a].dot(normals[b]) < 0.3 or hard.has(_key(points[a])) or hard.has(_key(points[b])):
+			made[pair] = -1
+			return -1
+		points.append((points[a] + points[b]) / 2.0 + bow.limit_length(way.length() * 0.15))
+		normals.append((normals[a] + normals[b]).normalized())
+		uvs.append((uvs[a] + uvs[b]) / 2.0)
+		if tangents:
+			var along := Vector3(tangents[a * 4] + tangents[b * 4], tangents[a * 4 + 1] + tangents[b * 4 + 1], tangents[a * 4 + 2] + tangents[b * 4 + 2]).normalized()
+			tangents.append_array([along.x, along.y, along.z, tangents[a * 4 + 3]])
+		var pull := {}
+		for k in each:
+			for end: int in [a, b]:
+				pull[bones[end * each + k]] = pull.get(bones[end * each + k], 0.0) + weights[end * each + k] / 2.0
+		var order := pull.keys()
+		order.sort_custom(func(one: int, other: int) -> bool: return pull[one] > pull[other])
+		order = order.slice(0, each)
+		var total := 0.0
+		for bone: int in order:
+			total += pull[bone]
+		for k in each:
+			bones.append(order[k] if k < order.size() else 0)
+			weights.append(pull[order[k]] / total if k < order.size() else 0.0)
+		made[pair] = points.size() - 1
+		return points.size() - 1
+	var kept := PackedInt32Array()
+	for at in range(0, corners.size(), 3):
+		var c := [corners[at], corners[at + 1], corners[at + 2]]
+		var m := [middle.call(c[0], c[1]), middle.call(c[1], c[2]), middle.call(c[2], c[0])]
+		match m.count(-1):
+			3:
+				kept.append_array(c)
+			0:
+				kept.append_array([c[0], m[0], m[2], m[0], c[1], m[1], m[2], m[1], c[2], m[0], m[1], m[2]])
+			2:
+				var k: int = 0 if m[0] >= 0 else 1 if m[1] >= 0 else 2
+				kept.append_array([c[k], m[k], c[(k + 2) % 3], m[k], c[(k + 1) % 3], c[(k + 2) % 3]])
+			1:
+				# Die ungeteilte Kante liegt zwischen c[k] und c[k + 1].
+				var k := m.find(-1)
+				var a: int = c[k]
+				var b: int = c[(k + 1) % 3]
+				var top: int = c[(k + 2) % 3]
+				var right: int = m[(k + 1) % 3]
+				var left: int = m[(k + 2) % 3]
+				kept.append_array([left, right, top, a, b, right, a, right, left])
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TANGENT] = tangents
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	arrays[Mesh.ARRAY_INDEX] = kept
+
+
+## Gröbere Stufen aus dem alten Netz, für weit weg.
+func _far(arrays: Array) -> Dictionary:
+	var coarse: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var maker := ImporterMesh.new()
+	maker.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	maker.generate_lods(60.0, 25.0, [])
+	var result := {}
+	for i in maker.get_surface_lod_count(0):
+		var error := maker.get_surface_lod_size(0, i)
+		var corners := maker.get_surface_lod_indices(0, i)
+		if error > OLD_ERROR * 1.5 and corners.size() < coarse.size() * 0.7:
+			result[error] = corners
+	return result

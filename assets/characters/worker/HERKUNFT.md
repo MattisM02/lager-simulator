@@ -18,7 +18,8 @@ diesen Dateien des Originals:
 | sit | m_sit_chair_idle_neutral_01.max.fbx |
 
 Das Personal ist aus weiteren Rocketbox-Figuren zusammengesetzt (gleiche Lizenz). `parts/` und `woman.scn` entstehen
-mit `tools/bake_people.gd`, die Texturen sind auf 1024 (Köpfe) bzw. 2048 Bildpunkte (Körper) umgerechnet:
+mit `tools/bake_people.gd`, danach rundet `tools/refine_people.gd` die Netze. Die Bilder haben 2048 Bildpunkte,
+Relief (`_normal`, außer m107) und Glanz (`_gloss`, im Original `_specular`) der Köpfe 1024 (`tools/head_textures.py`):
 
 | Kürzel | Original | Teile |
 |---|---|---|
