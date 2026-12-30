@@ -212,7 +212,8 @@ const PUSH_LOOK := 2.6
 ## Hängt ein Fahrzeug an etwas fest, das nicht nachgibt, dreht es sich davon weg: turn (rad/s) beim Lenken, ease davon ohne Lenken.
 ## Ohne Lenken nur, wenn die Berührung so weit außen liegt (Anteil der halben Breite); mitten davor bleibt es stehen.
 ## give: So weit (m) darf es dabei je Schritt zurückweichen. steer: ab diesem Lenkausschlag gilt es als gewollt.
-const VEER := {"turn": 1.1, "ease": 0.6, "outside": 0.55, "give": 0.03, "steer": 0.2}
+## held: Langsamer als das (m/s) gilt es als festgefahren, wenn neben ihm kein Platz zum Drehen ist.
+const VEER := {"turn": 1.4, "ease": 0.6, "outside": 0.55, "give": 0.03, "steer": 0.2, "held": 0.3}
 ## Um lose Paletten macht das Personal einen Bogen: So viel weiter darf der Umweg sein.
 const PALLET_DETOUR := 6.0
 
