@@ -121,8 +121,8 @@ static var _head := "m107"
 static var _style := &""
 
 ## Zur Tolle gehören tiefe Geheimratsecken und Koteletten bis zur Mitte des Ohrs.
-const QUIFF_LINE: Array[Vector2] = [Vector2(0.0, 0.24), Vector2(0.25, 0.26), Vector2(0.5, 0.32), Vector2(0.72, 0.26), Vector2(0.9, 0.08), Vector2(1.05, -0.1),
-		Vector2(1.14, -0.4), Vector2(1.34, -0.42), Vector2(1.44, 0.0), Vector2(1.66, 0.0), Vector2(1.82, -0.32), Vector2(2.1, -0.52), Vector2(2.5, -0.58), Vector2(3.15, -0.6)]
+const QUIFF_LINE: Array[Vector2] = [Vector2(0.0, 0.33), Vector2(0.25, 0.36), Vector2(0.5, 0.42), Vector2(0.74, 0.34), Vector2(0.94, 0.12), Vector2(1.06, -0.12),
+		Vector2(1.12, -0.52), Vector2(1.32, -0.6), Vector2(1.43, -0.2), Vector2(1.62, -0.18), Vector2(1.78, -0.42), Vector2(2.0, -0.68), Vector2(2.4, -0.88), Vector2(3.15, -0.94)]
 
 
 static func hairline(turn: float) -> float:
@@ -309,7 +309,7 @@ static func _first_hairs(fine: HairCards, skin: Callable, dice: RandomNumberGene
 
 
 ## Tolle: vorn hoch und in einer Rolle nach hinten, die Seiten glatt nach hinten gekämmt, im Nacken laufen beide zusammen.
-const QUIFF := 0.036
+const QUIFF := 0.027
 ## So viele Punkte liegen vor dem Helmrand, der Rest darunter.
 const QUIFF_SIDE := 14
 ## Bis zu diesem Winkel gehört der Ansatz zur Tolle, dahinter zur Seite.
@@ -347,16 +347,20 @@ static func _quiff(geo: Geo, tint: Color, skin: Callable, low: bool, dice: Rando
 			var path := _swept_path(skin, 1.0 if i % 2 else -1.0, (i + dice.randf()) / 100.0, 0.9 * dice.randf() * dice.randf(), 0.0008 + 0.0011 * layer + dice.randf_range(0.0, 0.001))
 			into.card(path[0], path[1], dice.randf_range(0.011, 0.018), layer as HairCards.Kind, dice.randf_range(-0.1, 0.1), 0.7, QUIFF_SIDE, low, 0.95)
 	if not low:
+		for i in 46:
+			var path := _quiff_path(skin, dice.randf_range(-0.7, 0.7), dice.randf_range(0.0, 0.5), dice.randf_range(0.004, 0.009))
+			fine.card(path[0], path[1], dice.randf_range(0.006, 0.013), HairCards.Kind.WISP if i % 3 else HairCards.Kind.THIN, dice.randf_range(-0.5, 0.5), 0.5, QUIFF_SIDE, false)
 		_first_hairs(fine, skin, dice)
 	else:
+		_quiff_edge(fine, skin, dice)
 		# Koteletten: kurze Karten vor dem Ohr hinunter
-		for i in 44:
+		for i in 70:
 			var turn := (1.0 if i % 2 else -1.0) * dice.randf_range(1.12, 1.34)
-			var from := dice.randf_range(-0.26, -0.06)
+			var from := dice.randf_range(-0.42, -0.08)
 			var line: Array[Vector3] = []
 			var ways: Array[Vector3] = []
 			for part: float in [0.0, 0.33, 0.66, 1.0]:
-				var way := _way(turn, from - 0.17 * part)
+				var way := _way(turn, from - 0.2 * part)
 				line.append(_on(skin, way) + way * (0.0006 + 0.002 * sin(part * PI)))
 				ways.append(way)
 			fine.card(line, ways, dice.randf_range(0.007, 0.012), HairCards.Kind.THIN if i % 3 else HairCards.Kind.LOOSE, 0.0, 0.9, -1, false, 0.995, Vector2(0.0, 0.3))
@@ -371,7 +375,9 @@ static func _quiff_path(skin: Callable, turn: float, deep: float, off: float) ->
 	var from := minf(begin + deep, PI - 0.5)
 	# Wo die Strähne hinten unter den Helmrand kommt und wo sie im Nacken endet
 	var edge := PI + 0.05
-	var end := PI + 0.58
+	var end := PI + 0.88
+	# Einzelne Locken: Sie sind verschieden hoch und liegen nicht ganz parallel.
+	var lock := 0.6 * sin(first.x * 19.0 + 1.3) + 0.4 * sin(first.x * 43.0)
 	var line: Array[Vector3] = []
 	var outs: Array[Vector3] = []
 	for i in 21:
@@ -380,25 +386,47 @@ static func _quiff_path(skin: Callable, turn: float, deep: float, off: float) ->
 		var past := lean - begin
 		# Vorn fällt die Welle etwas zu einer Seite, hinten ziehen beide Seiten zur Mitte.
 		var x := first.x * lerpf(1.0, 0.45, smoothstep(PI * 0.7, end, lean))
-		x += 0.13 * smoothstep(0.0, 0.7, past) * (1.0 - smoothstep(0.7, 2.0, past)) * (1.0 - x * x)
+		x += (0.2 + 0.035 * lock) * smoothstep(0.0, 0.7, past) * (1.0 - smoothstep(0.7, 2.0, past)) * (1.0 - x * x)
 		var flat := sqrt(1.0 - x * x)
 		var way := Vector3(x, sin(lean) * flat, cos(lean) * flat).normalized()
 		# In der Mitte am höchsten, zu den Seiten rund auslaufend
 		var full := smoothstep(0.0, 0.42, past) * (1.0 - smoothstep(0.45, 1.5, past)) * (1.0 - smoothstep(0.1, 0.8, absf(first.x)))
+		full *= (0.9 + 0.16 * lock) * lerpf(0.68, 1.1, smoothstep(-0.6, 0.5, first.x))
 		var lift := off * smoothstep(0.0, 0.2, past) + 0.0055 * smoothstep(0.0, 0.35, past) * lerpf(1.0, 0.6, smoothstep(0.5, 0.95, absf(x))) + QUIFF * full
 		lift *= lerpf(1.0, 0.25, smoothstep(edge, end, lean))
-		var at := _on(skin, way) + way * 0.0005 + (way + Vector3.UP * 0.5 * full).normalized() * lift
+		var at := _on(skin, way) + way * 0.0005 + (way + (Vector3.UP * 0.5 + Vector3.BACK * 0.7 * (1.0 - smoothstep(0.25, 0.9, past))) * full).normalized() * lift
 		if i == QUIFF_SIDE:
 			at.y = minf(at.y, RIM - 0.006)
 		line.append(at)
 		outs.append(way)
+	# Das Licht folgt der Welle: unten an der Stirn dunkler, oben auf der Rolle hell.
+	for i in range(1, 20):
+		var along := (line[i + 1] - line[i - 1]).normalized()
+		outs[i] = (outs[i] - along * outs[i].dot(along)).normalized()
 	return [line, outs]
+
+
+## Der kurze Rand über und hinter dem Ohr und im Nacken: feine Härchen nach unten und hinten, die in die Haut auslaufen.
+static func _quiff_edge(fine: HairCards, skin: Callable, dice: RandomNumberGenerator) -> void:
+	for i in 420:
+		var turn := lerpf(1.4, PI, dice.randf())
+		var half := 1.0 if i % 2 else -1.0
+		var edge := hairline(turn * half)
+		var from := minf(edge + 0.3 * dice.randf() * dice.randf() - 0.02, -0.1)
+		var long := dice.randf_range(0.1, 0.2)
+		var line: Array[Vector3] = []
+		var outs: Array[Vector3] = []
+		for part: float in [0.0, 0.33, 0.66, 1.0]:
+			var way := _way((turn + 0.1 * part * (1.0 - smoothstep(2.6, PI, turn))) * half, from - long * part)
+			line.append(_on(skin, way) + way * (0.0004 + 0.0022 * sin(part * PI * 0.8)))
+			outs.append(way)
+		fine.card(line, outs, dice.randf_range(0.007, 0.013), HairCards.Kind.THIN if i % 3 else HairCards.Kind.WISP, dice.randf_range(-0.2, 0.2), 1.0, -1, false, 0.995, Vector2(0.0, 0.3))
 
 
 ## Eine Strähne an der Seite: von der Schläfe über das Ohr nach hinten. high: 0 knapp über dem Ohr, 1 unter der Tolle.
 static func _swept_path(skin: Callable, half: float, high: float, deep: float, off: float) -> Array:
 	var start := lerpf(1.05, QUIFF_WIDE - 0.1, high) + deep
-	var top := lerpf(0.05, 0.85, high)
+	var top := lerpf(-0.1, 0.97, high)
 	var begin := maxf(hairline(start) + 0.01, lerpf(-0.02, 0.34, high))
 	var last := 2.95
 	# Erst suchen, wo sie hinten unter den Helmrand sinkt, dann gleichmäßig verteilen
@@ -424,7 +452,7 @@ static func _swept_path(skin: Callable, half: float, high: float, deep: float, o
 
 static func _swept_high(turn: float, start: float, begin: float, top: float, high: float) -> float:
 	var up := lerpf(begin, top, smoothstep(start, start + 0.5, turn))
-	var down := lerpf(up, lerpf(-0.54, -0.3, high), smoothstep(lerpf(1.45, 1.8, high), 2.85, turn))
+	var down := lerpf(up, lerpf(-0.84, -0.6, high), smoothstep(lerpf(1.45, 1.8, high), 2.85, turn))
 	return maxf(down, hairline(turn) + 0.03)
 
 
