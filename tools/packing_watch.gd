@@ -32,22 +32,28 @@ var _outside := {}
 var _wasted := 0
 var _units_before := {}
 var _pallets_before := {}
-## Was der Spieler selbst verladen hat.
-var _own := 0
+## Was der Spieler für selbst Gepacktes bekam.
 var _own_earned := 0
+## Was der Spieler ans Tor gebracht hat, auch vom Personal Gepacktes.
+var _brought := 0
 
 
 func _init(watched: Game) -> void:
 	game = watched
 
 
-func open(saat: int, pickers: int) -> void:
+## busy: Einkäufer da, viermal „Mehr Kunden“, Geld genug: der Wareneingang ist immer voll.
+func open(saat: int, pickers: int, busy := false) -> void:
 	game.weather._left = INF
 	game.day.phase = Day.Phase.WORK
 	game.progress.level = 7
 	game.money = 100000
 	if not game.buy_upgrade(&"gang"):
 		_faults.append("Gang 1 nicht zu kaufen")
+	if busy:
+		game.progress.owned[&"einkaeufer"] = 1
+		game.progress.owned[&"auftraege"] = 4
+		game.money = 10000000
 	game.rng.seed = saat
 	game.orders.clear()
 	game.jobs.list.clear()
@@ -60,14 +66,18 @@ func open(saat: int, pickers: int) -> void:
 	for post in posts:
 		if not game.staff.hire(post):
 			_faults.append("%s nicht einzustellen" % post)
-	game.staged.connect(func(_order: Order) -> void:
+	game.staged.connect(func(order: Order) -> void:
 		_staged += 1
+		# Wer näher am Tor ist, hat sie gebracht.
+		var gate := Hall.outbound_lane(order.lane).get_center()
+		var far := func(thing: Node3D) -> float: return Vector2(thing.global_position.x, thing.global_position.z).distance_to(gate)
+		if game.crew.haulers().all(func(member: CrewMember) -> bool: return member.hauling == null or far.call(member.hauling.jack) > far.call(game.player)):
+			_brought += 1
 		_lies = _second
 		_say("VERLADEN, Palette %d" % _staged))
 	game.paid.connect(func(amount: int, _at: Variant, by_hand: bool) -> void:
 		_earned += amount
 		if by_hand:
-			_own += 1
 			_own_earned += amount
 		_say("GELD %+d%s" % [amount, ", vom Spieler" if by_hand else ""]))
 	_units_before = _units()
@@ -98,12 +108,12 @@ func close(title: String, with_player: bool) -> bool:
 		_faults.append("nichts gepackt")
 	if _staged == 0:
 		_faults.append("keine Palette verladen")
-	if with_player and _own == 0:
+	if with_player and _brought == 0:
 		_faults.append("der Spieler hat nichts verladen")
 	for good: StringName in _lost:
 		if _lost[good] != 0:
 			_faults.append("Bestand %s %+d" % [good, _lost[good]])
-	print("== %s: Personal packt %d Einheiten, %d Paletten verladen, %+d €, davon Spieler %d-mal bezahlt mit %+d €, Netz griff %d-mal, beim BT %d-mal" % [title, _packed, _staged, _earned, _own, _own_earned, _nets, _hauls])
+	print("== %s: Personal packt %d Einheiten, %d Paletten verladen, %+d €, davon bringt der Spieler %d und verdient selbst %+d €, Netz griff %d-mal, beim BT %d-mal" % [title, _packed, _staged, _earned, _brought, _own_earned, _nets, _hauls])
 	print("BESTANDEN" if _faults.is_empty() else "NICHT BESTANDEN: " + "; ".join(_faults))
 	return _faults.is_empty()
 
@@ -169,6 +179,9 @@ func _tell_nets() -> void:
 	if hauls is Array:
 		while _hauls < hauls.size():
 			_say("NETZ BT %s" % hauls[_hauls])
+			for member in game.crew.haulers():
+				if member.hauling:
+					_tell_around(member.hauling.jack)
 			_hauls += 1
 	while _nets < Picking.replanned.size():
 		_say("NETZ %s" % Picking.replanned[_nets])
@@ -295,6 +308,14 @@ func _check_free() -> void:
 	_wasted = _wasted + 1 if could and game.flow.can_pack() else 0
 	if _wasted == 3:
 		_faults.append("Packer frei trotz packbarem Auftrag ab %d s" % (_second - 2 * EVERY))
+
+
+## Was dem Gerät im Weg stehen könnte.
+func _tell_around(vehicle: Vehicle) -> void:
+	for thing: Node3D in game.get_tree().get_nodes_in_group("pallets") + game.get_tree().get_nodes_in_group("vehicles") + ([game.player] as Array[Node]) + game.crew.members():
+		if thing != vehicle and thing.global_position.distance_to(vehicle.global_position) < 6.0:
+			print("        in der Nähe: %s bei %s%s" % [thing.title if thing is Vehicle else "Spieler" if thing == game.player else thing.nickname if thing is CrewMember else "Palette %s" % thing.contents(),
+					thing.global_position.snappedf(0.1), ", verladen für #%d" % thing.staged.number if thing is Pallet and thing.staged is Order else ""])
 
 
 func _tell(member: Variant) -> void:
