@@ -30,7 +30,7 @@ const LIST := {
 			"steps": [[&"vorrat", "E  Bohnen holen", "Zum Vorrat", &"kiste"], [&"kaffee", "E  Auffüllen", "Zur Kaffeemaschine", &"tropfen"]],
 			"effects": {&"staff": 1.15, &"haste": 1.1}, "done": "Kaffee läuft"},
 	&"hilfe": {"news": "Jemand aus dem Team braucht dich", "note": "Morgen lernen wir\nwieder was dazu.", "says": "Mein Stapel\nkippt immer um.", "staff": true,
-			"steps": [[&"kollege", "E  Stapeln zeigen", "Zum Kollegen", &"schulung"]], "effects": {&"learn": 2.0, &"staff": 1.1}, "done": "Jetzt klappt's"},
+			"steps": [[&"kollege", "E  Stapel kippt: kurz zeigen", "Zum Kollegen", &"schulung"]], "effects": {&"learn": 2.0, &"staff": 1.1}, "done": "Jetzt klappt's"},
 	&"post": {"news": "Post am Empfang", "note": "Morgen kommt Post.\nBitte nicht als\nUntersetzer nehmen.",
 			"steps": [[&"empfang", "E  Brief mitnehmen", "Zum Empfang", &"vertraege"], [&"buero", "E  Brief öffnen", "Ins Büro", &"vertraege"]], "pays": true, "done": "Dankesbrief mit Scheck"},
 	&"karte": {"news": "Geburtstagskarte an der Pinnwand", "note": "Morgen hat wer Geburtstag.\nKarte hängt dann hier.",

@@ -31,7 +31,8 @@ Stand 30.12.2026, aus den Bildern jeder Ansicht. ✔ = behoben.
 13. ✔ Bestellansicht öffnet stockend: Kacheln entstehen schon in der Planung auf Vorrat.
 14. ✔ Pinnwand: sieben Zettel gleich laut. Hell sind nur noch „Heute möglich“ und die Wette.
 15. ✔ Zwei gelbe Zeichen zugleich: Das Zeichen eines freiwilligen Vorfalls ist blass, bis der Wegweiser dorthin zeigt.
-16. Wandschilder der Büroräume („Besucher“, „Kantine · Lager“) bleiben auf Englisch deutsch.
+16. ✔ Mitarbeiter: Das Problem steht dauerhaft im Hinweis („Stapel kippt: kurz zeigen“), die Sprechblase kommt nur einmal kurz.
+17. Wandschilder der Büroräume („Besucher“, „Kantine · Lager“) bleiben auf Englisch deutsch.
 
 ## Quellen
 [1] NN/g, 10 Usability Heuristics Applied to Video Games: https://www.nngroup.com/articles/usability-heuristics-applied-video-games/

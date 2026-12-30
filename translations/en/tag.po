@@ -415,8 +415,8 @@ msgstr "Tomorrow we'll learn\nsomething new."
 msgid "Mein Stapel\nkippt immer um."
 msgstr "My stack keeps\ntipping over."
 
-msgid "E  Stapeln zeigen"
-msgstr "E  Show how to stack"
+msgid "E  Stapel kippt: kurz zeigen"
+msgstr "E  Stack keeps tipping: show how"
 
 msgid "Zum Kollegen"
 msgstr "To your colleague"
