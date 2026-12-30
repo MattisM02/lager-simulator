@@ -26,6 +26,8 @@ const BONES := [["Bip01 L Thigh", "Bip01 L Calf", "Bip01 L Foot", "Bip01 L Toe0"
 
 ## Geht oder rennt gerade.
 var walks := false
+## Geht an der Deichsel der Hand-Ameise
+var led := false
 ## Steht mit festen Füßen. Weder noch: Es gilt die Aufnahme allein.
 var plants := false
 ## Wo im Doppelschritt, 0 bis 1, und je Fuß, von wann bis wann er dabei steht.
