@@ -1460,6 +1460,18 @@ func test_big_crew_has_a_spot_each() -> void:
 			taken.append(at)
 
 
+## Der Weg steht erst nach 40 s fest: Erlaubt sind dann 60 s ab Beginn, danach noch 100 mit Ware.
+func test_packing_watch_counts_from_the_start() -> void:
+	var there := []
+	there.resize(159)
+	there.fill(true)
+	check(PackingWatch._late(there, 60.0) == PackingWatch.NOTED - 1, "Knapp darunter: %d" % PackingWatch._late(there, 60.0))
+	there.append(true)
+	check(PackingWatch._late(there, 60.0) == PackingWatch.NOTED, "Knapp darüber: %d" % PackingWatch._late(there, 60.0))
+	there[120] = false
+	check(PackingWatch._late(there, 60.0) == PackingWatch.NOTED - 1, "Ohne Ware zählt nicht: %d" % PackingWatch._late(there, 60.0))
+
+
 ## Das Prüfwerkzeug selbst: Eine weite freie Anfahrt ist kein Stocken, wer an Ware nicht herankommt, die da ist, schon.
 func test_packing_watch_knows_a_long_way_from_a_jam() -> void:
 	var both := await _two_pickers()

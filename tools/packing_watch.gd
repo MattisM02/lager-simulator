@@ -66,6 +66,8 @@ var _nets_seen := 0
 var _stalls := 0
 ## Davon ohne vorhandene Ware, aber mit Netz, kein_weg oder mehrfachem Umkehren: kein Fehler, wird nur genannt.
 var _odd_waits := 0
+## Diese fielen nach der alten Zählung durch, nur zum Vergleich.
+var _failed_before: Array[String] = []
 var _still := {}
 ## Je Person die laufende Aufgabe, ihr Schritt und die Sekunden je Sache, die noch nicht geschafft ist.
 var _tasks := {}
@@ -176,6 +178,7 @@ func close(title: String, with_player: bool) -> bool:
 	if _notes.size() > MOST:
 		_faults.append("%d Auffälligkeiten, erlaubt sind %d" % [_notes.size(), MOST])
 	print("STOCKT %d Zeilen, davon %d ohne Ware mit Netz, kein_weg oder mehrfachem Umkehren" % [_stalls, _odd_waits])
+	print("ALTE ZÄHLUNG: %d-mal zu lange ohne Ware%s" % [_failed_before.size(), ": " + ", ".join(_failed_before) if _failed_before else ""])
 	print("AUFFÄLLIG %d-mal: %s" % [_notes.size(), ", ".join(_notes) if _notes else "nichts"])
 	if _packed == 0:
 		_faults.append("nichts gepackt")
@@ -417,7 +420,7 @@ func _check_clocks() -> void:
 		var clock: Dictionary = _clocks.get(member, {})
 		if clock.is_empty() or clock.order != picking.order or clock.count != count:
 			clock = {"order": picking.order, "count": count, "since": _second, "far": 0.0, "allowed": 0.0, "kinds": {}, "duty": 0,
-					"there": false, "late": 0, "nets": 0, "turns": 0, "lost": false, "failed": false}
+					"there": false, "seconds": [], "late": 0, "late_before": 0, "nets": 0, "turns": 0, "lost": false, "failed": false}
 			_clocks[member] = clock
 		clock.nets += nets.filter(func(net: String) -> bool: return net.begins_with(member.nickname + " ")).size()
 		clock.lost = clock.lost or picking.stuck == Duty.NO_WAY
@@ -426,17 +429,27 @@ func _check_clocks() -> void:
 			clock.turns += int(member.duty.kind == &"zurueck")
 			_allow_way(member, clock)
 		clock.there = count >= picking.goods.size() or not picking._sources(picking.goods[count]).is_empty()
-		if _second - clock.since > clock.allowed and clock.there:
-			clock.late += 1
+		if clock.seconds.size() <= _second - clock.since:
+			clock.seconds.append(clock.there)
+			clock.late_before += int(_second - clock.since > clock.allowed and clock.there)
+			clock.late = _late(clock.seconds, clock.allowed)
+			if clock.late_before == NOTED:
+				_failed_before.append("#%d ab %d s" % [picking.order.number, clock.since])
 			if clock.late >= NOTED and not clock.failed:
 				clock.failed = true
 				_faults.append("#%d kommt ab %d s nicht an Ware, die da ist, bei %d von %d (%s)" % [picking.order.number, _second - NOTED, count, picking.goods.size(), _of_clock(clock)])
 
 
-## Jede Art Weg zählt einmal: zum Gerät, zur leeren Palette, zur Ware, zum Tor. Ein zweiter Versuch verlängert nichts.
+## Sekunden seit Beginn nach Ablauf der erlaubten Zeit, in denen die Ware da war. Steht der Weg erst später fest, wird
+## neu gerechnet. Bis c0777f36 zählten auch die Sekunden, bevor er feststand, siehe late_before.
+static func _late(seconds: Array, allowed: float) -> int:
+	return seconds.slice(ceili(allowed)).count(true)
+
+
+## Jede Art Weg zählt einmal: zum Gerät, zur leeren Palette, zur Ware, zum Tor. Umwege und zweite Versuche verlängern nichts.
 func _allow_way(member: CrewMember, clock: Dictionary) -> void:
 	var duty := member.duty
-	if clock.kinds.has(duty.kind) or not duty.kind in [&"losgehen", &"holen", &"packen", &"heran", &"abgeben"]:
+	if clock.kinds.has(duty.kind) or not duty.kind in [&"losgehen", &"holen", &"packen", &"abgeben"]:
 		return
 	for step in duty.steps:
 		if not step[0] in [Duty.Step.MOUNT, Duty.Step.GRAB, Duty.Step.DRIVE, Duty.Step.SET_DOWN]:
@@ -460,8 +473,8 @@ func _allow_way(member: CrewMember, clock: Dictionary) -> void:
 func _of_clock(clock: Dictionary) -> String:
 	if clock.is_empty():
 		return "keine Uhr"
-	return "Weg %.0f m, erlaubt %.0f s, Ware %s, danach %d s, Netz %d, umgekehrt %d%s" % [clock.far, clock.allowed, "da" if clock.there else "fehlt",
-			clock.late, clock.nets, clock.turns, ", kein_weg" if clock.lost else ""]
+	return "Weg %.0f m, erlaubt %.0f s, Ware %s, danach %d s (alte Zählung %d s), Netz %d, umgekehrt %d%s" % [clock.far, clock.allowed, "da" if clock.there else "fehlt",
+			clock.late, clock.late_before, clock.nets, clock.turns, ", kein_weg" if clock.lost else ""]
 
 
 ## Hänger ist auch, wer herumläuft und nichts auf die Palette bringt.

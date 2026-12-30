@@ -25,7 +25,7 @@ func second(number: int) -> void:
 		if member.picking == null or member.jack == null:
 			continue
 		var before: Dictionary = _last.get(member, {})
-		var now := {"at": member.jack.global_position, "yaw": member.jack.rotation.y, "on_foot": member.global_position}
+		var now := {"at": member.jack.global_position, "yaw": member.jack.rotation.y, "on_foot": member.global_position, "hands": _hands(member)}
 		var moved: float = now.at.distance_to(before.get("at", now.at))
 		var does := _does(member, before, now, moved)
 		var part := _part(member)
@@ -72,7 +72,8 @@ func _does(member: CrewMember, before: Dictionary, now: Dictionary, moved: float
 		# Sein Platz am Stapel oder an der Ware ist besetzt.
 		return "steht_an" if member.picking.stuck == Duty.NO_SPACE else "ueberlegt" if member.picking.stuck == &"" else "steht " + member.picking.stuck
 	if not member.errand.rides():
-		if member.grip.is_busy():
+		# Kurze Griffe liegen auch einmal zwischen zwei Sekunden: Dann hat sich nur geändert, was in den Händen oder auf der Palette ist.
+		if member.grip.is_busy() or now.hands != before.get("hands", now.hands):
 			return "greift"
 		return "geht" if now.on_foot.distance_to(before.get("on_foot", now.on_foot)) > 0.15 else "steht zu_fuss"
 	var drive := member.errand.drive
@@ -95,3 +96,7 @@ func _name_of(thing: Node) -> String:
 		if thing == stower.truck or stower.truck and (stower.truck.is_ancestor_of(thing) or thing == stower.truck.load_pallet):
 			return "Stapler"
 	return "Spieler" if thing == game.player else "Palette" if thing is Pallet else String(thing.name).left(12)
+
+
+func _hands(member: CrewMember) -> Vector2i:
+	return Vector2i(member.grip.goods.size(), member.picking.pallet.crates.size() if is_instance_valid(member.picking.pallet) else 0)
