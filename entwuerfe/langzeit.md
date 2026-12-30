@@ -112,6 +112,33 @@ Das nutzt, was schon da ist: Besonderheiten und Tage sind bereits Tabellen mit g
 ## Regeln für alles Weitere
 Kein Warten als Inhalt. Keine Käufe mit echtem Geld. Keine Strafe fürs Aufhören, keine täglichen Pflichten, keine ablaufenden Belohnungen. Misslingt etwas Besonderes, gibt es den normalen Lohn.
 
+## Vorschlag für Fassung 8.1 (gerechnet, noch nicht eingebaut)
+
+Vorläufig angenommen. Endgültig erst, wenn `WORK_TIME` neu gemessen ist: nach dem zweiten Leerpalettenstapel und der Pausenecke.
+
+| Wert | neu |
+|---|---|
+| Ameise | bleibt bei 1.500 € |
+| Verträge, Steigerung je Stück | × 1,33 |
+| Kommissionierer mit Hand-Ameise | 300 € |
+| Kommissionierer | 700 €, × 1,6 |
+| Kommissionierer mit langer Ameise | 4.500 € |
+| Staplerfahrer, ab Stufe 5 | 1.600 € |
+| BT-Fahrer, ab Stufe 6 | 2.600 € |
+| `WORK_TIME` | rund 230 s, vorläufig |
+| `NEW_DAY_LATEST` | 3 statt 4 |
+| `TWIN_EVERY` | 3 statt 4 |
+| `TWIN_AFTER` | 70 statt 88 |
+
+Die drei Werte für die besonderen Tage gehören zusammen. Ohne den früheren Start der Doppeltage entsteht um Stunde 16 ein Loch von bis zu 152 Minuten.
+
+| bis Stunde 50, je 5 Startwerte | ruhig | normal | geübt |
+|---|---|---|---|
+| zweiter Standort, Mittel | 196 min | 124 min | 70 min |
+| längste Pause | 42 min | 39 min | 34 min |
+
+**Für später:** Die gut 200 Doppeltage sind damit nach etwa 120 bis 150 Stunden aufgebraucht (überschlagen, vorher rund 200). Bis dahin braucht es Nachschub.
+
 ## Nächste Schritte
 1. Eine Sonderschicht zum Ausprobieren: eine Run-Art, acht Gegenstände, fünf Runden. Erst wenn die Spaß macht, die übrigen.
 2. Standorte mit Eigenheiten: erste Fassung ist da (`Variety.PLACES`); nach dem fünften Standort zwei Eigenheiten zugleich.
