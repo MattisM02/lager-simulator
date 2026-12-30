@@ -155,20 +155,26 @@ func test_handjack_walker_stays_out_of_walls() -> void:
 func test_handjack_wrists_stay_natural() -> void:
 	await _start()
 	var rig: WorkerRig = _player._avatar._rig
-	for yaw: float in [0.0, PI]:
+	# Auch neben der Deichsel, wohin man tritt, wenn es klemmt, und auf dem Weg dorthin und zurück.
+	for shot: Array in [[0.0, false], [PI, false], [0.0, true], [PI, true]]:
+		var yaw: float = shot[0]
 		_place()
 		_player.rig.yaw = yaw
 		await physics_frames(70)
 		var most := Vector3.ZERO
+		if shot[1]:
+			_jack._tight = 1.6
 		for key: String in ["move_left", "move_right"]:
 			Input.action_press(key)
 			for i in 60:
+				if shot[1] and i == 20 and key == "move_right":
+					_jack._tight = 0.4
 				await physics_frames(1)
 				for side in 2:
 					if _jack.hands.size() == 2 and _jack.hands[side]:
 						most = most.max(Vector3(absf(rig.strain[side].x), rig.strain[side].y, -rig.strain[side].y))
 			Input.action_release(key)
-		print("    Gelenk Hand-Ameise %.0f: beugt %.0f, Kleinfingerseite %.0f, Daumenseite %.0f" % [yaw, rad_to_deg(most.x), rad_to_deg(most.y), rad_to_deg(most.z)])
+		print("    Gelenk Hand-Ameise %.0f %s: beugt %.0f, Kleinfingerseite %.0f, Daumenseite %.0f" % [yaw, "dicht" if shot[1] else "", rad_to_deg(most.x), rad_to_deg(most.y), rad_to_deg(most.z)])
 		check(most.x > 0.0 and most.x < Balance.WRIST_BEND and most.y < Balance.WRIST_LITTLE and most.z < Balance.WRIST_THUMB, "Handgelenk knickt: %s" % most)
 		_player.leave()
 

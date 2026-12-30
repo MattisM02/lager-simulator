@@ -340,7 +340,10 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 			if absf(speed) > JOLT:
 				jolted.emit(absf(speed))
 			_tilt_velocity.x += speed * 0.25
+			var way := signf(speed)
 			speed = 0.0
+			if contact.stuck and throttle * way > 0.0:
+				_veer(contact.stuck.at, turn, way, delta)
 		yaw_step = 0.0
 	if yaw_step != 0.0 and not _can_turn(yaw_step):
 		yaw_step = 0.0
@@ -998,6 +1001,41 @@ func would_hit(turn: float, shift: Vector3) -> bool:
 
 
 ## Dreht nur, wenn dabei nichts gestreift wird. Wer schon feststeckt, kommt frei.
+## Hängt an der Stelle at fest: dreht sich dort weg, wohin man lenkt, und ohne Lenken sacht von der Berührung fort.
+func _veer(at: Vector3, turn: float, way: float, delta: float) -> void:
+	const Veer := Balance.VEER
+	if contact.inside:
+		return
+	var side := to_local(at).x
+	var pace := 0.0
+	if absf(turn) > Veer.steer:
+		pace = Veer.turn * turn * way
+	elif absf(side) > Veer.outside * _half_wide():
+		pace = Veer.turn * Veer.ease * signf(side) * way
+	if pace == 0.0:
+		return
+	var turned := Basis(Vector3.UP, pace * delta)
+	var next: Variant = contact.ease_out(Transform3D(turned * global_basis, at + turned * (global_position - at)), Veer.give)
+	if next != null and _is_free_at(next):
+		global_transform = next
+
+
+func _half_wide() -> float:
+	var result := 0.0
+	for shape in _shapes:
+		if not shape.disabled:
+			result = maxf(result, (shape.shape as BoxShape3D).size.x / 2.0)
+	return result
+
+
+## Stößt dort nichts an, was jetzt noch frei ist?
+func _is_free_at(there: Transform3D) -> bool:
+	for shape in _shapes:
+		if not shape.disabled and _overlaps(shape.shape, there * shape.transform) and not _overlaps(shape.shape, shape.global_transform):
+			return false
+	return true
+
+
 func _can_turn(yaw_step: float) -> bool:
 	var axle := to_global(Vector3(0, 0, axle_z))
 	for shape in _shapes:
