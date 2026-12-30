@@ -28,7 +28,12 @@ static func material() -> StandardMaterial3D:
 ## Nimmt das Bild in der eingestellten Sprache.
 static func speak() -> void:
 	if _look:
-		_look.albedo_texture = load(PRINTS["de" if TranslationServer.get_locale().begins_with("de") else "en"])
+		_look.albedo_texture = spoken(PRINTS)
+
+
+## Das Bild aus {"de": Pfad, "en": Pfad} für die eingestellte Sprache
+static func spoken(prints: Dictionary) -> Texture2D:
+	return load(prints["de" if TranslationServer.get_locale().begins_with("de") else "en"])
 
 
 static func put(geo: Geo, item: String, height: float, place: Transform3D) -> void:

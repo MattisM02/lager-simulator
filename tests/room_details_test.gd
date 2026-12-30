@@ -263,15 +263,20 @@ func test_room_details_are_hidden_behind_closed_doors() -> void:
 	game.queue_free()
 
 
-## Zettel und Listen gibt es in beiden Sprachen, umgeschaltet wird ohne Neustart.
-func test_deco_prints_speak_both_languages() -> void:
+## Alles Gedruckte gibt es in beiden Sprachen, umgeschaltet wird ohne Neustart.
+func test_prints_speak_both_languages() -> void:
 	var before := TranslationServer.get_locale()
 	for language: String in DecoPrint.PRINTS:
 		TranslationServer.set_locale(language)
-		DecoPrint.speak()
-		check(DecoPrint.material().albedo_texture.resource_path == DecoPrint.PRINTS[language], "Falsches Bild für %s" % language)
+		for part: Array in [[DecoPrint.material(), DecoPrint.PRINTS, DecoPrint.speak], [StaffPrint.material(), StaffPrint.PRINTS, StaffPrint.speak],
+				[StaffPrint.lit(), StaffPrint.PRINTS, StaffPrint.speak], [RoomPrint.material(), RoomPrint.PRINTS, RoomPrint.speak]]:
+			part[2].call()
+			var look: StandardMaterial3D = part[0]
+			check(look.albedo_texture.resource_path == part[1][language], "Falsches Bild für %s: %s" % [language, look.albedo_texture.resource_path])
+		check(StaffPrint.lit().emission_texture == StaffPrint.material().albedo_texture, "Bildschirme leuchten in der falschen Sprache")
 	TranslationServer.set_locale(before)
-	DecoPrint.speak()
+	for speak: Callable in [DecoPrint.speak, StaffPrint.speak, RoomPrint.speak]:
+		speak.call()
 	for item: String in DecoPrint.ITEMS:
 		var area: Rect2 = DecoPrint.ITEMS[item]
 		check(Rect2(0, 0, 1024, 1024).encloses(area), "%s liegt neben dem Bild" % item)

@@ -112,6 +112,8 @@ func _finish(title: StringName, parent: Node3D) -> MeshInstance3D:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED:
 		DecoPrint.speak()
+		StaffPrint.speak()
+		RoomPrint.speak()
 
 
 func _process(_delta: float) -> void:

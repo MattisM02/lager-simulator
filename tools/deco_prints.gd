@@ -11,29 +11,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	await process_frame
-	for language: String in DecoPrint.PRINTS:
-		var view := SubViewport.new()
-		view.size = Vector2i(1024, 1024)
-		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		view.transparent_bg = true
-		view.msaa_2d = Viewport.MSAA_8X
-		view.disable_3d = true
-		var sheet := Notes.new()
-		sheet.english = language == "en"
-		view.add_child(sheet)
-		root.add_child(view)
-		for i in 4:
-			await process_frame
-		view.get_texture().get_image().save_png(ProjectSettings.globalize_path(DecoPrint.PRINTS[language]))
-		view.free()
+	await RoomSheet.paint(self, DecoPrint.PRINTS, Notes)
 	quit()
 
 
 class Notes extends RoomSheet.Sheet:
 	const PEN := Color(0.1, 0.15, 0.5)
 	const CRAYON: Array[Color] = [Color(0.86, 0.16, 0.12), Color(0.12, 0.35, 0.78), Color(0.16, 0.58, 0.22), Color(0.98, 0.72, 0.05), Color(0.95, 0.45, 0.08), Color(0.42, 0.24, 0.12)]
-	var english := false
 
 	func _draw() -> void:
 		dice.seed = 5
@@ -44,12 +28,6 @@ class Notes extends RoomSheet.Sheet:
 
 	func _say(german: String, other: String) -> String:
 		return other if english else german
-
-	func _left(text: String, at: Vector2, high: float, wide: float, color: Color, font := medium) -> void:
-		var size := int(high)
-		while size > 6 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > wide:
-			size -= 1
-		draw_string(font, at + Vector2(0, high * 0.75), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 	# --- Wachsmalstift ---
 

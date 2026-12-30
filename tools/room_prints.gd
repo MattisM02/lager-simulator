@@ -1,5 +1,5 @@
 extends SceneTree
-## Malt Etiketten, Aufkleber und Aushänge der Räume (RoomPrint.items) in ein gemeinsames Bild:
+## Malt Etiketten, Aufkleber und Aushänge der Räume (RoomPrint.items) in ein Bild je Sprache:
 ##   godot --path . --audio-driver Dummy --screen 1 -s res://tools/room_prints.gd
 ## Danach einmal --headless --import, damit Godot das neue Bild übernimmt.
 
@@ -9,19 +9,28 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	await process_frame
-	var view := SubViewport.new()
-	view.size = Vector2i.ONE * int(RoomPrint.SHEET)
-	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	view.transparent_bg = true
-	view.msaa_2d = Viewport.MSAA_8X
-	view.disable_3d = true
-	view.add_child(Sheet.new())
-	root.add_child(view)
-	for i in 4:
-		await process_frame
-	view.get_texture().get_image().save_png(ProjectSettings.globalize_path(RoomPrint.PRINTS))
+	await paint(self, RoomPrint.PRINTS, Sheet)
 	quit()
+
+
+## Malt das Blatt einmal je Sprache.
+static func paint(tree: SceneTree, prints: Dictionary, kind: GDScript) -> void:
+	await tree.process_frame
+	for language: String in prints:
+		var view := SubViewport.new()
+		view.size = Vector2i(1024, 1024)
+		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		view.transparent_bg = true
+		view.msaa_2d = Viewport.MSAA_8X
+		view.disable_3d = true
+		var sheet: Sheet = kind.new()
+		sheet.english = language == "en"
+		view.add_child(sheet)
+		tree.root.add_child(view)
+		for i in 4:
+			await tree.process_frame
+		view.get_texture().get_image().save_png(ProjectSettings.globalize_path(prints[language]))
+		view.free()
 
 
 class Sheet extends Node2D:
@@ -31,6 +40,29 @@ class Sheet extends Node2D:
 	const BLUE := Color(0.08, 0.28, 0.6)
 	const RED := Color(0.78, 0.07, 0.06)
 	const GREEN := Color(0.08, 0.5, 0.25)
+	## Deutsche Aufschrift -> englische. Was hier fehlt, heißt in beiden Sprachen gleich.
+	const ENGLISH := {
+		"%d ST": "%d PCS", "KLEBEBAND": "PACKING TAPE", "ETIKETTEN": "LABELS", "HANDSCHUHE": "GLOVES", "WARNWESTEN": "HI-VIS VESTS",
+		"KANTENSCHUTZ": "EDGE GUARDS", "BATTERIEN": "BATTERIES", "PUTZTÜCHER": "WIPES", "STRETCHFOLIE": "STRETCH WRAP", "KAFFEE": "COFFEE",
+		"SERVIETTEN": "NAPKINS", "BECHER": "CUPS", "NUDELN": "PASTA", "ZUCKER": "SUGAR", "MEHL": "FLOUR", "TOMATEN": "TOMATOES",
+		"TEE": "TEA", "PUTZPLAN": "CLEANING ROTA", "DI": "TU", "MI": "WE", "DO": "TH", "HÄNDE WASCHEN": "WASH YOUR HANDS",
+		"Bitte sauber": "Please leave", "hinterlassen!": "it clean!", "ACHTUNG": "CAUTION", "NASS": "WET", "REINIGER": "CLEANER",
+		"SEIFE": "SOAP", "WASSER": "WATER", "LEITER 3": "LADDER 3", "SPEISEPLAN": "MENU", "Linseneintopf": "Lentil stew",
+		"Nudelauflauf": "Pasta bake", "Frikadelle, Kartoffeln": "Meatballs, potatoes", "Gemüsecurry": "Vegetable curry",
+		"Fischfilet, Reis": "Fish fillet, rice", "mit Brot": "with bread", "vegetarisch": "vegetarian", "scharf": "spicy",
+		"mit Salat": "with salad", "aus! Eintopf": "sold out! Stew", "HAUSORDNUNG": "HOUSE RULES", "Warnweste tragen": "Wear your vest",
+		"Wege freihalten": "Keep paths clear", "Schuhe geschlossen": "Closed shoes only", "Rauchen nur draußen": "Smoke outside only",
+		"Müll trennen": "Sort your waste", "Tore zu bei Regen": "Shut doors in rain", "Schäden melden": "Report damage",
+		"JAHRESPLANER": "YEAR PLANNER", "MÄR": "MAR", "MAI": "MAY", "OKT": "OCT", "DEZ": "DEC", "HALLE 1  1:200": "HALL 1  1:200",
+		"SICHER ARBEITEN": "WORK SAFELY", "Unfallfrei seit": "Accident-free for", "TAGEN": "DAYS", "URKUNDE": "AWARD",
+		"Beste Halle": "Best warehouse", "der Region": "in the region", "FLUCHT- UND RETTUNGSPLAN": "EMERGENCY ESCAPE PLAN",
+		"Ruhe bewahren   Brand melden   Sammelplatz Hof": "Stay calm   Report fire   Meet in the yard", "EINGANG": "ENTRANCE",
+		"Personal und Besucher": "Staff and visitors", "BESUCHER": "VISITORS", "bitte im Büro anmelden": "please sign in at the office",
+		"KALT & FRISCH": "COLD & FRESH", "KLEINER HUNGER": "QUICK BITE", "LADEPLATZ": "CHARGING", "LEERGUT": "EMPTIES",
+		"QUETSCHGEFAHR": "CRUSH HAZARD", "HALLE": "HALL", "PALETTEN": "PALLETS", "heute": "today", "Tabletts bitte": "Trays back",
+		"hier zurück": "here, please",
+	}
+	var english := false
 	var bold: Font = load("res://assets/fonts/Barlow-Bold.ttf")
 	var medium: Font = load("res://assets/fonts/Barlow-Medium.ttf")
 	var dice := RandomNumberGenerator.new()
@@ -48,11 +80,23 @@ class Sheet extends Node2D:
 				call("_" + item, area.size)
 
 	func _text(text: String, area: Rect2, color: Color, font := bold) -> void:
+		text = _word(text)
 		var size := int(area.size.y)
 		while size > 6 and (font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > area.size.x or font.get_ascent(size) * 0.8 > area.size.y):
 			size -= 1
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		draw_string(font, area.get_center() + Vector2(-width / 2, font.get_ascent(size) * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+	## Text am linken Rand statt in der Mitte
+	func _left(text: String, at: Vector2, high: float, wide: float, color: Color, font := medium) -> void:
+		text = _word(text)
+		var size := int(high)
+		while size > 6 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > wide:
+			size -= 1
+		draw_string(font, at + Vector2(0, high * 0.75), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+	func _word(german: String) -> String:
+		return ENGLISH.get(german, german) if english else german
 
 	func _sheet(size: Vector2, color := PAPER) -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), color)
@@ -67,7 +111,7 @@ class Sheet extends Node2D:
 			var wide := float(dice.randi_range(1, 4))
 			draw_rect(Rect2(x, 58, wide, 36), INK)
 			x += wide + dice.randi_range(1, 4)
-		_text("%d ST" % [6, 12, 24, 36, 48][title.length() % 5], Rect2(162, 60, 78, 32), INK, medium)
+		_text(_word("%d ST") % [6, 12, 24, 36, 48][title.length() % 5], Rect2(162, 60, 78, 32), INK, medium)
 
 	func _badge(size: Vector2, color: Color) -> void:
 		draw_circle(size / 2, size.x * 0.49, Color(0.95, 0.95, 0.93))
