@@ -11,7 +11,8 @@ const HIGH := 226.0
 const TOP := 19.0
 ## So viele Karten liegen hinter der gezogenen, damit das Band nicht endet.
 const BEHIND := 8
-const GROUND := Color(0.085, 0.095, 0.12, 0.98)
+## Hell genug, dass auch eine schwarze Brille darauf zu sehen ist.
+const GROUND := Color(0.25, 0.275, 0.32, 0.98)
 
 ## Was auf den Karten steht, in ihrer Reihenfolge; an der Stelle winner das Gezogene.
 var ids: Array[StringName] = []

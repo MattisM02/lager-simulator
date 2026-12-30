@@ -381,7 +381,7 @@ void fragment() {
 		color *= mix(1.0, mix(0.55, 1.6, strand), hair);
 		if (hair_tint.a > 0.0) {
 			// Wo Haare wachsen: hinter dem Ohr und über der Stirn. Blond hat fast die Farbe der Haut, darum nach dem Ort.
-			float ear = smoothstep(0.062, 0.07, abs(rest.x)) * smoothstep(0.022, 0.012, rest.y) * smoothstep(1.712, 1.702, rest.z);
+			float ear = smoothstep(0.062, 0.07, abs(rest.x)) * smoothstep(0.022, 0.012, rest.y - (raise > 0.0 ? 0.06 : 0.0)) * smoothstep(1.712, 1.702, rest.z);
 			float grows = max(smoothstep(0.012, 0.026, rest.y) * smoothstep(1.625, 1.645, rest.z), smoothstep(1.738, 1.75, rest.z));
 			grows = max(grows, smoothstep(0.09, 0.105, rest.y)) * (1.0 - ear);
 			vec2 off = abs(vec2(abs(rest.x) - 0.036, rest.z - 1.706)) / vec2(0.024, 0.008);

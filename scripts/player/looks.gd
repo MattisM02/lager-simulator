@@ -38,7 +38,7 @@ const BODIES: Array[String] = ["m107", "m108", "f101"]
 ## Alle Köpfe passen auf jeden Körper derselben Größe.
 const HEADS := {false: ["m107", "m102", "m105", "m108", "m101"], true: ["f101", "f170", "sf003", "sf004"]}
 ## Köpfe mit einem Zopf im Netz, und wo er anfängt.
-const TAILS := {"f170": 0.125, "sf003": 0.14}
+const TAILS := {"f170": 0.125, "sf003": 0.128}
 ## Köpfe mit eigener voller Frisur im Netz: Darunter ist kein Schädel, rasiert geht hier nicht.
 const FULL_HAIR: Array[String] = ["m105", "f101", "sf004"]
 const STEPS := 8
