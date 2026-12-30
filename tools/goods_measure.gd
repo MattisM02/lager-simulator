@@ -11,7 +11,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	var many := OS.get_cmdline_user_args()[0].to_int() if OS.get_cmdline_user_args() else 0
-	var own := _timed("Katalog lesen", func() -> int: return Packs.CATALOG.size())
+	var own := _timed("Katalog lesen", func() -> int: return Packs._gather().size())
 	var ids := Packs.CATALOG.keys()
 	for i in maxi(many - ids.size(), 0):
 		var copy: Dictionary = Packs.CATALOG[ids[i % ids.size()]].duplicate()

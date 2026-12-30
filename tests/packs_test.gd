@@ -17,8 +17,10 @@ func test_each_ware_has_one_material_and_stays_small() -> void:
 		check(mesh.get_surface_count() == 1 and mesh.surface_get_material(0) == PackModels.material(id) and Packs.case_mesh(id, Stack.grip(id)).surface_get_material(0) == PackModels.material(id), "%s braucht mehrere Materialien" % id)
 		var triangles := mesh.surface_get_array_index_len(0) / 3
 		check(triangles < 3000, "%s hat %d Dreiecke" % [id, triangles])
-		var far: Array = Geo.lods_of(mesh)[0].values().map(func(part: PackedInt32Array) -> int: return part.size() / 3)
-		check(triangles < 500 or not far.is_empty() and far.min() < triangles / 4.0, "%s hat keine einfache Fernfassung" % id)
+		# Gezeichnet wird im Spiel nur der Umkarton, voll oder angebrochen. Die einzelne Packung braucht bloß das Malwerkzeug.
+		for count: int in [Stack.grip(id), 1]:
+			var case := Packs.case_mesh(id, count).surface_get_array_index_len(0) / 3
+			check(case <= 300, "%s: Umkarton mit %d Packungen hat %d Dreiecke" % [id, count, case])
 
 
 func test_wine_cartons_are_all_alike() -> void:
