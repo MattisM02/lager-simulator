@@ -100,7 +100,7 @@ func show_message(text: String) -> void:
 
 
 func show_level(level: int, progress: Progress) -> void:
-	_queue_level(level, progress.freed_at(level).filter(func(id: StringName) -> bool: return Progress.UPGRADES.has(id)))
+	_queue_level(level, progress.freed_at(level))
 
 
 ## Stufen vom Feierabend, die man nicht mehr gesehen hat, siehe Day.feast.

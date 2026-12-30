@@ -987,6 +987,8 @@ func test_building_a_second_site_keeps_the_stars() -> void:
 	check(_game.move_on(), "Umzug nicht möglich")
 	check(progress.stars == 2 and progress.site == 1, "Sterne %d, Standort %d" % [progress.stars, progress.site])
 	check(progress.level == Balance.MOVE_START_LEVEL and progress.count(&"schuhe") == 0 and progress.goal == 4, "Neuanfang falsch")
+	# Der Rest gilt ohne das, was die Startstufe schon bringt.
+	progress.level = 1
 	check(is_equal_approx(progress.income_factor(), 1.5), "Sterne erhöhen den Erlös nicht")
 	# Mit zwei Sternen kommen eine Arbeitskraft und das Tor mit, der Einkäufer erst mit dreien.
 	check(progress.owned == {&"personal": 1, &"tor": 1}, "Gepäck: %s" % progress.owned)
@@ -7663,6 +7665,8 @@ func test_hud_celebrates_level_and_goal() -> void:
 	var hud: Hud = _game.get_node("Hud")
 	var screen := hud._notices.get_viewport_rect()
 	_game.progress.owned[&"vertraege"] = 1
+	_game.progress.owned[&"gang"] = 1
+	_game.progress.level = 2
 	_game.progress.at_evening = false
 	_game.progress.add_xp(_game.progress.xp_needed())
 	await _frames(30)
@@ -7672,7 +7676,7 @@ func test_hud_celebrates_level_and_goal() -> void:
 		return
 	var text := texts_of(banner)
 	check("+5 % Erlös" in text, "Banner nennt den Bonus nicht: %s" % text)
-	check("Lagerstufe 2" in text and "NEU IM LADEN" in text and &"tragen" in _glyphs(banner) and &"auftraege" in _glyphs(banner), "Banner zeigt das Neue nicht: %s %s" % [text, _glyphs(banner)])
+	check("Lagerstufe 3" in text and "NEU IM LADEN" in text and &"personal" in _glyphs(banner) and &"obst" in _glyphs(banner), "Banner zeigt das Neue nicht: %s %s" % [text, _glyphs(banner)])
 	check_fits(banner)
 	# Oben, nicht mitten im Bild, wo man beim Fahren hinsieht.
 	check(banner.get_global_rect().end.y < screen.size.y * 0.25, "Banner verdeckt die Bildmitte: %s" % banner.get_global_rect())
