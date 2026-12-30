@@ -129,8 +129,8 @@ func _watch(delta: float) -> void:
 func _replan() -> void:
 	_idle = 0.0
 	_plans += 1
-	replanned.append("%s Auftrag #%d, %s bei %d von %d, %s, %s, Gerät %s" % [who.nickname, order.number, goods[_count], _count, goods.size(),
-			"zu Fuß" if _plans > 1 else "anderer Halteplatz", stuck, jack.position.snappedf(0.1)])
+	replanned.append("%s #%d %s %d/%d %s %s %s" % [who.nickname, order.number, goods[_count], _count, goods.size(),
+			"walk" if _plans > 1 else "stop", stuck, jack.position.snappedf(0.1)])
 	if claim:
 		_shuns.append(claim[0])
 	claim.clear()
