@@ -5,7 +5,7 @@ extends RefCounted
 
 enum Move {DRIVE, LIFT, SLIDE, GRAB, DROP}
 
-## So weit vor dem Wareneingang (m) dreht der BT, sonst streift die Gabel die vordere Reihe.
+## So weit vor einer Stellfläche (m) dreht der BT, sonst streift die Gabel die vordere Reihe.
 const IN_FRONT := 3.2
 const MASK := Layers.SOLID | Layers.LOOSE | Layers.PLAYER | Layers.STAFF
 ## So weit voraus schaut er auf seinem Weg (m).
@@ -154,12 +154,19 @@ func _turns_before(to: Vector3, yaw: float) -> Vector3:
 	return found
 
 
-## Kommt er hier aus der Gegenrichtung herum, links oder rechts?
+## Kommt er hier aus der Gegenrichtung herum, links oder rechts? Dem BT genügt die Vierteldrehung, er kommt von der Seite.
 func _turns_free(there: Vector3, yaw: float) -> bool:
 	for side: float in [1.0, -1.0]:
-		if not range(0, 11).any(func(i: int) -> bool: return not _touches(yaw + side * PI * i / 10.0, [], there).is_empty()):
+		if not range(0, 6 if vehicle is LongJack else 11).any(func(i: int) -> bool: return not _touches(yaw + side * PI * i / 10.0, [], there).is_empty()):
 			return true
 	return false
+
+
+## Steht eine Stütze in der Zufahrt der langen Gabel?
+func _is_post_ahead(at: Vector3, out: Vector3, goal: Vector3) -> bool:
+	var tip := goal - out * BtModel.FORK_TIP
+	return Hall.columns().any(func(post: Vector2) -> bool:
+		return Geometry2D.get_closest_point_to_segment(post, Vector2(at.x, at.z), Vector2(tip.x, tip.z)).distance_to(post) < Hall.COLUMN / 2 + BtModel.HALF + 0.05)
 
 
 ## Alles auf der Gabel, von innen nach außen.
@@ -313,7 +320,9 @@ func _ends(place: Transform3D, deep: float, pallet: Pallet = null) -> Array[Dict
 		if grid.is_free(at):
 			at = _turning_place(at, out, atan2(back.x, back.z))
 			# Quer abgestellt kommt er nicht gerade von draußen heran: nur, wenn es anders nicht geht.
-			var tight := vehicle is LongJack and _is_at_inbound(at)
+			var tight := vehicle is LongJack and _to_edge(at, out) > 0.1
+			if vehicle is LongJack and _is_post_ahead(at, out, goal):
+				continue
 			found.append({"at": at, "goal": goal, "yaw": atan2(back.x, back.z), "full": tight or pallet != null and _is_barred(pallet, out, absf(deep) + RUN_UP)})
 	found.sort_custom(func(one: Dictionary, other: Dictionary) -> bool:
 		if one.full != other.full:
@@ -323,24 +332,34 @@ func _ends(place: Transform3D, deep: float, pallet: Pallet = null) -> Array[Dict
 
 
 ## Mit der langen Gabel dreht er erst dort ein, wo er herumkommt, und fährt das letzte Stück gerade. Zwischen den Paletten
-## ist es enger, als die Karte zum Fahren verlangt: Hier zählt, ob das Gerät selbst durchpasst. Im Wareneingang dreht er nie,
-## auch wenn dort gerade Platz ist: Bis er ankommt, hat der Lkw vielleicht abgeladen.
+## ist es enger, als die Karte zum Fahren verlangt: Hier zählt, ob das Gerät selbst durchpasst. Auf den Stellflächen dreht er
+## nie, auch wenn dort gerade Platz ist: Bis er ankommt, steht vielleicht etwas da.
 func _turning_place(at: Vector3, out: Vector3, yaw: float) -> Vector3:
 	if not vehicle is LongJack:
 		return at
-	for far: float in [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]:
-		var there := at + out * far
-		if far > 0.0 and _touches(yaw, [], there):
+	var least := _to_edge(at, out)
+	var found := at
+	for step in 9:
+		var there := at + out * (least if step == 0 else least + step)
+		if range(1, 5).any(func(i: int) -> bool: return there != at and not _touches(yaw, [], found.lerp(there, i / 4.0)).is_empty()) or step + least > 0.0 and not grid.is_free(there):
 			break
-		if _is_at_inbound(there):
-			continue
 		if _turns_free(there, yaw):
 			return there
-	return at
+		if step == 0:
+			found = there
+	return found
 
 
-static func _is_at_inbound(at: Vector3) -> bool:
-	return Hall.INBOUND_AREA.grow(IN_FRONT).has_point(Vector2(at.x, at.z))
+## So weit ist es noch bis vor die Stellfläche, auf der die Gabel gerade steht oder hin soll, 0 außerhalb.
+static func _to_edge(at: Vector3, out: Vector3) -> float:
+	var tip := at - out * BtModel.LOADS[-1]
+	for field: Rect2 in [Hall.INBOUND_AREA, Areas.STAGING, Areas.SHIPPING]:
+		if field.grow(0.5).has_point(Vector2(tip.x, tip.z)):
+			var edge := field.grow(IN_FRONT)
+			if absf(out.x) > absf(out.z):
+				return maxf(edge.end.x - at.x, 0.0) if out.x > 0.0 else maxf(at.x - edge.position.x, 0.0)
+			return maxf(edge.end.y - at.z, 0.0) if out.z > 0.0 else maxf(at.z - edge.position.y, 0.0)
+	return 0.0
 
 
 ## Steht zwischen ihm und der Palette noch eine andere am Boden?
@@ -689,7 +708,8 @@ func _slide(goal: Vector3, delta: float) -> void:
 		if _blocked > Balance.CREW_DRIVE.patience * 5.0:
 			result = Duty.NO_WAY
 		return
-	_speed = move_toward(_speed, minf(_top() * 0.4, sqrt(1.5 * gap.length()) + 0.03), vehicle.acceleration * delta)
+	# Der BT fährt so auch die lange Gerade vor dem Wareneingang.
+	_speed = move_toward(_speed, minf(_top() * (0.7 if vehicle is LongJack else 0.4), sqrt(1.5 * gap.length()) + 0.03), vehicle.acceleration * delta)
 	vehicle.position += gap.normalized() * minf(_speed * delta, gap.length())
 
 

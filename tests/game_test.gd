@@ -3518,7 +3518,7 @@ func test_plan_columns_keep_the_ways_clear() -> void:
 	await _start(true)
 	var posts := Hall.columns()
 	check(posts.size() == 10, "%d Stützen" % posts.size())
-	var kept: Array = Hall.KEPT_CLEAR + Hall.WAYS + [Hall.INBOUND_AREA, Hall.ASIDE_AREA, Areas.STAGING, Areas.SHIPPING, Areas.OUTBOUND, Areas.INBOUND,
+	var kept: Array = Hall.KEPT_CLEAR + Hall.WAYS + [Hall.INBOUND_AREA, Hall.ASIDE_AREA, Areas.STAGING, Areas.SHIPPING, Areas.TURNING, Areas.OUTBOUND, Areas.INBOUND,
 			Areas.CHARGING, Areas.WASTE, Areas.WORKSHOP, Areas.BOSS_OFFICE,
 			Rect2(Areas.AISLE_WAY - Areas.AISLE_WAY_WIDTH / 2, Areas.AISLE_2.position.y, Areas.AISLE_WAY_WIDTH, 45.0),
 			Rect2(Areas.COOL_DOOR - 2.5, Areas.COOL.end.y - 4.0, 5.0, 8.0)]
@@ -3675,6 +3675,67 @@ func test_way_from_the_entrance_is_bright_on_the_first_day() -> void:
 	for walk in Hall.WALKS:
 		var over := _game.hall._lamps.filter(func(lamp: Light3D) -> bool: return (lamp.get_meta("area") as Rect2).intersects(walk))
 		check(not over.is_empty() and over.any(func(lamp: Light3D) -> bool: return per_row.call(lamp) > brightest * 0.7), "Weg vom Eingang ist gedimmt")
+
+
+## Wo jetzt der BT wendet, standen Regale und Paletten. Beim Laden ziehen sie um, und nichts geht verloren.
+func test_old_saves_leave_the_turning_place_free() -> void:
+	await _start(true)
+	for i in 2:
+		_game.add_rack(Vector3(8.45 - i * 2.9, 0, 1), 0.0)
+	var save := _game.to_save()
+	save.layout = 3
+	var crates: Array = save.pallets[0][1]
+	for at: Vector3 in [Vector3(4.8, 0, -1.5), Vector3(8, 0, -1.5), Vector3(4.8, 0, 3), Vector3(9.6, 0, 3)]:
+		save.pallets.append([Transform3D(Basis.IDENTITY, at), crates, false, false, true])
+	# Hierhin zöge das erste Regal sonst um.
+	var near := (_game.get_node("Planner") as Planner).nearest_free(&"regal", Vector3(8.45, 0, 1), 0.0)
+	save.pallets.append([Transform3D(Basis.IDENTITY, near), crates, false, false, true])
+	var racks: int = save.racks.size()
+	var pallets: int = save.pallets.size()
+	for turn in ["alt", "neu"]:
+		_game.free()
+		_game = load("res://scenes/main.tscn").instantiate()
+		_game._saved = save
+		var told: Array[String] = []
+		_game.message.connect(func(text: String) -> void: told.append(text))
+		add_child(_game)
+		await physics_frames(5)
+		check(_game.may_save, "Lässt sich nicht sichern")
+		save = _game.to_save()
+		check(save.racks.size() == racks and save.pallets.size() == pallets, "%s: %d von %d Regalen, %d von %d Paletten" % [turn, save.racks.size(), racks, save.pallets.size(), pallets])
+		for rack: Array in save.racks:
+			check(not Planner.area_of(get_tree().get_nodes_in_group("racks")[save.racks.find(rack)]).intersects(Areas.TURNING), "Regal steht noch im Wendeplatz")
+		for rack: Rack in get_tree().get_nodes_in_group("racks"):
+			for entry: Array in save.pallets:
+				check(not Planner.area_of(rack).grow(0.3).has_point(Vector2(entry[0].origin.x, entry[0].origin.z)), "Regal steht in einer Palette bei %s" % entry[0].origin)
+		check(save.pallets.all(func(entry: Array) -> bool: return not Areas.TURNING.has_point(Vector2(entry[0].origin.x, entry[0].origin.z))), "Palette steht noch im Wendeplatz")
+		var kept: Array = save.pallets.map(func(entry: Array) -> StringName: return Flow.station_at(entry[0].origin))
+		check(kept.count(Flow.BEREIT) == 2 and kept.count(Flow.VERSAND) == 2, "%s: Stehen auf %s" % [turn, kept])
+		check(told.any(func(text: String) -> bool: return "BT" in text) == (turn == "alt"), "%s: Meldungen %s" % [turn, told])
+
+
+## Der alte Versandplatz hatte zwölf Stellplätze, jetzt sind es acht: Was übrig ist, steht daneben auf freiem Boden.
+func test_old_saves_keep_every_pallet_of_a_full_shipping_place() -> void:
+	await _start(true)
+	var save := _game.to_save()
+	save.layout = 3
+	var crates: Array = save.pallets[0][1]
+	for x: float in [4.8, 6.4, 8.0, 9.6]:
+		for z: float in [3.0, 5.0, 7.0]:
+			save.pallets.append([Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), crates, false, false, true])
+	var pallets: int = save.pallets.size()
+	_game.free()
+	_game = load("res://scenes/main.tscn").instantiate()
+	_game._saved = save
+	add_child(_game)
+	await physics_frames(5)
+	var spots: Array = _game.to_save().pallets.map(func(entry: Array) -> Vector3: return entry[0].origin)
+	check(_game.may_save and spots.size() == pallets, "%d von %d Paletten" % [spots.size(), pallets])
+	check(spots.filter(func(at: Vector3) -> bool: return Flow.station_at(at) == Flow.VERSAND).size() == Flow.room(Flow.VERSAND), "Versandplatz ist nicht voll")
+	for i in spots.size():
+		check(not Areas.TURNING.has_point(Vector2(spots[i].x, spots[i].z)), "Palette im Wendeplatz: %s" % spots[i])
+		for k in i:
+			check(spots[i].distance_to(spots[k]) > 1.0, "Zwei Paletten ineinander: %s und %s" % [spots[i], spots[k]])
 
 
 func test_old_saves_leave_the_new_rooms_free() -> void:
@@ -7131,8 +7192,11 @@ func test_plan_full_rack_rows_raise_the_pay() -> void:
 	check(_game.progress.rows == 0, "Der erste Tag beginnt mit %d vollen Reihen" % _game.progress.rows)
 	var planner: Planner = _game.get_node("Planner")
 	var base := _game.progress.income_factor()
-	var third := Vector3(8.45, 0, 1)
-	var fourth := Vector3(5.55, 0, 1)
+	var third := Vector3(8.45, 0, -17)
+	var fourth := Vector3(5.55, 0, -17)
+	for i in 2:
+		_game.add_rack(Vector3(19.55 + i * 2.9, 0, -17), 0.0)
+	_game.rack_rows.count()
 	check(_game.rack_rows.length_with(third, 0.0) == 3, "Vorschau zählt %d" % _game.rack_rows.length_with(third, 0.0))
 	check(not _game.rack_rows.visible, "Schilder sind auch zu Fuß zu sehen")
 	# Nur was in der laufenden Planung gebaut ist, lässt sich zurücknehmen.

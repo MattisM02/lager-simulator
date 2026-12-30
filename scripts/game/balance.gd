@@ -212,7 +212,8 @@ const PUSH_LOOK := 2.6
 ## Hängt ein Fahrzeug an etwas fest, das nicht nachgibt, dreht es sich davon weg: turn (rad/s) beim Lenken, ease davon ohne Lenken.
 ## Ohne Lenken nur, wenn die Berührung so weit außen liegt (Anteil der halben Breite); mitten davor bleibt es stehen.
 ## give: So weit (m) darf es dabei je Schritt zurückweichen. steer: ab diesem Lenkausschlag gilt es als gewollt.
-const VEER := {"turn": 1.1, "ease": 0.6, "outside": 0.55, "give": 0.03, "steer": 0.2}
+## held: Langsamer als das (m/s) gilt es als festgefahren, wenn neben ihm kein Platz zum Drehen ist.
+const VEER := {"turn": 1.4, "ease": 0.6, "outside": 0.55, "give": 0.03, "steer": 0.2, "held": 0.3}
 ## Um lose Paletten macht das Personal einen Bogen: So viel weiter darf der Umweg sein.
 const PALLET_DETOUR := 6.0
 
@@ -431,7 +432,8 @@ const HAND_JACK := {"price": 500, "forward": 1.6, "reverse": 1.1, "acceleration"
 ## Gehen an der Hand-Ameise. push und pull: Stand neben den Griffen, wenn man zur Gabel schaut und beide Hände nimmt oder mit
 ## einer Hand hinter sich zieht. pace: So schnell (m/s) holt man die Deichsel ein, ab close Meter greift man zu, tilt neigt sie
 ## (rad/s). look: Ab diesem Kosinus des Blicks dreht sich der Körper um, mit turn rad/s. body: Platz, den man dabei braucht.
-const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.36), "pace": 2.8, "near_time": 1.5, "near_steer": 0.5, "near_room": 0.7, "grab": 0.3, "near_tilt": 0.8, "close": 0.45, "tilt": 3.5, "look": 0.25,
+## figure: So viel Platz braucht die Figur ringsum (Halbmesser, m); aside: höchstens so weit rückt sie dafür zur Seite (m).
+const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.36), "pace": 2.8, "near_time": 1.5, "near_steer": 0.5, "near_room": 0.7, "grab": 0.3, "near_tilt": 0.8, "figure": 0.35, "aside": 0.45, "close": 0.45, "tilt": 3.5, "look": 0.25,
 	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36)}
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
 	"coasting": 2.1, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
@@ -814,6 +816,8 @@ const CREW_BLOCK_DETOUR := 40.0
 const CREW_DETOUR := 1.25
 ## So oft sucht man einen anderen Weg, bevor man sich mit dem Platz begnügt.
 const CREW_TRIES := 4
+## Kommt man der Ware so viele Sekunden nicht näher, gibt man sie frei und plant neu.
+const CREW_GIVES_UP := 20.0
 ## Sekunden für hinlangen, anheben, absetzen, loslassen, nach Grip.Phase.
 const CREW_GRIP: Array[float] = [1.0, 0.45, 0.55, 0.6, 0.25]
 ## So lange (s) braucht das Personal je Obstkiste, wenn die Palette daneben steht. Danach richten sich Handgriffe und Drehen.
@@ -850,6 +854,10 @@ const CREW_REPLANS := 45.0
 ## So lange (s) darf ein BT-Fahrer seinem Ziel nicht näher kommen. Dann setzt er neu an, beim zweiten Mal bringt er die Palette
 ## zurück und nimmt eine andere.
 const HAULER_REPLANS := 30.0
+## So viele Paletten holt er höchstens auf einmal aus dem Wareneingang, solange fertige Aufträge auf ihn warten.
+const HAULER_HURRIES := 2
+## Und so oft fährt er dafür, bevor der nächste fertige Auftrag drankommt.
+const HAULER_FETCHES_BETWEEN := 1
 ## So lange (s) fährt man um etwas herum, das einem im Weg stand, und lässt eine Palette liegen, die nicht wegzubringen war.
 const CREW_SHUNS := 30.0
 ## Warten zwei so lange (s) aufeinander und näher als so viele Meter, weicht einer, höchstens alle so viele Sekunden.

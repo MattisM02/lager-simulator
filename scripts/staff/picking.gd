@@ -23,6 +23,7 @@ var stuck := &""
 
 var _pause := 0.0
 var _checks := 0.0
+var _hard_bays: Array[int] = []
 var _backs_off := false
 var _from: Pallet
 ## Der Halteplatz, der ihm gerade gehört: wo Gerät, Last und Person stehen. Kein anderer steuert ihn an.
@@ -148,8 +149,11 @@ func note(duty: Duty, reason: StringName) -> void:
 	if reason != Duty.DONE:
 		_pause = Balance.CREW_THINKS
 		_backs_off = reason == Duty.NO_WAY and duty.kind != &"zurueck"
+		if duty.kind == &"abgeben" and Flow.bays.has(order.helper):
+			_hard_bays.append(Flow.bays[order.helper])
 	elif duty.kind == &"abgeben":
 		delivered = true
+		_hard_bays.clear()
 	elif duty.kind == &"zurueck":
 		# Erst die anderen vorbeilassen.
 		_pause = Balance.CREW_JAM.pause
@@ -330,6 +334,8 @@ func _deliver() -> Duty:
 		# Der BT holt sie von hier. Der eigene Platz zuerst, sonst irgendein freier.
 		var own: int = game.flow.claim_bay(order.helper)
 		var bays: Array = [own] + range(Flow.room(Flow.VERSAND)).filter(func(i: int) -> bool: return i != own and i not in Flow.bays.values())
+		# Wohin er schon einmal nicht kam, dorthin erst wieder, wenn sonst nichts frei ist.
+		bays = bays.filter(func(i: int) -> bool: return i not in _hard_bays) + bays.filter(func(i: int) -> bool: return i in _hard_bays)
 		for i: int in bays:
 			var place := Transform3D(Basis.IDENTITY, Flow.slot(Flow.VERSAND, i))
 			if game.crew.is_bay_free(place, who):
