@@ -91,17 +91,9 @@ static func trace(root: Node3D, band := true) -> void:
 		var bounds := node.global_transform * node.get_aabb()
 		if band and (bounds.end.y < BAND.x or bounds.position.y > BAND.y) or bounds.get_longest_axis_size() < 0.05:
 			continue
-		var faces := PackedVector3Array()
-		for surface in node.mesh.get_surface_count():
-			var look := node.get_active_material(surface)
-			# Durchscheinendes ist Licht, Farbe am Boden oder Glas mit eigenem Rahmen.
-			if look is BaseMaterial3D and (look as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or node.name == "Shafts":
-				continue
-			_take_faces(faces, node, surface, band)
-		if faces.is_empty():
+		var shape := _shape_of(node, band)
+		if shape == null:
 			continue
-		var shape := ConcavePolygonShape3D.new()
-		shape.set_faces(faces)
 		var body := StaticBody3D.new()
 		body.name = "LoadTrace"
 		body.collision_layer = Layers.LOAD
@@ -110,6 +102,28 @@ static func trace(root: Node3D, band := true) -> void:
 		holder.shape = shape
 		body.add_child(holder)
 		node.add_child(body)
+
+
+## Der Umriss eines Netzes, null wenn nichts Festes daran ist. Ohne band hängt er nur am Netz: Gleiche Fahrzeuge teilen ihn.
+static func _shape_of(node: MeshInstance3D, band: bool) -> ConcavePolygonShape3D:
+	var shared := not band and node.material_override == null and node.name != &"Shafts" and range(node.get_surface_override_material_count()) \
+			.all(func(i: int) -> bool: return node.get_surface_override_material(i) == null)
+	if shared and node.mesh.has_meta("trace"):
+		return node.mesh.get_meta("trace")
+	var faces := PackedVector3Array()
+	for surface in node.mesh.get_surface_count():
+		var look := node.get_active_material(surface)
+		# Durchscheinendes ist Licht, Farbe am Boden oder Glas mit eigenem Rahmen.
+		if look is BaseMaterial3D and (look as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or node.name == &"Shafts":
+			continue
+		_take_faces(faces, node, surface, band)
+	var shape: ConcavePolygonShape3D = null
+	if not faces.is_empty():
+		shape = ConcavePolygonShape3D.new()
+		shape.set_faces(faces)
+	if shared:
+		node.mesh.set_meta("trace", shape)
+	return shape
 
 
 static func _take_faces(into: PackedVector3Array, node: MeshInstance3D, surface: int, band: bool) -> void:

@@ -343,12 +343,13 @@ func _process(_delta: float) -> void:
 	# Der Lagerraum steht in der Halle, gehört aber zu den Räumen.
 	if open == 0.0 and _game.hall.room_rect().has_point(Vector2(at.x, at.z)) and not STORE.has_point(Vector2(at.x, at.z)):
 		near = _sees_passage(camera)
-	_inside.visible = near or open > 0.0 and at.y < 70.0 or _game.warm_up
-	# Von weit hinten in der Halle erkennt man durch die Öffnung nur noch Boden, Wände und Licht.
+	_inside.visible = near and not _game.hall.is_shut_below(at) or open > 0.0 and at.y < 70.0 or _game.warm_up
+	# Von weit hinten in der Halle erkennt man durch die Öffnung nur noch Boden, Wände und Licht. Das Büro liegt an derselben
+	# Wand wie die Öffnung, von dort sieht man gar nicht hinein.
 	var things := _inside.get_node_or_null("Things") as Node3D
 	if things:
 		things.visible = open > 0.0 or _game.warm_up or not _game.hall.room_rect().has_point(Vector2(at.x, at.z)) \
-				or at.distance_to(Vector3(WEST, 1.2, HALL_DOOR)) < THINGS_RANGE
+				or at.distance_to(Vector3(WEST, 1.2, HALL_DOOR)) < THINGS_RANGE and not Office.covers(at)
 	var lit := _inside.visible and (at.y < CEILING + 4.0 or open > 0.0)
 	# Das Büro sieht man auch aus der Halle durch seine Scheiben.
 	upper.visible = open < 0.99
@@ -603,6 +604,10 @@ func _build_shell() -> void:
 	shed.high.box(Geo.material(Color(0.62, 0.64, 0.66), 0.5, 0.4), Vector3(STORE.size.x, 0.06, STORE.size.y), Vector3(STORE.get_center().x, ROOF, STORE.get_center().y))
 	shed.low.instance(self, "StoreLow", true)
 	_fade(shed.high.instance(self, "StoreHigh"), 1)
+	# Am Boden der Südwand fiele sonst ein Streifen Sonne in den Lagerraum.
+	var shade := Geo.new()
+	shade.box(Geo.material(Color.BLACK), Vector3(STORE.size.x + 0.4, ROOF + 1.4, 0.06), Vector3(STORE.get_center().x, (ROOF + 0.6) / 2.0, Hall.MAX_SOUTH + 0.12))
+	shade.instance(self, "StoreShade", true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 	# Durch die Öffnung zur Halle kommt man nur zu Fuß.
 	var barrier := StaticBody3D.new()

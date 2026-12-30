@@ -441,8 +441,13 @@ func _process(delta: float) -> void:
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y)
 	hall.set_open(0.5 if warm_up else maxf(height, smoothstep(0.03, 0.5, player.rig.lift())) * (1.0 - player.rig.aerial()))
 	_environment.fog_depth_begin = lerpf(_fog_begin, 240.0, player.rig.aerial())
-	# Aus der Luft liegt alles weiter weg, als die Schatten am Boden reichen müssen.
-	($Sun as DirectionalLight3D).directional_shadow_max_distance = lerpf(80.0, 230.0, player.rig.aerial())
+	# Aus der Luft liegt alles weiter weg, als die Schatten am Boden reichen müssen. In der geschlossenen Halle genügen
+	# INDOOR_SHADOWS: Weiter hinten verdeckt die Einrichtung, was unter ihr liegt.
+	const INDOOR_SHADOWS := 50.0
+	var eye := player.rig.camera.global_position
+	var out := maxf(absf(eye.x - Hall.MIDDLE) - Hall.HALF, maxf(Hall.NORTH - eye.z, eye.z - Hall.MAX_SOUTH))
+	($Sun as DirectionalLight3D).directional_shadow_max_distance = lerpf(lerpf(INDOOR_SHADOWS, 80.0,
+			maxf(height, smoothstep(-3.0, 3.0, out))), 230.0, player.rig.aerial())
 	($EveningSun as DirectionalLight3D).directional_shadow_max_distance = lerpf(70.0, 230.0, player.rig.aerial())
 	var racks := get_tree().get_nodes_in_group("stores")
 	# Der Balken sagt, wie voll ein Lagerplatz ist. Zahlen gibt es näher dran, unter der Maus und mit F1.
@@ -465,7 +470,7 @@ func _process(delta: float) -> void:
 	($EveningSun as Light3D).light_specular = lerpf(0.3, 0.0,
 			smoothstep(Hall.WEST - 6.0, Hall.WEST + 2.0, player.rig.camera.global_position.x))
 	_display_timer -= delta
-	if _display_timer <= 0.0:
+	if _display_timer <= 0.0 and not flow.just_scanned and _staff_time > 0.0:
 		_display_timer = 0.25
 		_sort_orders()
 		get_tree().set_group("vehicles", "pause_note", pause_note())
@@ -504,7 +509,8 @@ func _run_shift(delta: float) -> void:
 	progress.tick(delta)
 	_staff_time += delta
 	flow.tick(delta, not day.is_before_work())
-	if _staff_time >= 0.25:
+	# Nicht im selben Bild wie der Blick des Materialflusses durch die Halle: Beides zusammen kostet bei voller Halle über 10 ms.
+	if _staff_time >= 0.25 and not flow.just_scanned:
 		_let_staff_work(_staff_time)
 		_time_own_work()
 		_staff_time = 0.0
@@ -1259,9 +1265,7 @@ func _show_needs() -> void:
 ## Alle Staplerfahrer des Personals; stower ist der erste.
 func stowers() -> Array[Stower]:
 	var result: Array[Stower] = []
-	for node in get_children():
-		if node is Stower:
-			result.append(node)
+	result.assign(get_tree().get_nodes_in_group("stowers"))
 	return result
 
 
@@ -1362,17 +1366,22 @@ func _restock(there: Dictionary) -> void:
 	var short := {}
 	var asked := 0
 	var urgent: Array[StringName] = []
+	var asked_for := {}
+	for order in orders:
+		for good: StringName in order.lines:
+			asked_for[good] = asked_for.get(good, 0) + int(order.lines[good])
+	var booked := {}
+	for good: StringName in _reserved.values():
+		booked[good] = booked.get(good, 0) + 1
 	for good in Goods.listed():
-		var wanted := 0
-		for order in orders:
-			wanted += order.lines.get(good, 0)
+		var wanted: int = asked_for.get(good, 0)
 		# Regalware gibt es zu viel verschiedene, um alles vorzuhalten: nur, was schon da ist oder jemand will.
 		if wanted == 0 and Goods.is_pack(good) and not there.has(good):
 			continue
 		asked += 1
 		if wanted > there.get(good, 0) + crates_coming(good):
 			urgent.append(good)
-		wanted += Goods.per_pallet(good) / 2 - there.get(good, 0) - Goods.per_pallet(good) * _reserved.values().count(good)
+		wanted += Goods.per_pallet(good) / 2 - there.get(good, 0) - Goods.per_pallet(good) * booked.get(good, 0)
 		if wanted > 0:
 			short[good] = float(wanted) / Goods.per_pallet(good)
 	# Jede Ware höchstens ihren Anteil am Wareneingang: Sonst stehen dort drei Sorten, und alle Aufträge warten auf die vierte.

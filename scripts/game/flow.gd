@@ -412,11 +412,16 @@ func take_back(pallet: Pallet) -> bool:
 
 # --- Takt ---
 
+## In diesem Bild wurde die Halle gelesen: Anderes Teures wartet ein Bild.
+var just_scanned := false
+
+
 ## working: Die Schicht läuft, das Personal arbeitet.
 func tick(delta: float, working := true) -> void:
 	clock += delta
 	_wait += delta
-	if _wait >= 0.25:
+	just_scanned = _wait >= 0.25
+	if just_scanned:
 		scan()
 		_judge(_wait)
 		_wait = 0.0
