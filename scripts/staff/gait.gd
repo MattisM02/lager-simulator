@@ -31,6 +31,7 @@ var _steps_in := false
 const DOCK := 1.3
 ## Steht er in einem Regal oder im Spalt dahinter: das Regal, die Stelle davor, und wann er wieder nachsieht.
 var _caught: Rack = null
+var _column := 0
 var _outlet := Vector3.INF
 var _looks_in := 0.0
 
@@ -165,10 +166,18 @@ func _steps_out(delta: float) -> bool:
 		# Der alte Weg begann drinnen.
 		wants_way = not way.is_empty()
 		return false
+	# Im Spalt erst bis vor das Fach, dann gerade hindurch.
+	var inside := _caught.to_local(who.global_position)
+	var beside := _caught.to_local(_outlet).x - inside.x
+	if absf(inside.z) > _caught.depth() / 2 and absf(beside) > 0.06 and signf(inside.z) != signf(_caught.to_local(_outlet).z):
+		to = Surroundings.flat(_caught.global_basis.x * beside)
 	_choice = Vector2.ZERO
 	_velocity = _velocity.move_toward(to.normalized() * minf(Balance.CREW_WALK * 0.6, to.length() * 4.0), Balance.CREW_START * delta)
 	var before := who.position
+	# Nur für diesen einen Schritt: Danach stößt er wieder an alles an, was auch immer mit dem Regal geschieht.
 	_motion.exclude_bodies = [_caught.get_rid()]
+	if is_instance_valid(_caught.slots[_column]):
+		_motion.exclude_bodies = [_caught.get_rid(), _caught.slots[_column].get_rid()]
 	_push(_velocity * delta)
 	_motion.exclude_bodies = []
 	speed = Surroundings.flat(who.position - before).length() / maxf(delta, 0.0001)
@@ -176,7 +185,7 @@ func _steps_out(delta: float) -> bool:
 	return true
 
 
-## Durch ein leeres Fach hinaus: nach vorn, nie in den Spalt zum Regal dahinter.
+## Durch ein leeres Fach hinaus, nie in den Spalt zum Regal dahinter. Ist keines leer, durch das mit der wenigsten Ware.
 func _find_outlet() -> void:
 	_outlet = Vector3.INF
 	var gap := is_between_racks(who.position)
@@ -186,16 +195,16 @@ func _find_outlet() -> void:
 		if absf(inside.x) > Store.LENGTH / 2 or absf(inside.z) > rack.depth() / 2 + (GAP if gap else 0.0):
 			continue
 		for column in Store.PER_LEVEL:
-			if rack.slots[column] != null:
-				continue
+			var goods := 0.0 if rack.slots[column] == null else 100.0 + rack.slots[column].crates.size()
 			var x := rack.to_local(rack.slot_transform(column).origin).x
 			for side: float in [-1.0, 1.0]:
 				var at := rack.to_global(Vector3(x, 0, side * (rack.depth() / 2 + Balance.CREW_BODY + 0.1)))
 				at.y = who.global_position.y
-				var far := at.distance_to(who.global_position)
+				var far := at.distance_to(who.global_position) + goods
 				if far < least and not is_between_racks(at):
 					least = far
 					_caught = rack
+					_column = column
 					_outlet = at
 
 

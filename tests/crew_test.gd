@@ -526,6 +526,54 @@ func test_picker_inside_a_rack_walks_out_and_packs_on() -> void:
 	check(_watch.total(["sprung"]) == 0, "Springt: %s" % [_watch.events.slice(0, 3)])
 
 
+## Auch aus einem vollen Regal kommt er heraus, und das Regal darf dabei verschwinden.
+func test_picker_leaves_even_a_full_rack_or_a_sold_one() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.money = 100000
+	_game.buy_upgrade(&"gang")
+	await physics_frames(120)
+	var member := await _only_one(Vector3(16, 0, 4.0))
+	var racks := get_tree().get_nodes_in_group("racks").filter(func(rack: Rack) -> bool: return rack.global_position.z > 0.0)
+	check(not racks.is_empty(), "Kein Regal")
+	if racks.is_empty():
+		return
+	var rack: Rack = racks[-1]
+	for index in 3:
+		if rack.slots[index] == null:
+			var pallet := Pallet.create()
+			_game.hall.add_child(pallet)
+			pallet.global_transform = rack.slot_transform(index)
+			rack.put(pallet, index)
+	# Einmal mitten in der Ware, einmal im Spalt dahinter.
+	for deep: float in [-0.3, -1.0]:
+		member.position = rack.global_position * Vector3(1, 0, 1) + Vector3(0, 0, deep)
+		member.gait.stop()
+		for i in 60 * 10:
+			await _look(1)
+			if not member.gait._outlet.is_finite() and i > 30:
+				break
+		check(not member.gait.is_between_racks(member.position) and get_tree().get_nodes_in_group("racks").all(func(other: Rack) -> bool: return not Planner.area_of(other).has_point(Vector2(member.position.x, member.position.z))), "Steht nach 10 s noch bei %s, von %.1f aus" % [member.position, deep])
+	for index in rack.slots.size():
+		if rack.slots[index] != null:
+			rack.slots[index].free()
+			rack.slots[index] = null
+	member.position = rack.global_position * Vector3(1, 0, 1) + Vector3(0, 0, -0.3)
+	member.gait.stop()
+	await _look(20)
+	check(member.gait._outlet.is_finite(), "Geht gar nicht heraus")
+	rack.free()
+	await _look(30)
+	check(member.gait._motion.exclude_bodies.is_empty(), "Stößt nicht mehr an")
+	check(not member.gait._outlet.is_finite(), "Will aus einem Regal, das es nicht mehr gibt")
+	member.rest(Vector3(16, 0, 3.0))
+	for i in 60 * 15:
+		await _look(1)
+		if member.is_resting():
+			break
+	check(member.position.distance_to(Vector3(16, member.position.y, 3.0)) < 1.0, "Kommt danach nicht an, steht bei %s" % member.position)
+
+
 ## Das Auffangnetz: Kommt sein Gerät nirgends mehr an, plant er neu und holt die Ware am Ende zu Fuß.
 func test_picker_who_never_arrives_walks_in_the_end() -> void:
 	await _start(1)
