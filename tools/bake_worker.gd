@@ -1,7 +1,7 @@
 extends SceneTree
-## Macht aus den Rocketbox-Bewegungen eine Bibliothek für die Spielfigur:
+## Macht aus den Rocketbox-Bewegungen eine Bibliothek für die Spielfigur, danach kommen mit bake_gaits.gd die Gangarten dazu:
 ##   godot --headless --path . -s res://tools/bake_worker.gd
-## Erwartet idle/walk/run/sit.fbx in assets/characters/worker/animations (nicht im Repo).
+## Erwartet idle/sit.fbx in assets/characters/worker/animations (nicht im Repo).
 
 const FOLDER := "res://assets/characters/worker/"
 
@@ -11,7 +11,7 @@ func _initialize() -> void:
 	var skeleton: Skeleton3D = worker.get_node("Skeleton3D")
 	var head := skeleton.find_bone("Bip01 Head")
 	var library := AnimationLibrary.new()
-	for clip: String in ["idle", "walk", "run", "sit"]:
+	for clip: String in ["idle", "sit"]:
 		var scene: Node = (load(FOLDER + "animations/%s.fbx" % clip) as PackedScene).instantiate()
 		var player: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
 		var animation: Animation = player.get_animation(player.get_animation_list()[0]).duplicate(true)

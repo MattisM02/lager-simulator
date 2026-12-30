@@ -13,6 +13,8 @@ var _status: StatusColumn
 var _orders: OrderCards
 var _day: DayView
 var _meeting: MeetingView
+var _draw: DrawView
+var _wardrobe: WardrobeView
 var _notices: Notices
 var _save_warning: SaveWarning
 ## Was die Pause aus dem Bild genommen hat.
@@ -144,6 +146,14 @@ func _ready() -> void:
 	_meeting = MeetingView.new(_game)
 	_root.add_child(_meeting)
 	_meeting.toggled.connect(_update_menu)
+	_draw = DrawView.new(_game, _sounds)
+	_root.add_child(_draw)
+	_draw.toggled.connect(_update_menu)
+	_wardrobe = WardrobeView.new(_game, _sounds)
+	_root.add_child(_wardrobe)
+	_wardrobe.toggled.connect(_update_menu)
+	_game.golden.came.connect(_notices.show_golden)
+	_game.golden.ended.connect(_notices.show_golden_end)
 	_game.day.stepped.connect(_hear_day)
 	_game.day.board_used.connect(toggle_shop)
 	_game.day.zone_used.connect(func(id: StringName) -> void:
@@ -261,6 +271,9 @@ func _input(event: InputEvent) -> void:
 	elif _meeting.is_open:
 		if _meeting.take_key(event) or event.is_action_pressed("toggle_shop"):
 			get_viewport().set_input_as_handled()
+	elif _draw.is_open or _wardrobe.is_open:
+		if (_draw.take_key(event) if _draw.is_open else _wardrobe.take_key(event)) or event.is_action_pressed("toggle_shop"):
+			get_viewport().set_input_as_handled()
 	elif _day.is_open:
 		if event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
 			_day.proceed()
@@ -315,7 +328,7 @@ func _process(delta: float) -> void:
 		_start()
 	var player := _game.player
 	var planning := player.rig.is_plan()
-	var menu := _shop.is_open or _sheet.is_open or _day.is_open or _day.drive != null or _meeting.is_open
+	var menu := _shop.is_open or _sheet.is_open or _day.is_open or _day.drive != null or _meeting.is_open or _draw.is_open or _wardrobe.is_open
 	# Vor einem Fenster in der Bildmitte tritt alles andere zurück, auch Feiern warten.
 	_notices.hold = menu
 	# Über dem Ausbaufenster stehen Meldungen unter dessen Reitern.
@@ -488,7 +501,7 @@ func _back_from_pause() -> void:
 
 
 func _update_menu() -> void:
-	_game.player.in_menu = _shop.is_open or _sheet.is_open or _pause.is_open or _day.is_open or _day.drive != null or _meeting.is_open
+	_game.player.in_menu = _shop.is_open or _sheet.is_open or _pause.is_open or _day.is_open or _day.drive != null or _meeting.is_open or _draw.is_open or _wardrobe.is_open
 
 
 func _on_paid(amount: int, at: Vector3, by_hand: bool) -> void:

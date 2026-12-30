@@ -5,6 +5,8 @@ extends SkeletonModifier3D
 
 const HEAD := "Bip01 Head"
 const FINGERS := ["1", "11", "12", "2", "21", "22", "3", "31", "32", "4", "41", "42"]
+## So stark (rad) krümmt sich jedes dieser Glieder, wenn die Hand locker hängt: der Zeigefinger fast gerade, der kleine am meisten.
+const HANGS := [0.05, 0.12, 0.06, 0.12, 0.2, 0.1, 0.18, 0.28, 0.13, 0.22, 0.32, 0.15]
 ## Vom Griff zum Handgelenk: entlang der Finger und auf der Handrückenseite.
 const WRIST_BACK := 0.085
 const WRIST_UP := 0.035
@@ -18,7 +20,7 @@ const TILTS := &"tilts"
 ## (mit Handschuh) und das letzte Daumenglied.
 const PALM_THICK := 0.014
 const KNUCKLE_AHEAD := -0.004
-const FINGER_THICK := 0.0075
+const FINGER_THICK := 0.0088
 ## So stark laufen die Finger am Rohr zusammen, statt sich zu spreizen.
 const GATHER := 7.0
 const THUMB_TIP := 0.03
@@ -30,13 +32,10 @@ const HANGING := [Vector3(0.43, -0.5, 0.75), Vector3(0.37, -0.75, 0.55), Vector3
 const GREETING := [Vector3(-0.17, 1.4, 0.42), Vector3(-0.08, 1.0, 0.05), Vector3(0.1, 0.0, 1.0), Vector3(-0.6, -1.0, -0.1), -0.3]
 
 ## Hüfte im Raum der Figur oder INF, wenn die Aufnahme gilt.
-## Ein kleiner Schritt auf der Stelle dauert so lange (s); so weit (m, rad) darf ein Fuß vorher zurückbleiben.
-const STRIDE := 0.2
-const STEP_OFF := 0.1
-const STEP_TURN := 0.35
-
 var hip := Vector3.INF
 var lean := 0.0
+## Kippt im Sitzen das Becken nach vorn, der Rücken richtet sich zur Hälfte wieder auf.
+var tip := 0.0
 var _to_grips := 0.0
 ## Was jede Hand [links, rechts] zuletzt vom Gelenk verlangt hat, vor den Grenzen (rad): Beugen, zur Kleinfingerseite (negativ =
 ## Daumenseite), Drehung des Unterarms.
@@ -48,17 +47,17 @@ var feet: Array[Node3D] = []
 var palms_inward := false
 ## Zu Fuß unterwegs, nicht auf einem Fahrzeug.
 var on_floor := true
-## Beim Drehen und Rücken auf der Stelle bleiben die Füße stehen und setzen abwechselnd um.
-var plants := false
+## Füße, die am Boden bleiben, im Gehen wie im Stehen.
+var legs := Legs.new()
+var mix := GaitMix.new()
 ## Weiter weg (m) sieht niemand die Füße. Das Prüfwerkzeug schaut trotzdem hin.
-const FEET_SEEN := 25.0
+const FEET_SEEN := 18.0
+## Ab hier sind auch die Finger nur noch, wie sie die Aufnahme lässt.
+const FINGERS_SEEN := 8.0
+## Und die Mimik: Ein Lid ist dort kleiner als ein Bildpunkt.
+const FACE_SEEN := 8.0
+var _fine := true
 static var steps_afar := false
-var _planted := 0.0
-## Je Fuß: wo er in der Halle steht, woher er kommt und wie weit der Schritt ist (1 = steht).
-var _soles: Array[Transform3D] = [Transform3D(), Transform3D()]
-var _lifts: Array[Transform3D] = [Transform3D(), Transform3D()]
-var _strides: Array[float] = [1.0, 1.0]
-var _facing := 0.0
 var look := 0.0
 ## Neigung des Oberkörpers: x nach vorn, y zur Seite. Der Kopf gleicht sie halb aus.
 var sway := Vector2.ZERO
@@ -72,6 +71,8 @@ var raise := 0.0
 var elbow := Vector3.INF
 # Von Anfang an, sonst blickt die Ich-Ansicht im ersten Bild in den eigenen Kopf.
 var hide_head := true
+## So groß ist der Kopf gegenüber der Vorlage; Haare, Helm und alles am Kopf wachsen mit.
+var head_size := 1.0
 
 ## Haltung im Stehen und Leben im Gesicht; null bei der Spielfigur.
 var stance: WorkerStance
@@ -97,7 +98,12 @@ var _nod := 0.0
 var _calm_time := randf() * 100.0
 ## Je Hand die Fingerknochen und die Achse, um die sie sich krümmen.
 var _curls := {}
+## Je Hand die Haltung, in der sie ruht, mit den fertigen Drehungen des Arms. Neu gerechnet wird jedes so vielte Bild.
+var _shade_turn := randi() % 3
+var _resting := {}
+const REST_EVERY := 3
 var _shade: ShaderMaterial
+var _shade_bones := PackedInt32Array()
 var _shade_plane: MeshInstance3D
 var _hand_points: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## Letzter Griff je Hand im Raum des Skeletts, {} = kein Rohr. Beim Loslassen löst sich die Hand von dort.
@@ -123,21 +129,36 @@ func _shade_feet(skeleton: Skeleton3D) -> void:
 	_shade_plane.visible = on_floor
 	if not on_floor:
 		return
-	for side: String in ["L", "R"]:
-		var bone := skeleton.find_bone("Bip01 %s Foot" % side)
+	if _shade_bones.is_empty():
+		for bone: String in ["Bip01 L Foot", "Bip01 L Toe0", "Bip01 R Foot", "Bip01 R Toe0"]:
+			_shade_bones.append(skeleton.find_bone(bone))
+	for i in 2:
+		var bone := _shade_bones[i * 2]
 		var ankle := skeleton.get_bone_global_pose(bone).origin
-		var toe := skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Toe0" % side)).origin
+		var toe := skeleton.get_bone_global_pose(_shade_bones[i * 2 + 1]).origin
 		var lift := ankle.y - skeleton.get_bone_global_rest(bone).origin.y
 		var middle := ankle.lerp(toe, 0.55)
-		_shade.set_shader_parameter("left" if side == "L" else "right",
+		_shade.set_shader_parameter(&"left" if i == 0 else &"right",
 				Vector4(middle.x, middle.z, atan2(toe.x - ankle.x, toe.z - ankle.z), 1.0 - smoothstep(0.02, 0.2, lift)))
 
 
 func _process_modification_with_delta(delta: float) -> void:
 	var skeleton := get_skeleton()
 	var to_skeleton := skeleton.get_global_transform_interpolated().affine_inverse()
+	if mix.over and (steps_afar or _away(skeleton) < FEET_SEEN):
+		mix.own_eyes = hide_head
+		mix.apply(skeleton)
+	legs.lift = 0.0 if hide_head else GaitMix.KNEES * mix.sprints()
 	if hip.is_finite():
 		skeleton.set_bone_pose_position(0, Vector3(-hip.x, hip.y, -hip.z))
+	if hide_head and legs.walks:
+		# Die eigene Hüfte wandert nicht durchs Bild.
+		skeleton.set_bone_pose_position(0, skeleton.get_bone_pose_position(0) * Vector3.UP)
+		legs.shift = 0.0
+	if tip != 0.0:
+		_turn(skeleton, skeleton.get_bone_name(0), Basis(Vector3.RIGHT, tip))
+		_turn(skeleton, "Bip01 Spine1", Basis(Vector3.RIGHT, -tip * 0.5))
+		_turn(skeleton, "Bip01 Neck", Basis(Vector3.RIGHT, -tip * 0.4))
 	if lean != 0.0:
 		_turn(skeleton, "Bip01 Spine", Basis(Vector3.RIGHT, lean * 0.6))
 		_turn(skeleton, "Bip01 Spine1", Basis(Vector3.RIGHT, lean * 0.4))
@@ -150,17 +171,23 @@ func _process_modification_with_delta(delta: float) -> void:
 		leap.apply(self, skeleton, _weights, smoothstep(0.0, 1.0, low))
 	if low > 0.0:
 		_squat(skeleton, smoothstep(0.0, 1.0, low))
-	if (plants or _planted > 0.0) and (steps_afar or _is_near(skeleton)):
-		_plant(skeleton, delta)
+	var away := 0.0 if steps_afar else _away(skeleton)
+	_fine = away < FINGERS_SEEN
 	var soft := 1.0 - exp(-9.0 * delta)
 	_look = lerpf(_look, look if absf(look) > 0.05 else _toward_watcher(to_skeleton), soft if absf(look) > 0.05 else soft * 0.35)
 	_sway = _sway.lerp(sway, soft)
 	_twist = lerpf(_twist, twist, soft * 0.7)
 	_nod = lerpf(_nod, nod, soft)
 	var bend := Basis.from_euler(Vector3(_sway.x, _twist, _sway.y) * 0.5)
-	_turn(skeleton, "Bip01 Spine", bend)
-	_turn(skeleton, "Bip01 Spine1", bend)
+	# An der Deichsel drehen sich nur die Schultern: Am untersten Wirbel hängen die Oberschenkel, das Becken bleibt in Laufrichtung.
+	_turn(skeleton, "Bip01 Spine", Basis.from_euler(Vector3(_sway.x, 0.0, _sway.y) * 0.5) if legs.led else bend)
+	_turn(skeleton, "Bip01 Spine1", Basis.from_euler(Vector3(_sway.x * 0.5, _twist, _sway.y * 0.5)) if legs.led else bend)
 	_turn(skeleton, "Bip01 Neck", Basis.from_euler(Vector3(-_sway.x * 0.5, _look * 0.4, -_sway.y * 0.5)))
+	# Zuletzt die Füße: Die Oberschenkel hängen am untersten Wirbel, jede Neigung des Rumpfs nähme sie sonst mit.
+	if away < FEET_SEEN:
+		legs.apply(skeleton, delta)
+	else:
+		legs.rests()
 	var calm := Vector3.ZERO
 	if face and at_ease:
 		# Niemand hält den Kopf ganz still. Jede Person hat ihren eigenen Takt.
@@ -186,7 +213,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		elif weight > 0.0:
 			_grab(skeleton, side, _hand_points[i], smoothstep(0.0, 1.0, weight), _rests[i])
 		if weight < 1.0:
-			_loosen(skeleton, side, 0.45 * (1.0 - weight))
+			_loosen(skeleton, side, 1.0 - weight, true)
 		if stance and stance.share(i) > 0.0 and weight < 1.0:
 			_rest_hand(skeleton, side, stance.hand(i), smoothstep(0.0, 1.0, stance.share(i)) * (1.0 - weight))
 			if i == 1 and stance.pointing() > 0.0:
@@ -205,10 +232,13 @@ func _process_modification_with_delta(delta: float) -> void:
 				# Das Skelett schaut nach +Z, die Fahrzeuge nach −Z.
 				flat = to_skeleton.basis * feet[i].get_global_transform_interpolated().basis.orthonormalized() * Basis(Vector3.UP, PI) * flat
 			skeleton.set_bone_global_pose(foot, Transform3D(flat, skeleton.get_bone_global_pose(foot).origin))
-	_shade_feet(skeleton)
+	_shade_turn = (_shade_turn + 1) % 3
+	if _fine or _shade_turn == 0:
+		# Der Schatten unter den Sohlen bleibt stehen, bis er neu gesetzt wird; aus der Ferne reicht jedes dritte Bild.
+		_shade_feet(skeleton)
 	if face and not hide_head:
 		_animate_face(skeleton, to_skeleton, delta)
-	skeleton.set_bone_pose_scale(skeleton.find_bone(HEAD), Vector3.ONE * (0.001 if hide_head else 1.0))
+	skeleton.set_bone_pose_scale(skeleton.find_bone(HEAD), Vector3.ONE * (0.001 if hide_head else head_size))
 
 
 ## In die Hocke: Das Becken sinkt, die Füße bleiben, wo der Schritt sie hinsetzt. Beim Rutschen liegt man fast, ein Bein
@@ -237,44 +267,10 @@ func _squat(skeleton: Skeleton3D, amount: float) -> void:
 		skeleton.set_bone_global_pose(foot, Transform3D(sole.basis, skeleton.get_bone_global_pose(foot).origin))
 
 
-func _is_near(skeleton: Skeleton3D) -> bool:
+## Abstand zur Kamera (m); ohne Kamera unendlich.
+func _away(skeleton: Skeleton3D) -> float:
 	var camera := get_viewport().get_camera_3d()
-	return camera != null and camera.global_position.distance_squared_to(skeleton.global_position) < FEET_SEEN * FEET_SEEN
-
-
-## Hält jeden Fuß in der Halle fest, bis er zu weit vom Körper weg ist; dann macht er einen kleinen Schritt, nie beide zugleich.
-func _plant(skeleton: Skeleton3D, delta: float) -> void:
-	var world := skeleton.get_global_transform_interpolated()
-	var yaw := world.basis.get_euler().y
-	if _planted == 0.0:
-		_facing = yaw
-	var spin := clampf(angle_difference(_facing, yaw) / maxf(delta, 0.001), -5.0, 5.0)
-	_facing = yaw
-	var fresh := _planted == 0.0
-	_planted = move_toward(_planted, 1.0 if plants else 0.0, delta * 6.0)
-	for i in 2:
-		var name := "L" if i == 0 else "R"
-		var foot := skeleton.find_bone("Bip01 %s Foot" % name)
-		var rest := skeleton.get_bone_global_pose(foot)
-		var home := world * rest
-		if fresh:
-			_soles[i] = home
-			_strides[i] = 1.0
-		if _strides[i] < 1.0:
-			_strides[i] = minf(_strides[i] + delta / STRIDE, 1.0)
-			# Er setzt den Fuß schon dorthin, wohin er sich gerade dreht.
-			var ahead := world * Transform3D(Basis(Vector3.UP, spin * STRIDE * 0.6), Vector3.ZERO) * rest
-			_soles[i] = _lifts[i].interpolate_with(ahead, smoothstep(0.0, 1.0, _strides[i]))
-			_soles[i].origin.y += sin(_strides[i] * PI) * 0.05
-		elif _strides[1 - i] >= 1.0:
-			var off := Vector2(home.origin.x - _soles[i].origin.x, home.origin.z - _soles[i].origin.z).length()
-			if off > STEP_OFF or absf(angle_difference(_soles[i].basis.get_euler().y, home.basis.get_euler().y)) > STEP_TURN:
-				_lifts[i] = _soles[i]
-				_strides[i] = 0.0
-		var pose := rest.interpolate_with(world.affine_inverse() * _soles[i], smoothstep(0.0, 1.0, _planted))
-		var out := 1.0 if i == 0 else -1.0
-		_reach(skeleton, "Bip01 %s Thigh" % name, "Bip01 %s Calf" % name, foot, pose.origin, Vector3(out * 0.12, 0.0, 1.0))
-		skeleton.set_bone_global_pose(foot, Transform3D(pose.basis.orthonormalized(), skeleton.get_bone_global_pose(foot).origin))
+	return camera.global_position.distance_to(skeleton.global_position) if camera else INF
 
 
 ## Gewicht auf ein Bein: Die Hüfte wandert darüber und kippt, die Füße bleiben stehen, der freie etwas vor und außen.
@@ -307,19 +303,38 @@ func _shift_weight(skeleton: Skeleton3D, weight: float) -> void:
 func _rest_hand(skeleton: Skeleton3D, side: String, goal: Array, weight: float) -> void:
 	if goal.is_empty():
 		return
-	var hand := skeleton.find_bone("Bip01 %s Hand" % side)
+	if not _resting.has(side):
+		_resting[side] = {"goal": [], "age": 0, "turns": [Quaternion(), Quaternion(), Quaternion()],
+				"arm": ["Bip01 %s UpperArm", "Bip01 %s Forearm", "Bip01 %s Hand"].map(func(bone: String) -> int: return skeleton.find_bone(bone % side))}
+	var kept: Dictionary = _resting[side]
+	var arm: Array = kept.arm
+	var hung := arm.map(func(bone: int) -> Quaternion: return skeleton.get_bone_pose_rotation(bone))
+	kept.age += 1
+	# Eine ruhende Hand rührt sich kaum: Solange die Haltung bleibt, reicht es, sie ab und zu neu auszurechnen.
+	if kept.age >= REST_EVERY or kept.goal != goal:
+		kept.age = 0
+		kept.goal = goal
+		_find_rest(skeleton, side, goal, arm[2])
+		for part in 3:
+			kept.turns[part] = skeleton.get_bone_pose_rotation(arm[part])
+	# Von der Aufnahme dorthin überblenden: So wandern Ellbogen und Unterarm mit, ohne zu springen.
+	for part in 3:
+		skeleton.set_bone_pose_rotation(arm[part], hung[part].slerp(kept.turns[part], weight))
+	_loosen(skeleton, side, float(goal[4]) * weight)
+
+
+## Bringt den Arm ganz in die Haltung goal, siehe WorkerStance.HANDS.
+func _find_rest(skeleton: Skeleton3D, side: String, goal: Array, hand: int) -> void:
 	# Die Hand liegt am Körper, also macht sie dessen Bewegung mit.
 	var chest := skeleton.find_bone("Bip01 Spine1")
 	var carried := skeleton.get_bone_global_pose(chest) * skeleton.get_bone_global_rest(chest).affine_inverse()
 	var small := Vector3(0, -smaller, 0)
 	var at := carried * ((goal[0] as Vector3) + small)
-	var pose := skeleton.get_bone_global_pose(hand)
-	_reach(skeleton, "Bip01 %s UpperArm" % side, "Bip01 %s Forearm" % side, hand, pose.origin.lerp(at, weight), carried.basis * (goal[3] as Vector3))
+	_reach(skeleton, "Bip01 %s UpperArm" % side, "Bip01 %s Forearm" % side, hand, at, carried.basis * (goal[3] as Vector3))
 	var fingers := (carried.basis * (goal[1] as Vector3)).normalized()
 	var palm := carried.basis * (goal[2] as Vector3)
 	palm = (palm - fingers * palm.dot(fingers)).normalized()
-	_aim_hand(skeleton, side, fingers, palm, weight)
-	_loosen(skeleton, side, float(goal[4]) * weight)
+	_aim_hand(skeleton, side, fingers, palm, 1.0)
 
 
 ## Legt den Ellbogen genau auf seine Stelle. Was der Oberkörper beim Atmen wandert, gleicht die Schulter aus.
@@ -363,7 +378,7 @@ func _animate_face(skeleton: Skeleton3D, to_skeleton: Transform3D, delta: float)
 		return
 	var eye := to_skeleton * camera.global_position
 	var away := eye.distance_to(Vector3(0, 1.6, 0))
-	if away > WorkerFace.RANGE:
+	if away > minf(WorkerFace.RANGE, FACE_SEEN):
 		return
 	# Wer nah vor einem steht, wird angesehen.
 	var notice := away < WorkerFace.NOTICE and eye.z > 0.25 * away
@@ -637,7 +652,9 @@ func _hand_basis(skeleton: Skeleton3D, side: String, fingers: Vector3, palm: Vec
 
 ## Freie Hände sind locker gekrümmt, nicht flach wie in der Aufnahme. Die Achsen gelten im Raum
 ## des Knochens und werden nur einmal bestimmt, das spart viel Rechenzeit.
-func _loosen(skeleton: Skeleton3D, side: String, amount: float) -> void:
+func _loosen(skeleton: Skeleton3D, side: String, amount: float, hangs := false) -> void:
+	if not _fine:
+		return
 	if not _curls.has(side):
 		var index := skeleton.get_bone_global_rest(skeleton.find_bone("Bip01 %s Finger1" % side)).origin
 		var little := skeleton.get_bone_global_rest(skeleton.find_bone("Bip01 %s Finger4" % side)).origin
@@ -646,10 +663,10 @@ func _loosen(skeleton: Skeleton3D, side: String, amount: float) -> void:
 		for finger: String in FINGERS:
 			var bone := skeleton.find_bone("Bip01 %s Finger%s" % [side, finger])
 			if bone >= 0:
-				found.append([bone, (skeleton.get_bone_global_rest(bone).basis.inverse() * across).normalized(), finger.begins_with("1")])
+				found.append([bone, (skeleton.get_bone_global_rest(bone).basis.inverse() * across).normalized(), finger.begins_with("1"), HANGS[FINGERS.find(finger)]])
 		_curls[side] = found
 	for entry: Array in _curls[side]:
-		skeleton.set_bone_pose_rotation(entry[0], skeleton.get_bone_pose_rotation(entry[0]) * Quaternion(entry[1], amount))
+		skeleton.set_bone_pose_rotation(entry[0], skeleton.get_bone_pose_rotation(entry[0]) * Quaternion(entry[1], amount * (entry[3] if hangs else 1.0)))
 
 
 ## Zeigehand: der Zeigefinger gestreckt, die anderen eingeklappt.

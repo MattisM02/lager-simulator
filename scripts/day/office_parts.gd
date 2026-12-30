@@ -469,16 +469,6 @@ static func umbrella_stand() -> Geo:
 	return geo
 
 
-## Verbandkasten an der Wand, Mitte bei Höhe 0.
-static func first_aid() -> Geo:
-	var geo := Geo.new()
-	geo.box(Wear.lacquer(Color(0.85, 0.86, 0.85), 0.2), Vector3(0.4, 0.3, 0.13), Vector3(0, 0, 0.065), Vector3.ZERO, 0.01)
-	geo.box(RoomParts.dark(), Vector3(0.402, 0.004, 0.132), Vector3(0, 0.05, 0.0655))
-	geo.box(RoomParts.steel(), Vector3(0.04, 0.05, 0.012), Vector3(0, 0.045, 0.133), Vector3.ZERO, 0.004)
-	StaffPrint.put(geo, "erste_hilfe", 0.13, RoomParts.at(0, -0.06, 0.1312))
-	return geo
-
-
 ## Feuerlöscher am Halter, darüber sein Schild.
 static func extinguisher() -> Geo:
 	var geo := Geo.new()

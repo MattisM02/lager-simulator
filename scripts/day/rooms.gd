@@ -183,17 +183,17 @@ func _table(at: Vector2) -> void:
 	for x: float in [-0.52, 0.52]:
 		for z: float in [-0.33, 0.33]:
 			_geo.rod(_steel, 0.018, Vector3(at.x + x, FLOOR, at.y + z), Vector3(at.x + x, FLOOR + 0.72, at.y + z), 8)
-	for x: float in [-0.3, 0.3]:
-		for side: float in [-1.0, 1.0]:
-			_chair(at + Vector2(x + _dice.randf_range(-0.05, 0.05), side * _dice.randf_range(0.52, 0.72)), (0.0 if side > 0.0 else 180.0) + _dice.randf_range(-14, 14))
+	for corner in 4:
+		var chair := Entrance.chair(Vector3(at.x, FLOOR, at.y), corner)
+		_chair(Vector2(chair.origin.x, chair.origin.z), rad_to_deg(chair.basis.get_euler().y))
 	_solid(Vector3(1.2, 0.76, 1.5), Vector3(at.x, FLOOR + 0.38, at.y))
 	# Was so stehen bleibt
-	for i in 2:
+	for i in 0 if Entrance.is_crew_table(at) else 2:
 		if _dice.randf() < 0.75:
 			_cup(Vector3(at.x + _dice.randf_range(-0.45, 0.45), FLOOR + 0.752, at.y + _dice.randf_range(-0.25, 0.25)))
-	if _dice.randf() < 0.6:
+	if _dice.randf() < 0.6 and not Entrance.is_crew_table(at):
 		_box(_paper, Vector3(0.21, 0.004, 0.29), at.x + _dice.randf_range(-0.3, 0.3), 0.753, at.y, _dice.randf_range(-40, 40))
-	_geo.cylinder(Geo.material(Color(0.85, 0.86, 0.84), 0.2), 0.03, 0.09, Vector3(at.x, FLOOR + 0.795, at.y + 0.05), Vector3.ZERO, 0.022, 10)
+	_geo.cylinder(Geo.material(Color(0.85, 0.86, 0.84), 0.2), 0.03, 0.09, Vector3(at.x + 0.06, FLOOR + 0.795, at.y), Vector3.ZERO, 0.022, 10)
 
 
 func _cup(at: Vector3) -> void:
@@ -231,7 +231,7 @@ func _hallway() -> void:
 	_prints(Vector2(27.6, 51.2), Vector2(31.4, 50.6), 6)
 	_notice(Vector3(west, 1.6, 28.35), 90.0, Vector2(0.42, 0.3), "SCHUHE AN?", Color(0.75, 0.4, 0.02))
 	# Handlauf, blank gegriffen
-	for part: Vector2 in [Vector2(28.6, 34.4), Vector2(35.6, 44.2)]:
+	for part: Vector2 in [Vector2(28.9, 34.0), Vector2(35.6, 44.2)]:
 		_geo.rod(_wood, 0.025, Vector3(west + 0.07, FLOOR + 0.95, part.x), Vector3(west + 0.07, FLOOR + 0.95, part.y), 10)
 		for i in 5:
 			var z := lerpf(part.x + 0.2, part.y - 0.2, i / 4.0)

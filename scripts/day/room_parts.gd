@@ -79,10 +79,12 @@ static func at(x: float, y: float, z: float, turn := Vector3.ZERO) -> Transform3
 
 
 ## Spind. kind wählt Farbton, Schloss, Aufkleber und Delle; Kind 5 steht einen Spalt offen.
-static func locker(kind: int) -> Geo:
+## tone: Lack der Türen, 0 blaugrau, 1 ziegelrot, 2 grün.
+static func locker(kind: int, tone := 0) -> Geo:
 	var geo := Geo.new()
 	var body := Wear.lacquer(Color(0.62, 0.64, 0.65))
-	var door := Wear.lacquer([Color(0.36, 0.46, 0.54), Color(0.33, 0.43, 0.51), Color(0.4, 0.48, 0.55)][kind % 3])
+	var door := Wear.lacquer([[Color(0.36, 0.46, 0.54), Color(0.33, 0.43, 0.51), Color(0.4, 0.48, 0.55)], [Color(0.56, 0.28, 0.21), Color(0.52, 0.25, 0.19), Color(0.58, 0.31, 0.23)],
+			[Color(0.33, 0.47, 0.38), Color(0.3, 0.43, 0.35), Color(0.36, 0.49, 0.4)]][tone][kind % 3])
 	var ajar := kind == 5
 	geo.box(dark(), Vector3(0.37, 0.08, 0.42), Vector3(0, 0.04, 0.22))
 	# Hinter dem Türblatt bleibt Luft, damit Dellen Platz haben.
@@ -395,11 +397,14 @@ static func radiator(length: float) -> Geo:
 
 static func tall_mirror() -> Geo:
 	var geo := Geo.new()
-	geo.box(Geo.material(Color(0.7, 0.75, 0.77), 0.04, 1.0), Vector3(0.5, 1.45, 0.006), Vector3(0, 1.1, 0.012))
-	for x: float in [-0.255, 0.255]:
-		geo.box(steel(), Vector3(0.02, 1.48, 0.022), Vector3(x, 1.1, 0.011), Vector3.ZERO, 0.003)
-	for y: float in [0.37, 1.83]:
-		geo.box(steel(), Vector3(0.53, 0.02, 0.022), Vector3(0, y, 0.011), Vector3.ZERO, 0.003)
+	# Alt und blind: Er spiegelt nichts, also soll er auch nicht so tun.
+	geo.box(Geo.material(Color(0.6, 0.65, 0.66), 0.42, 0.35), Vector3(0.42, 0.68, 0.006), Vector3(0, 1.58, 0.012))
+	for spot: Array in [[-0.12, 1.36, 0.3, 0.2], [0.1, 1.78, 0.24, 0.26], [0.12, 1.34, 0.22, 0.16], [-0.14, 1.65, 0.14, 0.4]]:
+		geo.sheet(Rooms.stain(Color(0.2, 0.17, 0.13), 0.28), Vector2(spot[2], spot[3]).min(Vector2(0.42 - absf(spot[0]) * 2.0, 0.4)), Vector3(spot[0], spot[1], 0.0156))
+	for x: float in [-0.215, 0.215]:
+		geo.box(steel(), Vector3(0.02, 0.72, 0.022), Vector3(x, 1.58, 0.011), Vector3.ZERO, 0.003)
+	for y: float in [1.23, 1.93]:
+		geo.box(steel(), Vector3(0.45, 0.02, 0.022), Vector3(0, y, 0.011), Vector3.ZERO, 0.003)
 	return geo
 
 

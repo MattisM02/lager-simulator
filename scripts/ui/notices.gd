@@ -138,6 +138,18 @@ func show_arrival(progress: Progress) -> void:
 			"reward": tr("%s Erlös") % Site.star_gain(progress.stars)})
 
 
+func show_golden(job: Job) -> void:
+	_queue({"glyph": &"stern", "number": "", "caption": "Goldener Auftrag", "title": tr("%d Paletten an WA %d") % [job.size, job.lane + 1],
+			"reward": Order.clock(job.goal)})
+
+
+func show_golden_end(_job: Job, coins: int) -> void:
+	if coins:
+		_queue({"glyph": &"sternmuenze", "number": "", "caption": "Goldener Auftrag geschafft", "title": "Eine Münze für die Fundkiste", "reward": "+%d" % coins})
+	else:
+		show_message("Goldene Zeit vorbei, der Auftrag zählt trotzdem")
+
+
 func show_practice(title: String, level: int) -> void:
 	_queue({"glyph": &"stufe", "number": str(level), "caption": "Fahrpraxis", "title": tr("%s: Stufe %d") % [tr(Vehicle.shown(title)), level],
 			"reward": tr("+%d %% Lohn") % roundi(Progress.PRACTICE_BONUS * (level - 1) * 100.0)})

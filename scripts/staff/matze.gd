@@ -4,7 +4,7 @@ extends CrewMember
 ## etwas sagt, bestimmt Tutorial.
 
 ## Kopf und Kleidung lassen sich hier tauschen, siehe Avatar.outfit.
-const LOOK := {"vest": Color(0.85, 0.33, 0.1), "cloth": Color(0.13, 0.13, 0.15), "helmet": Color(0.9, 0.9, 0.88), "skin": Vector3(1.0, 0.9, 0.85),
+const LOOK := {"vest": Color(0.85, 0.33, 0.1), "cloth": Color(0.13, 0.13, 0.15), "helmet": Color(0.9, 0.9, 0.88), "skin": Vector3(1.0, 0.9, 0.85), "own_skin": true,
 		"body": "m107", "head": "m101", "hat": &"schiebermuetze", "hat_color": Color(0.4, 0.36, 0.3), "hair": Color(0.43, 0.4, 0.36, 0.95), "cropped": 1.0, "neck": 1.485,
 		"age": 1.9, "beard": 1.75, "flush": 1.3, "girth": 0.085, "bulk": 0.012, "worn": 1.0, "soil": 0.55, "plaid": Color(0.3, 0.05, 0.04),
 		"habit": &"becher", "stance": Vector3(-0.05, 0.0, 0.05), "mood": {"smile": -0.9, "brows": -1.0, "squint": 0.55},

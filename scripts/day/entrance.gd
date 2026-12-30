@@ -105,11 +105,19 @@ const HALL_SPOT := Vector3(22.6, 0, HALL_DOOR)
 
 ## Tische der Kantine in Spalten und Reihen; an den ersten stehen die Leute (siehe Rooms._canteen).
 const TABLES_X: Array[float] = [32.9, 36.0, 39.1]
-const TABLES_Z: Array[float] = [49.3, 51.4, 53.5]
-const CANTEEN_TABLES: Array[Vector3] = [Vector3(TABLES_X[0], FLOOR, TABLES_Z[1]), Vector3(TABLES_X[1], FLOOR, TABLES_Z[1]), Vector3(TABLES_X[0], FLOOR, TABLES_Z[2]),
-		Vector3(TABLES_X[1], FLOOR, TABLES_Z[0])]
+const TABLES_Z: Array[float] = [49.1, 52.1]
+const CANTEEN_TABLES: Array[Vector3] = [Vector3(TABLES_X[0], FLOOR, TABLES_Z[0]), Vector3(TABLES_X[1], FLOOR, TABLES_Z[0]), Vector3(TABLES_X[0], FLOOR, TABLES_Z[1]),
+		Vector3(TABLES_X[1], FLOOR, TABLES_Z[1])]
+## Stuhl: Mitte neben der Tischmitte, Höhe der Sitzfläche. Daneben steht man, bevor man sich setzt.
+const CHAIR := Vector3(0.3, 0.4625, 0.62)
+const BESIDE_CHAIR := Vector2(0.95, 0.68)
+
+## Im Flur vor der Kantine. Bis hierher geht man geradeaus durch die Tür, erst dann biegt man ab: Wer schon in der Tür
+## abbiegt, bleibt im Gedränge innen an der Wand hängen.
+const OUTSIDE_CANTEEN := Vector3(HALLWAY_EAST - 0.9, FLOOR, CANTEEN_DOOR)
+
 ## Weg des Personals von dort ins Lager.
-const CREW_WAY: Array[Vector3] = [Vector3(34.45, FLOOR, 50.35), Vector3(30.4, FLOOR, 50.5), Vector3(HALLWAY + 0.4, FLOOR, 50.2), Vector3(HALLWAY, FLOOR, HALL_DOOR + 0.8),
+const CREW_WAY: Array[Vector3] = [Vector3(34.45, FLOOR, 50.6), Vector3(30.4, FLOOR, 50.6), Vector3(HALLWAY + 0.4, FLOOR, 50.2), Vector3(HALLWAY, FLOOR, HALL_DOOR + 0.8),
 		Vector3(WEST + 0.8, FLOOR, HALL_DOOR), HALL_SPOT]
 
 ## Wo das Team am Morgen losläuft: verteilt im Flur, der Letzte steht noch an der Pinnwand.
@@ -189,6 +197,31 @@ static func covers(at: Vector3) -> bool:
 		return true
 	var spot := Vector2(at.x, at.z)
 	return at.y < ROOF and at.y > FLOOR - 0.5 and AREAS.any(func(area: Rect2) -> bool: return area.grow(0.1).has_point(spot))
+
+
+## Stuhl 0 bis 3 an einem Tisch: Ort am Boden und Drehung, −Z zeigt zum Tisch. Jeder steht ein wenig anders.
+static func chair(table: Vector3, corner: int) -> Transform3D:
+	var side := Vector2(1.0 if corner % 2 else -1.0, 1.0 if corner < 2 else -1.0)
+	var chance := absf(sin(table.x * 12.9 + table.z * 78.2 + corner * 37.7))
+	var turn := (0.0 if side.y > 0.0 else PI) + deg_to_rad(lerpf(-9.0, 9.0, chance))
+	return Transform3D(Basis(Vector3.UP, turn), table + Vector3(side.x * CHAIR.x, 0, side.y * (CHAIR.z + 0.05 * chance)))
+
+
+## Platz fürs Tablett vor diesem Stuhl, −Z zeigt zur Tischmitte. Dazwischen bleibt ein Streifen für Servietten und Salz.
+static func tray(table: Vector3, corner: int) -> Transform3D:
+	var side := Vector2(1.0 if corner % 2 else -1.0, 1.0 if corner < 2 else -1.0)
+	var turn := (0.0 if side.y > 0.0 else PI) + deg_to_rad(3.0 * sin(table.x * 7.0 + corner * 2.6))
+	return Transform3D(Basis(Vector3.UP, turn), table + Vector3(side.x * 0.3, 0.7505, side.y * 0.255))
+
+
+## Isst an diesem Tisch das Personal? Dann bleibt dort nichts liegen, wo die Tabletts hinkommen.
+static func is_crew_table(at: Vector2) -> bool:
+	return CANTEEN_TABLES.any(func(table: Vector3) -> bool: return Vector2(table.x, table.z).distance_to(at) < 0.1)
+
+
+## Freier Platz neben diesem Stuhl.
+static func beside_chair(table: Vector3, corner: int) -> Vector3:
+	return table + Vector3(BESIDE_CHAIR.x if corner % 2 else -BESIDE_CHAIR.x, 0, BESIDE_CHAIR.y if corner < 2 else -BESIDE_CHAIR.y)
 
 
 ## Vom Personal genommener Weg aus dem Eingang bis ins Lager.
@@ -301,6 +334,9 @@ static func _threshold(room: StringName, inward: float) -> Vector3:
 static func _zone(at: Vector3) -> StringName:
 	if Office.covers(at):
 		return &"buero"
+	# Mitten in der Öffnung zum Lagerraum steht man in der Wandstärke, die zu keinem Raum zählt.
+	if at.x > Hall.EAST and at.x < WEST + 0.05 and absf(at.z - STORE_DOOR) < DOOR_WIDTH / 2:
+		return &"lagerraum"
 	if not covers(at):
 		return &"lager" if at.x < WEST and at.x > Hall.WEST and at.z > Hall.NORTH and at.z < Hall.MAX_SOUTH + 0.2 and at.y > FLOOR - 0.5 else &"draussen"
 	if at.x < Hall.EAST + 0.1 and at.z < Hall.MAX_SOUTH + 0.2:
@@ -385,7 +421,10 @@ func _build_ground() -> void:
 	var geo := Geo.new()
 	var pit := PIT.get_center()
 	var low := PARKING_Y
-	geo.box(asphalt, Vector3(PIT.size.x, 0.1, PIT.size.y), Vector3(pit.x, low - 0.05, pit.y))
+	# Unten in der Senke älter und heller als die Straße, sonst verschluckt der Boden alles.
+	var worn: ShaderMaterial = asphalt.duplicate()
+	worn.set_shader_parameter("tint", Color(0.98, 0.97, 0.95))
+	geo.box(worn, Vector3(PIT.size.x, 0.1, PIT.size.y), Vector3(pit.x, low - 0.05, pit.y))
 	_solid(Vector3(PIT.size.x, 0.4, PIT.size.y), Vector3(pit.x, low - 0.2, pit.y))
 	for i in BAYS + 1:
 		geo.box(line, Vector3(4.6, 0.004, 0.1), Vector3(BAYS_EAST - 2.45, low + 0.002, BAYS_NORTH + i * BAY))
@@ -857,11 +896,13 @@ func _build_house() -> void:
 	outer.add(_skin(), true, Vector2(HOUSE.position.x - 0.1, EAST + 0.1), HOUSE.end.y + 0.05, 0.1, Hall.YARD_Y)
 	outer.add(_skin(), false, Vector2(SOUTH, HOUSE.end.y), EAST + 0.05, 0.1, Hall.YARD_Y, east)
 	var lit := Site.lit_pane(lintel + 0.3, FLOOR, 5.0, false)
+	# Zum Parkplatz brennt auch am Tag Licht, nur im letzten Büro ist niemand.
+	var busy := Site.lit_pane(lintel + 0.3, FLOOR, 5.0, false, 0.75)
 	for hole: Array in row + east:
 		var west: bool = hole in row
 		_window(outer, dark, bright, hole, false, HOUSE.position.x if west else EAST, -1.0 if west else 1.0)
 		if hole[0] > WING.end.y or not west:
-			outer.high.box(lit, Vector3(0.02, lintel - sill, 2.2), Vector3(HOUSE.position.x + 0.1 if west else EAST - 0.1, (sill + lintel) / 2, hole[0] + 1.1))
+			outer.high.box(busy if west and hole != row[-1] else lit, Vector3(0.02, lintel - sill, 2.2), Vector3(HOUSE.position.x + 0.1 if west else EAST - 0.1, (sill + lintel) / 2, hole[0] + 1.1))
 	outer.high.box(Geo.paint(Site.color("sign")), Vector3(0.1, 0.62, 4.6), Vector3(HOUSE.position.x - 0.16, ROOF - 0.12, HOUSE.position.y + 12.0), Vector3.ZERO, 0.02)
 	outer.high.box(steel, Vector3(0.9, 0.6, 0.9), Vector3(34.0, ROOF + 0.35, HOUSE.position.y + 11.0), Vector3.ZERO, 0.03)
 	# Von oben gesehen bleibt über dem, was man nicht betritt, ein Deckel.
@@ -934,22 +975,31 @@ func _build_shield() -> void:
 
 
 ## Deckenleuchten: Panele mit wenigen Lichtern ohne Schatten.
+## Im Flur: warmes Licht über der Sitzecke, und eine Röhre, die unter der undichten Decke fast hinüber ist.
+const WARM_LAMP := Color(1.0, 0.74, 0.44)
+const DYING_LAMP := Color(1.0, 0.8, 0.6)
+## In der Kantine gedimmt, dort sollen die Pendelleuchten wirken.
+const CANTEEN_LAMP := Color(1.0, 0.83, 0.62)
+
+
 func _build_lamps() -> void:
 	var geo := Geo.new()
 	var glow := Geo.material(Color(1.0, 0.97, 0.9), 0.5, 0.0, 3.2)
 	var case := Geo.material(Color(0.85, 0.86, 0.85), 0.5)
-	# Mitte, Reichweite, Stärke
+	# Mitte, Reichweite, Stärke, auf Wunsch eigene Lichtfarbe und Helligkeit des Leuchtfelds
 	for spot: Array in [
-		[Vector2(HALLWAY, 19.8), 8.0, 1.6], [Vector2(HALLWAY, 26.0), 8.0, 1.7], [Vector2(HALLWAY, 32.2), 8.0, 1.6], [Vector2(HALLWAY, 38.4), 8.0, 1.6],
+		[Vector2(HALLWAY, 19.8), 8.0, 1.6], [Vector2(HALLWAY, 26.0), 8.0, 1.7], [Vector2(HALLWAY, 32.2), 8.0, 1.6, WARM_LAMP], [Vector2(HALLWAY, 38.4), 7.0, 0.35, DYING_LAMP],
 		[Vector2(HALLWAY, 44.6), 8.0, 1.6], [Vector2(HALLWAY, 50.8), 8.0, 1.7], [Vector2(21.9, FRONT_DOOR), 6.0, 1.5], [Vector2(32.9, 22.0), 8.5, 1.7],
 		[Vector2(38.6, 22.0), 8.5, 1.7], [Vector2(32.9, 31.0), 7.5, 1.6], [Vector2(38.6, 31.0), 7.5, 1.6], [Vector2(35.7, 36.5), 8.0, 1.5], [Vector2(35.7, 40.4), 8.0, 1.2],
-		[Vector2(35.7, 44.7), 8.5, 1.8], [Vector2(32.9, 50.9), 8.0, 1.8], [Vector2(38.6, 50.9), 8.0, 1.8], [Vector2(21.7, 40.8), 5.5, 1.2], [Vector2(21.7, 48.2), 5.5, 1.2],
+		[Vector2(35.7, 44.7), 8.5, 1.8], [Vector2(32.9, 50.9), 8.0, 1.25, CANTEEN_LAMP, 1.1], [Vector2(38.6, 50.9), 8.0, 1.25, CANTEEN_LAMP, 1.1], [Vector2(21.7, 40.8), 5.5, 1.2], [Vector2(21.7, 48.2), 5.5, 1.2],
 		[Vector2(27.0, 58.6), 8.5, 1.6], [Vector2(37.0, 58.6), 8.5, 1.6],
 	]:
 		var at := Vector3(spot[0].x, CEILING, spot[0].y)
 		geo.box(case, Vector3(0.64, 0.04, 1.24), at, Vector3.ZERO, 0.01)
-		geo.box(glow, Vector3(0.58, 0.012, 1.18), at + Vector3.DOWN * 0.022)
+		var tone: Color = spot[3] if spot.size() > 3 else Color(1.0, 0.95, 0.86)
+		geo.box(glow if spot.size() < 4 else Geo.material(tone, 0.5, 0.0, spot[4] if spot.size() > 4 else 3.2 * minf(spot[2], 1.0)), Vector3(0.58, 0.012, 1.18), at + Vector3.DOWN * 0.022)
 		_lamp(at + Vector3.DOWN * 0.6, spot[1], spot[2])
+		_lamps.back().light_color = tone
 	_fade(geo.instance(_inside, "Lamps"), Layers.INDOOR)
 
 
