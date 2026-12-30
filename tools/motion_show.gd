@@ -80,6 +80,7 @@ func _record(path: String, motions: Array, person: int) -> void:
 		_tell(motion)
 		_who.queue_free()
 		await process_frame
+	takes["person"] = person
 	if path != "":
 		FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD).store_var(takes)
 

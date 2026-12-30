@@ -46,7 +46,14 @@ var flies := false
 ## So lange (s) dauert es, bis die Füße losgelassen haben.
 const LETS_GO := 0.22
 var _held := 0.0
-var _last: Array[Quaternion] = []
+## Die letzten Drehungen von Oberschenkel, Unterschenkel und Fuß, erst links, dann rechts
+var _last: Array[Quaternion] = [Quaternion(), Quaternion(), Quaternion(), Quaternion(), Quaternion(), Quaternion()]
+## Die Beine dieses Bildes im Raum des Skeletts, wie Aufnahme und Haltung sie wollen, und die Länge jedes Beins
+var _thigh: Array[Transform3D] = [Transform3D(), Transform3D()]
+var _calf: Array[Transform3D] = [Transform3D(), Transform3D()]
+var _foot: Array[Transform3D] = [Transform3D(), Transform3D()]
+var _long: Array[float] = []
+var _above := 0
 
 var _fresh := true
 var _walked := false
@@ -100,7 +107,10 @@ func apply(skeleton: Skeleton3D, delta: float) -> void:
 		for side: Array in BONES:
 			_bones.append(PackedInt32Array(side.map(func(bone: String) -> int: return skeleton.find_bone(bone))))
 			_across.append(skeleton.get_bone_global_rest(_bones[-1][2]).basis.inverse() * Vector3.RIGHT)
+			_long.append(skeleton.get_bone_rest(_bones[-1][1]).origin.length() + skeleton.get_bone_rest(_bones[-1][2]).origin.length())
+		_above = skeleton.get_bone_parent(_bones[0][0])
 	var world := skeleton.get_global_transform_interpolated()
+	var inside := world.affine_inverse()
 	if not _fresh and world.origin.distance_squared_to(_was.origin) > 1.0:
 		# Versetzt, nicht gegangen
 		_fresh = true
@@ -110,10 +120,15 @@ func apply(skeleton: Skeleton3D, delta: float) -> void:
 	_turn_hips(skeleton, delta)
 	var goals: Array[Transform3D] = []
 	var balls: Array[Vector3] = []
+	# Das Skelett wird nur hier gelesen und am Ende einmal geschrieben: Nach jedem Schreiben rechnet es alle Knochen neu.
+	var above := skeleton.get_bone_global_pose(_above)
 	for i in 2:
 		var bones := _bones[i]
-		var pose := skeleton.get_bone_global_pose(bones[2])
-		var ball := pose.affine_inverse() * skeleton.get_bone_global_pose(bones[3]).origin
+		_thigh[i] = above * skeleton.get_bone_pose(bones[0])
+		_calf[i] = _thigh[i] * skeleton.get_bone_pose(bones[1])
+		_foot[i] = _calf[i] * skeleton.get_bone_pose(bones[2])
+		var pose := _foot[i]
+		var ball := skeleton.get_bone_pose_position(bones[3])
 		if walks:
 			# Zerlegt entlang und quer zu den gedrehten Hüften, damit die Beine nicht kreuzen.
 			var ahead := Vector3(sin(_hips), 0.0, cos(_hips))
@@ -134,29 +149,33 @@ func apply(skeleton: Skeleton3D, delta: float) -> void:
 			_shown[i] = _stand(i, home, moved, spun, delta)
 		_balls[i] = _shown[i] * ball
 		balls.append(ball)
-		goals.append(world.affine_inverse() * _shown[i])
+		goals.append(inside * _shown[i])
 	_fresh = false
 	_walked = walks
-	_sink(skeleton, goals, delta)
+	var moves := _sink(goals, delta)
+	if moves != Vector3.ZERO:
+		skeleton.set_bone_pose_position(0, skeleton.get_bone_pose_position(0) + moves)
+		for i in 2:
+			_thigh[i].origin += moves
+			_calf[i].origin += moves
+			_foot[i].origin += moves
+	var turned := above.basis.get_rotation_quaternion()
 	for i in 2:
 		var tread := goals[i] * balls[i]
 		var lever := goals[i].origin - tread
 		var axis := _flat(goals[i].basis * _across[i]).normalized()
-		var wants := _roll(skeleton, _bones[i], tread, lever, axis) if walks and is_down(i) else 0.0
+		var wants := _roll(i, tread, lever, axis) if walks and is_down(i) else 0.0
 		_rolled[i] = lerpf(_rolled[i], wants, 1.0 - exp(-(14.0 if wants > _rolled[i] else 10.0) * delta))
 		if _rolled[i] > 0.002:
 			goals[i] = Transform3D(Basis(axis, _rolled[i]) * goals[i].basis, tread + lever.rotated(axis, _rolled[i]))
-		_reach(skeleton, _bones[i], goals[i], 1.0 if i == 0 else -1.0)
-	_last.clear()
-	for i in 6:
-		_last.append(skeleton.get_bone_pose_rotation(_bones[i / 3][i % 3]))
+		_reach(skeleton, i, turned, goals[i])
 
 
 ## Sprung, Rutschen, Hinsetzen: Die Füße gehen weich von der letzten Stelle in die neue Haltung über.
 func _let_go(skeleton: Skeleton3D, delta: float) -> void:
 	_held = move_toward(_held, 0.0, delta / LETS_GO)
 	rests()
-	if _held <= 0.0 or _last.is_empty():
+	if _held <= 0.0 or _bones.is_empty():
 		return
 	# Gelenk für Gelenk: Auf dem Weg nach vorn käme der Fuß der Hüfte so nah, dass das Knie umschlüge.
 	var left := smoothstep(0.0, 1.0, _held)
@@ -169,10 +188,9 @@ func _let_go(skeleton: Skeleton3D, delta: float) -> void:
 
 
 ## Ist das Bein zu kurz, rollt der Fuß über den Ballen ab, statt vom Boden abzuheben. Gibt zurück, wie weit (rad).
-func _roll(skeleton: Skeleton3D, bones: PackedInt32Array, tread: Vector3, lever: Vector3, axis: Vector3) -> float:
-	var hip := skeleton.get_bone_global_pose(bones[0]).origin
-	var knee := skeleton.get_bone_global_pose(bones[1]).origin
-	var long := hip.distance_to(knee) + knee.distance_to(skeleton.get_bone_global_pose(bones[2]).origin) - 0.006
+func _roll(i: int, tread: Vector3, lever: Vector3, axis: Vector3) -> float:
+	var hip := _thigh[i].origin
+	var long := _long[i] - 0.006
 	var rolled := 0.0
 	for round in 3:
 		var arm := lever.rotated(axis, rolled)
@@ -268,19 +286,13 @@ func _stand(i: int, home: Transform3D, moved: Vector3, spun: float, delta: float
 
 
 ## Reicht ein stehender Fuß nicht bis zum Boden, geht der Körper ein wenig tiefer, statt den Fuß zu heben.
-func _sink(skeleton: Skeleton3D, goals: Array[Transform3D], delta: float) -> void:
-	if carry != Vector3.ZERO:
-		var pelvis := skeleton.get_bone_global_pose(0)
-		pelvis.origin += carry
-		skeleton.set_bone_global_pose(0, pelvis)
+func _sink(goals: Array[Transform3D], delta: float) -> Vector3:
 	var needs := 0.0
 	for i in 2:
 		if not is_down(i) or not walks and _steps[i] < 1.0:
 			continue
-		var hip := skeleton.get_bone_global_pose(_bones[i][0]).origin
-		var knee := skeleton.get_bone_global_pose(_bones[i][1]).origin
-		var ankle := skeleton.get_bone_global_pose(_bones[i][2]).origin
-		var long := hip.distance_to(knee) + knee.distance_to(ankle) - 0.008
+		var hip := _thigh[i].origin + carry
+		var long := _long[i] - 0.008
 		var flat := _flat(goals[i].origin - hip).length()
 		var high := sqrt(maxf(long * long - flat * flat, 0.0))
 		# Kurz vor dem Abstoßen hebt sich ohnehin die Ferse, dafür geht niemand in die Knie.
@@ -288,32 +300,33 @@ func _sink(skeleton: Skeleton3D, goals: Array[Transform3D], delta: float) -> voi
 	_drop = lerpf(_drop, minf(needs, DROP_WALK if walks else DROP_STAND), 1.0 - exp(-16.0 * delta))
 	# Der linke Fuß trägt in der ersten Hälfte des Doppelschritts, der rechte in der zweiten.
 	_side = lerpf(_side, shift * sin(phase * TAU) if walks else 0.0, 1.0 - exp(-18.0 * delta))
-	if _drop > 0.001 or absf(_side) > 0.001:
-		var root := skeleton.get_bone_global_pose(0)
-		root.origin += Vector3(_side * cos(_hips), -_drop, -_side * sin(_hips))
-		skeleton.set_bone_global_pose(0, root)
+	return carry + Vector3(_side * cos(_hips), -_drop, -_side * sin(_hips))
 
 
 ## Oberschenkel und Unterschenkel so, dass der Knöchel ans Ziel kommt; das Knie bleibt auf der Seite, auf der es war.
-func _reach(skeleton: Skeleton3D, bones: PackedInt32Array, goal: Transform3D, out: float) -> void:
-	var a := skeleton.get_bone_global_pose(bones[0])
-	var b := skeleton.get_bone_global_pose(bones[1])
-	var c := skeleton.get_bone_global_pose(bones[2])
-	var long := a.origin.distance_to(b.origin)
-	var short := b.origin.distance_to(c.origin)
-	var path := goal.origin - a.origin
+func _reach(skeleton: Skeleton3D, i: int, above: Quaternion, goal: Transform3D) -> void:
+	var a := _thigh[i].origin
+	var b := _calf[i].origin
+	var c := _foot[i].origin
+	var long := a.distance_to(b)
+	var short := b.distance_to(c)
+	var path := goal.origin - a
 	var distance := clampf(path.length(), absf(long - short) + 0.02, long + short - 0.004)
 	var forward := path.normalized()
-	var bend := b.origin - (a.origin + c.origin) * 0.5 + Vector3(out * 0.012, 0.0, 0.1)
+	var bend := b - (a + c) * 0.5 + Vector3(0.012 if i == 0 else -0.012, 0.0, 0.1)
 	var side := (bend - forward * bend.dot(forward)).normalized()
 	var along := (long * long - short * short + distance * distance) / (2.0 * distance)
-	var knee := a.origin + forward * along + side * sqrt(maxf(long * long - along * along, 0.0))
-	var end := a.origin + forward * distance
-	skeleton.set_bone_global_pose(bones[0], Transform3D(Basis(Quaternion((b.origin - a.origin).normalized(), (knee - a.origin).normalized())) * a.basis, a.origin))
-	b = skeleton.get_bone_global_pose(bones[1])
-	c = skeleton.get_bone_global_pose(bones[2])
-	skeleton.set_bone_global_pose(bones[1], Transform3D(Basis(Quaternion((c.origin - b.origin).normalized(), (end - b.origin).normalized())) * b.basis, b.origin))
-	skeleton.set_bone_global_pose(bones[2], Transform3D(goal.basis.orthonormalized(), skeleton.get_bone_global_pose(bones[2]).origin))
+	var knee := a + forward * along + side * sqrt(maxf(long * long - along * along, 0.0))
+	var end := a + forward * distance
+	var swings := Quaternion((b - a).normalized(), (knee - a).normalized())
+	var thigh := swings * _thigh[i].basis.get_rotation_quaternion()
+	var calf := Quaternion((swings * (c - b)).normalized(), (end - knee).normalized()) * swings * _calf[i].basis.get_rotation_quaternion()
+	var foot := goal.basis.get_rotation_quaternion()
+	_last[i * 3] = above.inverse() * thigh
+	_last[i * 3 + 1] = thigh.inverse() * calf
+	_last[i * 3 + 2] = calf.inverse() * foot
+	for part in 3:
+		skeleton.set_bone_pose_rotation(_bones[i][part], _last[i * 3 + part])
 
 
 ## Drehung um die Hochachse von a nach b.

@@ -1033,7 +1033,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 			clip = "worker/walk"
 			_rig.mix.single(_player.get_animation(clip))
 			# Die Füße gehen dorthin, wohin sich der Körper wirklich bewegt, auch zur Seite.
-			pace = _steps(absf(led.steps_pace), heads) * _player.get_animation(clip).length
+			pace = _steps(absf(led.steps_pace), heads) * _rig.mix.length
 		if vehicle.hip.is_finite():
 			clip = "worker/sit"
 			_rig.hip = (vehicle.hip - vehicle.seat).rotated(Vector3.UP, -vehicle.seat_turn)
@@ -1060,7 +1060,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 				# Aus dem Rutschen geht es gleich im Lauf weiter, nicht mit Gehschritten.
 				_rig.mix.gear = 1.0
 			clip = _rig.mix.choose(speed, _style.gaits, _player, step, _going)
-			pace = _steps(speed, heads) * _player.get_animation(clip).length
+			pace = _steps(speed, heads) * _rig.mix.length
 	if at_table:
 		_rig.hands = at_table.hands
 	if _player.current_animation != clip:

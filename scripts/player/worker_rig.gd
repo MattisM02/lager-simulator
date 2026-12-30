@@ -53,7 +53,9 @@ var mix := GaitMix.new()
 ## Weiter weg (m) sieht niemand die Füße. Das Prüfwerkzeug schaut trotzdem hin.
 const FEET_SEEN := 18.0
 ## Ab hier sind auch die Finger nur noch, wie sie die Aufnahme lässt.
-const FINGERS_SEEN := 12.0
+const FINGERS_SEEN := 8.0
+## Und die Mimik: Ein Lid ist dort kleiner als ein Bildpunkt.
+const FACE_SEEN := 8.0
 var _fine := true
 static var steps_afar := false
 var look := 0.0
@@ -97,6 +99,7 @@ var _calm_time := randf() * 100.0
 ## Je Hand die Fingerknochen und die Achse, um die sie sich krümmen.
 var _curls := {}
 ## Je Hand die Haltung, in der sie ruht, mit den fertigen Drehungen des Arms. Neu gerechnet wird jedes so vielte Bild.
+var _shade_turn := randi() % 3
 var _resting := {}
 const REST_EVERY := 3
 var _shade: ShaderMaterial
@@ -228,7 +231,10 @@ func _process_modification_with_delta(delta: float) -> void:
 				# Das Skelett schaut nach +Z, die Fahrzeuge nach −Z.
 				flat = to_skeleton.basis * feet[i].get_global_transform_interpolated().basis.orthonormalized() * Basis(Vector3.UP, PI) * flat
 			skeleton.set_bone_global_pose(foot, Transform3D(flat, skeleton.get_bone_global_pose(foot).origin))
-	_shade_feet(skeleton)
+	_shade_turn = (_shade_turn + 1) % 3
+	if _fine or _shade_turn == 0:
+		# Der Schatten unter den Sohlen bleibt stehen, bis er neu gesetzt wird; aus der Ferne reicht jedes dritte Bild.
+		_shade_feet(skeleton)
 	if face and not hide_head:
 		_animate_face(skeleton, to_skeleton, delta)
 	skeleton.set_bone_pose_scale(skeleton.find_bone(HEAD), Vector3.ONE * (0.001 if hide_head else head_size))
@@ -371,7 +377,7 @@ func _animate_face(skeleton: Skeleton3D, to_skeleton: Transform3D, delta: float)
 		return
 	var eye := to_skeleton * camera.global_position
 	var away := eye.distance_to(Vector3(0, 1.6, 0))
-	if away > WorkerFace.RANGE:
+	if away > minf(WorkerFace.RANGE, FACE_SEEN):
 		return
 	# Wer nah vor einem steht, wird angesehen.
 	var notice := away < WorkerFace.NOTICE and eye.z > 0.25 * away

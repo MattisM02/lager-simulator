@@ -22,6 +22,8 @@ var phase := 0.0
 ## Doppelschritt bei diesem Mix: Länge (m), und wie viele es in der Aufnahme je Sekunde sind
 var stride := 1.0
 var beat := 1.0
+## Dauer (s) der langsameren Aufnahme
+var length := 1.0
 var stands: Array = [Vector2(), Vector2()]
 var shift := 0.0
 ## 0 Gehen, 1 Joggen, 2 Sprint
@@ -31,6 +33,7 @@ var own_eyes := false
 var _fades := 0.0
 ## Je Aufnahme: Knochen und Spur, einmal für alle Figuren
 static var _tracks := {}
+static var _facts := {}
 ## Je Aufnahme: mittlere Haltung der Oberarme (Spur: Drehung) und mittlere Höhe der Hüfte
 static var _means := {}
 
@@ -50,19 +53,31 @@ func choose(speed: float, gaits: Array[StringName], player: AnimationPlayer, del
 	var low := mini(int(gear), 1)
 	share = gear - low
 	_fades = 1.0
-	var base := player.get_animation("worker/" + gaits[low])
-	over = player.get_animation("worker/" + gaits[low + 1]) if share > 0.001 else null
-	stride = float(base.get_meta("speed")) * base.length
-	beat = 1.0 / base.length
-	stands = base.get_meta("stands")
-	shift = base.get_meta("shift")
-	if over:
-		stride = lerpf(stride, float(over.get_meta("speed")) * over.length, share)
-		beat = lerpf(beat, 1.0 / over.length, share)
-		shift = lerpf(shift, over.get_meta("shift"), share)
-		var other: Array = over.get_meta("stands")
-		stands = [(stands[0] as Vector2).lerp(other[0], share), (stands[1] as Vector2).lerp(other[1], share)]
-	return "worker/" + gaits[low]
+	var base := _look_up(gaits[low], player)
+	over = null
+	stride = base[2]
+	beat = base[3]
+	stands = base[4]
+	shift = base[5]
+	length = base[6]
+	if share > 0.001:
+		var other := _look_up(gaits[low + 1], player)
+		over = other[1]
+		stride = lerpf(stride, other[2], share)
+		beat = lerpf(beat, other[3], share)
+		shift = lerpf(shift, other[5], share)
+		stands = [(stands[0] as Vector2).lerp(other[4][0], share), (stands[1] as Vector2).lerp(other[4][1], share)]
+	return base[0]
+
+
+## Was über einen Gang bekannt ist, einmal nachgeschlagen: Name, Aufnahme, Schrittlänge, Schritte je Sekunde, Standzeiten,
+## Hüftweg, Dauer.
+static func _look_up(gait: StringName, player: AnimationPlayer) -> Array:
+	if not _facts.has(gait):
+		var clip := StringName("worker/" + gait)
+		var from := player.get_animation(clip)
+		_facts[gait] = [clip, from, float(from.get_meta("speed")) * from.length, 1.0 / from.length, from.get_meta("stands"), from.get_meta("shift"), from.length]
+	return _facts[gait]
 
 
 ## Nur dieser eine Gang.
@@ -72,6 +87,7 @@ func single(gait: Animation) -> void:
 	share = 0.0
 	stride = float(gait.get_meta("speed")) * gait.length
 	beat = 1.0 / gait.length
+	length = gait.length
 	stands = gait.get_meta("stands")
 	shift = gait.get_meta("shift")
 
