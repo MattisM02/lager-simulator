@@ -91,7 +91,8 @@ func think_ahead(job: Job) -> bool:
 
 
 ## Eine Palette steht in der Bahn. Ein Auftrag über eine einzige, einwandfreie geht sofort weg.
-func stage(order: Order, pallet: Pallet) -> void:
+## quiet: ohne Meldung, etwa wenn nur neu gezählt wird, was schon dastand.
+func stage(order: Order, pallet: Pallet, quiet := false) -> void:
 	_game.appraise(order, pallet)
 	if order.flaws.is_empty() and (order.job == null or order.job.size == 1):
 		list.erase(order.job)
@@ -109,6 +110,10 @@ func stage(order: Order, pallet: Pallet) -> void:
 	_game.count_by_hand(order, pallet)
 	order.earned = _game.reward_for(order, true)
 	_add(order)
+	# Sie bleibt stehen, bis die übrigen da sind: Das soll man wissen, statt auf ihr Verschwinden zu warten.
+	var job := order.job
+	if not quiet and job.size > 1 and not job.is_whole():
+		_game.message.emit(tr("Palette %d von %d steht bereit") % [job.staged.size(), job.size])
 
 
 ## Das Personal ist mit einer Palette fertig. Sie rollt gleich in den Lkw, bezahlt wird sie mit den anderen.
@@ -181,7 +186,7 @@ func _look(job: Job) -> void:
 			unstage(order)
 		elif pallet.contents() != order.contents:
 			unstage(order)
-			stage(order, pallet)
+			stage(order, pallet, true)
 
 
 func _close(job: Job) -> void:
