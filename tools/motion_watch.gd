@@ -16,6 +16,8 @@ var jerk := {"upper": 0.0, "legs": 0.0}
 var jerk_at := {"upper": "", "legs": ""}
 ## [kleinster, größter] Wert: Becken gegen Schultern (Grad), linker Oberarm vor und zurück (Grad), Hüfte (cm)
 var ranges := {}
+## Freiwillig: die Füße der Figur, siehe measure().
+var legs: Legs
 var _skeleton: Skeleton3D
 var _last := {}
 
@@ -46,10 +48,13 @@ func width(what: String) -> float:
 func measure(delta: float) -> void:
 	var world := _skeleton.global_transform
 	var calmest := INF
-	for bone: String in FEET:
+	for i in FEET.size():
+		var bone: String = FEET[i]
 		var index := _skeleton.find_bone(bone)
 		var at := world * _skeleton.get_bone_global_pose(index).origin
-		if _last.has(bone) and at.y - world.origin.y < _skeleton.get_bone_global_rest(index).origin.y + TOUCHES:
+		# Weiß man, welcher Fuß tragen soll, zählt der. Sonst jeder, der nah genug am Boden ist.
+		var carries := legs.is_down(i % 2) if legs else at.y - world.origin.y < _skeleton.get_bone_global_rest(index).origin.y + TOUCHES
+		if _last.has(bone) and carries:
 			calmest = minf(calmest, Vector2(at.x - _last[bone].x, at.z - _last[bone].z).length() / delta)
 		_last[bone] = at
 	if calmest < INF:

@@ -44,6 +44,28 @@ func test_motion_starts_and_stops_softly() -> void:
 		_check_jerk("Person %d hält an" % person)
 
 
+## Lauf und Sprint der Spielfigur, geradeaus.
+func test_motion_feet_stay_while_running() -> void:
+	for person in [1, 2, 5]:
+		for speed: float in [4.5, 6.3]:
+			await _make(Crew.outfit(person))
+			await _walk(1.0, func(_t: float) -> float: return speed)
+			_watch.clear()
+			await _walk(1.5, func(_t: float) -> float: return speed)
+			check(_watch.slip(0.5) < SLIP, "Person %d, %.1f m/s: Füße rutschen in der Mitte %.1f cm/s" % [person, speed, _watch.slip(0.5)])
+
+
+## Ausweichen nach links, rechts und zurück, ohne sich zu drehen.
+func test_motion_sidesteps_without_skating() -> void:
+	for way: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.BACK]:
+		await _make(Crew.outfit(1))
+		await _walk(1.0, func(_t: float) -> float: return 0.9, false, way)
+		_watch.clear()
+		await _walk(2.0, func(_t: float) -> float: return 0.9, false, way)
+		check(_watch.slip(0.5) < SLIP * 0.5, "Nach %s rutschen die Füße %.1f cm/s" % [way, _watch.slip(0.5)])
+		_check_jerk("Ausweichen nach %s" % way)
+
+
 func test_motion_everyone_walks_their_own_way() -> void:
 	var walks := {}
 	for person in Crew.LOOKS.size():
@@ -77,12 +99,13 @@ func _make(outfit: Dictionary) -> void:
 	add_child(_who)
 	var skeleton: Skeleton3D = _who.find_children("Skeleton3D", "Skeleton3D", true, false)[0]
 	_watch = MotionWatch.new(skeleton)
+	_watch.legs = _who._rig.legs
 	skeleton.skeleton_updated.connect(_watch.measure.bind(1.0 / 60.0))
 
 
-func _walk(seconds: float, pace: Callable, first_person := false) -> void:
+func _walk(seconds: float, pace: Callable, first_person := false, way := Vector3.FORWARD) -> void:
 	for i in int(seconds * 60.0):
 		var speed: float = pace.call(i / 60.0)
-		_who.position.z -= speed / 60.0
+		_who.position += way * speed / 60.0
 		_who.update(null, speed, false, 0.0, first_person)
 		await get_tree().process_frame

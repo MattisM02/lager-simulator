@@ -8,6 +8,8 @@ const FOLDER := "res://assets/characters/worker/"
 const FIRST_SWAY := 0.04
 const RUN_FROM := 2.4
 const RUN_SLACK := 0.12
+## Ab hier ist es ein Sprint mit eigener Aufnahme (m/s).
+const SPRINT_FROM := 5.2
 ## So lange (s) gehen Bewegungen ineinander über: los und in den Lauf, und zurück in den Stand.
 const EASE := 0.22
 const EASE_OUT := 0.35
@@ -1019,11 +1021,13 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 			_rig.hands = _cheer_hands
 		elif has_break and speed < 0.2:
 			_hold_cup()
-		_rig.legs.plants = steps_in_place and leap.state == Leap.GROUND
+		_rig.legs.plants = leap.state == Leap.GROUND and flat < 0.5
 		if speed > (WALKS_FROM if steps_in_place else 0.2) and flat < 0.5:
 			# Knapp an der Grenze wechselt der Gang nicht hin und her.
 			var runs := speed > RUN_FROM + (-RUN_SLACK if _player.current_animation.begins_with("worker/run") else RUN_SLACK)
 			clip = "worker/" + (_style.run if runs else _style.walk)
+			if runs and speed > SPRINT_FROM + (-RUN_SLACK if _player.current_animation == &"worker/run_fast" else RUN_SLACK):
+				clip = "worker/run_fast"
 			pace = _steps(clip, speed, heads)
 	if at_table:
 		_rig.hands = at_table.hands

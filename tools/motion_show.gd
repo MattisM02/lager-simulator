@@ -16,9 +16,12 @@ const COLUMNS := 12
 ## Bei jedem so vielten Bild wird aufgenommen.
 const EVERY := 2
 ## Länge in Sekunden
-const MOTIONS := {"stehen": 12.0, "gehen": 3.0, "rennen": 2.0, "anhalten": 4.0, "drehen": 3.0, "kurve": 3.0, "seitlich": 2.5, "buecken": 3.0}
+const MOTIONS := {"stehen": 12.0, "gehen": 3.0, "rennen": 2.0, "sprint": 2.0, "bremsen": 2.5, "anhalten": 4.0, "drehen": 3.0, "kurve": 3.0, "seitlich": 2.5, "buecken": 3.0}
 const WALK := 1.45
+## So schnell läuft die Spielfigur, und so schnell sprintet sie.
 const RUN := 4.5
+const SPRINT := 6.3
+const BRAKE := 35.0
 
 var _who: Avatar
 var _skeleton: Skeleton3D
@@ -54,6 +57,7 @@ func _record(path: String, motions: Array, person: int) -> void:
 	for motion: String in motions:
 		_make(person)
 		_watch = MotionWatch.new(_skeleton)
+		_watch.legs = _who._rig.legs
 		_skeleton.skeleton_updated.connect(_measure)
 		# Einschwingen in dem Zustand, mit dem die Bewegung beginnt
 		for i in 90:
@@ -135,6 +139,10 @@ func _pose(motion: String, t: float) -> void:
 	match motion:
 		"gehen": _who.position.z = -WALK * t
 		"rennen": _who.position.z = -RUN * t
+		"sprint": _who.position.z = -SPRINT * t
+		"bremsen":
+			# Aus dem Lauf in den Stand, so hart wie die Spielfigur bremst
+			_who.position.z -= clampf(RUN - (t - 0.6) * BRAKE, 0.0, RUN) / 60.0
 		"anhalten":
 			# Anlaufen, gehen, anhalten, stehen: gleichmäßig mit 3 m/s²
 			var ramp := WALK / 3.0
