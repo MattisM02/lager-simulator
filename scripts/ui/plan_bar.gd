@@ -640,6 +640,12 @@ const STEPS := 9
 var _step := 0
 
 
+## Nur Bestand gegen Bedarf, der Rest folgt in den nächsten Bildern.
+func count_anew() -> void:
+	_step = 0
+	refresh_next()
+
+
 func refresh_next() -> void:
 	match _step:
 		0:

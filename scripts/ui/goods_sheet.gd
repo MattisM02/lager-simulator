@@ -44,13 +44,23 @@ var _board := Control.new()
 var _spots: Dictionary[StringName, Vector2] = {}
 var _tiles: Dictionary[StringName, PlanBar.Tile] = {}
 var _heads: Array[Label] = []
+## Überschrift -> Höhe, und was beim Ordnen für jede Spaltenzahl gleich bleibt.
+var _titles: Dictionary[String, float] = {}
+var _groups := {}
+var _shelves := {}
+var _found: Array = []
 var _chosen := &""
 var _columns := 1
 var _tile := PlanBar.TILE
 ## Für diese Stelle beim Rollen stehen die Kacheln da, -1: neu nachsehen.
 var _built_at := -1.0
-## Was im Bild ist, steht sofort da. Kacheln knapp außerhalb dürfen je Bild so viele Mikrosekunden kosten, damit das Rollen nicht ruckt.
-var build_time := 5000
+## So viele Mikrosekunden je Bild dürfen neue Kacheln kosten, von oben nach unten. Schon in der Planung entstehen sie auf Vorrat,
+## darum steht beim Öffnen meist alles da.
+var build_time := 6000
+const STOCK_TIME := 1500
+## So oft, in Sekunden, wird der Vorrat neu geordnet: Mit dem Bestand wandern Waren zwischen den Gruppen.
+const STOCK_EVERY := 1.0
+var _stocked := 0.0
 ## Wofür die Anordnung gilt: Kommt eine Ware dazu oder ändert sich die Breite, ordnet sie sich neu.
 var _made_for := []
 var _ring := Panel.new()
@@ -142,12 +152,11 @@ func open() -> void:
 	visible = true
 	field.text = ""
 	_unfolded = false
-	_bar.refresh()
+	_bar.count_anew()
 	_made_for = []
 	_fit()
 	_chosen = _first()
 	_glide.jump(0)
-	refresh()
 	opened.emit()
 
 
@@ -156,6 +165,8 @@ func close() -> void:
 		return
 	is_open = false
 	visible = false
+	field.text = ""
+	_unfolded = false
 	closed.emit()
 
 
@@ -197,32 +208,50 @@ func _is_under_mouse(tile: Control) -> bool:
 
 
 ## Die Kacheln wandern mit dem Rollen herein und werden erst dann gebaut.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not is_open:
+		_stock_up(delta)
 		return
 	var from := float(_scroll.scroll_vertical)
 	if from != _built_at:
 		_built_at = from
-		_build_around(from)
+		_build_around(from, build_time)
 	_ring.visible = Pad.active and _spots.has(_chosen)
 	if _ring.visible:
 		_ring.position = _spots[_chosen] - Vector2(3, 3)
 		_ring.size = _tile + Vector2(6, 6)
 
 
-func _build_around(from: float) -> void:
+## Solange die Planung offen ist: Kacheln für die erste Seite, unsichtbar, in kleinen Happen.
+func _stock_up(delta: float) -> void:
+	if not _bar.is_visible_in_tree() or _bar.supply.is_empty() or size.x < 1.0:
+		return
+	_stocked -= delta
+	if _stocked <= 0.0:
+		_stocked = STOCK_EVERY
+		_arrange()
+	elif _built_at != 0.0:
+		_built_at = 0.0
+		_build_around(0.0, STOCK_TIME)
+
+
+## Was im Bild ist, kommt zuerst, dann eine Seite auf Vorrat.
+func _build_around(from: float, time: int) -> void:
 	var begun := Time.get_ticks_usec()
-	for good in _spots:
-		var at := _spots[good]
-		var shown := at.y + 2 * _tile.y > from and at.y - _tile.y < from + _scroll.size.y
-		if shown and not _tiles.has(good):
-			var seen := at.y + _tile.y > from and at.y < from + _scroll.size.y
-			if not seen and Time.get_ticks_usec() - begun > build_time:
-				_built_at = -1.0
+	var page := _scroll.size.y if is_open else _scroll.custom_minimum_size.y
+	for ahead: float in [0.0, page]:
+		for good in _spots:
+			var at := _spots[good]
+			if _tiles.has(good) or at.y + _tile.y + ahead <= from or at.y - ahead >= from + page:
 				continue
+			if Time.get_ticks_usec() - begun > time:
+				_built_at = -1.0
+				break
 			_build(good)
-		if _tiles.has(good):
-			_tiles[good].visible = shown
+	for good in _tiles:
+		if _spots.has(good):
+			var at := _spots[good]
+			_tiles[good].visible = at.y + 2 * _tile.y > from and at.y - _tile.y < from + page
 			_tiles[good].position = at
 
 
@@ -287,6 +316,11 @@ func _arrange() -> void:
 	_made_for = _now()
 	_built_at = -1.0
 	var wide := _scroll.custom_minimum_size.x - Shop.SLIDER
+	if field.text:
+		_found = Goods.search(field.text, Goods.listed() + Goods.locked())
+	else:
+		_groups = groups_of(_bar.supply, _bar.ranks())
+		_shelves = by_department(_groups[REST])
 	var most := maxi(int((wide + GAP) / (PlanBar.TILE.x + GAP)), 1)
 	# Beim Suchen bleibt die Größe, sonst springt sie mit jedem Buchstaben.
 	if field.text:
@@ -295,6 +329,7 @@ func _arrange() -> void:
 		for columns in range(mini(ceili((wide + GAP) / (PlanBar.TILE.x * ZOOM_MOST + GAP)), most), most + 1):
 			if _place(wide, columns) <= _scroll.custom_minimum_size.y:
 				break
+	_show_heads()
 	_none.visible = _spots.is_empty()
 	for good: StringName in _tiles.keys():
 		if good == FOLD or not _spots.has(good) or _tiles[good].disabled == _bar.supply.has(good) or not _tiles[good].size.is_equal_approx(_tile):
@@ -307,29 +342,33 @@ func _place(wide: float, columns: int) -> float:
 	_columns = columns
 	_tile = PlanBar.TILE * ((wide + GAP) / columns - GAP) / PlanBar.TILE.x
 	_spots.clear()
-	for label in _heads:
-		label.queue_free()
-	_heads.clear()
+	_titles.clear()
 	var y := 0.0
 	if field.text:
-		y = _lay(Goods.search(field.text, Goods.listed() + Goods.locked()), y)
+		y = _lay(_found, y)
 	else:
-		var groups := groups_of(_bar.supply, _bar.ranks())
-		for group: int in groups:
-			if group == REST and groups[group].size() > REST_LINES * _columns:
-				var shelves := by_department(groups[group])
-				for shelf: String in shelves:
-					y = _lay_group(shelf, shelves[shelf], y)
-			elif groups[group]:
-				y = _lay_group(NAMES[group], _soon(groups[group]) if group == LATER else groups[group], y)
+		for group: int in _groups:
+			if group == REST and _groups[group].size() > REST_LINES * _columns:
+				for shelf: String in _shelves:
+					y = _lay_group(shelf, _shelves[shelf], y)
+			elif _groups[group]:
+				y = _lay_group(NAMES[group], _soon(_groups[group]) if group == LATER else _groups[group], y)
 	_board.custom_minimum_size = Vector2(wide, y)
 	return y
 
 
+func _show_heads() -> void:
+	while _heads.size() < _titles.size():
+		_heads.append(Ui.caption(_board, ""))
+	for i in _heads.size():
+		_heads[i].visible = i < _titles.size()
+		if _heads[i].visible:
+			_heads[i].text = _titles.keys()[i]
+			_heads[i].position = Vector2(0, _titles.values()[i])
+
+
 func _lay_group(title: String, goods: Array, y: float) -> float:
-	var label := Ui.caption(_board, title)
-	label.position = Vector2(0, y)
-	_heads.append(label)
+	_titles[title] = y
 	return _lay(goods, y + HEAD) + 8.0
 
 

@@ -10,7 +10,7 @@ var goods := {}
 ## Schon verteilte, noch leere Bilder: Die Kachel steht sofort da, die Aufnahme folgt.
 var _asked: Array[StringName] = []
 ## So viele Aufnahmen je Bild, damit nichts stockt.
-const PER_FRAME := 2
+const PER_FRAME := 1
 var _rest := 0
 
 
