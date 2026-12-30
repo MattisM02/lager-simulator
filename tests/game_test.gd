@@ -1,6 +1,9 @@
 extends TestCase
 ## Spielablauf in der echten Hauptszene, gesteuert über echte Tasten.
 
+## Zwei Minuten Spielzeit: Das Personal läuft eine ganze Runde.
+const TEST_SECONDS := {&"test_whole_staff_walks_around_racks": 60.0}
+
 var _game: Game
 var _player: Player
 

@@ -553,7 +553,8 @@ func _do_drive(now: Array, delta: float) -> void:
 				if not is_instance_valid(now[1]):
 					_fail(Duty.NO_GOODS)
 					return
-				drive.grab(now[1])
+				var next: Array = _duty.steps[_duty.at + 1] if _duty.at + 1 < _duty.steps.size() else []
+				drive.grab(now[1], not next.is_empty() and next[0] == Duty.Step.GRAB)
 			Duty.Step.DROP:
 				if not is_instance_valid(now[1]):
 					_fail(Duty.NO_SPACE)
