@@ -26,6 +26,8 @@ const SIGHT_EVERY := 4
 ## So weit hinaus zum Umkehren (m, voraus und zur Seite).
 const WIDE := 1.4
 const TRAVEL_HEIGHT := 0.12
+## Näher (m) kommt niemand an den Wendeplatz heran, solange ein anderer darauf ist.
+const QUEUES_OFF := 2.5
 ## So hoch über das Fach, bevor er hineinfährt.
 const CLEARANCE := 0.08
 
@@ -67,6 +69,8 @@ var _spin := 0.0
 var _creep := Vector3.ZERO
 ## So lange kommt er schon nicht vom Fleck, gemessen von _held_at.
 var _held := 0.0
+## So lange (s) wartet er schon vor dem Wendeplatz.
+var _queued := 0.0
 var _held_at := Vector3.ZERO
 var _box := BoxShape3D.new()
 var _query := PhysicsShapeQueryParameters3D.new()
@@ -491,6 +495,14 @@ func _drive(goal: Vector3, delta: float) -> void:
 		_way.clear()
 		_moves.pop_front()
 		return
+	if waits_for_turn(goal):
+		# Das ist kein Klemmen: Weg und Versuche fangen danach frisch an.
+		_queued += delta
+		_held = 0.0
+		_blocked = 0.0
+		_way.clear()
+		_brake(delta)
+		return
 	if _way.is_empty():
 		if not _find_way(goal):
 			result = Duty.NO_WAY
@@ -522,6 +534,29 @@ func _drive(goal: Vector3, delta: float) -> void:
 func _is_past(point: Vector3) -> bool:
 	var far := vehicle.position.distance_to(point)
 	return far < 0.15 or far < Balance.CREW_DRIVE.ahead and not grid.is_cut([_way[1]], vehicle.position)
+
+
+## Auf dem Wendeplatz ist nur Platz für einen BT: Er ist mit Gabel über fünf Meter lang und schwenkt weit aus. Wer später
+## kommt, wartet davor, bis der andere fertig ist, statt sich vor ihn zu stellen.
+func waits_for_turn(goal: Vector3) -> bool:
+	var zone := Areas.TURNING.grow(1.0)
+	var at := Vector2(vehicle.position.x, vehicle.position.z)
+	if not vehicle is LongJack or zone.has_point(at) or not zone.has_point(Vector2(goal.x, goal.z)):
+		_queued = 0.0
+		return false
+	if _queued > Balance.CREW_DRIVE.queue or not zone.grow(QUEUES_OFF).has_point(at):
+		return false
+	var taken := (who.get_parent() as Crew).haulers().any(func(other: CrewMember) -> bool:
+		return other != who and other.jack != null and other.errand.rides() and other.duty != null \
+				and zone.has_point(Vector2(other.jack.position.x, other.jack.position.z)))
+	if not taken:
+		_queued = 0.0
+	return taken
+
+
+## Wartet er gerade vor dem Wendeplatz?
+func is_queued() -> bool:
+	return _queued > 0.0 and _queued <= Balance.CREW_DRIVE.queue
 
 
 ## Kein Platz zum Drehen: erst gerade ein Stück heraus, vorwärts oder rückwärts, sonst auf der eigenen Spur zurück.

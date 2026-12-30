@@ -247,6 +247,9 @@ func _watch(delta: float) -> void:
 		_idle = 0.0
 		_about = null
 		return
+	if who.duty and who.errand.drive.is_queued():
+		_idle = 0.0
+		return
 	_looks -= delta
 	if _looks <= 0.0:
 		_looks = 1.0

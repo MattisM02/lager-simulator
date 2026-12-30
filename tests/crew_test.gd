@@ -1076,9 +1076,35 @@ func test_hauler_drives_around_someone_in_his_lane() -> void:
 	check(_watch.total(["sprung", "spieler"]) == 0, "%s" % [_watch.events.slice(0, 5)])
 
 
-## Zwei BT am Wendeplatz: Der eine steht mit leerer Gabel da, der andere will mit Ware vorbei. Früher sah er die Gabel nicht,
-## stellte sich darüber, und keiner kam mehr weiter.
-func test_two_haulers_keep_off_each_others_forks() -> void:
+## Einer arbeitet auf dem Wendeplatz, der andere kommt beladen dazu und muss auf dieselbe Spur. Er wartet davor, statt sich ihm
+## gegenüberzustellen, bis keiner mehr vor und zurück kommt.
+func test_hauler_waits_until_the_turning_place_is_free() -> void:
+	var both := await _two_haulers()
+	var busy := both[0]
+	var laden := both[1]
+	busy.jack.position = Vector3(8, 0, 0)
+	busy.jack.rotation.y = 0.0
+	busy.position = Vector3(8.8, 0, -0.6)
+	laden.jack.position = Vector3(-14, 0, 2)
+	laden.jack.rotation.y = -PI / 2
+	laden.position = Vector3(-14, 0, 3.5)
+	await physics_frames(5)
+	laden.jack.grab(_pallet(laden.jack.global_transform * Vector3(0, 0, 2.08), 12))
+	busy.give(Duty.new(&"probe").mount(busy.jack).wait(20.0).drive(Vector3(-12, 0, 0.5)))
+	var bring := Duty.new(&"probe").mount(laden.jack).drive(Vector3(8, 0, -2.9), Vector3(8, 0, -1.9))
+	laden.give(bring)
+	var close := INF
+	for i in 60 * 80:
+		await _look(1)
+		if busy.duty and busy.duty.at <= 1:
+			close = minf(close, laden.jack.position.distance_to(busy.jack.position))
+		if bring.is_over():
+			break
+	check(close > 5.0, "Fährt bis auf %.1f m heran, während der andere dort arbeitet" % close)
+	check(bring.reason == Duty.DONE, "Kommt nicht an: %s bei %s" % [bring.reason, laden.jack.position])
+
+
+func _two_haulers() -> Array[CrewMember]:
 	await _start(0)
 	_send_player_away()
 	_game.progress.owned[&"fahrer_bt"] = 2
@@ -1087,11 +1113,18 @@ func test_two_haulers_keep_off_each_others_forks() -> void:
 		await _look(1)
 		if _game.crew.haulers().size() == 2 and _game.crew.haulers().all(func(one: CrewMember) -> bool: return one.jack != null and one.hauling != null):
 			break
-	var empty := _game.crew.haulers()[0]
-	var laden := _game.crew.haulers()[1]
-	for one: CrewMember in [empty, laden]:
+	for one in _game.crew.haulers():
 		one.drop_duty()
 		one.hauling._pause = INF
+	return _game.crew.haulers()
+
+
+## Zwei BT am Wendeplatz: Der eine steht mit leerer Gabel da, der andere will mit Ware vorbei. Früher sah er die Gabel nicht,
+## stellte sich darüber, und keiner kam mehr weiter.
+func test_two_haulers_keep_off_each_others_forks() -> void:
+	var both := await _two_haulers()
+	var empty := both[0]
+	var laden := both[1]
 	empty.jack.position = Vector3(9.6, 0, -1)
 	empty.jack.rotation.y = 0.0
 	empty.position = Vector3(10.4, 0, -1.6)
