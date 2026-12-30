@@ -51,6 +51,8 @@ const VIEWS := {
 	"darunter_ost": [Vector3(18.0, 1.7, 41.0), Vector3(23.4, 0.7, 45.2), 78.0],
 	"treppe": [Vector3(9.6, -1.35, 55.8), Vector3(17.0, 0.4, 53.2), 78.0],
 	"podest": [Vector3(14.0, 0.6, 53.8), Vector3(19.4, 1.4, 53.4), 75.0],
+	"herren_korb": [Vector3(34.2, 1.65, 20.6), Vector3(31.2, 1.3, 17.0), 75.0],
+	"flur_schicht": [Vector3(26.6, 1.65, 48.2), Vector3(24.4, 1.4, 47.6), 75.0],
 	"podest_tuer": [Vector3(17.0, 1.65, 53.6), Vector3(19.3, 1.1, 53.5), 85.0],
 	"raeder": [Vector3(14.0, -1.4, 58.2), Vector3(17.8, -2.5, 56.2), 75.0],
 	"streugut": [Vector3(12.6, -1.4, 56.2), Vector3(9.4, -2.6, 53.0), 75.0],

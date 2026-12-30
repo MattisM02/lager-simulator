@@ -209,6 +209,44 @@ class Notes extends RoomSheet.Sheet:
 		_left("41", Vector2(116, 152), 20, 22, PEN, bold)
 		_left(_say("Pizza  0 55 5", "Pizza  0 55 5"), Vector2(14, 214), 24, size.x - 28, PEN)
 
+	## Schichtplan mit getauschten Tagen und einem Kaffeerand
+	func _schichtplan(size: Vector2) -> void:
+		_sheet(size)
+		draw_rect(Rect2(0, 0, size.x, 34), BLUE)
+		_text(_say("SCHICHTPLAN", "SHIFT PLAN"), Rect2(10, 7, size.x - 20, 20), Color.WHITE)
+		var days: Array = [["Mo", "Di", "Mi", "Do", "Fr"], ["Mon", "Tue", "Wed", "Thu", "Fri"]][int(english)]
+		for i in 5:
+			_left(days[i], Vector2(104 + i * 49, 42), 18, 44, INK, bold)
+		for row in 6:
+			var y := 68 + row * 28
+			draw_line(Vector2(8, y - 3), Vector2(size.x - 8, y - 3), Color(0.72, 0.72, 0.7), 1.0)
+			_left(["Alma", "Bruno", "Cem", "Dana", "Edda", "Falk"][row], Vector2(12, y + 2), 20, 80, INK)
+			for i in 5:
+				var kind := (row + i / 2) % 3
+				draw_rect(Rect2(102 + i * 49, y, 45, 22), [Color(0.99, 0.85, 0.45), Color(0.6, 0.8, 0.93), Color(0.9, 0.9, 0.87)][kind])
+				if kind < 2:
+					_left([_say("F", "E"), _say("S", "L")][kind], Vector2(118 + i * 49, y + 2), 18, 20, INK, bold)
+		# Zwei haben getauscht, jemand hat frei
+		_crayon([Vector2(154, 108), Vector2(192, 112)], PEN, 2.5)
+		_crayon([Vector2(154, 164), Vector2(192, 168)], PEN, 2.5)
+		_crayon([Vector2(196, 110), Vector2(208, 138), Vector2(196, 166)], PEN, 2.5)
+		_round(Vector2(322, 219), 15, Color(0.86, 0.16, 0.12), 2.5)
+		draw_arc(Vector2(262, 196), 32, 0.3, 5.6, 40, Color(0.42, 0.26, 0.12, 0.42), 4.0, true)
+		draw_arc(Vector2(262, 196), 29, 1.0, 4.2, 30, Color(0.42, 0.26, 0.12, 0.2), 3.0, true)
+
+	## Vorderseite der Glückwunschkarte
+	func _geburtstag(size: Vector2) -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.99, 0.93, 0.8))
+		for i in 24:
+			draw_circle(Vector2(dice.randf_range(8, size.x - 8), dice.randf_range(8, 84)), 4, CRAYON[i % CRAYON.size()])
+		draw_rect(Rect2(34, 146, 108, 52), Color(0.42, 0.24, 0.14))
+		draw_rect(Rect2(34, 138, 108, 18), Color(0.98, 0.72, 0.78))
+		for i in 5:
+			draw_rect(Rect2(44 + i * 20, 108, 7, 30), CRAYON[i])
+			draw_circle(Vector2(47.5 + i * 20, 101), 5, Color(1.0, 0.7, 0.1))
+		draw_rect(Rect2(22, 198, 132, 6), Color(0.6, 0.62, 0.66))
+		_text(_say("ALLES GUTE!", "ALL THE BEST!"), Rect2(12, 214, size.x - 24, 24), Color(0.75, 0.12, 0.15))
+
 	func _mannschaft(size: Vector2) -> void:
 		for i in 20:
 			draw_rect(Rect2(0, i * 6.5, size.x, 7), Color(0.62, 0.78, 0.92).lerp(Color(0.88, 0.92, 0.93), i / 19.0))

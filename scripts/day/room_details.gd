@@ -311,7 +311,9 @@ func _bin(x: float, z: float, color: Color, lid := false) -> void:
 
 ## Innenkanten eines Raums an der Ostseite des Flurs: Außenwand im Osten, sonst dünne Zwischenwände.
 func _inside(room: Rect2) -> Rect2:
-	return Rect2(room.position + Vector2(0.07, 0.06), room.size - Vector2(0.17, 0.12))
+	# Die Außenwand im Norden ist dicker als die Wände zwischen den Räumen.
+	var north := 0.102 if is_equal_approx(room.position.y, Entrance.NORTH) else 0.06
+	return Rect2(room.position + Vector2(0.07, north), room.size - Vector2(0.17, north + 0.06))
 
 
 func _men() -> void:

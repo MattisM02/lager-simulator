@@ -132,10 +132,16 @@ static func pennant(color: Color) -> Geo:
 	var cloth := RoomParts.cloth(color)
 	geo.rod(RoomParts.steel(), 0.004, Vector3(-0.1, 0, 0.012), Vector3(0.1, 0, 0.012), 6)
 	geo.hose(RoomParts.white(), 0.0015, [Vector3(-0.095, 0, 0.012), Vector3(0, 0.07, 0.008), Vector3(0.095, 0, 0.012)], 2)
-	for i in 8:
-		var wide := 0.18 * (1.0 - i / 8.0)
-		geo.box(cloth if i not in [2, 3] else RoomParts.white(), Vector3(wide, 0.0325, 0.002), Vector3(0, -0.016 - i * 0.032, 0.01))
+	_flag(geo, cloth, Vector2(0.18, 0.26), Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.01)))
+	_flag(geo, RoomParts.cloth(Color(0.95, 0.7, 0.1)), Vector2(0.1, 0.145), Transform3D(Basis.IDENTITY, Vector3(0, -0.035, 0.0108)))
 	return geo
+
+
+## Dreieckiges Fähnchen, hängt mit der Oberkante am Ursprung von `place`, Spitze nach unten.
+static func _flag(geo: Geo, mat: Material, size: Vector2, place: Transform3D) -> void:
+	var turned := place.basis * Basis(Vector3.BACK, PI)
+	var where := Transform3D(turned * Basis.from_scale(Vector3(size.x, size.y, 0.0015)), place * Vector3(0, -size.y / 2, 0))
+	geo.append(mat, PrismMesh.new().get_mesh_arrays(), where, turned)
 
 
 ## Faltblätter im Wandständer, Unterkante bei Höhe 0. Ein Fach ist fast leer.
@@ -336,6 +342,20 @@ static func _wedge(geo: Geo, mat: Material, radius: float, low: float, high: flo
 	geo.append(mat, arrays, Transform3D.IDENTITY, Basis.IDENTITY)
 
 
+## Aufgeklappte Glückwunschkarte, steht von selbst, Bild nach +Z.
+static func birthday_card() -> Geo:
+	var geo := Geo.new()
+	var paper := Geo.material(Color(0.93, 0.92, 0.88), 0.95)
+	const HIGH := 0.17
+	var wide := DecoPrint.wide("geburtstag", HIGH)
+	for side: float in [1.0, -1.0]:
+		var lean := RoomParts.at(0, HIGH / 2 * cos(deg_to_rad(14.0)) + 0.0005, side * HIGH / 2 * sin(deg_to_rad(14.0)), Vector3(-14.0 * side, 0, 0))
+		geo.box(paper, Vector3(wide, HIGH, 0.0012), lean.origin, Vector3(-14.0 * side, 0, 0))
+		if side > 0.0:
+			DecoPrint.put(geo, "geburtstag", HIGH, lean * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0012)))
+	return geo
+
+
 ## Teller mit Krümeln und Gabel.
 static func used_plate() -> Geo:
 	var geo := Geo.new()
@@ -361,9 +381,7 @@ static func garland(length: float, sag: float) -> Geo:
 		var x := ((i + 0.5) / count) * 2.0 - 1.0
 		var at := Vector3(x * length / 2, -sag * (1.0 - x * x), 0.02)
 		var tilt := rad_to_deg(atan(sag * 2.0 * x / (length / 2)))
-		for k in 5:
-			var place := RoomParts.at(at.x, at.y, at.z, Vector3(0, 0, tilt))
-			geo.box(Geo.material(tones[i % 4], 0.9), Vector3(0.13 * (1.0 - k / 5.0), 0.0305, 0.0015), place * Vector3(0, -0.016 - k * 0.03, 0), Vector3(0, 0, tilt))
+		_flag(geo, Geo.material(tones[i % 4], 0.9), Vector2(0.13, 0.15), RoomParts.at(at.x, at.y, at.z, Vector3(0, 0, tilt)))
 	return geo
 
 
@@ -531,7 +549,7 @@ static func hoop() -> Geo:
 			var from := Vector3(0.13, 0, 0).rotated(Vector3.UP, i * TAU / 12)
 			var to := Vector3(0.082, -0.2, 0).rotated(Vector3.UP, (i + way * 1.5) * TAU / 12)
 			geo.rod(net, 0.0022, from + Vector3(0, 0, 0.16), to + Vector3(0, 0, 0.16), 4)
-	RoomParts.pour(geo, RoomParts.towel(RoomParts.TOWELS[0], 0.26), RoomParts.at(0.03, 0.006, 0.29, Vector3(0, 4, 3)))
+	RoomParts.pour(geo, RoomParts.towel(RoomParts.TOWELS[0], 0.15), RoomParts.at(0.095, 0.008, 0.249, Vector3(0, 47, 3)))
 	return geo
 
 
@@ -576,18 +594,6 @@ static func brush() -> Geo:
 
 
 # --- Draußen am Eingang -------------------------------------------------------------------------
-
-
-## Wandascher mit Sandschale, Mitte bei Höhe 0.
-static func ash_bin() -> Geo:
-	var geo := Geo.new()
-	var body := Wear.lacquer(Color(0.5, 0.52, 0.54), 0.5)
-	geo.box(body, Vector3(0.24, 0.42, 0.13), Vector3(0, 0, 0.066), Vector3.ZERO, 0.01)
-	geo.box(RoomParts.dark(), Vector3(0.19, 0.035, 0.002), Vector3(0, 0.13, 0.132))
-	geo.box(RoomParts.steel(), Vector3(0.25, 0.012, 0.14), Vector3(0, 0.212, 0.07), Vector3.ZERO, 0.004)
-	for i in 5:
-		geo.cylinder(RoomParts.white(), 0.0038, 0.03, Vector3(-0.08 + i * 0.037, 0.224, 0.05 + (i * 3 % 4) * 0.014), Vector3(72, i * 70, 0), -1.0, 6)
-	return geo
 
 
 ## Briefkasten, aus dem Schlitz schaut Post. Mitte bei Höhe 0.

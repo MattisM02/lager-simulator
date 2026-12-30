@@ -102,15 +102,15 @@ func _corridor() -> void:
 	RoomParts.pour(_by._geo, _by._part(RoomParts.helmet.bind(Color(0.9, 0.9, 0.88))), place * RoomParts.at(-0.35, DecoParts.SAFES.y, 0.15, Vector3(0, 25, 0)))
 	RoomParts.pour(_by._geo, _by._part(RoomParts.gloves.bind(2)), place * RoomParts.at(0.3, DecoParts.SAFES.y, 0.14, Vector3(0, 70, 0)))
 	var rail := _by._put(RoomParts.hook_rail.bind(1.5), east, 22.2, -90.0)
-	for part: Array in [[-0.65, RoomParts.VEST], [-0.21, RoomParts.VEST_YELLOW], [0.01, RoomParts.VEST], [0.45, RoomParts.VEST]]:
+	for part: Array in [[-0.65, RoomParts.VEST], [-0.21, RoomParts.VEST_YELLOW], [0.45, RoomParts.VEST]]:
 		RoomParts.pour(_by._geo, _by._part(RoomParts.jacket.bind(part[1], true)), rail * RoomParts.at(part[0], 1.695, 0.085, Vector3(0, 0, _dice.randf_range(-3, 3))))
 	_by._put(RoomParts.tall_mirror, west, 21.5, 90.0)
 	_smudge(east, 1.1, 22.2, -90.0, Vector2(1.6, 0.9), 0.2)
 	# Bilder vom Tag der offenen Tür, von Kindern der Belegschaft
-	var z := 26.3
-	for part: Array in [["kind_stapler", 0.24, -2.0, 1.62], ["kind_katze", 0.24, 1.5, 1.58], ["kind_banane", 0.32, -1.0, 1.64], ["kind_lkw", 0.24, 3.0, 1.6], ["kind_haus", 0.24, -2.5, 1.61]]:
+	var z := 26.2
+	for part: Array in [["kind_stapler", 0.32, -2.0, 1.66], ["kind_katze", 0.32, 1.5, 1.61], ["kind_banane", 0.42, -1.0, 1.67], ["kind_lkw", 0.32, 3.0, 1.63], ["kind_haus", 0.32, -2.5, 1.65]]:
 		_hang(part[0], part[1], east, z, -90.0, part[3], part[2])
-		z += 0.62
+		z += 0.68
 	# Neben dem Vorrat: Faltblätter, eine geflickte Stelle über den Schrammen des Wagens
 	_by._put(DecoParts.leaflets, east, 37.75, -90.0, 1.15)
 	_by._geo.box(Geo.material(Color(0.78, 0.76, 0.7), 0.95), Vector3(0.0016, 0.34, 0.46), Vector3(east - 0.0008, 1.32, 39.1), Vector3(1.5, 0, 0))
@@ -126,6 +126,7 @@ func _corridor() -> void:
 	# Haustelefon mit Liste, daneben ein Zettel
 	_by._put(DecoParts.phone, west, 47.0, 90.0, 1.42)
 	_hang("telefonliste", 0.3, west, 47.27, 90.0, 1.5, 0.8)
+	_hang("schichtplan", 0.38, west, 47.98, 90.0, 1.52, -0.7)
 	_hang("zettel", 0.085, west, 46.78, 90.0, 1.55, -5.0)
 	_hang("zettel_herz", 0.085, west, 46.66, 90.0, 1.47, 4.0)
 	_smudge(west, 1.35, 47.0, 90.0, Vector2(0.5, 0.45), 0.28)
@@ -138,7 +139,7 @@ func _corridor() -> void:
 	for at: float in [20.8, 29.0, 37.9, 46.0, 53.0]:
 		_by._put(DecoParts.smoke_alarm, Entrance.HALLWAY + 0.6, at, 0.0, Entrance.CEILING)
 	# Abnutzung: Türen nach Betrieb, Lehnen der Bänke, Handlauf
-	for part: Array in [[Entrance.MEN_DOOR, 0.34], [Entrance.WOMEN_DOOR, 0.24], [Entrance.TOILET_DOOR, 0.36], [Entrance.LARDER_DOOR, 0.18], [Entrance.KITCHEN_DOOR, 0.28]]:
+	for part: Array in [[Entrance.MEN_DOOR, 0.5], [Entrance.WOMEN_DOOR, 0.36], [Entrance.TOILET_DOOR, 0.55], [Entrance.LARDER_DOOR, 0.26], [Entrance.KITCHEN_DOOR, 0.42]]:
 		_door_wear(east, part[0], -90.0, 1.0, part[1])
 	_door_wear(west, Entrance.STORE_DOOR, 90.0, 1.0, 0.22)
 	_smudge(east, 0.95, 33.3, -90.0, Vector2(1.9, 0.5), 0.22)
@@ -196,6 +197,7 @@ func _kitchen() -> void:
 	var south := room.end.y - 0.005
 	# Der Geburtstagskuchen auf dem Tisch an der Durchreiche, daneben die ersten Teller
 	_by._put(DecoParts.cake.bind(5), 35.55, south - 0.38, 20.0, KitchenParts.WORKTOP + 0.001)
+	_by._put(DecoParts.birthday_card, 35.66, south - 0.13, 172.0, KitchenParts.WORKTOP + 0.001)
 
 
 func _office() -> void:
@@ -299,12 +301,7 @@ func outside() -> void:
 	_dice.seed = &"Outside".hash()
 	_by._geo = Geo.new()
 	var wall := Entrance.PORCH.position.x - 0.12
-	_by._put(DecoParts.ash_bin, wall, 52.72, -90.0, 1.02)
 	_by._put(DecoParts.letterbox, wall, 54.5, -90.0, 1.25)
-	# Unter dem Ascher liegt, was danebenging.
-	for i in 9:
-		_by._geo.cylinder(RoomParts.white(), 0.0038, 0.026, Vector3(wall - _dice.randf_range(0.08, 0.6), 0.005, 52.72 + _dice.randf_range(-0.2, 0.25)), Vector3(90, _dice.randf_range(0, 180), 0), -1.0, 6)
-	_by._geo.sheet(Rooms.stain(Color(0.07, 0.065, 0.06), 0.4), Vector2(0.8, 0.6), Vector3(wall - 0.35, 0.004, 52.75), Vector3(-90, 0, 0))
 	_by._floor = Entrance.PARKING_Y + 0.03
 	# Streugut neben dem Treppenfuß
 	var place := _by._put(DecoParts.grit_box, 9.0, Entrance.PIT.position.y + 0.12, 0.0)

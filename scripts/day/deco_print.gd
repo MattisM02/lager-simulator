@@ -9,6 +9,7 @@ const ITEMS := {
 	"mannschaft": Rect2(628, 188, 392, 248), "zettel": Rect2(4, 444, 88, 88), "zettel_herz": Rect2(96, 444, 88, 88), "faltblatt": Rect2(444, 452, 88, 176),
 	"faltblatt_2": Rect2(540, 452, 88, 176), "raetsel": Rect2(636, 444, 240, 244), "spielkarte": Rect2(4, 548, 60, 90), "kartenruecken": Rect2(72, 548, 60, 90),
 	"spiel_a": Rect2(140, 548, 248, 46), "spiel_b": Rect2(140, 602, 248, 46), "spiel_c": Rect2(140, 656, 248, 46),
+	"schichtplan": Rect2(4, 712, 352, 248), "geburtstag": Rect2(364, 712, 176, 248),
 }
 
 static var _look: StandardMaterial3D
