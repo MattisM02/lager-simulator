@@ -68,6 +68,8 @@ var _full := false
 var _from: Vector3
 ## Er hat lange genug gewartet und fährt durch, bis niemand mehr in ihm steht.
 var _yields := false
+## So lange (s) steht ihm schon jemand im Weg.
+var _asks := 0.0
 ## So viele Wege hat er in diesem Nachdenken schon geprüft, siehe TRIES.
 var _tries := 0
 
@@ -87,6 +89,15 @@ func _exit_tree() -> void:
 	_all.erase(self)
 
 
+## Wo er gleich zwischen den Paletten steht. Dort hält kein Packer.
+func claims() -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	for step in _steps:
+		if step[0] == Step.SLIDE:
+			result.append(step[1])
+	return result
+
+
 func is_hired() -> bool:
 	return hired
 
@@ -97,7 +108,11 @@ static func homes() -> Array[Vector3]:
 
 ## Hat ein Kollege diese Palette oder dieses Fach schon vor?
 func _is_claimed(pallet: Pallet) -> bool:
-	return _all.any(func(other: Stower) -> bool: return other != self and other._pallet == pallet and other._steps)
+	return _game.flow.is_hauled(pallet) or _all.any(func(other: Stower) -> bool: return other != self and other.wants(pallet))
+
+
+func wants(pallet: Pallet) -> bool:
+	return _pallet == pallet and not _steps.is_empty()
 
 
 func _is_slot_claimed(store: Store, index: int) -> bool:
@@ -320,6 +335,13 @@ func _plan_refill() -> bool:
 		var slot := {"rack": store, "index": need.column}
 		if _is_open(slot) and _plan_fetch(from, slot):
 			return true
+	# Reicht der Rest unten für keinen Auftrag, wird er auch nie leer: Dann kommt die Reserve auf einen freien Greifplatz.
+	for work in _game.flow.waiting([Flow.NACHSTELLEN]):
+		var slot := {"rack": work.store, "index": work.slot}
+		if work.clears or not is_instance_valid(work.store) or work.pallet.rack == null or _is_slot_claimed(work.store, work.slot):
+			continue
+		if _is_free_to_take(work.pallet) and _is_open(slot) and _plan_fetch(work.pallet, slot):
+			return true
 	return false
 
 
@@ -433,7 +455,7 @@ func _ends(place: Transform3D) -> Array[Dictionary]:
 		var out := (place.basis.z * side).normalized()
 		var floor_at := Vector3(place.origin.x, 0, place.origin.z)
 		var goal := floor_at - out * truck.load_z
-		if _grid.is_free(goal + out * RUN_UP):
+		if _grid.is_free(goal + out * RUN_UP) and not _is_manned(goal, goal + out * RUN_UP):
 			result.append({"at": goal + out * RUN_UP, "goal": goal, "yaw": atan2(out.x, out.z)})
 	return result
 
@@ -488,6 +510,8 @@ func _work(delta: float) -> void:
 		Step.DRIVE:
 			_drive(step[1], delta)
 		Step.LIFT:
+			if _waits_for_people(Vector3.ZERO, absf(angle_difference(truck.rotation.y, step[2])) > 0.05, delta):
+				return
 			if _waits(truck.position, Vector3(1.6, 1.0, 1.6), delta) or not _turn_to(step[2], delta):
 				return
 			_set_fork(move_toward(truck.fork_height, step[1], Vehicle.FORK_SPEED * _game.progress.fork_factor(&"stapler") * delta))
@@ -532,7 +556,7 @@ func _drive(goal: Vector3, delta: float) -> void:
 
 func _slide(goal: Vector3, delta: float) -> void:
 	var gap := goal - truck.position
-	if _waits(truck.position + gap.normalized() * 1.4, FRONT, delta):
+	if _waits_for_people(gap, false, delta) or _waits(truck.position + gap.normalized() * 1.4, FRONT, delta):
 		return
 	_move(goal, _pace() * 0.4, delta)
 	if truck.position.distance_to(goal) < 0.01:
@@ -572,8 +596,48 @@ func _is_way_clear() -> bool:
 		if _is_taken(at, FRONT, MASK & ~Layers.WORLD):
 			return false
 		for member in _game.crew.members():
-			if not member.is_resting() and Vector2(member.global_position.x - at.x, member.global_position.z - at.z).length() < 0.9:
+			if not member.is_resting() and Vector2(member.global_position.x - at.x, member.global_position.z - at.z).length() < 1.1:
 				return false
+	return true
+
+
+## Wer zu Fuß ist: das Personal und der Spieler.
+func _people() -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	for member in _game.crew.members():
+		if not member.errand.rides() or member.jack is HandJack:
+			result.append(member.global_position)
+	if _game.player.vehicle == null:
+		result.append(_game.player.global_position)
+	return result
+
+
+## Arbeitet dort gerade jemand? Dann fährt er nicht erst hin.
+func _is_manned(goal: Vector3, at: Vector3) -> bool:
+	return _people().any(func(who: Vector3) -> bool:
+		return Geometry3D.get_closest_point_to_segment(who * Vector3(1, 0, 1), goal * Vector3(1, 0, 1), at * Vector3(1, 0, 1)).distance_to(who * Vector3(1, 0, 1)) < 0.6 + Balance.STOWER_KEEPS)
+
+
+## Steht jemand zu nah, dort wohin er fährt, dreht oder hebt, wartet er. Durch Leute fährt er nie; dauert es, bittet er um Platz.
+func _waits_for_people(way: Vector3, turns: bool, delta: float) -> bool:
+	var ahead := way.dot(-truck.global_basis.z) >= 0.0
+	var close := func(who: Vector3) -> bool:
+		var local := truck.to_local(who)
+		if turns:
+			return Vector2(local.x, local.z).length() < 2.1 + Balance.STOWER_KEEPS
+		if absf(local.x) > 0.6 + Balance.STOWER_KEEPS:
+			return false
+		return local.z < 0.0 and local.z > -2.1 - Balance.STOWER_KEEPS if ahead else local.z > 0.0 and local.z < 1.3 + Balance.STOWER_KEEPS
+	if not _people().any(close):
+		_asks = 0.0
+		return false
+	truck.speed = 0.0
+	_asks += delta
+	if _asks > Balance.STOWER.patience * 3.0:
+		_asks = 0.0
+		for member in _game.crew.members():
+			if member.picking and not member.grip.is_busy() and member.grip.goods.is_empty() and close.call(member.global_position):
+				member.picking.make_room()
 	return true
 
 

@@ -117,6 +117,8 @@ class Card extends PanelContainer:
 			mark.visible = false
 			cell.add_child(mark)
 			cell.move_child(mark, 1)
+			# Wie viele Packungen in den Umkartons stecken, steht nur klein dahinter.
+			Ui.label(cell, Ui.SMALL, Ui.MUTED)
 			_cells.append(cell)
 		lines.add_child(_job)
 		_rare = Ui.row(lines, 6)
@@ -238,7 +240,10 @@ class Card extends PanelContainer:
 				var have: int = own.have.get(goods[i], 0) if mine else 0
 				# Fertiges tritt zurück, damit das Fehlende auffällt.
 				_cells[i].modulate.a = 0.55 if mine and have == wanted else 1.0
-				text.text = "%d/%d %s" % [have, wanted, Goods.title(goods[i])] if mine else "%d× %s" % [wanted, Goods.title(goods[i])]
+				text.text = "%s %s" % [Goods.share_text(goods[i], have, wanted), Goods.title(goods[i])] if mine else "%d× %s" % [Goods.units_in(goods[i], wanted), Goods.title(goods[i])]
+				var packs := _cells[i].get_child(3) as Label
+				packs.visible = order.is_stacked()
+				packs.text = tr_n("%d Packung", "%d Packungen", wanted) % wanted
 				Ui.tint(text, (Ui.ACCENT if goods[i] == hot else Ui.TEXT) if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
 		_rare.visible = order.rare != &"" and not slim
 		_rare_mini.visible = order.rare != &"" and slim
@@ -463,7 +468,9 @@ func refresh() -> void:
 	_lack_text.text = str(pallets if pallets > 0 or _stuck.is_empty() else _stuck.amount)
 	for card in _cards:
 		card.supply = _supply
-	var now := [marks, _game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have")]
+	var now := [marks, _game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have"),
+			# Bilder neuer Ware entstehen erst nach und nach: Dann zeichnet die Karte sich noch einmal.
+			_pictures.size()]
 	var factor := _game.reward_factor(true)
 	for order in orders:
 		now.append([order.number, order.packed, order.lane, _game.reward_for(order, true, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare, JobRow.key(order)])
