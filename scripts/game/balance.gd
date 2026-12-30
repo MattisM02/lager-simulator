@@ -805,6 +805,8 @@ const CREW_TURN := 4.2
 const CREW_TURN_MOST := 6.0
 ## Halbe Breite des Körpers beim Gehen (Meter), und ab diesem Abstand zur Ecke geht es schon in den nächsten Abschnitt.
 const CREW_BODY := 0.23
+## So viel Platz (m) braucht man im Gehen von der eigenen Mitte bis zu allem anderen.
+const CREW_ROOM := CREW_BODY + 0.05
 const CREW_CORNER := 0.5
 ## Fahrzeuge: ab dieser Entfernung im Blick (Meter), so viel Abstand hält man, so schnell springt man weg (m/s, m/s²).
 const CREW_SEES := 6.0

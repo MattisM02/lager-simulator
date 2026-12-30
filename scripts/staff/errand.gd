@@ -411,7 +411,8 @@ func _is_open(at: Vector3, pallet: Pallet) -> bool:
 			return false
 	var spot := Surroundings.flat(at)
 	for block in who.around.blocks:
-		if block.thing != pallet and block.gap(spot) < Balance.CREW_BODY:
+		# Derselbe Platz wie im Gehen: In einen engeren Spalt kommt sie nicht hinein und liefe endlos davor herum.
+		if block.thing != pallet and block.gap(spot) < Balance.CREW_ROOM:
 			return false
 	for walker in who.around.walkers:
 		if walker.thing != who and walker.at.distance_to(spot) < Balance.CREW_BODY * 2.0:

@@ -1402,6 +1402,27 @@ func test_two_pickers_reach_the_same_pallet() -> void:
 	check(tried > 0, "Keine Palette im Regal erreichbar")
 
 
+## Zwei Paletten stehen Stirn an Stirn, dazwischen bleiben 62 cm. Dort passt niemand hinein: Man nimmt die offene Seite, statt
+## vor dem Spalt hin und her zu laufen.
+func test_nobody_picks_a_gap_too_narrow_to_enter() -> void:
+	await _start(1)
+	_send_player_away()
+	var gap := FREE + Vector3(1.2, 0, 0.3)
+	var member := await _only_one(FREE)
+	var source := _pallet(gap + Vector3(0, 0, Pallet.SIZE.z / 2 + 0.36), 8)
+	_pallet(gap - Vector3(0, 0, Pallet.SIZE.z / 2 + 0.26), 8)
+	await _look(20)
+	var spot := member.errand.stand_beside(source)
+	check(spot.is_finite() and spot.distance_to(gap) > 0.6, "Will in den Spalt: %s" % spot)
+	var duty := Duty.new().take(source, 2)
+	member.give(duty)
+	for i in 60 * 20:
+		await _look(1)
+		if duty.is_over() or not member.grip.goods.is_empty():
+			break
+	check(not member.grip.goods.is_empty(), "Kommt nicht an die Ware: %s bei %s" % [duty.reason, member.position])
+
+
 ## Auf die andere Regalseite geht es außen herum. Er hält dort so, wie er ankommt, statt vor dem Regal zu wenden.
 func test_picker_stops_the_way_he_arrives() -> void:
 	var both := await _two_pickers()

@@ -31,7 +31,7 @@ var skip: Array[RID] = []
 var avoid: Surroundings
 var _blocked := {}
 ## So viel Abstand halten Wege von dem, was herumsteht.
-var margin := Balance.CREW_BODY + 0.05
+var margin := Balance.CREW_ROOM
 var _blocks_seen := -1
 ## Hält Abstand von Wänden und Regalen, wo Platz ist: Felder direkt daneben, und bis wohin sie bestimmt sind.
 var roomy := false
