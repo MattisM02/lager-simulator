@@ -199,11 +199,14 @@ func _show_kinds(shown: bool) -> void:
 		elif _counts[i].visible:
 			_counts[i].text = "+%d" % (goods.size() - most)
 	if shown and goods.size() == 1:
-		var named := "%s  %s" % [Goods.title(goods[0]), _counts[0].text]
-		if Ui.width(named, Ui.TITLE, Ui.font(Ui.BOLD)) + 150.0 < _place.size.x:
-			_counts[0].text = named
-	# Lieber eine Ware weniger als eine halbe; auf den Kacheln darunter stehen sie ohnehin.
-	for i in range(KINDS - 1, -1, -1):
+		var bare := _counts[0].text
+		_counts[0].text = "%s  %s" % [Goods.title(goods[0]), bare]
+		if _brief.get_combined_minimum_size().x > _place.size.x:
+			_counts[0].text = bare
+	# Wird es eng, bleibt vom Grund das Zeichen. Dann lieber eine Ware weniger als eine halbe; auf den Kacheln darunter stehen sie ohnehin.
+	if _place.size.x > 1.0 and _brief.get_combined_minimum_size().x > _place.size.x:
+		_cap.hide()
+	for i in range(KINDS - 1, 0, -1):
 		if _place.size.x > 1.0 and _counts[i].visible and _brief.get_combined_minimum_size().x > _place.size.x:
 			_kinds[i].hide()
 			_counts[i].hide()

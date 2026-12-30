@@ -279,7 +279,7 @@ func _soon(goods: Array) -> Array:
 
 
 func _now() -> Array:
-	return [Goods.listed().hash(), Goods.locked().size(), _scroll.custom_minimum_size, Words.is_english()]
+	return [Goods.listed().hash(), _bar.supply.size(), Goods.locked().size(), _scroll.custom_minimum_size, Words.is_english()]
 
 
 ## Ordnet nur beim Öffnen, beim Suchen und wenn Ware dazukommt. Wer bestellt, behält die Kachel unter dem Zeiger.
