@@ -461,6 +461,8 @@ const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration"
 ## around: So weit neben dem Wareneingang (m) holt er auch, was jemand verschoben hat.
 ## So viel Luft (m) lassen Stapler seitlich und nach vorn zu jedem, der zu Fuß ist. Sonst warten sie.
 const STOWER_KEEPS := 0.7
+## Kommt jemand vor ihm nicht weg, setzt er höchstens so weit (m) zurück und wartet so lange (s), bis er neu Anlauf nimmt.
+const STOWER_BACKS := {"far": [0.4, 0.8, 1.2, 1.6], "pause": 8.0}
 const STOWER := {"speed": 2.2, "turn": 100.0, "rest": 1.5, "patience": 4.0, "keep_off": 2.2, "around": 5.0}
 ## Anteil vom Tempo mit ganz gehobener Gabel; was die Ladung ausmacht, steht unter LOAD_*.
 const RAISED_PACE := 0.45
@@ -871,21 +873,31 @@ const CREW_STALLS := 25.0
 ## So lange (s) darf ein Packer nichts auf seine Palette bringen und der Ware nicht näher kommen, obwohl sie da ist. Dann
 ## plant er neu: erst ein anderer Halteplatz, dann zu Fuß.
 const CREW_REPLANS := 45.0
+## So lange (s) wartet er auf einen Halteplatz, den gerade ein anderer hat. Danach geht er zu Fuß, aber nur, wenn sein Gerät
+## höchstens so weit (m) von der Ware steht; sonst fährt er es erst heran.
+const CREW_QUEUES := 25.0
+const CREW_WALKS_FAR := 10.0
 ## So lange (s) darf ein BT-Fahrer seinem Ziel nicht näher kommen. Dann setzt er neu an, beim zweiten Mal bringt er die Palette
 ## zurück und nimmt eine andere.
 const HAULER_REPLANS := 30.0
 ## So viele Paletten holt er höchstens auf einmal aus dem Wareneingang, solange fertige Aufträge auf ihn warten.
 const HAULER_HURRIES := 2
+## So lange (s) bringt er zu Ende, was er geladen hat, wenn er entlassen oder umgeteilt wird.
+const HAULER_BRINGS_AWAY := 90.0
 ## Und so oft fährt er dafür, bevor der nächste fertige Auftrag drankommt.
 const HAULER_FETCHES_BETWEEN := 1
 ## So lange (s) fährt man um etwas herum, das einem im Weg stand, und lässt eine Palette liegen, die nicht wegzubringen war.
 const CREW_SHUNS := 30.0
+## Wer beim Fahren so lange (s) nicht weiter als so viele Meter kommt, rangiert nur hin und her und zählt auch als wartend.
+const CREW_CIRCLES := {"after": 10.0, "within": 3.0}
 ## Warten zwei so lange (s) aufeinander und näher als so viele Meter, weicht einer, höchstens alle so viele Sekunden.
 const CREW_JAM := {"after": 6.0, "near": 9.0, "rest": 10.0, "away": 6.0, "pause": 4.0}
 ## Abstand (m) zwischen zwei Halteplätzen an der Ware.
 const CREW_STAND_GAP := 1.7
-## So schnell (m/s) schwenkt sie dort beim Drehen höchstens mit.
-const CREW_SWINGS := 2.4
+## Wer weiter als so viele Meter von seinem Halteplatz weg ist, hält ihn nicht gegen jemanden, der näher ist.
+const CREW_CLAIMS := 8.0
+## So weit (m) vor der Regalmitte halten Packer noch. Wer sein Gerät länger abstellt, tut es weiter draußen.
+const CREW_RACK_FRONT := 3.6
 ## Neigung der Deichsel, wenn es eng ist (Bogenmaß von der Senkrechten).
 const CREW_DRAWBAR_NEAR := 0.45
 ## So lange überlegt jemand, wenn es nicht weitergeht (s).
@@ -894,8 +906,9 @@ const CREW_THINKS := 1.0
 const CREW_CLIMB := 0.6
 ## Fahren: pace = Teil des Höchsttempos, turn = Grad/s, ahead = so weit voraus (m) zielt man in die Kurve, patience = Sekunden
 ## vor einem Hindernis bis zum nächsten Weg, tries = so viele Wege, bis man aufgibt,
-## wedged = so lange probiert er zu drehen, bevor er sich Platz verschafft, jam = nach so vielen Sekunden Stillstand lassen sich Kollegen gegenseitig durch.
-const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12, "jam": 15.0, "wedged": 0.4}
+## wedged = so lange probiert er zu drehen, bevor er sich Platz verschafft, jam = nach so vielen Sekunden Stillstand lassen sich Kollegen gegenseitig durch,
+## lets_pass = so lange (s) hält er bei Gegenverkehr an und lässt den mit Vorfahrt vorbei.
+const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12, "jam": 15.0, "lets_pass": 5.0, "wedged": 0.4}
 ## Wie weich das Personal fährt. steers/steers_up: Lenktempo (Bogenmaß je s) und wie schnell es anläuft, walks_round: dasselbe an
 ## der Deichsel, wo die Person mitgeht, und walks_most: ihr Tempo dabei höchstens (m/s). spins/spins_up: Drehen am Platz. slows: Bremsen vor Kurven und Zielen (m/s²), jerk: wie
 ## schnell sich Gas und Bremse ändern (m/s³), eases: Zeit, in der es ein neues Tempo sucht (s). corner: Tempo in einer rechten

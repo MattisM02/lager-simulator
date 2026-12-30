@@ -62,6 +62,7 @@ var _other_way := false
 ## Woher er kam: Geht es vor ihm nicht weiter, setzt er auf demselben Weg zurück.
 var _trail: Array[Transform3D] = []
 var _retreat := 0
+var _until_free := false
 var _tugs := 0
 ## Bleibt er nach dem Aufnehmen mit der Gabel zwischen den Paletten, und steht er jetzt noch dort?
 var _stays_in := false
@@ -335,14 +336,25 @@ func _ends(place: Transform3D, deep: float, pallet: Pallet = null) -> Array[Dict
 		var back := out * -signf(deep)
 		var goal := Vector3(place.origin.x, 0, place.origin.z) - back * deep
 		var at := goal + out * RUN_UP
-		if grid.is_free(at):
+		# Der BT fährt schon weiter draußen gerade ein: Dort muss Platz sein, nicht dicht an der Palette.
+		if vehicle is LongJack or grid.is_free(at):
 			at = _turning_place(at, out, atan2(back.x, back.z))
+			if not grid.is_free(at):
+				continue
 			# Quer abgestellt kommt er nicht gerade von draußen heran: nur, wenn es anders nicht geht.
 			var tight := vehicle is LongJack and _to_edge(at, out) > 0.1
 			if vehicle is LongJack and _is_post_ahead(at, out, goal):
 				continue
-			found.append({"at": at, "goal": goal, "yaw": atan2(back.x, back.z), "full": tight or pallet != null and _is_barred(pallet, out, absf(deep) + RUN_UP)})
+			var yaw := atan2(back.x, back.z)
+			# Zwischen Palette und Wand käme er mit der langen Gabel nicht wieder heraus.
+			var trap := vehicle is LongJack and not _turns_free(at, yaw)
+			if trap and pallet:
+				continue
+			found.append({"at": at, "goal": goal, "yaw": yaw, "full": tight or pallet != null and _is_barred(pallet, out, absf(deep) + RUN_UP),
+					"trap": trap})
 	found.sort_custom(func(one: Dictionary, other: Dictionary) -> bool:
+		if one.trap != other.trap:
+			return other.trap
 		if one.full != other.full:
 			return other.full
 		return vehicle.position.distance_squared_to(one.at) < vehicle.position.distance_squared_to(other.at))
@@ -493,15 +505,16 @@ func _drive(goal: Vector3, delta: float) -> void:
 	if _retreat > 0:
 		_back_off(delta)
 		return
-	if _trail.is_empty() or _trail[-1].origin.distance_to(vehicle.position) > TRAIL:
+	if _trail.is_empty() or _trail[-1].origin.distance_to(vehicle.position) > TRAIL or _trail[-1].basis.z.angle_to(vehicle.basis.z) > 0.15:
 		_trail.append(vehicle.transform)
-		if _trail.size() > BACK * 3:
+		if _trail.size() > BACK * (10 if vehicle is LongJack else 3):
 			_trail.pop_front()
 	if _way.is_empty() and vehicle.position.distance_to(goal) >= 0.04:
 		if not _find_way(goal):
 			result = Duty.NO_WAY
 			return
 		_plan_stop(goal)
+		_cramped = not _bends_clear(_way[0])
 	var end := _stop if _stop.is_finite() else goal
 	var out := (end - vehicle.position) * Vector3(1, 0, 1)
 	if out.length() < 0.08 or _is_past(out):
@@ -683,6 +696,11 @@ func _get_loose(yaw: float) -> void:
 		_place = Vector3.INF
 		_way.clear()
 		return
+	if vehicle is LongJack and _tugs % 6 == 0 and not _trail.is_empty():
+		# So wird es nichts. Er setzt auf seiner Spur zurück, bis er wieder Platz zum Drehen hat.
+		_retreat = _trail.size()
+		_until_free = true
+		return
 	if _moves[0][0] != Move.DRIVE:
 		_other_way = not _other_way
 		_tries += 1
@@ -696,6 +714,9 @@ func _get_loose(yaw: float) -> void:
 	for far: float in ([0.0, CREEP, CREEP * 2.0, CREEP * 3.0, CREEP * 4.0] if vehicle is LongJack else [0.0, CREEP, CREEP * 2.0]):
 		for way: float in [-1.0, 1.0]:
 			var by := vehicle.basis.z * way * far
+			# Hier ging es schon mehrmals nicht: Die grobe Probe täuscht, er muss ein Stück weg.
+			if far == 0.0 and _tugs > 4:
+				continue
 			if far > 0.0 and range(1, 5).any(func(i: int) -> bool: return not _touches(vehicle.rotation.y, known, vehicle.position + by * i / 4.0).is_empty()):
 				continue
 			for other: bool in [false, true]:
@@ -755,7 +776,11 @@ func _back_off(delta: float) -> void:
 	var gap := goal.origin - vehicle.position
 	gap.y = 0.0
 	var at := vehicle.position + gap.normalized() * minf(_top() * 0.4 * delta, gap.length())
-	var yaw := rotate_toward(vehicle.rotation.y, goal.basis.get_euler().y, deg_to_rad(Balance.CREW_DRIVE.turn) * delta)
+	# Beim Zurücksetzen dreht er so mit, wie er beim Hinfahren gedreht hat.
+	var turn := angle_difference(vehicle.rotation.y, goal.basis.get_euler().y)
+	var part := vehicle.position.distance_to(at) / gap.length() if gap.length() > 0.01 else 1.0
+	var most := deg_to_rad(Balance.CREW_DRIVE.turn) * delta
+	var yaw := vehicle.rotation.y + clampf(turn * part, -most, most)
 	if _touches(yaw, _touches(vehicle.rotation.y), at):
 		_retreat = 0
 		_way.clear()
@@ -763,10 +788,13 @@ func _back_off(delta: float) -> void:
 	vehicle.position = at
 	vehicle.rotation.y = yaw
 	_motion.speed = 0.0
-	if gap.length() < 0.01:
+	if gap.length() < 0.01 and absf(turn) <= most:
 		_trail.pop_back()
 		_retreat -= 1
+		if _until_free and (_swings_free(at, yaw + PI, false) or _swings_free(at, yaw + PI, true)):
+			_retreat = 0
 		if _retreat == 0:
+			_until_free = false
 			_way.clear()
 
 
@@ -805,9 +833,46 @@ func _avoid(thing: Node3D) -> void:
 ## es sonst, bis er zurückgesetzt hat.
 func _mind_others() -> void:
 	_avoids = _avoids.filter(func(entry: Array) -> bool:
-		return is_instance_valid(entry[0]) and entry[2] > Engine.get_physics_frames() and entry[1].distance_to((entry[0] as Node3D).global_position) < 0.5)
+		return is_instance_valid(entry[0]) and entry[2] > Engine.get_physics_frames() \
+				and (entry[1].distance_to((entry[0] as Node3D).global_position) < 0.5 or _comes_towards(entry[0])))
 	for entry in _avoids:
-		grid.bar(entry[1], 1.3)
+		if not _comes_towards(entry[0]):
+			grid.bar(entry[1], 1.3)
+			continue
+		# Gegenverkehr: Beide halten sich rechts, sonst weichen sie immer wieder zur selben Seite aus. Geht das nicht, jedes
+		# dritte Mal, wie es gerade passt.
+		var at: Vector3 = (entry[0] as Node3D).global_position * Vector3(1, 0, 1)
+		grid.bar(at, 1.3)
+		if _tries % 3 != 0:
+			var left := Vector3.UP.cross((at - vehicle.position * Vector3(1, 0, 1)).normalized())
+			grid.bar(at + left * 1.6, 1.3)
+
+
+## Ein Kollege, der mir fahrend entgegenkommt.
+func _comes_towards(thing: Node3D) -> CrewMember:
+	var gap := (thing.global_position - vehicle.position) * Vector3(1, 0, 1)
+	if gap.length() > 7.0:
+		return null
+	for other in (who.get_parent() as Crew).members():
+		if other != who and (other.jack == thing or other.gait.body == thing):
+			return other if other.errand.drive.heads(-gap.normalized()) else null
+	return null
+
+
+## Feste Vorfahrt: erst das größere Gerät, dann wer beladen ist, dann die Reihenfolge im Team.
+func goes_before(other: StaffDrive) -> bool:
+	return _rank() > other._rank()
+
+
+func _rank() -> float:
+	return (4.0 if vehicle is LongJack else 0.0) + (2.0 if cargo() else 0.0) - who.get_index() / 1000.0
+
+
+## Fährt er gerade ungefähr in diese Richtung?
+func heads(to: Vector3) -> bool:
+	if _moves.is_empty() or _moves[0][0] != Move.DRIVE:
+		return false
+	return ((_moves[0][1] - vehicle.position) * Vector3(1, 0, 1)).normalized().dot(to) > 0.5
 
 
 ## Hält an, bevor es eng wird, und sucht nach einer Weile einen Weg außen herum.
@@ -822,6 +887,12 @@ func _is_blocked(delta: float) -> bool:
 		return false
 	_brake(delta)
 	_blocked += delta
+	var mate := _comes_towards(thing)
+	if mate and mate.errand.drive.goes_before(self):
+		# Er lässt den anderen vorbei und rangiert dabei nicht. Kommt der nicht durch, macht er nach einer Weile doch Platz.
+		if _blocked < Balance.CREW_DRIVE.lets_pass:
+			return true
+		_retreat = BACK
 	# Stehen sich zwei gegenüber, gibt einer zuerst nach.
 	if _blocked > Balance.CREW_DRIVE.patience + who.get_index() % 4 * 0.6:
 		_blocked = 0.0

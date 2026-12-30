@@ -131,7 +131,7 @@ func swing(left: float, goal: Vector3, delta: float) -> Transform3D:
 ## Schnellste Drehung (Bogenmaß je Sekunde). Wer vor der Hand-Ameise geht, beschreibt den weitesten Bogen und soll nicht rennen.
 func turns_most() -> float:
 	if vehicle is HandJack:
-		return maxf(Balance.CREW_SWINGS - absf(speed), 0.8) / maxf(vehicle.seat.length(), 0.5)
+		return maxf(Balance.CREW_STEERING.walks_most - absf(speed), 0.8) / _around()
 	return deg_to_rad(Balance.CREW_DRIVE.turn)
 
 
@@ -146,8 +146,13 @@ func settle(moved: float, turned: float, delta: float) -> void:
 	if vehicle is HandJack:
 		# Die Person geht den ganzen Bogen mit: Rollt oder dreht das Gerät, bleibt weniger Tempo zum Schwenken.
 		var far := maxf(vehicle.seat.length(), 0.5)
-		most = clampf((Balance.CREW_STEERING.walks_most - absf(moved)) / far - absf(turned), 0.4, Balance.CREW_STEERING.walks_round)
+		most = clampf((Balance.CREW_STEERING.walks_most - absf(moved) - absf(turned) * _around()) / far, 0.4, Balance.CREW_STEERING.walks_round)
 	var rate := signf(left) * minf(most, minf(sqrt(1.4 * Balance.CREW_STEERING.steers_up * absf(left)), absf(left) / (delta * 3.0)))
 	_bending = move_toward(_bending, rate, Balance.CREW_STEERING.steers_up * delta)
 	vehicle.steer = clampf(vehicle.steer + _bending * delta, -vehicle.max_steer, vehicle.max_steer)
 	_bend = NAN
+
+
+## So weit geht die Person um die Lastachse herum (m), wenn sich das Gerät dreht.
+func _around() -> float:
+	return maxf(vehicle.seat.distance_to(Vector3(0, 0, vehicle.axle_z)), 0.5)

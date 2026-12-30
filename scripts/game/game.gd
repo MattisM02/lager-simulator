@@ -2863,6 +2863,8 @@ func to_save() -> Dictionary:
 		for pallet in he.strays():
 			var there := he.truck.global_transform
 			pallets.append([Transform3D(there.basis, Vector3(there.origin.x, 0, there.origin.z)), pallet.data(), pallet.fresh, pallet.begun >= 0.0, pallet.by_crew])
+	for entry in crew.cargo():
+		pallets.append(entry)
 	# Bestellte Ware ist bezahlt: Sie steht beim nächsten Mal auf ihrem Platz.
 	for slot: int in _reserved:
 		var coming: Array[StringName] = []
