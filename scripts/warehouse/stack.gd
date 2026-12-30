@@ -82,33 +82,9 @@ class Piece:
 	func top() -> float:
 		return at.y + size().y
 
-	## Oberseiten als [Fläche, Höhe]. Ist die oberste Lage angebrochen, liegt der Rest eine Packung tiefer oder ist leer.
+	## Oberseiten als [Fläche, Höhe]. Ein Umkarton ist oben immer ganz und eben, auch angebrochen.
 	func tops() -> Array:
-		var many := Stack.cells(good)
-		var layer := many.x * many.z
-		var over := count % layer
-		if over == 0:
-			return [[rect(), top()]]
-		var result := _rows(0, over, top())
-		if count > layer:
-			result.append_array(_rows(over, layer, top() - Packs.CATALOG[good].size.y))
-		return result
-
-	## Grundfläche: eine, bei weniger als einer Lage auch zwei.
-	func feet() -> Array:
-		var many := Stack.cells(good)
-		return [rect()] if count >= many.x * many.z else _rows(0, count, 0.0).map(func(part: Array) -> Rect2: return part[0])
-
-	## Die Packungen from bis to einer Lage, zu möglichst wenigen Flächen zusammengefasst.
-	func _rows(from: int, to: int, high: float) -> Array:
-		var wide := Stack.cells(good).x
-		var result := []
-		while from < to:
-			var across := mini(wide - from % wide, to - from)
-			var deep := (to - from) / wide if across == wide else 1
-			result.append([cells_at(from % wide, from / wide, across, deep), high])
-			from += across * deep
-		return result
+		return [[rect(), top()]]
 
 	## Fläche, die so viele Packungen einer Lage ab Spalte x, Reihe z einnehmen.
 	func cells_at(x: int, z: int, wide := 1, deep := 1) -> Rect2:
@@ -175,16 +151,17 @@ static func shape(good: StringName) -> Dictionary:
 	if not _shapes.has(good):
 		var pack: Dictionary = Packs.CATALOG[good]
 		var size: Vector3 = pack.size
+		var own := Packs.case_of(good)
 		var best := {"cells": Vector3i.ONE, "tile": Vector2i(1, 2), "turned": false}
 		var most := 0.0
 		for tile: Vector2i in [Vector2i(1, 1)] if good in Packs.SMALL else TILES:
-			for turned: bool in [false, true]:
+			for turned: bool in [false, true] if own.turned == null else [own.turned]:
 				var lie := Vector2(tile) * FIELD
 				if turned:
 					lie = Vector2(lie.y, lie.x)
 				var wide := int((lie.x + TOUCH) / size.x)
 				var deep := int((lie.y + TOUCH) / size.z)
-				for high in range(1, 8):
+				for high in range(1, own.high + 1):
 					var many := wide * deep * high
 					if many == 0 or high * size.y > Balance.GRIP_HEIGHT or many > Balance.GRIP_PACKS or (high - 1) * pack.weight > pack.bears:
 						break
@@ -215,14 +192,6 @@ static func block(good: StringName, count: int) -> Vector3:
 		var size: Vector3 = Packs.CATALOG[good].size
 		known[count] = Vector3(many.x * size.x, ceilf(float(count) / (many.x * many.z)) * size.y, many.z * size.z)
 	return known[count]
-
-
-## Wo die Packung i eines Griffs steht, vom Boden der Blockmitte aus.
-static func cell(good: StringName, i: int) -> Vector3:
-	var many := cells(good)
-	var size: Vector3 = Packs.CATALOG[good].size
-	var layer := many.x * many.z
-	return Vector3((i % many.x - (many.x - 1) / 2.0) * size.x, i / layer * size.y, (i % layer / many.x - (many.z - 1) / 2.0) * size.z)
 
 
 ## Was ein Griff dieser Ware auf sich trägt, in kg.
@@ -269,7 +238,7 @@ func rest_height(area: Rect2, skip: Piece = null) -> float:
 
 func _rest_of(piece: Piece) -> float:
 	var result := 0.0
-	for foot: Rect2 in piece.feet():
+	for foot: Rect2 in [piece.rect()]:
 		result = maxf(result, rest_height(foot, piece))
 	return result
 
@@ -405,10 +374,6 @@ func weigh() -> Piece:
 		var whole := area.get_area()
 		under.clear()
 		shared.clear()
-		if piece.count < cells(piece.good).x * cells(piece.good).z:
-			whole = 0.0
-			for part: Rect2 in piece.feet():
-				whole += part.get_area()
 		if foot < TOUCH:
 			ground = area.intersection(Rect2(-DECK / 2, DECK))
 			carried = minf(ground.get_area(), whole)
@@ -560,17 +525,14 @@ func _is_carried(piece: Piece, least: float) -> bool:
 	for part: Array in parts:
 		sum += part[1].get_area()
 		ground = part[1] if ground.size == Vector2.ZERO else ground.merge(part[1])
-	var whole := 0.0
-	for foot: Rect2 in piece.feet():
-		whole += foot.get_area()
-	return sum / whole >= least and ground.has_point(Vector2(piece.at.x, piece.at.z))
+	return sum / piece.rect().get_area() >= least and ground.has_point(Vector2(piece.at.x, piece.at.z))
 
 
 ## Hängt eine einzelne Packung der untersten Lage in der Luft? Jede braucht genug eigene Auflage und ihre Mitte darüber:
 ## Ein Griff ist nur gestapelt, nicht verklebt.
 static func _hangs(piece: Piece, shared: Array) -> bool:
 	var many := cells(piece.good)
-	for i in mini(piece.count, many.x * many.z):
+	for i in many.x * many.z:
 		var own := piece.cells_at(i % many.x, i / many.x)
 		var sum := 0.0
 		var ground := Rect2()
@@ -679,8 +641,15 @@ func copy() -> Stack:
 
 ## Findet ein Griff dieser Ware noch irgendwo guten Halt?
 func has_room(good: StringName, count: int) -> bool:
-	return pieces.any(func(piece: Piece) -> bool: return piece.good == good and piece.count + count <= grip(good) and is_free(piece)) \
-			or copy().place(good, count) != null
+	return open_grip(good, count) != null or copy().place(good, count) != null
+
+
+## Ein angebrochener Griff dieser Ware, in den noch count Packungen passen, oder null.
+func open_grip(good: StringName, count: int) -> Piece:
+	for piece in pieces:
+		if piece.good == good and piece.count + count <= grip(good) and is_free(piece):
+			return piece
+	return null
 
 
 ## Wohin dieser Griff kann, sodass danach auch der Rest des Auftrags noch passt. null, wenn er jetzt nirgends hin soll:

@@ -42,6 +42,8 @@ var covered := 0.0
 var distance := 0.0
 ## Grundriss der Halle (x/z). Beim Übergang bleibt die Kamera auf ihrer Seite der Wände.
 var room := Rect2()
+## Der freigeschaltete Teil davon: Darüber öffnet sich die Planung, wenn man dort steht.
+var used := Rect2()
 
 var _zoom_speed := 0.0
 var _arriving := false
@@ -51,6 +53,8 @@ var _nod := 0.0
 ## Zusätzliches Sichtfeld (Grad) beim Ausholen und Loslassen, siehe Throwing.
 var strain := 0.0
 var _before_plan := 0.0
+## Darf diese Person gerade in die Planung? Sonst endet das Herauszoomen bei der Außenansicht.
+var may_plan := func() -> bool: return true
 var _vehicle_yaw := 0.0
 ## Dorthin dreht sich der Blick von allein; INF = nirgendhin.
 var _turn_goal := INF
@@ -113,7 +117,7 @@ func walk_yaw() -> float:
 func toggle_plan() -> void:
 	if is_plan():
 		zoom_target = _before_plan
-	else:
+	elif may_plan.call():
 		_enter_plan(PLAN)
 
 
@@ -132,7 +136,10 @@ func wheel(steps: int) -> void:
 		if zoom_target < 0.01:
 			next = THIRD_NEAR
 		elif not is_plan() and next > THIRD_FAR:
-			_enter_plan(PLAN_NEAR)
+			if may_plan.call():
+				_enter_plan(PLAN_NEAR)
+			else:
+				zoom_target = THIRD_FAR
 			return
 	else:
 		if zoom_target > 1.0:
@@ -297,8 +304,9 @@ func _enter_plan(target: float) -> void:
 func focus_near(at: Vector3) -> Vector3:
 	var result := Vector3(at.x, 0, at.z)
 	# Nicht zu nah an die Außenwand, sonst zeigt das halbe Bild nur den leeren Hof.
-	if room.has_area() and room.has_point(Vector2(at.x, at.z)):
-		var middle := room.grow_individual(-minf(9.0, room.size.x / 2.0), -minf(6.0, room.size.y / 2.0), -minf(9.0, room.size.x / 2.0), -minf(14.0, room.size.y / 2.0))
+	var area := used if used.has_point(Vector2(at.x, at.z)) else room
+	if area.has_area() and area.has_point(Vector2(at.x, at.z)):
+		var middle := area.grow_individual(-minf(9.0, area.size.x / 2.0), -minf(6.0, area.size.y / 2.0), -minf(9.0, area.size.x / 2.0), -minf(14.0, area.size.y / 2.0))
 		result.x = clampf(result.x, middle.position.x, middle.end.x)
 		result.z = clampf(result.z, middle.position.y, middle.end.y)
 	return result

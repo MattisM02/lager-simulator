@@ -9,7 +9,7 @@ class_name Packs
 ## Das Aussehen steht unter derselben Kennung in PackModels.LOOKS; ohne Eintrag wird es ein schlichter Karton.
 
 const CATALOG := {
-	&"spaghetti": {"title": "Spaghetti", "group": "Nudeln und Reis", "size": Vector3(0.3, 0.16, 0.27), "weight": 10.4, "bears": 60.0, "buy": 1.3, "sell": 2.9},
+	&"spaghetti": {"title": "Spaghetti", "group": "Nudeln und Reis", "size": Vector3(0.3, 0.16, 0.27), "weight": 10.4, "bears": 60.0, "buy": 1.3, "sell": 2.9, "case": {"turned": true}},
 	&"penne": {"title": "Penne", "group": "Nudeln und Reis", "size": Vector3(0.4, 0.22, 0.3), "weight": 6.4, "bears": 40.0, "buy": 1.2, "sell": 2.7},
 	&"spiralnudeln": {"title": "Spiralnudeln", "group": "Nudeln und Reis", "size": Vector3(0.4, 0.25, 0.3), "weight": 6.6, "bears": 45.0, "buy": 1.2, "sell": 2.7},
 	&"reis": {"title": "Reis", "group": "Nudeln und Reis", "size": Vector3(0.26, 0.19, 0.28), "weight": 10.2, "bears": 80.0, "buy": 1.4, "sell": 3.0},
@@ -38,7 +38,7 @@ const CATALOG := {
 	&"wasserkasten": {"title": "Wasserkasten", "group": "Getränke", "size": Vector3(0.36, 0.335, 0.27), "weight": 17.0, "bears": 90.0, "buy": 1.0, "sell": 2.4},
 	&"orangensaft": {"title": "Orangensaft", "group": "Getränke", "size": Vector3(0.28, 0.2, 0.18), "weight": 8.5, "bears": 60.0, "buy": 1.4, "sell": 3.1},
 	&"apfelsaft": {"title": "Apfelsaft", "group": "Getränke", "size": Vector3(0.28, 0.2, 0.18), "weight": 8.5, "bears": 60.0, "buy": 1.3, "sell": 2.9},
-	&"milch": {"title": "H-Milch", "group": "Milch und Eier", "size": Vector3(0.285, 0.2, 0.27), "weight": 12.7, "bears": 90.0, "buy": 1.4, "sell": 3.0},
+	&"milch": {"title": "H-Milch", "group": "Milch und Eier", "size": Vector3(0.285, 0.2, 0.27), "weight": 12.7, "bears": 90.0, "buy": 1.4, "sell": 3.0, "case": {"turned": true}},
 	&"eier": {"title": "Eier", "group": "Milch und Eier", "size": Vector3(0.5, 0.21, 0.3), "weight": 11.3, "bears": 2.0, "buy": 2.4, "sell": 5.2},
 	&"joghurt": {"title": "Joghurt", "group": "Kühlware", "size": Vector3(0.267, 0.17, 0.3), "weight": 5.3, "bears": 12.0, "buy": 1.4, "sell": 3.1},
 	&"butter": {"title": "Butter", "group": "Kühlware", "size": Vector3(0.3, 0.14, 0.2), "weight": 10.4, "bears": 90.0, "buy": 2.1, "sell": 4.5},
@@ -92,6 +92,14 @@ const BREAKS := {
 	&"sekt": [&"weisswein", 4.5, true], &"fluessigwaschmittel": [&"wasser", 6.0, false], &"spuelmittel": [&"wasser", 6.0, false], &"shampoo": [&"wasser", 3.0, false],
 }
 
+## Aus welcher Verpackung welche Umverpackung wird, wenn im Katalog nichts anderes steht.
+const HULLS := {
+	"karton": "karton", "regalkarton": "karton", "weinkarton": "karton", "tablett": "tray", "folie": "folie", "sechser": "folie",
+	"kasten": "kasten", "sack": "sack",
+}
+
+static var _cases := {}
+static var _layers := {}
 static var _listing: Array[StringName] = []
 static var _prepared := {}
 static var _waiting: Array[Array] = []
@@ -126,20 +134,101 @@ static func per_pallet(id: StringName) -> int:
 	return how[1] * how[2] * how[3]
 
 
-## Wo die Packung i auf einer sortenreinen Palette steht, ab der Holzfläche.
-static func spot(id: StringName, i: int) -> Transform3D:
-	var how := layers(id)
-	var size: Vector3 = CATALOG[id].size
-	var step := Vector2(size.z, size.x) if how[0] else Vector2(size.x, size.z)
-	var layer: int = how[1] * how[2]
-	var column: int = i % layer
-	return Transform3D(Basis(Vector3.UP, PI / 2 if how[0] else 0.0), Vector3((column % how[1] - (how[1] - 1) / 2.0) * step.x,
-			i / layer * size.y, (column / how[1] - (how[2] - 1) / 2.0) * step.y))
-
-
 ## Ein Kasten mit Bildern statt des Modells, für die Ferne.
 static func far_mesh(id: StringName) -> ArrayMesh:
 	return PackModels.far_mesh(id, CATALOG[id].size)
+
+
+## Der Umkarton einer Ware, an dieser einen Stelle: hull ist die Hülle (karton, tray, folie, kasten, sack), kilo sein Gewicht in
+## der Hand, high höchstens so viele Lagen Packungen darin, turned legt ihn längs. Abweichungen stehen im Katalog unter „case“.
+static func case_of(id: StringName) -> Dictionary:
+	if not _cases.has(id):
+		var result := {"hull": HULLS.get(PackModels.LOOKS.get(id, PackModels.PLAIN).form, "karton"), "high": 7, "turned": null}
+		result.merge(CATALOG[id].get("case", {}), true)
+		_cases[id] = result
+	return _cases[id]
+
+
+## Was so ein Umkarton wiegt. Schweres bleibt schwerer als Leichtes, aber einer allein kann ihn heben.
+static func case_kilo(id: StringName, count: int) -> float:
+	var whole: float = case_of(id).get("kilo", Balance.CASE_KILO * pow(CATALOG[id].weight * Stack.grip(id) / Balance.CASE_HEAVY, 0.6))
+	return minf(whole * count / Stack.grip(id), CATALOG[id].weight * count)
+
+
+## count Packungen in einem geschlossenen Umkarton. Angebrochen ist er flacher.
+static func case_mesh(id: StringName, count: int, crushed := false) -> ArrayMesh:
+	return PackModels.mesh(StringName(id + PackModels.CASE), Stack.block(id, count), crushed)
+
+
+static func case_far(id: StringName, count: int) -> ArrayMesh:
+	return PackModels.mesh(StringName(id + PackModels.CASE_FAR), Stack.block(id, count))
+
+
+static func case_damaged(id: StringName, count: int, stage: PackModels.Damage) -> ArrayMesh:
+	return PackModels.damaged(StringName(id + PackModels.CASE), Stack.block(id, count), stage)
+
+
+## Plätze der Umkartons in einer Lage der sortenreinen Palette: längs und quer so gemischt, dass die meisten hineingehen.
+static func case_layer(id: StringName) -> Array[Transform3D]:
+	if not _layers.has(id):
+		var size := Stack.block(id, Stack.grip(id))
+		var deck := Stack.DECK + Vector2(0.02, 0.02)
+		var best: Array[Rect2] = []
+		for first: Vector2 in [Vector2(size.x, size.z), Vector2(size.z, size.x)]:
+			var second := Vector2(first.y, first.x)
+			for along in 2:
+				var room := deck if along == 0 else Vector2(deck.y, deck.x)
+				var a := first if along == 0 else second
+				var b := Vector2(a.y, a.x)
+				for columns in int(room.x / a.x) + 1:
+					var some: Array[Rect2] = []
+					for x in columns:
+						for y in int(room.y / a.y):
+							some.append(Rect2(Vector2(x, y) * a, a))
+					for x in int((room.x - columns * a.x) / b.x):
+						for y in int(room.y / b.y):
+							some.append(Rect2(Vector2(columns * a.x + x * b.x, y * b.y), b))
+					if some.size() > best.size():
+						best = some
+						if along == 1:
+							best.assign(some.map(func(rect: Rect2) -> Rect2: return Rect2(rect.position.y, rect.position.x, rect.size.y, rect.size.x)))
+		if Stack.grip(id) == 1:
+			# Eine Packung ist schon der Umkarton: Danach richtet sich die Menge je Palette.
+			var how := layers(id)
+			var step := Vector2(size.z, size.x) if how[0] else Vector2(size.x, size.z)
+			best.clear()
+			for i: int in how[1] * how[2]:
+				best.append(Rect2(Vector2(i % how[1], i / how[1]) * step, step))
+		var around := best[0]
+		for rect in best:
+			around = around.merge(rect)
+		var result: Array[Transform3D] = []
+		for rect in best:
+			var at := rect.get_center() - around.get_center()
+			result.append(Transform3D(Basis(Vector3.UP, 0.0 if is_equal_approx(rect.size.x, size.x) else PI / 2), Vector3(at.x, 0, at.y)))
+		_layers[id] = result
+	return _layers[id]
+
+
+## Wo der Umkarton i auf der sortenreinen Palette steht. Was mit Luft dazwischen höher würde als eine volle Palette sein darf,
+## steht dort etwas flacher.
+static func case_spot(id: StringName, i: int) -> Transform3D:
+	var layer := case_layer(id)
+	var flat := _flatter(id)
+	return Transform3D(Basis.from_scale(Vector3(1, flat, 1)), Vector3.UP * (i / layer.size() * Stack.block(id, Stack.grip(id)).y * flat)) * layer[i % layer.size()]
+
+
+static func _flatter(id: StringName) -> float:
+	var layers := ceili(ceilf(float(per_pallet(id)) / Stack.grip(id)) / case_layer(id).size())
+	return minf(1.0, (Balance.SUPPLY_TOP - Pallet.SIZE.y) / (layers * Stack.block(id, Stack.grip(id)).y))
+
+
+## So hoch stehen count Packungen in Umkartons auf der sortenreinen Palette.
+static func cases_high(id: StringName, count: int) -> float:
+	var last := (count - 1) / Stack.grip(id)
+	var full := Stack.block(id, Stack.grip(id)).y * _flatter(id)
+	var under := last / case_layer(id).size()
+	return under * full + (full if last % case_layer(id).size() > 0 else Stack.block(id, count - last * Stack.grip(id)).y * _flatter(id))
 
 
 ## Alle Packungen teilen sich ein Material. crushed: eingedrückt, wenn zu viel darauf steht.
@@ -171,14 +260,15 @@ static func prepare_next(delta: float) -> void:
 		return
 	_pause = 0.15
 	var next: Array = _waiting.pop_front()
-	var size: Vector3 = CATALOG[next[0]].size
-	if PackModels.knows(next[0], size, next[1]):
+	var size := Stack.block(next[0], Stack.grip(next[0]))
+	var name := StringName(next[0] + PackModels.CASE)
+	if PackModels.knows(name, size, next[1]):
 		return
 	if DisplayServer.get_name() == "headless":
-		damaged(next[0], next[1])
+		case_damaged(next[0], Stack.grip(next[0]), next[1])
 		return
-	var work := PackModels.break_up(next[0], size, next[1])
-	var made := [next[0], size, next[1], null]
+	var work := PackModels.break_up(name, size, next[1])
+	var made := [name, size, next[1], null]
 	_made = made
 	_task = WorkerThreadPool.add_task(func() -> void: made[3] = work.call())
 

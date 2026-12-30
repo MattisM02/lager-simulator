@@ -59,8 +59,9 @@ func test_he_clears_the_inbound() -> void:
 	await _start()
 	var pallets := [_game._spawn_inbound(&"aepfel", 0), _game._spawn_inbound(&"gurken", 6), _game._spawn_inbound(&"zitronen", 3)]
 	var money := _game.money
-	check(await _until(func() -> bool: return pallets.all(func(one: Pallet) -> bool: return one.rack != null)),
-			"Nach zwei Minuten eingelagert: %s" % [pallets.map(func(one: Pallet) -> bool: return one.rack != null)])
+	# Der Wareneingang liegt im Südwesten: Für drei Fahrten braucht er gemessen 144 s, ohne je zu stehen.
+	check(await _until(func() -> bool: return pallets.all(func(one: Pallet) -> bool: return one.rack != null), MINUTE * 3),
+			"Nach drei Minuten eingelagert: %s" % [pallets.map(func(one: Pallet) -> bool: return one.rack != null)])
 	# Das letzte Stück rutscht eine Palette sichtbar an ihren Platz.
 	await physics_frames(40)
 	for pallet: Pallet in pallets:
@@ -264,9 +265,11 @@ func test_without_the_upgrade_he_leaves() -> void:
 	var pallet := _game._spawn_inbound(&"aepfel", 7)
 	check(await _until(func() -> bool: return not _game.stower.cargo().is_empty()), "Er nimmt nichts auf")
 	_game.progress.owned.erase(&"einlagerer")
+	# Er bringt zu Ende, was er auf der Gabel hat, stellt den Stapler ab und geht: Niemand verschwindet mitten in der Halle.
 	await physics_frames(3)
-	check(_game.stower.truck == null, "Er arbeitet ohne Ausbau weiter")
-	check(is_instance_valid(pallet) and pallet.is_inside_tree() and pallet.collision_layer == Layers.GOODS, "Seine Palette ist verloren")
+	check(not _game.stower.is_hired() and _game.staff.count_of(&"fahrer_stapler") == 0, "Er bleibt ohne Ausbau eingestellt")
+	check(await _until(func() -> bool: return _game.stower.truck == null, MINUTE * 3), "Er arbeitet ohne Ausbau weiter")
+	check(is_instance_valid(pallet) and pallet.is_inside_tree() and pallet.collision_layer == Layers.GOODS and pallet.rack != null, "Seine Palette ist verloren")
 
 
 ## Eine verschobene Palette holt er auch neben dem Wareneingang, schief wie sie steht.

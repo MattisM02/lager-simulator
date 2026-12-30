@@ -22,6 +22,13 @@ static var sought := &""
 
 ## Pro Platz die Palette oder null.
 var slots: Array[Pallet] = []
+## Je Spalte die Ware, die dort ihren Greifplatz hat; leer = noch keine. Sie bleibt, wenn der Platz leer wird:
+## So sieht man am Regal, was fehlt.
+var wares: Array[StringName] = []
+## Zeichen am Greifplatz je Spalte, siehe show_needs(); gibt es erst, wenn dort etwas fehlt.
+var _need_marks: Array[MeshInstance3D] = []
+var _needs_shown := []
+static var _need_look: Shader
 ## Ab der passenden Lagerstufe leuchten alle Regale, auch neu gebaute.
 static var lit := false
 var _lamps: Node3D
@@ -100,6 +107,8 @@ func _sign_on(area: String) -> void:
 	collision_layer = Layers.WORLD
 	collision_mask = 0
 	slots.resize(levels().size() * PER_LEVEL)
+	wares.resize(PER_LEVEL)
+	_need_marks.resize(PER_LEVEL)
 	counters[kind()] = counters.get(kind(), 0) + 1
 	_place = "%s-%03d" % [area, counters[kind()]]
 
@@ -274,6 +283,7 @@ func _show_bar(amount: float) -> void:
 	var size := Crew.tag_size(tag)
 	_bar_look.render_priority = tag.render_priority
 	_bar_look.set_shader_parameter("fields", colors)
+	_bar_look.set_shader_parameter("count", colors.size())
 	_bar_look.set_shader_parameter("size", Vector2(maxf(size.x, BARE if tag.text == "" else 1.5), BAR - 0.06))
 	_bar_look.set_shader_parameter("drop", size.y / 2 + BAR / 2 - 0.06 - _lift)
 
@@ -341,6 +351,81 @@ func put(pallet: Pallet, index: int) -> void:
 	slots[index] = pallet
 	pallet.rack = self
 	pallet.rack_slot = index
+	# Der Greifplatz bestimmt die Ware der Spalte; Reserve nur, solange dort noch keine feststeht.
+	if not pallet.crates.is_empty() and (is_pick(index) or wares[index % PER_LEVEL] == &""):
+		wares[index % PER_LEVEL] = pallet.crates[0]
+
+
+# --- Greifplatz unten, Reserve oben -----------------------------------------------------------------
+
+
+## So viele Ebenen von unten sind Greifplätze: Von dort nimmt man einzelne Kisten. Alles darüber ist Reserve
+## und kommt nur als ganze Palette mit dem Stapler herunter.
+func pick_levels() -> int:
+	return levels().size()
+
+
+func is_pick(index: int) -> bool:
+	return index / PER_LEVEL < pick_levels()
+
+
+func is_reserve(index: int) -> bool:
+	return not is_pick(index)
+
+
+## Reservepaletten über dem Greifplatz dieser Spalte, die unterste zuerst.
+func reserve_above(column: int) -> Array[Pallet]:
+	var result: Array[Pallet] = []
+	for level in range(pick_levels(), levels().size()):
+		if slots[level * PER_LEVEL + column]:
+			result.append(slots[level * PER_LEVEL + column])
+	return result
+
+
+## Wie es um den Greifplatz dieser Spalte steht: &"" in Ordnung oder ohne Ware, &"knapp" unter Balance.REFILL_AT,
+## &"leer" nichts mehr zu greifen.
+func pick_state(column: int) -> StringName:
+	var good := wares[column]
+	if good == &"":
+		return &""
+	var pallet := slots[column]
+	var there := pallet.crates.count(good) if pallet else 0
+	if there == 0:
+		# Steht inzwischen andere Ware dort, gilt deren Greifplatz.
+		return &"leer" if pallet == null or pallet.crates.is_empty() else &""
+	return &"knapp" if there <= Balance.REFILL_AT * Goods.per_pallet(good) else &""
+
+
+## Zeigt am Boden des Greifplatzes, was fehlt: tints je Spalte, durchsichtig = nichts. Der Rahmen pulsiert.
+func show_needs(tints: Array) -> void:
+	if tints == _needs_shown:
+		return
+	_needs_shown = tints.duplicate()
+	for column in PER_LEVEL:
+		var tint: Color = tints[column]
+		var mark := _need_marks[column]
+		if tint.a <= 0.0:
+			if mark:
+				mark.hide()
+			continue
+		if mark == null:
+			mark = MeshInstance3D.new()
+			var quad := PlaneMesh.new()
+			quad.size = Vector2(PLACE_STEP - 0.06, depth() - 0.06)
+			mark.mesh = quad
+			if _need_look == null:
+				_need_look = load("res://assets/shaders/need_mark.gdshader")
+			var look := ShaderMaterial.new()
+			look.shader = _need_look
+			mark.material_override = look
+			mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mark.layers = Layers.INDOOR
+			mark.position = Vector3((column - 1) * PLACE_STEP, 0.02, 0)
+			mark.name = "Need%d" % column
+			add_child(mark)
+			_need_marks[column] = mark
+		mark.show()
+		(mark.material_override as ShaderMaterial).set_shader_parameter("tint", tint)
 
 
 func is_empty() -> bool:

@@ -39,34 +39,38 @@ func _init() -> void:
 func show_sorted(good: StringName, count: int) -> void:
 	var key := [good, count]
 	if not _sorted.has(key):
-		var how := Packs.layers(good)
-		var layer: int = how[1] * how[2]
-		# Was ringsum und von oben verdeckt ist, sieht niemand.
-		var top := (count - layer) / layer * layer if count > layer else 0
+		var unit := Stack.grip(good)
 		var places: Array[Transform3D] = []
-		for i in count:
-			var column: int = i % layer
-			var inside: bool = column % how[1] > 0 and column % how[1] < how[1] - 1 and column / how[1] > 0 and column / how[1] < how[2] - 1
-			if not inside or i >= top:
-				places.append(Packs.spot(good, i))
-		var size: Vector3 = Packs.CATALOG[good].size
-		var foot := Vector2(how[1] * (size.z if how[0] else size.x), how[2] * (size.x if how[0] else size.z))
-		var high := ceilf(float(count) / layer) * size.y
-		_sorted[key] = [multi(Packs.mesh(good), places), _box(Vector3(foot.x - 0.01, high - 0.01, foot.y - 0.01), Vector3.ZERO), places]
-	_show({good: _sorted[key][0]}, null, FAR)
-	_block.mesh = far_block(good, count, _sorted[key][2])
+		for i in count / unit:
+			places.append(Packs.case_spot(good, i))
+		var size := Stack.block(good, unit)
+		var around := AABB()
+		for at in Packs.case_layer(good):
+			around = around.merge(at * AABB(size * Vector3(-0.5, 0, -0.5), size))
+		var multis := {}
+		if places:
+			multis[good] = multi(Packs.case_mesh(good, unit), places)
+		if count % unit:
+			# Der letzte ist angebrochen und flacher.
+			var rest: Array[Transform3D] = [Packs.case_spot(good, count / unit)]
+			multis[StringName(good + "+")] = multi(Packs.case_mesh(good, count % unit), rest)
+		_sorted[key] = [multis, _box(Vector3(around.size.x - 0.01, Packs.cases_high(good, count) - 0.01, around.size.z - 0.01), Vector3.ZERO)]
+	_show(_sorted[key][0], null, FAR)
+	_block.mesh = far_block(good, count)
 	_block.show()
 	_block_shadow.transform = _sorted[key][1]
 	_block_shadow.show()
 
 
-static func far_block(good: StringName, count: int, places: Array[Transform3D]) -> ArrayMesh:
+static func far_block(good: StringName, count: int) -> ArrayMesh:
 	var key := [good, count]
 	var known: ArrayMesh = _far[key].get_ref() if _far.has(key) else null
 	if known == null:
-		var pack := Packs.far_mesh(good)
+		var unit := Stack.grip(good)
 		var geo := Geo.new()
-		for place in places:
+		for i in ceili(float(count) / unit):
+			var pack := Packs.case_far(good, mini(unit, count - i * unit))
+			var place := Packs.case_spot(good, i)
 			geo.append(pack.surface_get_material(0), pack.surface_get_arrays(0), place, place.basis)
 		known = geo.mesh()
 		_far[key] = weakref(known)
@@ -79,19 +83,20 @@ func show_stack(stack: Stack, bend := {}, most := 1000) -> void:
 	var shades: Array[Transform3D] = []
 	for piece in stack.pieces.slice(0, most):
 		var at: Transform3D = bend.get(piece, Transform3D.IDENTITY)
-		for i in piece.count:
-			var key: String = piece.good + ("!" if i >= piece.count - piece.hurt else "")
-			if not places.has(key):
-				var list: Array[Transform3D] = []
-				places[key] = list
-			places[key].append(at * spot(piece, i))
+		var key: String = "%s:%d%s" % [piece.good, piece.count, "!" if piece.hurt else ""]
+		if not places.has(key):
+			var list: Array[Transform3D] = []
+			places[key] = list
+		places[key].append(at * spot(piece))
 		shades.append(at * _box(piece.size() - Vector3.ONE * 0.01, piece.at))
 	var multis := {}
 	for key: String in places:
-		multis[StringName(key)] = multi(Packs.mesh(StringName(key.trim_suffix("!")), key.ends_with("!")), places[key])
+		var good := StringName(key.get_slice(":", 0))
+		var count := key.get_slice(":", 1).to_int()
+		multis[StringName(key)] = multi(Packs.case_mesh(good, count, key.ends_with("!")), places[key])
 		# Wackelt er, steht jemand davor: Dann lohnen die Kästen für die Ferne nicht.
 		if bend.is_empty():
-			multis[StringName(key + "~")] = multi(Packs.far_mesh(StringName(key.trim_suffix("!"))), places[key])
+			multis[StringName(key + "~")] = multi(Packs.case_far(good, count), places[key])
 	_show(multis, multi(_boxes, shades), FAR if bend.is_empty() else 0.0)
 
 
@@ -99,9 +104,9 @@ func clear() -> void:
 	_show({}, null)
 
 
-## Wo die Packung i eines Blocks steht, ab der Holzfläche.
-static func spot(piece: Stack.Piece, i: int) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, PI / 2 if piece.turned else 0.0), piece.at) * Transform3D(Basis.IDENTITY, Stack.cell(piece.good, i))
+## Wo ein Umkarton steht, ab der Holzfläche.
+static func spot(piece: Stack.Piece) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI / 2 if piece.turned else 0.0), piece.at)
 
 
 static func _box(size: Vector3, at: Vector3) -> Transform3D:
@@ -138,13 +143,13 @@ static func multi(mesh: Mesh, places: Array[Transform3D]) -> MultiMesh:
 	var high := 0.0
 	for i in places.size():
 		result.set_instance_transform(i, places[i])
-		high = maxf(high, places[i].origin.y)
+		high = maxf(high, (places[i] * Vector3(0, mesh.get_aabb().end.y, 0)).y)
 	# Ohne Grafikkarte gibt das MultiMesh seine Stellen nicht wieder her.
 	result.set_meta("high", high)
 	return result
 
 
-## Gezeichnete Packungen, für Tests.
+## Gezeichnete Umkartons, für Tests.
 func drawn() -> int:
 	return _nodes.keys().filter(func(key: StringName) -> bool: return _nodes[key].visible and not key.ends_with("~")).reduce(
 			func(sum: int, key: StringName) -> int: return sum + _nodes[key].multimesh.instance_count, 0)
@@ -155,5 +160,5 @@ func top() -> float:
 	var result := 0.0
 	for node: MultiMeshInstance3D in _nodes.values():
 		if node.visible:
-			result = maxf(result, node.multimesh.get_meta("high") + node.multimesh.mesh.get_aabb().end.y)
+			result = maxf(result, node.multimesh.get_meta("high"))
 	return result

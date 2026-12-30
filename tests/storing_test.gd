@@ -42,6 +42,30 @@ func test_hands_bullseye_with_two_pallets_counts_each_alone() -> void:
 	check(_rack.slots[0] == outer and not Store.is_precise(outer.missed, outer.askew), "Äußere: %.2f m" % outer.missed)
 
 
+func test_hands_outline_lies_under_the_pallet_that_goes_down() -> void:
+	await _start()
+	var outline: PalletOutline = (_game.get_node("Hud") as Hud)._outline
+	for vehicle: Vehicle in [_vehicle("Ameise"), _game.add_vehicle(LongJack.new(), Vector3(14, 0, 8), 0.0)]:
+		_clear()
+		_player.enter(vehicle)
+		vehicle.grab(_pallet())
+		await physics_frames(2)
+		var pallet := vehicle.load_pallet
+		for off: Vector3 in [Vector3(0.02, 0, 0.02), Vector3(0, 0, 0.3)]:
+			_over(vehicle, pallet, off)
+			await physics_frames(3)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			check(outline.visible, "%s: kein Umriss" % vehicle.title)
+			var way := outline.global_position - pallet.global_position
+			check(Vector2(way.x, way.z).length() < 0.03, "%s: Umriss %.2f m neben der Palette" % [vehicle.title, Vector2(way.x, way.z).length()])
+			check(outline._paint.albedo_color == (PalletOutline.FITS if off.z < 0.1 else PalletOutline.NEAR), "%s: falsche Farbe" % vehicle.title)
+		_player.leave()
+		await physics_frames(3)
+		await get_tree().process_frame
+		check(not outline.visible, "Umriss bleibt ohne Fahrzeug stehen")
+
+
 func test_hands_storing_nudges_only_a_little() -> void:
 	await _start()
 	var jack := _vehicle("Ameise")

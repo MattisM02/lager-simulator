@@ -766,7 +766,7 @@ func test_a_few_left_do_not_stop_the_next_delivery() -> void:
 	_game.money = 999999
 	Goods.level = 13
 	var rest: Array = range(4).map(func(_i: int) -> StringName: return &"aepfel")
-	_game._add_pallet(rest, Transform3D(Basis.IDENTITY, Hall.inbound_slot(0))).fresh = true
+	_game._add_pallet(rest, Hall.inbound_place(0)).fresh = true
 	var there := {}
 	for good in Goods.listed():
 		there[good] = 0 if good == &"aepfel" else 999

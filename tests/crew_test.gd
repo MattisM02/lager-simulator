@@ -1,0 +1,414 @@
+extends TestCase
+## Glaubwürdiges Personal: niemand geht durch etwas hindurch. Gemessen mit tools/crew_watch.gd, das auch
+## tools/check_crew.gd über ganze Arbeitstage benutzt.
+
+const Checker := preload("res://tools/check_crew.gd")
+const BODIES := ["fahrzeug", "spieler", "kollege", "palette", "wand"]
+## Freie Fläche in der Halle, auf der nichts steht.
+const FREE := Vector3(0, 0, 7)
+
+var _game: Game
+var _watch: CrewWatch
+
+
+func _start(people: int) -> void:
+	_game = add_scene("res://scenes/main.tscn")
+	_game.weather._left = INF
+	await physics_frames(10)
+	_game._order_timer = 1000.0
+	_game.player.crew = null
+	_game.progress.owned[&"personal"] = people
+	for i in 600:
+		await physics_frames(1)
+		if _game.crew.grid().is_usable() and _game.crew._rooms.is_usable():
+			break
+	Checker.add_long_jack(_game)
+	_watch = CrewWatch.new(_game)
+
+
+func _look(frames: int, each := Callable()) -> void:
+	for i in frames:
+		await get_tree().process_frame
+		_watch.look(1.0 / 60.0)
+		if each:
+			each.call(i)
+
+
+func _vehicle(title: String) -> Vehicle:
+	var there := get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return is_ancestor_of(v) and v.title == title)
+	# Ein neues Spiel beginnt nur mit der Hand-Ameise.
+	return there[0] if there else _game.add_vehicle(Forklift.new() if title == "Gabelstapler" else PalletJack.new(), Vector3(5.5, 0, 9), 0.0)
+
+
+func _put(vehicle: Vehicle, at: Vector3, yaw: float) -> void:
+	vehicle.global_transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	vehicle.speed = 0.0
+	vehicle.reset_physics_interpolation()
+
+
+## Alle ohne Auftrag, der Erste steht an dieser Stelle.
+func _only_one(at: Vector3) -> CrewMember:
+	_game.orders.clear()
+	await physics_frames(5)
+	var member := _game.crew.members()[0]
+	member.position = at
+	member.rest(at)
+	await physics_frames(5)
+	return member
+
+
+## Das Prüfwerkzeug muss anschlagen, wenn etwas nicht stimmt, sonst beweist es nichts.
+func test_crew_watch_notices_every_fault() -> void:
+	await _start(2)
+	_game.orders.clear()
+	var member := await _only_one(FREE)
+	await _look(30)
+	check(_watch.total() == 0, "Fehlalarm im Stehen: %s" % [_watch.events])
+	member.position += Vector3(1.5, 0, 0)
+	await _look(3)
+	check(_watch.counts.sprung == 1, "Sprung nicht bemerkt")
+	# Ohne eigenen Körper käme er in alles hinein.
+	member.gait.body.collision_mask = 0
+	var jack := _vehicle("Ameise")
+	_put(jack, member.position, 0.0)
+	await _look(6)
+	check(_watch.counts.fahrzeug > 0, "Körper im Fahrzeug nicht bemerkt")
+	_put(jack, FREE + Vector3(6, 0, 0), 0.0)
+	var mask := _game.player.collision_mask
+	var stood := _game.player.global_position
+	_game.player.collision_mask = 0
+	member.position = _game.player.global_position
+	await _look(6)
+	check(_watch.counts.spieler > 0, "Körper im Spieler nicht bemerkt")
+	# Ohne Boden fiele er aus der Halle, und was niemand sieht, zählt nicht.
+	_game.player.collision_mask = mask
+	_game.player.global_position = stood
+	member.position = _game.crew.members()[1].position
+	await _look(6)
+	check(_watch.counts.kollege > 0, "Körper im Kollegen nicht bemerkt")
+	var pallet := _game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, FREE))
+	await physics_frames(3)
+	member.position = FREE
+	await _look(6)
+	check(_watch.counts.palette > 0, "Körper in Palette nicht bemerkt")
+	pallet.free()
+	member.position = Vector3(Hall.WEST, 0, 0)
+	await _look(6)
+	check(_watch.counts.wand > 0, "Körper in der Wand nicht bemerkt")
+	member.position = FREE
+	member.grip.goods.assign([&"aepfel", &"aepfel"])
+	member.grip._pose = HoldPose.of(member.grip.goods)
+	member.grip._places = HoldPose.places(member.grip.goods, member.grip._pose)
+	await _look(6)
+	check(_watch.counts.kiste_neu == 2, "Kisten aus dem Nichts nicht bemerkt: %d" % _watch.counts.kiste_neu)
+	member.grip.goods.clear()
+	await _look(6)
+	check(_watch.counts.kiste_weg == 2, "Verschwundene Kisten nicht bemerkt")
+	# Über den Boden geschoben, ohne Schritte.
+	for i in 40:
+		member.position += Vector3(0, 0, 0.03)
+		await _look(1)
+	check(_watch.counts.rutscht > 0, "Rutschende Füße nicht bemerkt")
+	# Sonst dreht sie sich gleich wieder dorthin, wo sie arbeitet.
+	_game.crew.set_process(false)
+	for i in 6:
+		member.rotation.y += 2.0
+		await _look(1)
+	await _look(2)
+	check(_watch.counts.drehung > 0, "Ruckartige Drehung nicht bemerkt, %s fährt %s" % [member.duty.kind if member.duty else &"-", member.errand.rides()])
+
+
+## Quer im Weg steht ein Fahrzeug, in dem der Spieler sitzt: Es geht außen herum und kommt an.
+func test_crew_walks_around_an_occupied_vehicle() -> void:
+	await _start(1)
+	var member := await _only_one(FREE + Vector3(-5, 0, 0))
+	for title: String in ["Ameise", "BT", "Gabelstapler"]:
+		var vehicle := _vehicle(title)
+		var home := vehicle.global_transform
+		_put(vehicle, FREE, 0.0)
+		_game.player.enter(vehicle)
+		var to := FREE + Vector3(5.0 * -signf(member.position.x), 0, 0)
+		member.rest(to)
+		await _look(60 * 12)
+		check(member.position.distance_to(to) < 0.4, "%s: kommt nicht vorbei, steht bei %s" % [title, member.position])
+		_game.player.vehicle.driver = null
+		_game.player.vehicle = null
+		_put(vehicle, home.origin, home.basis.get_euler().y)
+	check(_watch.total(BODIES) == 0, "Geht durch: %s" % [_watch.events])
+
+
+## Fährt jemand geradewegs auf einen zu, tritt der beiseite. Kann er nicht weg, hält das Fahrzeug an ihm an.
+func test_crew_steps_out_of_the_way_of_a_vehicle() -> void:
+	await _start(1)
+	var member := await _only_one(FREE)
+	for title: String in ["Ameise", "BT", "Gabelstapler"]:
+		var vehicle := _vehicle(title)
+		member.position = FREE
+		member.rest(FREE)
+		_put(vehicle, FREE + Vector3(0, 0, 6), 0.0)
+		await physics_frames(3)
+		_game.player.enter(vehicle)
+		Input.action_press(&"move_forward")
+		await _look(60 * 3)
+		Input.action_release(&"move_forward")
+		check(vehicle.global_position.z < FREE.z + 3.0, "%s fährt gar nicht" % title)
+		_game.player.vehicle.driver = null
+		_game.player.vehicle = null
+		vehicle.speed = 0.0
+		_put(vehicle, FREE + Vector3(9, 0, 3), 0.0)
+	check(_watch.total(BODIES) == 0, "Wird überfahren: %s" % [_watch.events])
+
+
+## Stichprobe aus tools/check_crew.gd: volles Team, Paletten im Weg, geparkte Fahrzeuge in den Gassen.
+func test_crew_at_work_never_walks_through_anything() -> void:
+	await _start(8)
+	Checker.fill_hall(_game, 4)
+	await physics_frames(5)
+	for i in 8:
+		_game._new_order(false)
+	await _look(60 * 45)
+	check(_watch.walked + _watch.driven > 100.0, "Das Team ist nur %.0f m gelaufen und %.0f m gefahren" % [_watch.walked, _watch.driven])
+	check(_watch.total(BODIES + ["sprung", "drehung"]) == 0, "Verstöße: %s" % [_watch.events.filter(func(event: Dictionary) -> bool: return event.art in BODIES or event.art in ["sprung", "drehung"])])
+
+
+## Der Spieler steht sonst mitten auf der freien Fläche.
+func _send_player_away() -> void:
+	_game.player.global_position = FREE + Vector3(11, 0, 4)
+
+
+## Führt einen Auftrag aus und sieht dabei zu; was herauskam, oder leer nach so vielen Sekunden.
+func _run_duty(member: CrewMember, duty: Duty, seconds: float) -> StringName:
+	member.give(duty)
+	for i in int(seconds * 60.0):
+		await _look(1)
+		if duty.is_over():
+			return duty.reason
+	var step := duty.step()
+	print("hängt bei Schritt %d %s, steht %s, will %s, Weg %s" % [duty.at, step, member.position, member.wants, member.gait.way])
+	return &""
+
+
+func _pallet(at: Vector3, count: int) -> Pallet:
+	var pallet := Pallet.create(&"aepfel" if count else &"", count)
+	_game.add_child(pallet)
+	pallet.global_position = at
+	return pallet
+
+
+func test_duty_carries_every_crate_by_hand() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var from := _pallet(FREE + Vector3(3, 0, 0), 8)
+	var to := _pallet(FREE + Vector3(3, 0, 3), 0)
+	await _look(20)
+	var seen := 8
+	var duty := Duty.new().take(from, 4).put(to).take(from, 4).put(to)
+	member.give(duty)
+	for i in 60 * 40:
+		await _look(1)
+		var now := from.crates.size() + to.crates.size() + member.grip.goods.size()
+		check(now == seen, "Es sind %d statt %d Kisten" % [now, seen])
+		if duty.is_over() or now != seen:
+			break
+	check(duty.is_done(), "Endet mit „%s“ bei Schritt %d" % [duty.reason, duty.at])
+	check(to.crates.size() == 8 and from.crates.is_empty(), "Drüben stehen %d" % to.crates.size())
+	for kind: String in BODIES:
+		check(_watch.total([kind]) == 0, "%s: %s" % [kind, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == kind).slice(0, 3)])
+
+
+func test_duty_dropped_midway_brings_the_goods_back() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var from := _pallet(FREE + Vector3(2, 0, 0), 8)
+	var to := _pallet(FREE + Vector3(-6, 0, 0), 0)
+	await _look(20)
+	var duty := Duty.new().take(from, 2).put(to)
+	member.give(duty)
+	for i in 60 * 20:
+		await _look(1)
+		if duty.at == 1 and not member.grip.is_busy():
+			break
+	check(from.crates.size() == 6, "Nichts genommen")
+	member.drop_duty()
+	for i in 60 * 20:
+		if duty.is_over():
+			break
+		await _look(1)
+	check(duty.reason == Duty.REPLACED and from.crates.size() == 8, "„%s“, %d Kisten" % [duty.reason, from.crates.size()])
+
+
+func test_duty_restocks_from_above_with_the_forklift() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE + Vector3(4, 0, 3))
+	var truck := _vehicle("Gabelstapler")
+	truck.position = FREE + Vector3(6, 0, 4)
+	var rack := _game.add_rack(FREE + Vector3(0, 0, -2), 0.0)
+	var reserve := _pallet(rack.slot_transform(4).origin, 28)
+	rack.put(reserve, 4)
+	await _look(200)
+	var duty := Duty.new(&"nachstellen").mount(truck).grab(reserve).drop(rack, 1).dismount()
+	check(await _run_duty(member, duty, 90.0) == Duty.DONE, "Endet mit „%s“ bei Schritt %d" % [duty.reason, duty.at])
+	check(rack.slots[1] == reserve and rack.slots[4] == null, "Steht nicht unten")
+	check(truck.worker == null and truck.is_physics_processing(), "Der Stapler gehört ihr noch")
+	for kind: String in BODIES:
+		check(_watch.total([kind]) == 0, "%s: %s" % [kind, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == kind).slice(0, 3)])
+
+
+func test_duty_picks_with_the_jack_beside_the_goods() -> void:
+	await _pick_with("Ameise")
+
+
+func test_duty_picks_with_the_hand_jack() -> void:
+	await _pick_with("Hand-Ameise")
+
+
+func _pick_with(title: String) -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE + Vector3(4, 0, 3))
+	var jack := _vehicle(title) if title != "Hand-Ameise" else _game.add_vehicle(HandJack.new(), Vector3.ZERO, 0.0)
+	jack.position = FREE + Vector3(6, 0, 4)
+	var empty := _pallet(FREE + Vector3(-4, 0, 6), 0)
+	var source := _pallet(FREE + Vector3(0, 0, -4), 8)
+	await _look(200)
+	var duty := Duty.new(&"kommissionieren").mount(jack).grab(empty).drive(FREE + Vector3(-1, 0, -2), FREE + Vector3(-5, 0, -2)) \
+			.take(source, 4).put(empty).take(source, 4).put(empty).set_down(Transform3D(Basis.IDENTITY, FREE + Vector3(-8, 0, 0))).dismount()
+	check(await _run_duty(member, duty, 120.0) == Duty.DONE, "Endet mit „%s“ bei Schritt %d" % [duty.reason, duty.at])
+	check(empty.crates.size() == 8 and empty.global_position.distance_to(FREE + Vector3(-8, 0, 0)) < 0.1, "%d Kisten bei %s" % [empty.crates.size(), empty.global_position])
+	for kind: String in BODIES:
+		check(_watch.total([kind]) == 0, "%s: %s" % [kind, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == kind).slice(0, 3)])
+
+
+func test_duty_ends_when_the_vehicle_is_taken() -> void:
+	await _start(1)
+	var member := await _only_one(FREE)
+	var jack := _vehicle("Ameise")
+	jack.position = FREE + Vector3(4, 0, 0)
+	_game.player.enter(jack)
+	var duty := Duty.new().mount(jack).dismount()
+	check(await _run_duty(member, duty, 5.0) == Duty.NO_GEAR, "„%s“" % duty.reason)
+
+
+func test_crew_packs_an_order_crate_by_crate() -> void:
+	await _start(1)
+	Checker.fill_hall(_game, 4)
+	await _look(5)
+	var member := _game.crew.members()[0]
+	member.position = _game.hall.empty_stacks()[0].origin + Vector3(0, 0, 4)
+	await _look(2)
+	_watch = CrewWatch.new(_game)
+	_game.orders[0].lines = {&"zitronen": 8} as Dictionary[StringName, int]
+	var order: Order = null
+	for i in 60 * 120:
+		await _look(1)
+		order = member.order if member.order else order
+		if _game.crew.finished > 0:
+			break
+	check(_game.crew.finished > 0, "Nicht fertig")
+	check(_watch.carried == order.crates() if order else false, "%d Kisten getragen" % _watch.carried)
+	for kind: String in BODIES + ["kiste_neu", "kiste_weg", "kiste_springt", "wagen_fest"]:
+		check(_watch.total([kind]) == 0, "%s: %s" % [kind, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == kind).slice(0, 3)])
+
+
+## Regalware packt das Personal umkartonweise, und keine Packung verschwindet dabei.
+func test_crew_packs_a_shelf_order_and_loses_nothing() -> void:
+	await _start(1)
+	var lines: Dictionary[StringName, int] = {&"tomaten": 12, &"milch": 6}
+	var rack := _game.add_rack(FREE + Vector3(0, 0, -2), 0.0)
+	var i := 0
+	for good: StringName in lines:
+		var crates: Array[StringName] = []
+		crates.resize(Goods.per_pallet(good))
+		crates.fill(good)
+		rack.put(_game._add_pallet(crates, rack.slot_transform(i)), i)
+		i += 1
+	await physics_frames(5)
+	_game.crew.members()[0].position = _game.hall.empty_stacks()[0].origin + Vector3(0, 0, 4)
+	_game.orders.resize(1)
+	_game.orders[0].lines = lines
+	var member := _game.crew.members()[0]
+	var pallet: Pallet = null
+	for frame in 60 * 100:
+		await physics_frames(1)
+		pallet = member.picking.pallet if member.picking and is_instance_valid(member.picking.pallet) else pallet
+		if pallet and pallet.crates.size() == 18:
+			break
+	check(pallet != null and pallet.contents() == lines, "Auf der Palette: %s" % [pallet.contents() if pallet else {}])
+	check(pallet != null and pallet.stack.pieces.size() == 2, "Nicht zwei Umkartons")
+	for slot in 2:
+		var good: StringName = lines.keys()[slot]
+		check(rack.slots[slot].crates.size() == Goods.per_pallet(good) - lines[good], "%s: im Fach liegen %d" % [good, rack.slots[slot].crates.size()])
+
+
+## Ein BT-Fahrer bringt Geliefertes vom Wareneingang zu „Sonstige ab“, ohne dass etwas springt.
+func test_hauler_drives_from_the_inbound() -> void:
+	await _start(0)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_bt"] = 1
+	_game.progress.changed.emit()
+	_game.flow.phase = maxi(_game.flow.phase, 3)
+	_pallet(Hall.inbound_slot(1), 12).fresh = true
+	var brought: Array[Flow.Work] = []
+	_game.flow.work_done.connect(func(work: Flow.Work) -> void: brought.append(work))
+	await _look(120)
+	_watch = CrewWatch.new(_game)
+	for i in 60 * 90:
+		await _look(1)
+		if brought:
+			break
+	check(brought.size() == 1 and Flow.station_at(brought[0].pallet.global_position) == Flow.BEREIT, "Nichts bei „Sonstige ab“ angekommen")
+	check(_watch.total(BODIES + ["sprung"]) == 0, "%s" % [_watch.events.filter(func(event: Dictionary) -> bool: return event.art in BODIES + ["sprung"]).slice(0, 5)])
+	check(_watch.seconds.wagen_fest < 0.3, "BT %.1f s in etwas Festem: %s" % [_watch.seconds.wagen_fest, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == "wagen_fest").slice(0, 4)])
+
+
+## Am Gangende vor der Ostwand: Er soll nach Westen schauen, kommt aber von Westen und kann dort nicht wenden.
+func test_picker_reaches_the_last_slot_of_the_aisle() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.money = 100000
+	_game.buy_upgrade(&"gang")
+	await physics_frames(120)
+	var member := await _only_one(Vector3(12, 0, 4.0))
+	var jack := _game.crew._jack_of(member)
+	jack.position = Vector3(12, 0, 2.95)
+	jack.rotation.y = -PI / 2
+	await physics_frames(60)
+	jack.grab(Pallet.create())
+	member.give(Duty.new(&"packen").mount(jack).drive(Vector3(21.67, 0, 2.95), Vector3(20.67, 0, 2.95)))
+	for i in 60 * 45:
+		await _look(1)
+		if member.duty == null:
+			break
+	check(member.duty == null and jack.position.distance_to(Vector3(21.67, 0, 2.95)) < 0.3, "Steht bei %s, %.2f" % [jack.position, jack.rotation.y])
+	check(absf(angle_difference(jack.rotation.y, PI / 2)) < 0.1, "Schaut nach %.2f" % jack.rotation.y)
+
+
+## Das Auffangnetz: Kommt sein Gerät nirgends mehr an, plant er neu und holt die Ware am Ende zu Fuß.
+func test_picker_who_never_arrives_walks_in_the_end() -> void:
+	await _start(1)
+	_send_player_away()
+	Picking.replanned.clear()
+	var member := _game.crew.members()[0]
+	member.position = _game.hall.empty_stacks()[0].origin + Vector3(0, 0, 4)
+	_game.orders.resize(1)
+	_game.orders[0].lines = {&"zitronen": 2} as Dictionary[StringName, int]
+	var most := 0
+	for i in 60 * 150:
+		await _look(1)
+		var picking := member.picking
+		if picking == null or not is_instance_valid(picking.pallet) or member.jack.load_pallet != picking.pallet:
+			continue
+		if member.duty and member.duty.step() and member.duty.step()[0] == Duty.Step.DRIVE:
+			member.errand.drive.result = Duty.NO_WAY
+		if picking._plans < 2:
+			# Die Uhr des Netzes läuft hier schneller.
+			picking._idle += 1.0
+		most = maxi(most, picking.pallet.crates.size())
+		if most == 1:
+			break
+	check(Picking.replanned.size() == 2, "Netz griff nicht: %s" % [Picking.replanned])
+	check(most == 1, "%d auf der Palette, %s" % [most, Picking.replanned])
+	check(_watch.total(["sprung"]) == 0, "Gesprungen")

@@ -124,7 +124,7 @@ func _process(_delta: float) -> void:
 		return
 	var ear := camera.global_position
 	# Durch die Hallenwand kommt nur ein leises Rauschen.
-	var inside := absf(ear.x) < Hall.EAST and ear.z > Hall.NORTH and ear.y < Hall.HEIGHT
+	var inside := ear.x > Hall.WEST and ear.x < Hall.EAST and ear.z > Hall.NORTH and ear.y < Hall.HEIGHT
 	for list in lanes:
 		for car: Car in list:
 			car.sound(ear, 0.3 if inside else 1.0)
@@ -147,7 +147,7 @@ func _physics_process(delta: float) -> void:
 					continue
 				free = minf(free, _before_truck(car, truck))
 				if turning_off(truck) and absf(car.position.z - Grounds.PUBLIC_ROAD) < 4.0 and not _follows(truck, car):
-					var line := _ahead(car, -car.way * JUNCTION)
+					var line := _ahead(car, Grounds.DRIVE_X - car.way * JUNCTION)
 					# Schon über der Linie: weiterfahren und Platz machen.
 					if line > 0.0:
 						free = minf(free, line)

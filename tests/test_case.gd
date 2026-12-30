@@ -25,11 +25,14 @@ var starts_new := false
 
 
 func _hand_out_jack(game: Game) -> void:
+	game.hall.open_zone(&"gang_1")
+	game.hall.open_zone(&"obst")
 	for old in get_tree().get_nodes_in_group("vehicles"):
 		if old is HandJack and game.is_ancestor_of(old):
 			var jack := game.add_vehicle(PalletJack.new(), old.global_position, old.global_rotation.y)
 			old.get_parent().move_child(jack, old.get_index())
 			old.free()
+			game.fit_out_aisle(true)
 
 
 func physics_frames(count: int) -> void:
@@ -46,6 +49,7 @@ func take_failures() -> PackedStringArray:
 func clean_up() -> void:
 	# Was ein Test einstellt, gilt nicht für den nächsten.
 	Settings.close()
+	Goods.shelved = true
 	for child in get_children():
 		child.queue_free()
 	await get_tree().process_frame

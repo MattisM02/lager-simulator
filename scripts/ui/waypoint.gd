@@ -28,6 +28,10 @@ var _step := {}
 var _shown := 0.0
 
 
+## Sprechblase, die gerade zu lesen ist, im Bild.
+var bubble := Rect2()
+
+
 func _init(pictures: Dictionary) -> void:
 	_pictures = pictures
 	set_anchors_preset(PRESET_FULL_RECT)
@@ -123,7 +127,7 @@ func tick(delta: float, player: Player, wanted: bool, avoid: Array[Control]) -> 
 	_ring.visible = placed
 	modulate.a = _shown
 	if placed:
-		_ring.global_position = Vector3(_step.at.x, Entrance.FLOOR + 0.03 if Entrance.covers(_step.at) and _step.at.y > 0.5 else 0.03, _step.at.z)
+		_ring.global_position = Vector3(_step.at.x, _ground(_step.at) + 0.03, _step.at.z)
 		_ring.scale = Vector3(_step.radius, 1, _step.radius)
 		_material.set_shader_parameter("strength", clampf((away - 0.8) / 1.5, 0.0, 1.0))
 	if not visible or _step.is_empty():
@@ -149,11 +153,16 @@ func tick(delta: float, player: Player, wanted: bool, avoid: Array[Control]) -> 
 	for other in avoid:
 		if other.visible:
 			taken.append(other.get_rect().grow(8))
+	if bubble.has_area():
+		taken.append(bubble.grow(8))
 	if player.vehicle and player.rig.is_first_person():
 		taken.append_array(player.vehicle.panel_rects(camera))
 	var free := PlanMarks.free_spot(Rect2(straight - half, _sign.size), Rect2(low - half, high - low + _sign.size), taken)
 	# Nur das Ausweichen gleitet, dem Ziel selbst folgt das Schild sofort.
 	_aside = _aside.lerp(free.get_center() - straight, 1.0 - exp(-14.0 * delta))
+	# Beim schnellen Umschauen glitte es sonst hinter den Karten hindurch.
+	if taken.any(func(other: Rect2) -> bool: return other.intersects(Rect2(straight + _aside - half, _sign.size))):
+		_aside = free.get_center() - straight
 	var held := straight + _aside
 	_sign.position = (held - half).round()
 	var off := spot - held
@@ -166,3 +175,8 @@ func tick(delta: float, player: Player, wanted: bool, avoid: Array[Control]) -> 
 	else:
 		_arrow.position = held + Vector2(0, half.y + 5.0)
 		_arrow.rotation = PI / 2
+
+
+## Boden unter einem Ziel: Der Parkplatz liegt tiefer, im Büro ist man oben.
+static func _ground(at: Vector3) -> float:
+	return at.y if at.y < -0.5 or at.y > Entrance.ROOF else 0.0

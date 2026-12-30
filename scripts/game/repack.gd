@@ -55,16 +55,39 @@ static func _grow(crates: Array) -> float:
 	return maxf(before - after, 0.0)
 
 
+## Gestapelte Paletten aus der Zeit vor den Umkartons: Wo der Umkarton heute längs liegt, dreht sich der Block mit. Was
+## dadurch oder wegen angebrochener Blöcke nicht mehr aufliegt, rückt Stack.mend() beim Laden zurecht. Die Packungen
+## bleiben dieselben.
+static func box_up(data: Dictionary) -> Dictionary:
+	if data.has("cases"):
+		return data
+	var result := data.duplicate(true)
+	for entry: Array in result.pallets:
+		_turn(entry[1])
+	for entry: Array in result.vehicles:
+		if entry[2] != null:
+			_turn(entry[2])
+		for load: Array in entry[4] if entry.size() > 4 else []:
+			_turn(load[0])
+	return result
+
+
+static func _turn(load: Array) -> void:
+	for piece: Variant in load:
+		if piece is Array and Packs.CATALOG.has(piece[0]) and Packs.case_of(piece[0]).turned != null:
+			piece[3] = not piece[3]
+
+
 ## Wo in dieser Halle Platz für Bodenreihen ist: in Reihen mit Gängen dazwischen, höchstens most Stück.
 static func free_spots(game: Game, planner: Planner, most: int, kind := &"boden") -> Array[Vector3]:
 	var result: Array[Vector3] = []
 	var pitch := FloorBlock.DEPTH + Balance.FLOOR_AISLE
-	var z := Game.FIRST_FLOOR.z + pitch * floorf((game.hall.south - Game.FIRST_FLOOR.z - 2.0) / pitch)
+	var z := Game.FIRST_FLOOR.z + pitch * floorf((Hall.MAX_SOUTH - Game.FIRST_FLOOR.z - 2.0) / pitch)
 	while z > Hall.NORTH + 8.0:
 		var x := Game.FIRST_FLOOR.x
 		while x < Hall.EAST - 5.0 and result.size() < most:
 			var at := Vector3(x, 0, z)
-			if planner.can_place(kind, at, 0.0) and planner.has_aisle(at):
+			if Areas.zone_at(Vector2(x, z)) != &"" and planner.can_place(kind, at, 0.0) and planner.has_aisle(at):
 				result.append(at)
 			x += Planner.ROW_STEP
 		z -= pitch

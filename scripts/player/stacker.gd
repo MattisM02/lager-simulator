@@ -214,11 +214,20 @@ static func _spot(stack: Stack, eye: Vector3, gaze: Vector3) -> Vector2:
 	return last
 
 
+## Der angebrochene Umkarton, auf den man blickt und in den alles aus der Hand noch passt. Ein Stück daneben gilt noch,
+## der nächste zuerst.
 static func _open_grip(stack: Stack, spot: Vector2, good: StringName, count: int) -> Stack.Piece:
+	var best: Stack.Piece = null
+	var least: float = Stack.rules().assist
 	for each in stack.pieces:
-		if each.good == good and each.count + count <= Stack.grip(good) and each.rect().has_point(spot) and stack.is_free(each):
-			return each
-	return null
+		if each.good != good or each.count + count > Stack.grip(good):
+			continue
+		var area := each.rect()
+		var away := spot.distance_to(spot.clamp(area.position, area.end))
+		if away <= least and stack.is_free(each):
+			least = away
+			best = each
+	return best
 
 
 ## Der nächste Platz im Raster, der gut trägt, wenn der Blick nahe genug liegt. Wo die Vorschau schon hängt, hält er etwas
@@ -386,10 +395,8 @@ func _assist(stack: Stack, next: Stack.Piece, lines: Dictionary) -> bool:
 
 
 func _draw() -> void:
-	var places: Array[Transform3D] = []
-	for i in range(fills.count if fills else 0, piece.count):
-		places.append(Transform3D(Basis.IDENTITY, -piece.at) * PackView.spot(piece, i))
-	_ghost.multimesh = PackView.multi(Packs.mesh(piece.good), places)
+	var places: Array[Transform3D] = [Transform3D(Basis.IDENTITY, -piece.at) * PackView.spot(piece)]
+	_ghost.multimesh = PackView.multi(Packs.case_mesh(piece.good, piece.count), places)
 	var size := piece.size()
 	_frame.scale = Vector3(size.x + 0.01, BAR, size.z + 0.01)
 	_cross.scale = Vector3(size.x, BAR, size.z) * Vector3(0.9, 1, 0.9)

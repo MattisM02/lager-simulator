@@ -147,7 +147,7 @@ func test_foot_and_team_nodes_reach_the_game() -> void:
 	progress.changed.emit()
 	await physics_frames(5)
 	var player := _game.player
-	check(is_equal_approx(player.sprint_factor, Balance.SPRINT + 2 * Balance.SPRINT_STEP) and player.hands_factor > 1.8, "Rennen oder Griffe unverändert")
+	check(is_equal_approx(player.sprint_factor, Balance.SPRINT + 2 * Balance.SPRINT_STEP) and is_equal_approx(player.longer_arm, 3 * Balance.ARM_STEP), "Rennen oder Reichweite unverändert")
 	check(_game.crew._members[0].boost_time == Balance.BOOST + Balance.BOOST_STEP, "Ansporn hält nicht länger")
 	progress.owned = {&"ausdauer": 1, &"rutschen": 1}
 	progress.changed.emit()

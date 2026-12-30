@@ -17,6 +17,10 @@ var _probe := BoxShape3D.new()
 var _led := false
 ## Blick zur Gabel: Dann greifen beide Hände zu.
 var _to_fork := true
+## Zum Drehen auf der Stelle und wo es eng ist, stellt das Personal die Deichsel steiler und geht dicht vor ihr.
+var near := false
+## Wie weit sie schon herangekommen ist, 0 bis 1.
+var nearness := 0.0
 
 
 func _build() -> void:
@@ -56,7 +60,7 @@ func is_led() -> bool:
 
 
 func _lean_goal() -> float:
-	return HandJackModel.HELD if _to_fork else HandJackModel.PULLED
+	return lerpf(HandJackModel.HELD if _to_fork else HandJackModel.PULLED, Balance.CREW_DRAWBAR_NEAR, nearness)
 
 
 ## Wo man beim Schieben oder Ziehen steht.
@@ -64,6 +68,19 @@ func _goal(swing := steer) -> Vector3:
 	var at := HandJackModel.handle(swing, _lean_goal())
 	var beside: Vector3 = Walk.push if _to_fork else Walk.pull
 	return (at + Basis(Vector3.UP, swing) * beside) * Vector3(1, 0, 1)
+
+
+## Das Personal lässt los. Sein Platz an der Deichsel ist sofort wieder frei, sonst schöbe er ihn selbst zur Seite.
+func let_go() -> void:
+	staffed = false
+	near = false
+	nearness = 0.0
+	_walker.disabled = true
+
+
+## Steht die Deichsel wieder aufrecht?
+func is_upright() -> bool:
+	return is_equal_approx(_tilt_now, HandJackModel.UPRIGHT)
 
 
 ## Losgelassen steht sie sofort, statt auszurollen.
@@ -114,16 +131,19 @@ func _middle(place: Vector3) -> Vector3:
 
 func _animate(delta: float) -> void:
 	var led := is_led()
+	nearness = move_toward(nearness, 1.0 if near else 0.0, delta * Balance.CREW_CLOSES_IN)
 	if led and not _led:
 		# Wer zugreift, geht das letzte Stück zur Deichsel, statt zu springen.
 		if driver:
 			seat = (global_transform.affine_inverse() * driver.global_position) * Vector3(1, 0, 1)
+		elif is_instance_valid(worker):
+			seat = (global_transform.affine_inverse() * (worker as Node3D).global_position) * Vector3(1, 0, 1)
 		walker_turn = PI if _to_fork else 0.0
 	_led = led
 	if led:
 		_face(delta)
 		var last := seat
-		seat = seat.move_toward(_goal(), maxf(Walk.pace * delta, seat.distance_to(_goal()) * 0.12))
+		seat = seat.move_toward(_goal(), maxf(Balance.CREW_AT_THE_DRAWBAR - absf(speed) * 0.5, 0.8) * delta if staffed else maxf(Walk.pace * delta, seat.distance_to(_goal()) * 0.12))
 		_pace(last, delta)
 	var close := led and seat.distance_to(_goal()) < Walk.close
 	_walker.position = _middle(seat)

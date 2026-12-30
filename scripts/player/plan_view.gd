@@ -64,7 +64,7 @@ static func can_open(player: Player) -> bool:
 	var game := player.get_parent() as Game
 	if game == null:
 		return true
-	return game.plan_area().grow(OUTSIDE).has_point(Vector2(player.global_position.x, player.global_position.z))
+	return game.may_plan(player)
 
 
 ## Der Zeiger bleibt im Fenster, solange man von oben schaut. In Menüs und wenn ein anderes Programm dran ist, ist er frei.

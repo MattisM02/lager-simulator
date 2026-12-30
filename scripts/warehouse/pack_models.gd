@@ -174,8 +174,7 @@ static func keep(id: StringName, size: Vector3, stage: Damage, made: ArrayMesh) 
 static func break_up(id: StringName, size: Vector3, stage: Damage) -> Callable:
 	var models := PackModels.new()
 	models._stage = stage
-	models._look = LOOKS.get(id, PLAIN)
-	models._cell = LOOKS.keys().find(id)
+	models._pick(id)
 	var part := models._part()
 	# Ganz kopieren: Sonst verbeult es die gemerkten Punkte des heilen Modells mit.
 	var whole: Array = (Geo.parts(mesh(id, size))[0] as Array).duplicate(true)
@@ -253,8 +252,7 @@ static func print_key() -> String:
 
 
 func build(id: StringName, size: Vector3, crushed := false) -> ArrayMesh:
-	_look = LOOKS.get(id, PLAIN)
-	_cell = LOOKS.keys().find(id)
+	_pick(id)
 	_crushed = crushed
 	match _look.form:
 		"karton": _carton(size)
@@ -265,17 +263,129 @@ func build(id: StringName, size: Vector3, crushed := false) -> ArrayMesh:
 		"weinkarton": _wine_box(size)
 		"kasten": _bottle_crate(size)
 		"sack": _sack(size)
+		"umkarton": _case(size, BOARD, SOFT)
+		"umtray": _case(size, FILM, SOFT * 1.5)
+		"umfolie": _case(size, FILM, SOFT * 3.0)
+		"umkasten": _case(size, PAPER, SOFT * 1.5)
+		"umsack": _case(size, FILM, 0.045)
 	_fit(size)
 	if crushed:
 		_geo.bend(_crush.bind(size))
 	return _geo.mesh_with_lods()
 
 
+## Die Kennung eines Umkartons: Die Ware mit CASE dahinter ist die geschlossene Umverpackung, mit CASE_FAR ihr Kasten für die Ferne.
+const CASE := "#"
+const CASE_FAR := "#~"
+## So viel vom Bild jeder Seite nimmt der Aufdruck höchstens ein, Breite und Höhe.
+const CASE_PRINT := Vector2(0.88, 0.62)
+const CASE_HOLE := Vector2(0.1, 0.028)
+static var _aspects := {}
+
+
+func _pick(id: StringName) -> void:
+	var good := StringName(String(id).get_slice(CASE, 0))
+	_look = LOOKS.get(good, PLAIN)
+	_cell = LOOKS.keys().find(good)
+	if String(id).contains(CASE):
+		_look = _look.duplicate()
+		var hull: String = Packs.case_of(good).hull
+		_look.form = "um" + hull
+		_look.merge({"plain": id.ends_with(CASE_FAR), "panels": _panels_of(good)})
+
+
+## Wie breit und hoch die Aufdrucke auf der einzelnen Packung sind: Auf dem Umkarton stehen sie im selben Verhältnis.
+static func _panels_of(good: StringName) -> Dictionary:
+	if not _aspects.has(good):
+		var models := PackModels.new()
+		models.build(good, Packs.CATALOG[good].size)
+		_aspects[good] = models.panels
+	return _aspects[good]
+
+
+## Geschlossene Umverpackung mit der Marke auf allen vier Seiten: Karton mit Klebeband und Grifflöchern, Tray unter Folie,
+## Folienpack oder Kunststoffkasten mit Deckelrand.
+func _case(size: Vector3, stuff: float, soft: float) -> void:
+	const OUT := 0.0008
+	var plain: bool = _look.plain
+	var hull: String = _look.form
+	var color: Color = _look.get("board", _look.get("paper", KRAFT))
+	if hull in ["umfolie", "umsack"]:
+		color = _look.get("paper", color)
+	elif hull == "umtray":
+		color = (_look.get("paper", color) as Color).lerp(_look.get("accent", color), 0.35)
+	var box := size - Vector3(OUT * 2, 0.008 if hull == "umsack" else OUT, OUT * 2)
+	_body(box, Vector3(0, box.y / 2, 0), {}, color, stuff, 0.0 if plain else soft, "", 5 if _crushed else 0)
+	var foot := 0.0
+	var head := size.y
+	match hull:
+		"umtray":
+			# Die Ware steht in einem niedrigen Tray.
+			foot = minf(size.y * 0.2, 0.07)
+			_belt(size, 0.0, foot, _look.get("board", KRAFT), BOARD)
+		"umkasten":
+			var rim := minf(size.y * 0.12, 0.05)
+			head -= rim
+			foot = rim * 0.6
+			_belt(size, head, size.y, color * 0.8, PAPER)
+			_belt(size, 0.0, foot, color * 0.8, PAPER)
+		"umsack":
+			# Zugenähter Rand oben.
+			_body(Vector3(size.x * 0.9, 0.012, 0.03), Vector3(0, size.y - 0.006, 0), {}, _look.accent, PAPER)
+		"umkarton":
+			var tape := minf(0.03, size.z * 0.1)
+			var x := size.x / 2 - soft
+			_quad([Vector3(-x, size.y, tape), Vector3(-x, size.y, -tape), Vector3(x, size.y, -tape), Vector3(x, size.y, tape)], "", TAPE, FILM)
+	var region := _print_region(Vector2(size.x, head - foot))
+	for turn in 4:
+		var way := Basis(Vector3.UP, turn * PI / 2)
+		var wide := size.x if turn % 2 == 0 else size.z
+		var out := (size.z if turn % 2 == 0 else size.x) / 2
+		var hole := turn % 2 == 1 and hull in ["umkarton", "umkasten"] and head - foot > 0.16
+		var room := head - foot - (CASE_HOLE.y * 2.5 if hole else 0.0)
+		var middle := foot + room / 2
+		if region != "":
+			var panel: Vector2 = _look.panels[region]
+			var part := panel * minf(wide * CASE_PRINT.x / panel.x, room * (CASE_PRINT.y if region == "label" else 0.8) / panel.y)
+			_sign(way, Vector3(0, middle, out), part, region, color, stuff if region == "front" else PAPER)
+		if hole:
+			_sign(way, Vector3(0, head - CASE_HOLE.y * 1.6, out), CASE_HOLE, "", Color(0.05, 0.04, 0.03), PAPER)
+
+
+## Der Aufdruck, der auf dieser Seite am größten wirkt; der schmale Streifen eines Trays bleibt klein.
+func _print_region(face: Vector2) -> String:
+	var best := ""
+	var most := 0.0
+	for region: String in ["front", "label"]:
+		if _look.panels.has(region):
+			var panel: Vector2 = _look.panels[region]
+			var part := panel * minf(face.x / panel.x, face.y / panel.y)
+			if part.x * part.y > most * 1.1:
+				most = part.x * part.y
+				best = region
+	return best
+
+
+## Flaches Bild auf einer Seite: at ist seine Mitte, vorn heraus z.
+func _sign(way: Basis, at: Vector3, part: Vector2, region: String, tint: Color, stuff: float) -> void:
+	var corners: Array[Vector3] = []
+	for corner: Vector2 in [Vector2(-0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5), Vector2(0.5, -0.5)]:
+		corners.append(way * (at + Vector3(corner.x * part.x, corner.y * part.y, 0)))
+	_quad(corners, region, tint, stuff)
+
+
+## Streifen rings um den Kasten.
+func _belt(size: Vector3, from: float, to: float, tint: Color, stuff: float) -> void:
+	for turn in 4:
+		_sign(Basis(Vector3.UP, turn * PI / 2), Vector3(0, (from + to) / 2, (size.z if turn % 2 == 0 else size.x) / 2),
+				Vector2(size.x if turn % 2 == 0 else size.z, to - from), "", tint, stuff)
+
+
 ## Schaden an der vorderen oberen Ecke, je nach Stoff: Pappe knickt und reißt faserig auf, Folie dehnt sich weiter
 ## und reißt an der Kante entlang, ein Sack sackt zusammen und wird am Bauch aufgeschlitzt.
 func _break(size: Vector3) -> void:
 	var part := _part()
-	var soft: Dictionary = GIVE.get(_look.form, GIVE.karton)
+	var soft: Dictionary = GIVE.get(_look.form.trim_prefix("um"), GIVE.karton)
 	var least := minf(size.x, minf(size.y, size.z))
 	var side := 1.0 if posmod(_cell, 2) == 0 else -1.0
 	var corner := Vector3(side * size.x / 2, size.y, size.z / 2)
@@ -289,7 +399,7 @@ func _break(size: Vector3) -> void:
 	var from := corner
 	var to := Vector3(side * size.x * 0.5, size.y * 0.35, size.z / 2)
 	var over := Vector3(-side * size.x * (0.05 if _stage == Damage.TORN else 0.32), size.y * 0.92, size.z / 2)
-	var sack: bool = _look.form == "sack"
+	var sack: bool = _look.form in ["sack", "umsack"]
 	if sack:
 		Geo._split(part, 0.045, AABB(Vector3(-size.x * 0.25, size.y * 0.5, -size.z * 0.3), Vector3(size.x * 0.65, size.y, size.z * 0.6)))
 		from = Vector3(side * size.x * 0.3, size.y, size.z * 0.12)

@@ -295,7 +295,8 @@ func test_old_save_keeps_goods_money_and_racks() -> void:
 	check(_game.orders.size() == data.orders.size(), "Aufträge verloren")
 	for i in _game.orders.size():
 		check(_game.orders[i].crates() == Pallet.MAX_CRATES and _game.orders[i].reward >= data.orders[i][2], "Auftrag %d: %s" % [i, _game.orders[i].lines])
-	check(_game.player.carried.size() == data.carried.size(), "Kisten aus der Hand verloren")
+	# Eine bleibt in der Hand, die übrigen sind zurück bei ihrer Ware oder stehen daneben.
+	check(_game.player.carried == data.carried.slice(-1), "In der Hand: %s" % [_game.player.carried])
 	check(_game.progress.sold[&"aepfel"] == 4 * data.progress.sold[&"aepfel"] and is_equal_approx(_game.progress.pace, data.progress.pace / 4.0), "Warenkunde oder Bestzeit nicht umgerechnet")
 	# Einmal gespeichert ist er neu: Beim nächsten Laden wächst nichts mehr.
 	var saved := _game.to_save()
@@ -314,17 +315,28 @@ func test_staff_and_buyer_keep_the_rows_going() -> void:
 	await _start()
 	_game.progress.owned[&"personal"] = 1
 	_game.orders.resize(1)
+	# Kiste für Kiste dauert eine ganze Palette länger, als ein Test laufen soll.
+	for good: StringName in _game.orders[0].lines:
+		_game.orders[0].lines[good] = 4
 	await physics_frames(30)
 	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
 	var member := crew.members()[0]
-	check(member.order == _game.orders[0], "Auftrag nicht begonnen")
 	for i in 300:
-		member.order.work = i / 300.0
-		member._shown = member.order.work
-		member.work(0.001, 1000.0)
+		if member.pallet:
+			break
+		await physics_frames(1)
+	check(member.order == _game.orders[0], "Auftrag nicht begonnen")
+	var wanted := member.order.crates()
+	var most := 0
+	for i in 60 * 130:
+		await physics_frames(1)
+		if crew.finished > 0 or member.order == null:
+			break
+		if member.picking and is_instance_valid(member.picking.pallet):
+			most = maxi(most, member.picking.pallet.crates.size())
 		for block: FloorBlock in _group("floors"):
 			for slot: Variant in block.slots:
 				if slot:
 					var local: Vector3 = slot.to_local(member.position)
 					check(absf(local.x) > 0.4 or absf(local.z) > 0.6, "läuft bei %.2f durch eine Palette" % member.order.work)
-	check(member.pallet.crates.size() == Pallet.MAX_CRATES, "Personal packt %d Kisten" % member.pallet.crates.size())
+	check(most == wanted, "Personal packt die Palette nicht voll: %d" % most)

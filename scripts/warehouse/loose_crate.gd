@@ -17,6 +17,8 @@ const LOWEST := -0.4
 const IMPACT := 1.0
 
 var good := &""
+## Packungen darin; eine Obstkiste ist immer eine.
+var count := 1
 ## Ihre Mitte im letzten Takt.
 var _before := Vector3.INF
 var size := Goods.CRATE_SIZE
@@ -27,7 +29,7 @@ var damage := 0:
 	set(value):
 		damage = value
 		if _look and Goods.is_pack(good):
-			_look.mesh = Packs.damaged(good, damage as PackModels.Damage) if damage else Goods.crate_mesh(good)
+			_look.mesh = Packs.case_damaged(good, count, damage as PackModels.Damage) if damage else Goods.unit_mesh(good, count)
 ## Fliegt oder rollt noch nach einem Wurf.
 var flying := false
 var _safe := Vector3.INF
@@ -37,12 +39,13 @@ var _look: MeshInstance3D
 
 
 ## Legt eine Kiste in die Welt: at ist ihr Fuß, push ihr Schwung.
-static func drop(parent: Node, kind: StringName, at: Transform3D, push := Vector3.ZERO) -> LooseCrate:
+static func drop(parent: Node, kind: StringName, at: Transform3D, push := Vector3.ZERO, many := 1) -> LooseCrate:
 	var crate := LooseCrate.new()
 	crate.good = kind
+	crate.count = many
 	if Goods.is_pack(kind):
-		crate.size = Packs.CATALOG[kind].size
-		crate.mass = Goods.kilo(kind)
+		crate.size = Goods.unit_size(kind, many)
+		crate.mass = Goods.unit_kilo(kind, many)
 	parent.add_child(crate)
 	crate.global_transform = at.orthonormalized().translated_local(Vector3.UP * crate.size.y / 2)
 	crate.linear_velocity = push
@@ -72,7 +75,7 @@ func crush() -> void:
 		fruit.top_level = true
 		add_child(fruit)
 		var at := global_position + out
-		var ray := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 4.0, Layers.SOLID)
+		var ray := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 4.0, Layers.SOLID | Layers.SLOPE)
 		var ground: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
 		at.y = ground.position.y if ground else 0.0
 		fruit.global_transform = Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at + Vector3.UP * (0.045 - Goods.FRUIT_HIGH))
@@ -81,7 +84,7 @@ func crush() -> void:
 func _init() -> void:
 	add_to_group("lying")
 	collision_layer = Layers.LOOSE
-	collision_mask = Layers.SOLID | Layers.LOOSE
+	collision_mask = Layers.SOLID | Layers.LOOSE | Layers.SLOPE
 	mass = Balance.LOAD_CRATE
 	linear_damp = 0.4
 	angular_damp = 1.5
@@ -94,7 +97,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	_look = MeshInstance3D.new()
-	_look.mesh = Goods.crate_mesh(good)
+	_look.mesh = Goods.unit_mesh(good, count)
 	_look.layers = Layers.INDOOR
 	_look.position.y = -size.y / 2
 	add_child(_look)

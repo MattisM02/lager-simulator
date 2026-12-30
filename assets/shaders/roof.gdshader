@@ -56,11 +56,11 @@ void fragment() {
 	float corner = 1.0 - smoothstep(0.2, 1.4 + cloud, min(rim.x, rim.y));
 	color = mix(color, vec3(0.12, 0.115, 0.1), corner * 0.6);
 	// Rund um die Abläufe steht das Wasser länger.
-	vec2 drain = vec2(abs(p.x) - 22.6, (fract((p.y - area.y) / 12.0) - 0.5) * 12.0);
+	vec2 drain = vec2(abs(p.x - 0.5 * (area.x + area.z)) - 0.5 * (area.z - area.x) + 1.4, (fract((p.y - area.y) / 12.0) - 0.5) * 12.0);
 	color *= 1.0 - 0.5 * (1.0 - smoothstep(0.2, 1.5 + cloud, length(drain * vec2(1.0, 0.7))));
 	// Weicher Schatten um die Lüftungsgeräte, vom Licht weggezogen
 	float row = clamp(round((p.y - units.y) / units.z), 0.0, floor((area.w - 2.5 - units.y) / units.z));
-	vec2 off = abs(vec2(abs(p.x - 0.25) - units.x, p.y - units.y - row * units.z - 0.35)) - vec2(1.5, 0.85);
+	vec2 off = abs(vec2(abs(p.x - 0.5 * (area.x + area.z) - 0.25) - units.x, p.y - units.y - row * units.z - 0.35)) - vec2(1.5, 0.85);
 	float near = length(max(off, 0.0));
 	color *= 1.0 - 0.55 * (1.0 - smoothstep(0.0, 0.7, near));
 

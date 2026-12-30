@@ -3,6 +3,8 @@ extends TestCase
 
 ## So tief (m) darf eine Kiste höchstens in etwas stecken: Rechenungenauigkeit, nicht sichtbar.
 const DEEP := 0.012
+## Ein Stück Ostwand, vor dem nichts steht.
+const BARE_WALL := Vector3(Hall.EAST, 0, 14)
 
 var _game: Game
 var _player: Player
@@ -14,7 +16,6 @@ func _start() -> void:
 	_game = add_scene("res://scenes/main.tscn")
 	_player = _game.player
 	_game.weather._left = INF
-	_player.max_carried = 99
 	await physics_frames(5)
 
 
@@ -66,12 +67,12 @@ func _carry(load: Array) -> void:
 	await physics_frames(40)
 
 
-## Stellt sich frei vor dieses Ziel und schaut hin. Falsch, wenn dort nirgends Platz ist.
+## Stellt sich frei vor dieses Ziel und schaut hin, am liebsten von Westen: So steht er gerade vor der Ostwand. Falsch, wenn dort nirgends Platz ist.
 func _face(goal: Vector3) -> bool:
 	for far: float in [2.6, 3.4]:
 		for i in 16:
-			var at := Vector3(goal.x, 0.02, goal.z) + Vector3(0, 0, far).rotated(Vector3.UP, i * TAU / 16)
-			if _player._is_free(at) and _player._is_free(at.lerp(Vector3(goal.x, 0.02, goal.z), 0.3)):
+			var at := Vector3(goal.x, 0.02, goal.z) + Vector3(0, 0, far).rotated(Vector3.UP, (i + 12) * TAU / 16)
+			if Hall.room_rect().has_point(Vector2(at.x, at.z)) and _player._is_free(at) and _player._is_free(at.lerp(Vector3(goal.x, 0.02, goal.z), 0.3)):
 				_player.global_position = at
 				_player.velocity = Vector3.ZERO
 				var way := goal - at
@@ -135,13 +136,13 @@ func test_loads_stay_out_of_racks() -> void:
 
 func test_loads_stay_out_of_walls() -> void:
 	await _start()
-	await _against("Wand", Vector3(Hall.EAST, 0, 4.5))
+	await _against("Wand", BARE_WALL)
 
 
 ## Gegenprobe: Ohne LoadRoom misst _depth deutliches Eindringen.
 func test_the_measure_finds_a_load_in_the_wall() -> void:
 	await _start()
-	await _face(Vector3(Hall.EAST, 0, 4.5))
+	await _face(BARE_WALL)
 	await _carry([&"gurken", &"gurken"])
 	_player.load_room._boxes.clear()
 	check(await _bump() > 0.1, "Messung findet nichts")
@@ -242,7 +243,7 @@ func test_crouching_keeps_the_load_off_the_floor() -> void:
 ## Ruhig vor der Wand stehen: Nichts zittert.
 func test_a_load_at_the_wall_keeps_still() -> void:
 	await _start()
-	await _face(Vector3(Hall.EAST, 0, 4.5))
+	await _face(BARE_WALL)
 	await _carry([&"gurken", &"gurken"])
 	Input.action_press("move_forward")
 	await physics_frames(90)
@@ -259,7 +260,7 @@ func test_dropping_at_the_wall_stays_inside() -> void:
 	await _start()
 	for load: Array in [[&"gurken", &"gurken"], [&"mehl", &"mehl"]]:
 		_player.carry([] as Array[StringName])
-		await _face(Vector3(Hall.EAST, 0, 4.5))
+		await _face(BARE_WALL)
 		await _carry(load)
 		Input.action_press("move_forward")
 		await physics_frames(60)
@@ -278,7 +279,7 @@ func test_goods_turn_in_the_hand() -> void:
 	await _start()
 	for load: Array in _loads():
 		_player.carry([] as Array[StringName])
-		await _face(Vector3(Hall.EAST, 0, 4.5))
+		await _face(BARE_WALL)
 		await _carry(load)
 		var flat := _player.load_room.bounds(0.0).size
 		var start := _player._carry_nodes[0].global_basis.orthonormalized()
@@ -303,3 +304,25 @@ func test_goods_turn_in_the_hand() -> void:
 		await physics_frames(5)
 		_player.carry([] as Array[StringName])
 		check(not _player.stacker.turned and _player._turn == 0.0, "Drehung bleibt mit leeren Händen")
+
+
+## Mit einem Karton zwischen den Paletten der schmalen Gasse eingeklemmt: Längs der Gasse kommt man immer wieder heraus.
+func test_load_room_never_locks_him_in_a_narrow_gap() -> void:
+	await _start()
+	_game.money += 20000
+	_game.buy_upgrade(&"gang")
+	await physics_frames(30)
+	var carton: Array[StringName] = [&"penne", &"penne", &"penne", &"penne"]
+	for z: float in [0.3, -0.12, -0.2]:
+		for yaw: float in [PI / 2, -PI / 2]:
+			for key: String in ["move_forward", "move_back"]:
+				_player.global_position = Vector3(20.995, 0.001, z)
+				_player.velocity = Vector3.ZERO
+				_player.carry(carton)
+				_player.rig.yaw = yaw
+				await physics_frames(10)
+				var from := _player.global_position
+				Input.action_press(key)
+				await physics_frames(60)
+				Input.action_release(key)
+				check(_player.global_position.distance_to(from) > 1.0, "z %.2f, Blick %.1f, %s: steckt fest" % [z, yaw, key])

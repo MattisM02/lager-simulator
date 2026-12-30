@@ -29,6 +29,8 @@ const SINGLE := -1
 static var only_fruit := false
 ## Lagerstufe, mit der das Sortiment wächst; setzt das Spiel.
 static var level := 1
+## Regalware gibt es erst mit Gang 1; setzt das Spiel.
+static var shelved := true
 ## Ausbaustufe der Kühle: 0 = keine Kühlware.
 static var cool := 0
 ## Ware aus einem älteren Spielstand, die noch im Lager steht oder bestellt ist: Sie bleibt zu haben, auch vor ihrer Stufe.
@@ -57,7 +59,7 @@ static func listed() -> Array[StringName]:
 	var result: Array[StringName] = []
 	result.assign(CATALOG.keys())
 	if not only_fruit:
-		result.append_array(Packs.listing().filter(func(good: StringName) -> bool: return level_of(good) <= level or good in kept))
+		result.append_array(Packs.listing().filter(func(good: StringName) -> bool: return shelved and level_of(good) <= level or good in kept))
 		result.append_array(cool_goods(cool))
 	return result
 
@@ -75,7 +77,7 @@ static func level_of(good: StringName) -> int:
 static func locked() -> Array[StringName]:
 	var result: Array[StringName] = []
 	if not only_fruit:
-		result.assign(Packs.listing().filter(func(good: StringName) -> bool: return level_of(good) > level and good not in kept))
+		result.assign(Packs.listing().filter(func(good: StringName) -> bool: return (not shelved or level_of(good) > level) and good not in kept))
 	return result
 
 
@@ -150,6 +152,35 @@ static func per_pallet(good: StringName) -> int:
 ## So viele umfasst ein Griff.
 static func grip(good: StringName) -> int:
 	return Stack.grip(good) if is_pack(good) else Balance.GRIP_CRATES
+
+
+## Was man auf einmal in der Hand hat: eine Obstkiste oder einen Umkarton. Gezählt werden überall die Packungen darin.
+static func unit(good: StringName) -> int:
+	return Stack.grip(good) if is_pack(good) else 1
+
+
+## Eine Liste als Einheiten: [[Ware, Packungen darin]].
+static func units(goods: Array[StringName]) -> Array[Array]:
+	var result: Array[Array] = []
+	for good in goods:
+		if result and result[-1][0] == good and result[-1][1] < unit(good):
+			result[-1][1] += 1
+		else:
+			result.append([good, 1])
+	return result
+
+
+static func unit_mesh(good: StringName, count: int) -> ArrayMesh:
+	return Packs.case_mesh(good, count) if is_pack(good) else crate_mesh(good)
+
+
+static func unit_size(good: StringName, count: int) -> Vector3:
+	return Stack.block(good, count) if is_pack(good) else CRATE_SIZE
+
+
+## Was eine Einheit in der Hand wiegt. Auf der Palette zählt weiter kilo() je Packung.
+static func unit_kilo(good: StringName, count: int) -> float:
+	return Packs.case_kilo(good, count) if is_pack(good) else Balance.LOAD_CRATE
 
 
 ## In Kisten einer Obstpalette umgerechnet: Damit zählen Erfahrung, Warenkunde und Bestzeit für beides gleich.

@@ -52,6 +52,8 @@ var has_fork := false
 ## Was Displays und Klemmbrett zeigen, wenn für einen selbst nichts zu packen ist (Game.pause_note).
 var pause_note := {"page": {"head": "NORDHUB", "big": "Pause", "rows": [["Alles verladen", &""]]}, "team": [], "free": false}
 var fork_max := 0.0
+var _fork_pace := FORK_SPEED
+var _fork_for := 0.0
 ## Zwischen diesen Höhen der Gabel sinkt das Tempo bis auf Balance.RAISED_PACE.
 var raised := Vector2(0.6, 2.5)
 ## Z-Lage der Lastmitte auf der Gabel.
@@ -87,6 +89,8 @@ var lifting := 0
 var fork_height := 0.0
 var load_pallet: Pallet
 var driver: Player
+## Wer vom Personal darauf sitzt, siehe StaffDrive.
+var worker: Node3D
 ## So viel vom Höchsttempo bleibt bei vollem Einschlag, siehe Balance.
 var curve := 1.0
 var _bend := 0.0
@@ -167,11 +171,15 @@ static func shown(of_key: String) -> String:
 	return SHOWN.get(of_key, of_key)
 
 
+const HALF_BASE := 0.8
+var _pitch := 0.0
+
+
 func _ready() -> void:
 	add_to_group("vehicles")
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	collision_layer = Layers.VEHICLE
-	collision_mask = Layers.SOLID
+	collision_mask = Layers.SOLID | Layers.WALKERS_ONLY | Layers.STAFF
 	body = Node3D.new()
 	add_child(body)
 	fork = Node3D.new()
@@ -343,7 +351,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 		move_and_slide()
 		if pushed:
 			remove_collision_exception_with(pushed)
-		global_position.y = 0.0
+		rest_on_ground()
 		if get_slide_collision_count() > 0:
 			var real := get_real_velocity().dot(-global_basis.z)
 			if absf(real) < absf(speed):
@@ -814,6 +822,8 @@ func _move_fork(lift: float, delta: float) -> void:
 	if is_zero_approx(lift):
 		_fork_latched = false
 		if _fork_target < 0.0:
+			_fork_pace = FORK_SPEED
+			_fork_for = 0.0
 			return
 		lift = signf(_fork_target - fork_height)
 	else:
@@ -837,12 +847,14 @@ func _move_fork(lift: float, delta: float) -> void:
 		if not slot.is_empty():
 			_drop(slot.rack.slot_transform(slot.index), slot)
 			return
-	var step := FORK_SPEED * fork_factor * delta
+	_hasten(delta)
+	var step := _fork_pace * fork_factor * delta
 	var next := clampf(fork_height + lift * step, 0.0, fork_max)
 	if _fork_target >= 0.0:
 		next = move_toward(fork_height, _fork_target, step)
 		if is_equal_approx(next, _fork_target):
 			_fork_target = -1.0
+			_fork_for = 0.0
 	if next != fork_height and not contact.fork_free(next):
 		_fork_target = -1.0
 		return
@@ -854,6 +866,19 @@ func _move_fork(lift: float, delta: float) -> void:
 	_place_load_shape()
 	if load_pallet and lift < 0.0 and fork_height <= 0.0:
 		_drop(Transform3D(Basis(Vector3.UP, load_pallet.global_rotation.y), load_point()), {})
+
+
+## Kurze Hübe bleiben fein, auf langen holt die hohe Gabel auf.
+func _hasten(delta: float) -> void:
+	_fork_for += delta
+	if fork_max <= 1.0 or _fork_target < 0.0 and _fork_for < Balance.FORK_FINE:
+		_fork_pace = FORK_SPEED
+		return
+	var most := Balance.FORK_FAST
+	# Von selbst bremst sie vor der Ebene, und von Hand vor dem Boden und dem Anschlag.
+	var left := absf(_fork_target - fork_height) if _fork_target >= 0.0 else minf(fork_height, fork_max - fork_height) + 0.4
+	most = clampf(left * Balance.FORK_EASE, FORK_SPEED, most)
+	_fork_pace = minf(_fork_pace + Balance.FORK_GAIN * delta, most)
 
 
 ## Zu wenig weit drin: Die Palette kippelt auf den Gabelspitzen und bleibt stehen.
@@ -888,7 +913,7 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 	pallet.reset_physics_interpolation()
 	pallet.set_carried(false)
 	if slot.is_empty():
-		pallet.global_position.y = 0.0
+		pallet.global_position.y = Hall.ground_at(pallet.global_position)
 	else:
 		(slot.rack as Store).put(pallet, slot.index)
 		if slot.rack is Rack:
@@ -985,9 +1010,20 @@ func _overlaps(shape: Shape3D, at: Transform3D) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.transform = at
-	query.collision_mask = Layers.SOLID
+	query.collision_mask = Layers.SOLID | Layers.WALKERS_ONLY
 	query.exclude = [get_rid()]
 	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+## Auf den Boden, auch auf der Auffahrt. Der Körper bleibt über dem höheren Ende, sonst eckt er an der Kante an;
+## gezeigt wird das Fahrzeug so geneigt wie die Schräge.
+func rest_on_ground() -> void:
+	var forward := -global_basis.z * HALF_BASE
+	var front := Hall.ground_at(global_position + forward)
+	var rear := Hall.ground_at(global_position - forward)
+	global_position.y = maxf(front, rear)
+	_pitch = atan2(front - rear, HALF_BASE * 2.0)
+	body.position.y = (front + rear) / 2.0 - global_position.y
 
 
 ## Feder-Dämpfer für Nicken (x) und Wanken (y).
@@ -996,5 +1032,5 @@ func _sway(force: Vector2, delta: float) -> void:
 	_tilt_velocity += ((target - _tilt) * 140.0 - _tilt_velocity * 13.0) * delta
 	_tilt += _tilt_velocity * delta
 	_tilt = _tilt.clampf(-0.12, 0.12)
-	body.rotation.x = _tilt.x
+	body.rotation.x = _tilt.x + _pitch
 	body.rotation.z = -_tilt.y

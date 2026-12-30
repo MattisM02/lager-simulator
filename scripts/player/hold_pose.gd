@@ -4,7 +4,7 @@ extends Object
 ## Alles im Raum der Figur (vorn ist -z), Höhen über pose(…).height. Welche Haltung gilt, steht in Balance.HOLDS.
 ##
 ##   var pose := HoldPose.of(goods)
-##   var places := HoldPose.places(goods, pose)            # je Packung eine Lage
+##   var places := HoldPose.places(goods, pose)            # je Einheit eine Lage
 ##   var hands := HoldPose.hands(pose, HoldPose.box(goods, pose))   # [links, rechts], {} = freie Hand
 ##
 ## Die Hände sind {at: Transform3D, bend: float}, zu lesen wie PalmRest: y von der Ware zum Handrücken, -z Fingerrichtung.
@@ -21,14 +21,14 @@ const REACH := {"left": &"griff", "right": &"griff"}
 
 static func weight(goods: Array[StringName]) -> float:
 	var result := 0.0
-	for good in goods:
-		result += Goods.kilo(good)
+	for unit in Goods.units(goods):
+		result += Goods.unit_kilo(unit[0], unit[1])
 	return result
 
 
-## obst oder die Form der Verpackung (PackModels.LOOKS).
+## obst oder die Hülle des Umkartons (Packs.case_of).
 static func form(good: StringName) -> String:
-	return PackModels.LOOKS.get(good, {}).get("form", "karton") if Goods.is_pack(good) else "obst"
+	return Packs.case_of(good).hull if Goods.is_pack(good) else "obst"
 
 
 ## Die erste passende Zeile aus Balance.HOLDS, dazu layer: in welcher Lage Obstkisten man anfasst.
@@ -47,10 +47,11 @@ static func _row(goods: Array[StringName]) -> Dictionary:
 	if goods.is_empty():
 		return Balance.HOLDS[-1]
 	var kind := form(goods[0])
-	var wide: float = Packs.CATALOG[goods[0]].size.x if Goods.is_pack(goods[0]) else Goods.CRATE_SIZE.z
+	var box := Stack.block(goods[0], goods.size()) if Goods.is_pack(goods[0]) else Vector3.ZERO
+	var wide := maxf(box.x, box.z) if box else Goods.CRATE_SIZE.z
 	var heavy := weight(goods)
 	for row: Dictionary in Balance.HOLDS:
-		if (row.forms.is_empty() or kind in row.forms) and goods.size() <= row.most and heavy <= row.kg and wide <= row.wide:
+		if (row.forms.is_empty() or kind in row.forms) and Goods.units(goods).size() <= row.most and heavy <= row.kg and wide <= row.wide:
 			return row
 	return Balance.HOLDS[-1]
 
@@ -68,8 +69,7 @@ static func places(goods: Array[StringName], pose: Dictionary) -> Array[Transfor
 	var deep := 0.0
 	for block: Array in _blocks(goods):
 		var size: Vector3 = block[2].size
-		for i: int in block[1]:
-			result.append(Transform3D(Basis(Vector3.UP, 0.0 if size.x >= size.z else PI / 2), Vector3(0, y, 0)) * Transform3D(Basis.IDENTITY, Stack.cell(block[0], i) - block[2].get_center() * Vector3(1, 0, 1)))
+		result.append(Transform3D(Basis(Vector3.UP, 0.0 if size.x >= size.z else PI / 2), Vector3(0, y, 0)))
 		y += size.y
 		deep = maxf(deep, minf(size.x, size.z))
 	var part := minf(1.0, MOST_HIGH / y)
@@ -122,9 +122,6 @@ static func _hand(grip: StringName, side: float, held: AABB) -> Dictionary:
 		&"mitte":
 			# Eine Hand trägt allein.
 			return _rest(Vector3(middle.x + side * 0.02, held.position.y, middle.z), Vector3.DOWN, Vector3(-side * 0.5, 0, -1), 0.0)
-		&"oben":
-			# Hängt am gestreckten Arm, die Finger haken sich ein.
-			return _rest(Vector3(middle.x, held.end.y, middle.z), Vector3(side, 0, 0), Vector3.DOWN, 0.9)
 	return {}
 
 
@@ -134,21 +131,10 @@ static func _rest(at: Vector3, back: Vector3, fingers: Vector3, bend: float) -> 
 	return {"at": Transform3D(Basis(y.cross(z), y, z), at), "bend": bend}
 
 
-## [Ware, Anzahl, Umriss] je Griff, von unten nach oben. Ein angebrochener Griff ist so breit wie das, was da ist.
+## [Ware, Packungen, Umriss] je Umkarton, von unten nach oben.
 static func _blocks(goods: Array[StringName]) -> Array[Array]:
 	var result: Array[Array] = []
-	var seen := {}
-	for good in goods:
-		if seen.has(good):
-			continue
-		seen[good] = true
-		var left := goods.count(good)
-		while left > 0:
-			var many := mini(left, Goods.grip(good))
-			var size: Vector3 = Packs.CATALOG[good].size
-			var around := AABB(Stack.cell(good, 0) - Vector3(size.x / 2, 0, size.z / 2), size)
-			for i in many:
-				around = around.merge(AABB(Stack.cell(good, i) - Vector3(size.x / 2, 0, size.z / 2), size))
-			result.append([good, many, around])
-			left -= many
+	for unit in Goods.units(goods):
+		var size := Goods.unit_size(unit[0], unit[1])
+		result.append([unit[0], unit[1], AABB(size * Vector3(-0.5, 0, -0.5), size)])
 	return result

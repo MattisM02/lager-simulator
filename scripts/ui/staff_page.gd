@@ -7,6 +7,8 @@ extends VBoxContainer
 signal wanted(id: StringName, way: int)
 ## Einer wechselt von einer Zeile in eine andere.
 signal moved(from: StringName, to: StringName)
+## Einer wartet, weil ihm dieses Gerät fehlt.
+signal gear_wanted(kind: StringName)
 
 const SIGNS := {&"kommissionierer": &"tragen", &"stapler": &"stapler", &"bt": &"bt", &"kuehle": &"kuehle"}
 const ROLES := {&"fahrer_stapler": &"stapler", &"fahrer_bt": &"bt", &"kuehl_profi": &"kuehle"}
@@ -26,6 +28,8 @@ var _posts: Array[Dictionary] = []
 
 class Row extends PanelContainer:
 	var plus := Button.new()
+	## Fehlendes Gerät kaufen. Behält seinen Platz, auch wenn es nichts zu kaufen gibt.
+	var gear := Button.new()
 	var minus := Button.new()
 	var post := {}
 	var _sign: Glyph
@@ -52,6 +56,15 @@ class Row extends PanelContainer:
 		_wait = Glyph.new(&"einkaeufer", 22, Ui.ACCENT)
 		_wait.mouse_filter = MOUSE_FILTER_STOP
 		line.add_child(_wait)
+		gear.focus_mode = FOCUS_NONE
+		gear.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		gear.size_flags_vertical = SIZE_SHRINK_CENTER
+		gear.custom_minimum_size = Vector2(96, 40)
+		gear.tooltip_text = "Gerät kaufen"
+		Ui.dress(gear, false)
+		gear.add_theme_color_override("font_color", Ui.TEXT)
+		gear.add_theme_color_override("font_disabled_color", Ui.FAINT)
+		line.add_child(gear)
 		_wage = Ui.label(line, Ui.BODY, Ui.MUTED)
 		_wage.custom_minimum_size.x = 100
 		_wage.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -76,8 +89,14 @@ class Row extends PanelContainer:
 		_name.text = to.name
 		Ui.tint(_name, Ui.MUTED if locked else Ui.TEXT)
 		_wait.modulate.a = 1.0 if to.idle > 0 and WAITS.has(to.waits) else 0.0
-		_wait.id = WAITS.get(to.waits, &"einkaeufer")
+		# Fehlt ein Gerät, steht dort genau dieses.
+		_wait.id = &"stapler" if to.waits == &"geraet" and to.role == &"stapler" else WAITS.get(to.waits, &"einkaeufer")
 		_wait.tooltip_text = WAIT_WORDS.get(to.waits, "")
+		var lacking: bool = to.idle > 0 and to.waits == &"geraet" and to.has("gear_price")
+		gear.modulate.a = 1.0 if lacking else 0.0
+		gear.mouse_filter = MOUSE_FILTER_STOP if lacking else MOUSE_FILTER_IGNORE
+		gear.text = Ui.euro(to.gear_price) if lacking else ""
+		gear.disabled = not lacking or money < to.gear_price
 		_wage.text = "−" + Ui.euro(to.wage)
 		_wage.tooltip_text = "Lohn am Tag"
 		_wage.modulate.a = 0.0 if locked else 1.0
@@ -87,10 +106,10 @@ class Row extends PanelContainer:
 		plus.text = tr("Stufe %d") % to.level if locked else tr("Voll") if full else "+  " + Ui.euro(to.price)
 		plus.disabled = locked or full or money < to.price
 		if lift == 1 and not locked and not full:
-			# Fehlt für ihn ein Gerät, steht dessen Preis dabei.
+			# Kostet der Wechsel einen Aufpreis, steht er dabei.
 			var cost: int = to.get("move_price", 0)
 			plus.text = "→" if cost == 0 else "→  " + Ui.euro(cost)
-			plus.disabled = false
+			plus.disabled = money < cost
 		elif lift >= 0:
 			plus.disabled = true
 		heads.mouse_default_cursor_shape = CURSOR_POINTING_HAND if to.count > 0 and not to.has("fixed") else CURSOR_ARROW
@@ -132,7 +151,11 @@ func _init() -> void:
 static func posts_of(game: Game) -> Array[Dictionary]:
 	var staff := FlowChain.part(game, "staff")
 	if staff:
-		return staff.posts()
+		var posts: Array[Dictionary] = staff.posts()
+		for post in posts:
+			if post.waits == &"geraet":
+				post.gear_price = staff.price_of_gear(post.device)
+		return posts
 	var result: Array[Dictionary] = []
 	var progress := game.progress
 	for id: StringName in Balance.ROLES:
@@ -147,6 +170,7 @@ func refresh(posts: Array[Dictionary], wages: int, money: int) -> void:
 	_money = money
 	if not posts.any(func(post: Dictionary) -> bool: return post.id == taken and post.count > 0):
 		taken = &""
+	_price_moves()
 	_wages.text = tr("−%s am Tag") % Ui.euro(wages)
 	# Behält seinen Platz, damit nichts wandert.
 	_wages.modulate.a = 1.0 if wages > 0 else 0.0
@@ -160,6 +184,7 @@ func refresh(posts: Array[Dictionary], wages: int, money: int) -> void:
 			_rows[id] = row
 			add_child(row)
 			row.plus.pressed.connect(_add.bind(id))
+			row.gear.pressed.connect(func() -> void: gear_wanted.emit(row.post.device))
 			row.heads.gui_input.connect(func(event: InputEvent) -> void:
 				if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 					take(id))
@@ -172,8 +197,16 @@ func take(id: StringName) -> void:
 	for post in _posts:
 		if post.id == id and post.count > 0 and not post.has("fixed"):
 			taken = &"" if taken == id else id
+			_price_moves()
 			for i in _posts.size():
 				_rows[_posts[i].id].show_post(_posts[i], _money, i == chosen and Pad.active, -1 if taken == &"" else int(taken != _posts[i].id))
+
+
+## Was das Umteilen kostet, hängt davon ab, wen man herausgehoben hat: Die Einteilung nennt den Preis je Herkunft.
+func _price_moves() -> void:
+	for post in _posts:
+		if taken != &"" and post.has("move_prices"):
+			post.move_price = post.move_prices.get(taken, 0)
 
 
 func _add(id: StringName) -> void:
@@ -204,7 +237,7 @@ func press() -> void:
 	if _posts.is_empty():
 		return
 	var row := _rows[_posts[chosen].id]
-	var button := row.minus if taken == _posts[chosen].id else row.plus
+	var button := row.minus if taken == _posts[chosen].id else row.plus if row.gear.disabled else row.gear
 	if not button.disabled:
 		button.pressed.emit()
 

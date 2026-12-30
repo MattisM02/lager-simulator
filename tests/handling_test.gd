@@ -28,13 +28,12 @@ func test_handling_puts_a_crate_down_and_picks_it_up_again() -> void:
 	check(_player.vehicle == null, "sitzt plötzlich im Fahrzeug")
 
 
-func test_handling_holding_puts_everything_down() -> void:
+func test_handling_puts_down_the_one_unit() -> void:
 	await _start()
 	await _stand(FREE)
-	_player.max_carried = 4
-	_player.carry([&"aepfel", &"aepfel", &"zitronen", &"zitronen"])
+	_player.carry([&"zitronen"])
 	await _hold([KEY_F], 100)
-	check(_player.carried.is_empty() and _lying().size() == 4, "%d Kisten am Boden" % _lying().size())
+	check(_player.carried.is_empty() and _lying().size() == 1, "%d Kisten am Boden" % _lying().size())
 
 
 func test_handling_aims_generously_at_what_you_look_at() -> void:
@@ -58,7 +57,6 @@ func test_handling_aims_generously_at_what_you_look_at() -> void:
 ## Ein Druck, ein Teil, und zwar das angesehene. Gehalten passiert nichts weiter.
 func test_handling_one_press_takes_one_thing() -> void:
 	await _start()
-	_player.max_carried = 5
 	for taps: int in [0, 1]:
 		Settings.change(&"tasten", taps)
 		for pad: bool in [false, true]:
@@ -81,13 +79,14 @@ func test_handling_one_press_takes_one_thing() -> void:
 func test_handling_every_press_counts() -> void:
 	await _start()
 	await _stand(FREE)
-	_player.max_carried = 5
 	for i in 6:
 		await _lay(FREE + Vector3(-0.6 + i % 3 * 0.6, 0, -1.0 - i / 3 * 0.8))
 	for i in 5:
 		_look_at(_lying()[0].global_position)
 		await _tap(KEY_E)
-		check(_player.carried.size() == i + 1, "Druck %d geht verloren" % (i + 1))
+		check(_player.carried.size() == 1, "Druck %d geht verloren" % (i + 1))
+		_player.carry([])
+	_player.carry([&"aepfel"])
 	_look_at(_lying()[0].global_position)
 	check(_player.find_target() == null and not _player.prompt().begins_with("E"), "bietet an, was nicht geht")
 
@@ -352,14 +351,13 @@ func test_handling_keys_can_be_tapped_instead_of_held() -> void:
 	await physics_frames(5)
 	await _hold([KEY_W], 5)
 	check(not _player.sprinting, "rennt nach dem Stehenbleiben von selbst weiter")
-	_player.max_carried = 8
 	await _stand(FREE)
 	var pallet := _pallet(FREE + Vector3(0, 0, -1.6), &"zitronen", 8)
 	await physics_frames(3)
 	_look_at(pallet.top_place().origin)
 	await _tap(KEY_E)
 	await _seconds(1.6)
-	check(_player.carried.size() == 8 and not _player._latched, "%d von 8 nach einem Antippen" % _player.carried.size())
+	check(_player.carried.size() == 1, "%d nach einem Antippen" % _player.carried.size())
 
 
 func test_handling_throw_goes_further_the_longer_you_hold() -> void:
@@ -491,13 +489,14 @@ func test_handling_throw_never_leaves_through_a_wall() -> void:
 ## Regalware: Wein bricht bei hartem Wurf, die Lache bleibt, die Scherben kommen in den Sack und in die Tonne.
 func test_handling_thrown_wine_breaks_and_gets_cleaned_up() -> void:
 	await _start()
-	var heavy := LooseCrate.drop(_game, &"rotwein", Transform3D(Basis.IDENTITY, FREE))
-	check(heavy.size == Packs.CATALOG[&"rotwein"].size and is_equal_approx(heavy.mass, Packs.CATALOG[&"rotwein"].weight), "Maß und Gewicht der Packung fehlen")
+	var many := Goods.unit(&"rotwein")
+	var heavy := LooseCrate.drop(_game, &"rotwein", Transform3D(Basis.IDENTITY, FREE), Vector3.ZERO, many)
+	check(heavy.size == Stack.block(&"rotwein", many) and is_equal_approx(heavy.mass, Packs.case_kilo(&"rotwein", many)), "Maß und Gewicht des Umkartons fehlen")
 	var saved := _game.to_save()
 	heavy.free()
 	await _restart(saved)
 	var back: LooseCrate = _lying()[0]
-	check(back.scale.is_equal_approx(Vector3.ONE) and back.size == Packs.CATALOG[&"rotwein"].size, "Packung nach dem Laden verzerrt")
+	check(back.scale.is_equal_approx(Vector3.ONE) and back.size == Stack.block(&"rotwein", many) and back.count == many, "Umkarton nach dem Laden verzerrt oder leerer")
 	await _stand(FREE)
 	Spills.clear()
 	Breakage.last = []
@@ -648,7 +647,7 @@ func test_handling_guide_after_ordering() -> void:
 	_game._reserved.clear()
 	_game._coming.clear()
 	for slot in _game.free_inbound_slots():
-		_game._add_pallet([&"mehl", &"mehl"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+		_game._add_pallet([&"mehl", &"mehl"], Hall.inbound_place(slot)).fresh = true
 	step = Guide.next_step(_game)
 	check(step.text == "Wareneingang voll: Gabelstapler holen und einlagern" and step.at.is_finite(), "voll: %s" % step)
 
@@ -789,16 +788,20 @@ func test_handling_load_and_curves_are_felt() -> void:
 
 func test_handling_staff_steps_aside_for_a_thrown_crate() -> void:
 	await _start()
-	var member := CrewMember.new()
-	_game.crew.add_child(member)
-	member.position = _game.crew.to_local(FREE)
-	await physics_frames(1)
-	var grid: WalkGrid = _game.crew._grid
-	for i in 20:
-		member.dodge([[member.position + Vector3(0.2, 1.0, 0.1), member.heading(), false]], grid, 1.0 / 60)
-	var stepped := member.position.distance_to(_game.crew.to_local(FREE))
-	check(stepped > 0.15, "weicht nur %.2f m aus" % stepped)
-	member.free()
+	_game.progress.owned[&"personal"] = 1
+	await physics_frames(20)
+	var member := _game.crew.members()[0]
+	member.position = FREE
+	member.rest(FREE)
+	await physics_frames(20)
+	var crate := LooseCrate.drop(_game, &"aepfel", Transform3D(Basis.IDENTITY, FREE + Vector3(1.6, 1.2, 0.1)))
+	crate.flying = true
+	crate.linear_velocity = Vector3(-4, 1.5, 0)
+	var stepped := 0.0
+	for i in 40:
+		await physics_frames(1)
+		stepped = maxf(stepped, member.position.distance_to(FREE))
+	check(stepped > 0.1, "weicht nur %.2f m aus" % stepped)
 
 
 func test_handling_call_upgrade_waits_for_its_level() -> void:
@@ -852,13 +855,16 @@ func test_handling_sorts_a_mess_piece_by_piece() -> void:
 		check(signs.size() == Assist.SIGNS and broken.size() == 2, "%d Zeichen, %d davon für Kaputtes" % [signs.size(), broken.size()])
 		check(signs.all(func(it: GlyphSprite) -> bool: return Vector2(it.global_position.x - FREE.x, it.global_position.z - FREE.z).length() < near[Assist.SIGNS] + 0.1), "Zeichen über Entferntem")
 		var presses := 0
+		var whole: Array[StringName] = []
 		while not _lying().is_empty() and presses < 20:
 			_look_at(_lying()[0].grip_point())
 			await _press(pad, KEY_E, JOY_BUTTON_X)
 			await physics_frames(2)
 			presses += 1
+			whole.append_array(_player.carried)
+			_player.carry([])
 		check(presses == 9, "%d Griffe für 9 Teile (Gamepad %s)" % [presses, pad])
-		check(_player.carried.size() == 4 and not &"gurken" in _player.carried, "in der Hand: %s (Gamepad %s)" % [_player.carried, pad])
+		check(whole.size() == 4 and not &"gurken" in whole, "in der Hand: %s (Gamepad %s)" % [whole, pad])
 		_look_at(bin.global_position)
 		await _press(pad, KEY_E, JOY_BUTTON_X)
 		check(_player.tidy.scraps.is_empty(), "noch %d Bruch im Sack (Gamepad %s)" % [_player.tidy.scraps.size(), pad])
@@ -950,14 +956,16 @@ func test_handling_takes_back_what_is_wrong() -> void:
 			await physics_frames(3)
 			check(_player.prompt().begins_with("E  %s zurücknehmen" % Goods.title(&"zitronen")), _player.prompt())
 			await _press(pad, KEY_E, JOY_BUTTON_X)
-		check(_player.carried == ([&"zitronen", &"zitronen"] as Array[StringName]), "in der Hand: %s" % [_player.carried])
+			check(_player.carried == ([&"zitronen"] as Array[StringName]), "in der Hand: %s" % [_player.carried])
+			_player.carry([])
 		check(pallet.crates == ([&"aepfel", &"aepfel", &"aepfel", &"aepfel"] as Array[StringName]), "auf der Palette: %s" % [pallet.crates])
 	var home := _pallet(FREE + Vector3(-3.5, 0, 0.8), &"zitronen", 4)
 	await _stand(FREE + Vector3(-2.2, 0, 0.8))
+	_player.carry([&"zitronen"])
 	_look_at(home.top_place().origin)
 	await physics_frames(3)
 	await _tap(KEY_E)
-	check(_player.carried.is_empty() and home.crates.size() == 6, "nicht zurückgelegt: %s" % [_player.carried])
+	check(_player.carried.is_empty() and home.crates.size() == 5, "nicht zurückgelegt: %s" % [_player.carried])
 
 
 func test_handling_early_tap_lifts_the_pallet() -> void:
@@ -1141,7 +1149,9 @@ func test_handling_called_jack_leaves_room_on_both_sides() -> void:
 		for side: float in [-1.0, 1.0]:
 			var at := jack.load_point() + basis.x * side * (Pallet.SIZE.x / 2 + room.size.x / 2 + 0.05)
 			query.transform = Transform3D(basis, Vector3(at.x, room.size.y / 2 + 0.1, at.z))
-			check(_player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty(), "bei %s kommt man an eine Seite nicht heran" % spot)
+			var hits := _player.get_world_3d().direct_space_state.intersect_shape(query, 1)
+			check(hits.is_empty(), "bei %s kommt man an eine Seite nicht heran: BT %s, Drehung %.2f, im Weg %s" % [spot, jack.global_position, jack.global_rotation.y,
+					"" if hits.is_empty() else str(hits[0].collider.get_path()) + str(hits[0].collider.global_position)])
 
 
 func test_handling_called_jack_goes_around_and_stops_for_people() -> void:
@@ -1153,7 +1163,8 @@ func test_handling_called_jack_goes_around_and_stops_for_people() -> void:
 	for x in range(-3, 4):
 		wall.append(_pallet(Vector3(x * 0.9, 0, 2), &"zitronen", 12))
 	await _tap(KEY_T)
-	await _until_it_stands(1800)
+	# Gemessen: rund 1750 Bilder um die Reihe herum.
+	await _until_it_stands(2700)
 	check(jack.load_point().distance_to(_player.global_position) < 2.5, "nicht um die Reihe herum: %s" % jack.global_position)
 	for pallet in wall:
 		pallet.free()
@@ -1240,13 +1251,13 @@ func test_handling_jack_drives_ahead_to_the_next_good() -> void:
 	var jack := _far_jack(Vector3(0, 0, 2), 0.0)
 	_order({&"aepfel": 6, &"gurken": 8})
 	_game.progress.owned[&"ruf"] = 3
-	await _stand(Vector3(1.5, 0, 2))
+	await _stand(Vector3(-1.5, 0, 2))
 	var step := Guide.next_step(_game)
 	check(step.good == &"gurken" and jack.load_point().distance_to(step.at) > 6.0, "Aufbau: %s" % step)
 	await _seconds(1.5)
 	await _until_it_stands(1800)
 	check(jack.load_point().distance_to(step.at) < Balance.CALL_FOLLOW, "steht %.1f m daneben" % jack.load_point().distance_to(step.at))
-	check(_player.global_position.distance_to(Vector3(1.5, 0, 2)) < 0.1, "schiebt den Spieler")
+	check(_player.global_position.distance_to(Vector3(-1.5, 0, 2)) < 0.1, "schiebt den Spieler")
 
 
 ## Zwischen Regalwand und abgestelltem Ameise eingeklemmt: Wer laufen will, kommt heraus. Wer herumgehen kann, geht nicht hindurch.
@@ -1282,11 +1293,13 @@ func test_handling_nobody_is_shut_in_by_pallets() -> void:
 		for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 			pallet.free()
 		for i in 13 if not open else 12:
-			_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(-22.9 + i * 1.1, 0, -15.9)))
-		await _stand(Vector3(-13.0, 0, -16.95))
+			_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(-39.9 + i * 1.1, 0, -39.9)))
+		# Am offenen Ende schließt eine quer zur Nordwand ab.
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(-25.7, 0, -41.0)))
+		await _stand(Vector3(-30.0, 0, -40.95))
 		_player.rig.yaw = PI
 		await _hold([KEY_W], 150)
-		check((_player.global_position.z > -15.0) == not open, "Lücke offen %s: steht bei %s" % [open, _player.global_position])
+		check((_player.global_position.z > -39.0) == not open, "Lücke offen %s: steht bei %s" % [open, _player.global_position])
 		await physics_frames(20)
 		check(_player.get_collision_exceptions().is_empty(), "geht weiter durch Paletten")
 
@@ -1304,7 +1317,7 @@ func test_handling_nobody_is_walled_in() -> void:
 	_player.rig.yaw = PI / 2
 	await _hold([KEY_W], 90)
 	check(_player.global_position.distance_to(FREE) > 0.9, "bleibt eingebaut: %s" % _player.global_position)
-	check(_game.hall.floor_rect().has_point(Vector2(_player.global_position.x, _player.global_position.z)), "steht draußen")
+	check(Hall.room_rect().has_point(Vector2(_player.global_position.x, _player.global_position.z)), "steht draußen")
 
 
 ## In einer engen Durchfahrt steht die Ameise: Selbst geparkt prallt man ab, auf Ruf gekommen lässt er vorbei.
@@ -2098,7 +2111,7 @@ func test_handling_reverse_track_leaves_with_the_forward_key() -> void:
 func test_handling_staff_walks_around_a_moved_pallet() -> void:
 	await _start()
 	var grid: WalkGrid = _game.crew._grid
-	grid.scan(_game.hall.floor_rect())
+	grid.scan(Hall.room_rect())
 	for i in 600:
 		if grid.is_usable() and not grid.is_scanning():
 			break

@@ -207,6 +207,9 @@ func _init(game: Game) -> void:
 	_content.add_child(_hall)
 	_staff = StaffPage.new()
 	_staff.wanted.connect(_change_staff)
+	_staff.gear_wanted.connect(func(kind: StringName) -> void:
+		bought.emit(FlowChain.part(_game, "staff").buy_gear(kind), false)
+		_refresh_hall())
 	_staff.moved.connect(func(from: StringName, to: StringName) -> void:
 		bought.emit(FlowChain.part(_game, "staff").move(from, to), false)
 		_refresh_hall())
@@ -287,6 +290,11 @@ func cancel() -> void:
 		_skills.clear()
 	else:
 		close()
+
+
+## Unterkante der Reiter.
+func tabs_end() -> float:
+	return _tabs[0].get_global_rect().end.y
 
 
 func close() -> void:

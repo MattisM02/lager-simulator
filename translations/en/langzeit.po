@@ -334,9 +334,6 @@ msgstr "+%d %% when running"
 msgid "%d s rennen"
 msgstr "run for %d s"
 
-msgid "+%d %% Packtempo"
-msgstr "+%d %% packing speed"
-
 msgid "Ansporn hält %d s"
 msgstr "Cheering lasts %d s"
 
@@ -418,6 +415,9 @@ msgstr "%d broken"
 msgid "wackelt"
 msgstr "wobbly"
 
+msgid "%s gibt es ab Gang 1"
+msgstr "%s unlocks with Aisle 1"
+
 msgid "%s gibt es ab Lagerstufe %d"
 msgstr "%s unlocks at warehouse level %d"
 
@@ -433,14 +433,8 @@ msgstr "carries nothing"
 msgid "sperrig"
 msgstr "bulky"
 
-msgid "Sonstige ab"
-msgstr "Overflow area"
-
 msgid "Pappresse"
 msgstr "Baler"
-
-msgid "Aktuell"
-msgstr "Promotions"
 
 msgid "Kühle"
 msgstr "Cold store"

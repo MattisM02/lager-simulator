@@ -73,11 +73,28 @@ static func random(order_number: int, rng: RandomNumberGenerator, sure := &"", t
 		order.lines = ready if ready else mix(order_number, rng, sure, packs, there)
 	else:
 		order.lines = _crates(order_number, rng, sure, goods.filter(func(good: StringName) -> bool: return not Goods.is_pack(good)))
-	var pay := Balance.ORDER_FEE + Balance.KIND_FEE * order.lines.size() + Balance.FEE_GROWTH * clampi(order_number - 1, 0, Balance.GROWTH_ORDERS)
-	for good: StringName in order.lines:
-		pay += roundi(order.lines[good] * Goods.sell(good))
-	order.reward = roundi(pay * (Balance.SHELF_FACTOR if order.is_stacked() else 1.0) * (EXPRESS if order.is_express() else 1.0))
+	order._price()
 	return order
+
+
+func _price() -> void:
+	var pay := Balance.ORDER_FEE + Balance.KIND_FEE * lines.size() + Balance.FEE_GROWTH * clampi(number - 1, 0, Balance.GROWTH_ORDERS)
+	for good: StringName in lines:
+		pay += roundi(lines[good] * Goods.sell(good))
+	reward = roundi(pay * (Balance.SHELF_FACTOR if is_stacked() else 1.0) * (EXPRESS if is_express() else 1.0))
+
+
+## Kürzt auf so viele Kisten aus höchstens zwei Sorten, gleichmäßig in ganzen Griffen, und rechnet den Lohn neu. Für den ersten Auftrag im Rundgang.
+func shorten(crates_left: int) -> void:
+	if crates() <= crates_left or is_stacked():
+		return
+	var kinds := lines.keys().slice(0, 2)
+	var short := {}
+	for i in kinds.size():
+		var part := ceili(float(crates_left) / kinds.size() / Balance.GRIP_CRATES) * Balance.GRIP_CRATES if i == 0 else crates_left - int(short[kinds[0]])
+		short[kinds[i]] = mini(part, lines[kinds[i]])
+	lines = short
+	_price()
 
 
 ## Regalware: so viele Packungen, dass sie ordentlich gestapelt eine Palette füllen, von unten nach oben.
