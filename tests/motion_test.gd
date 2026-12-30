@@ -22,7 +22,7 @@ func _exit_tree() -> void:
 
 
 func test_motion_feet_stay_while_walking() -> void:
-	for person in [0, 1, 2, 5]:
+	for person in Crew.LOOKS.size():
 		await _make(Crew.outfit(person))
 		await _walk(1.2, func(_t: float) -> float: return WALK)
 		_watch.clear()
@@ -34,7 +34,7 @@ func test_motion_feet_stay_while_walking() -> void:
 
 
 func test_motion_starts_and_stops_softly() -> void:
-	for person in [1, 2, 5]:
+	for person in Crew.LOOKS.size():
 		await _make(Crew.outfit(person))
 		await _walk(1.0, func(_t: float) -> float: return 0.0)
 		_watch.clear()
