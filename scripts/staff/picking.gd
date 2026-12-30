@@ -201,6 +201,7 @@ func _fetch_empty() -> Duty:
 	if stacks.is_empty():
 		return null
 	pallet = Pallet.create()
+	pallet.by_crew = true
 	game.add_child(pallet)
 	pallet.global_transform = stacks[0]
 	# Sie gehört dem Personal: nicht greifbar, nicht im Bestand.

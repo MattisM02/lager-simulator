@@ -88,8 +88,6 @@ var _to_store := 1
 var _owes := 0
 var _stored := 0
 var _stowed := 0
-## Zum Vergleich: Der Bot kauft den Einlagerer nicht.
-var _alone := false
 ## "ab=1.6": beginnt mit dem Ausbau, den die Rechnung nach so vielen Stunden hat, und genug Geld. Er zieht dann nicht um.
 var _from := 0.0
 ## "gerechnet": Packen und Einlagern dauern so lange wie in tools/curve_model.gd, statt dass er es wirklich tut.
@@ -120,8 +118,6 @@ func _run() -> void:
 			_by_sum = true
 		elif arg.begins_with("ab="):
 			_from = float(arg.get_slice("=", 1))
-		elif arg == "ohne_einlagerer":
-			_alone = true
 		elif arg.begins_with("typ="):
 			_kind = StringName(arg.get_slice("=", 1))
 	_type = TYPES[_kind]
@@ -141,7 +137,6 @@ func _run() -> void:
 	if _from > 0.0:
 		var model := Model.new(_kind, _seed)
 		model.run(_from)
-		model.progress.owned.erase(&"einlagerer")
 		start = model.progress.to_save()
 	await _open(start)
 	for arg in OS.get_cmdline_user_args():
@@ -165,7 +160,7 @@ func _run() -> void:
 			_way.append("Foto")
 			await _shot("foto_%d_%d" % [spot[0], spot[1]], Vector3(spot[0], 0, spot[1]), Vector3.INF)
 	if _from > 0.0:
-		_game.money = int(Balance.UPGRADES[&"einlagerer"].base) * 10
+		_game.money = 120000
 	while _clock < hours * 3600.0 * 60.0:
 		_clock += 1
 		if _clock % 21600 == 0:
@@ -354,7 +349,7 @@ func _turn() -> void:
 	var own_work := Guide.own_work(_game)
 	if own_work.get("order"):
 		_doing = own_work.order
-	if _clock - _begun > GIVE_UP * (2 if _doing and _doing.is_stacked() else 1) and _player.vehicle == null and step.get("sign", &"") not in DAY_SIGNS:
+	if _clock - _begun > GIVE_UP * (2 if _doing and _doing.is_stacked() else 1) * (_doing.job.size if _doing and _doing.job else 1) and _player.vehicle == null and step.get("sign", &"") not in DAY_SIGNS:
 		_hung += 1
 		print("AUFGEGEBEN %.3f h, Schritt %s" % [_clock / 216000.0, step.get("text", "-")])
 		var doing := Guide.own_work(_game)
@@ -567,8 +562,6 @@ func _shop() -> void:
 		return
 	var saving := Model.saves_up(progress, _game.money, _means_of.save, rate * 60.0)
 	var wish := Model.wish(progress, _game.money * (Model.SMALL_CHANGE if saving else 1.0), _means_of.save, _seen_news, rate)
-	if wish == &"einlagerer" and _alone:
-		wish = &""
 	if wish and _game.money >= progress.price(wish) * float(_means_of.save) and _game.buy_upgrade(wish):
 		_new("ausbau %s" % wish)
 

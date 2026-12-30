@@ -26,6 +26,8 @@ var _mirrors_on := false
 ## Spiegel auch ohne Fahrer zeichnen, für das Startbild.
 var warm_up := false
 var _rear: Array[Node3D] = []
+## Der Mast stößt an die Holme im Regal, er wächst mit der Gabel.
+var _mast_shape: CollisionShape3D
 ## Fahrbare Rahmen des Masts, von außen nach innen
 var _frames: Array[Node3D] = []
 var laser := ForkLaser.new(self)
@@ -194,6 +196,17 @@ func _build() -> void:
 		forks.box(steel, Vector3(0.012, 0.012, 0.052), Vector3(-0.32 + i * 0.08, 0.535, -0.81))
 	forks.instance(fork)
 	Geo.collider(self, Vector3(1.06, 1.9, 1.96), Vector3(0, 1.05, 0.2))
+	_mast_shape = Geo.collider(self, Vector3(0.86, 1.0, 0.26), Vector3(0, 0, -0.67), "MastShape")
+	_fit_mast()
+
+
+func _fit_mast() -> void:
+	var tall := MAST_LONG + fork_height * MOVING / (MOVING + 1)
+	var box := _mast_shape.shape as BoxShape3D
+	if is_equal_approx(box.size.y, tall):
+		return
+	box.size.y = tall
+	_mast_shape.position.y = MAST_FOOT + tall / 2.0
 
 
 func _details(hull: Geo, dark: Material, steel: Material) -> void:
@@ -347,6 +360,7 @@ func _animate(delta: float) -> void:
 		wheel.rotation.y = -steer
 	for i in MOVING:
 		_frames[i].position.y = fork_height * (i + 1) / (MOVING + 1)
+	_fit_mast()
 
 
 func _update_mirrors() -> void:

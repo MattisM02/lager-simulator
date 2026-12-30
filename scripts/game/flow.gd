@@ -44,7 +44,7 @@ const TASKS := {
 ## Welche Einträge aus Balance.ROLES zu einer Rolle zählen.
 const ROLES := {
 	&"kommissionierer": [&"kommi_hand", &"personal", &"kommi_doppel", &"kuehl_profi"],
-	&"stapler": [&"fahrer_stapler", &"einlagerer"],
+	&"stapler": [&"fahrer_stapler"],
 	&"bt": [&"fahrer_bt"],
 }
 
@@ -300,11 +300,9 @@ func hands(task: StringName) -> int:
 
 
 func _crew(role: StringName) -> int:
-	# Mit der Einteilung des Personals ist der alte Einlagerer schon ein Gabelstaplerfahrer.
-	var counted_twice := &"einlagerer" if _game.get(&"staff") != null else &""
 	var result := 0
 	for id: StringName in ROLES[role]:
-		result += _game.progress.count(id) if id != counted_twice else 0
+		result += _game.progress.count(id)
 	return result
 
 
@@ -369,6 +367,7 @@ func pack(order: Order, pallet: Pallet = null) -> Pallet:
 		pallet.set_carried(false)
 		if not pallet.is_in_group("pallets"):
 			pallet.add_to_group("pallets")
+	pallet.by_crew = true
 	_taken_bays[index] = true
 	order.packed = true
 	order.work = 1.0
@@ -413,11 +412,16 @@ func take_back(pallet: Pallet) -> bool:
 
 # --- Takt ---
 
+## In diesem Bild wurde die Halle gelesen: Anderes Teures wartet ein Bild.
+var just_scanned := false
+
+
 ## working: Die Schicht läuft, das Personal arbeitet.
 func tick(delta: float, working := true) -> void:
 	clock += delta
 	_wait += delta
-	if _wait >= 0.25:
+	just_scanned = _wait >= 0.25
+	if just_scanned:
 		scan()
 		_judge(_wait)
 		_wait = 0.0
@@ -596,7 +600,7 @@ func _plan_supply(arrived: Array[Pallet], ready: Array[Pallet], pick: Dictionary
 	# Reserve -> Greifplatz, sobald unten weniger liegt, als die Aufträge brauchen. Ab Phase 5 schon vorher.
 	for good: StringName in reserve:
 		var low: int = int(pick.get(good, 0)) + int(coming.get(good, 0))
-		var ahead := int(Goods.per_pallet(good) * Balance.FLOW_AHEAD) if phase >= 5 else 0
+		var ahead := int(Goods.per_pallet(good) * Balance.FLOW_AHEAD) if phase >= 5 or _game.progress.count(&"leitstand") else 0
 		if low >= maxi(int(need.get(good, 0)) + ahead, 1):
 			continue
 		var pallet: Pallet = (reserve[good] as Array)[0]
@@ -898,13 +902,11 @@ func _act(delta: float) -> void:
 		elif entry.left <= 0.0:
 			_busy.erase(entry)
 			_carry_out(work)
-	# Der Einlagerer mit seinem Stapler lagert selbst ein, das nimmt ihm die Kette nicht weg.
-	var stower_works := _game.progress.count(&"einlagerer") > 0
 	for role: StringName in [&"stapler", &"bt"]:
 		var tasks: Array[StringName] = []
 		# Das Fertige zuerst: verladen vor holen, nachstellen vor einlagern.
 		for task: StringName in [VERLADEN, NACHSTELLEN, EINLAGERN, HOLEN]:
-			if TASKS[task].role == role and (acts.get(task, false) or (task == NACHSTELLEN and acts.get(LEERGUT, false))) and not (task == EINLAGERN and stower_works):
+			if TASKS[task].role == role and (acts.get(task, false) or (task == NACHSTELLEN and acts.get(LEERGUT, false))):
 				tasks.append(task)
 		var crew := _crew(role)
 		var busy := {}

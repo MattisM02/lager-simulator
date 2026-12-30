@@ -236,6 +236,53 @@ func test_handjack_pushed_stock_is_no_started_order() -> void:
 	check(Guide.next_step(_game).text == "Angefangene Palette aufnehmen", "Angefangene Palette vergessen: %s" % Guide.next_step(_game))
 
 
+## Was das Personal gepackt oder angefangen hat, ist nie die eigene angefangene Palette. Legt man selbst etwas darauf, schon.
+func test_handjack_pallet_of_the_staff_is_no_started_order() -> void:
+	await _start()
+	var order := _mixed_order()
+	var pallet := _game._add_pallet([&"aepfel", &"gurken"], Transform3D(Basis.IDENTITY, _jack.global_position + Vector3(4, 0, 0)))
+	pallet.by_crew = true
+	_player.enter(_jack)
+	await physics_frames(5)
+	check(Guide.left_work(_game).is_empty(), "Sperrt dem Personal den Auftrag")
+	check(Guide.next_step(_game).text == "Leere Palette aufnehmen", "Schickt zur Palette des Personals: %s" % Guide.next_step(_game))
+	pallet.add_crate(&"aepfel")
+	_player.packed.emit(pallet)
+	check(Guide.left_work(_game).get("order") == order, "Selbst weitergepackt gilt nicht als eigene")
+	check(Guide.next_step(_game).text == "Angefangene Palette aufnehmen", "Eigene Palette vergessen: %s" % Guide.next_step(_game))
+
+
+## Auch die fertige am Versandplatz nicht, und beides steht im Spielstand.
+func test_handjack_saving_keeps_whose_pallet_it_is() -> void:
+	await _start()
+	var order := _mixed_order()
+	var theirs := _game.flow.pack(order)
+	order.packed = false
+	var mine := _game._add_pallet([&"aepfel"], Transform3D(Basis.IDENTITY, _jack.global_position + Vector3(4, 0, 0)))
+	_player.packed.emit(mine)
+	check(theirs.by_crew and Guide.left_work(_game).get("pallet") == mine, "Vor dem Speichern falsch")
+	var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
+	_game.free()
+	_game = load("res://scenes/main.tscn").instantiate()
+	_game._saved = data
+	add_child(_game)
+	await physics_frames(5)
+	var found := {}
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.by_crew or pallet.begun >= 0.0:
+			found[pallet.contents().size()] = [pallet.by_crew, pallet.begun >= 0.0]
+	check(found == {1: [false, true], 2: [true, false]}, "Nach dem Laden: %s" % found)
+	_game.free()
+
+
+func _mixed_order() -> Order:
+	var order := _game.orders[0]
+	order.quirks.clear()
+	order.lines = {&"aepfel": 4, &"gurken": 1}
+	_game.orders.assign([order])
+	return order
+
+
 ## Dasselbe bei zwei Paletten je Auftrag: Die erste bleibt bereitgestellt, statt gleich wieder als angefangen zu gelten.
 func test_handjack_first_of_two_stays_at_the_edge_of_the_lane() -> void:
 	await _start()
