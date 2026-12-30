@@ -244,3 +244,21 @@ func test_first_person_shows_no_helmet_and_blows_above_the_eyes() -> void:
 	check(low[0] > 0.2, "Eine Blase entsteht %.2f m über den Augen" % low[0])
 	_avatar.free()
 	pool.free()
+
+
+func test_locker_keeps_every_head_part_within_reach() -> void:
+	var game: Game = add_scene("res://scenes/main.tscn")
+	await physics_frames(2)
+	var view: WardrobeView = (game.get_node("Hud") as Hud)._wardrobe
+	game.day.locker_used.emit()
+	view.turn_to(WardrobeView.Page.PARTS)
+	view._choose_slot(&"kopf")
+	var count := Wearables.of_slot(&"kopf").size() + 1
+	for line: int in [0, count / 2, count - 1]:
+		view._pick(line)
+		await physics_frames(3)
+		var shown: Array = view._grid.get_children().map(func(card: Button) -> int: return card.pressed.get_connections()[0].callable.get_bound_arguments()[0])
+		check(shown.size() <= WardrobeView.ACROSS * WardrobeView.DOWN, "Kachel %d gewählt: %d Kacheln stehen da" % [line, shown.size()])
+		check(line in shown, "Kachel %d gewählt, zu sehen sind %s" % [line, shown])
+		check(view._panel.get_combined_minimum_size().y <= 700.0, "Kachel %d gewählt: Der Spind ist %d hoch" % [line, view._panel.get_combined_minimum_size().y])
+	view.close()

@@ -10,10 +10,10 @@ const MOST: Array[int] = [40, 28, 14]
 const MOST_EACH: Array[int] = [6, 5, 3]
 ## So lange lebt eine Blase (s), so groß ist ihr Halbmesser (m), so schnell steigt sie (m/s).
 const LIFE := Vector2(2.4, 5.0)
-const SIZE := Vector2(0.013, 0.032)
+const SIZE := Vector2(0.022, 0.052)
 const RISE := Vector2(0.1, 0.28)
 ## Näher an der Kamera platzt jede sofort: Keine hängt einem vor dem Gesicht.
-const NEAR := 0.22
+const NEAR := 0.3
 ## So lange dauert das Platzen (s), und so viel Abstand halten die leisen Geräusche dazu (s).
 const POP := 0.09
 const POP_GAP := 0.18

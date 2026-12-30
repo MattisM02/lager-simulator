@@ -9,6 +9,8 @@ const TILE := Vector2(300, 44)
 ## Teile als Kacheln mit Bild, so viele nebeneinander
 const CARD := Vector2(96, 112)
 const ACROSS := 3
+## So viele Reihen Kacheln stehen höchstens da. Hat ein Platz mehr Teile, wandern die Reihen mit der Auswahl.
+const DOWN := 5
 const LINE := Vector2(400, 31)
 enum Page { PARTS, FACE, FORM, BODY }
 const PAGES: Array[String] = ["Teile", "Gesicht", "Form", "Körper"]
@@ -293,7 +295,12 @@ func _fill() -> void:
 	_grid.add_theme_constant_override("h_separation", 6)
 	_grid.add_theme_constant_override("v_separation", 6)
 	_parts.add_child(_grid)
-	for i in ids.size() + 1:
+	var count := ids.size() + 1
+	var first := 0
+	if count > ACROSS * DOWN:
+		first = clampi(maxi(picked, 0) / ACROSS - DOWN / 2, 0, (count - 1) / ACROSS + 1 - DOWN) * ACROSS
+	var last := mini(count, first + ACROSS * DOWN)
+	for i in range(first, last):
 		_card(ids[i - 1] if i else &"", i)
 	# Der Name nur zum gewählten; die Taste steht daneben.
 	var foot := Ui.row(_parts, 8)
@@ -303,6 +310,11 @@ func _fill() -> void:
 	var title := Ui.label(foot, Ui.BODY, Ui.TEXT if there else Ui.MUTED, Ui.BOLD)
 	title.text = "" if picked == TABS else "Nichts" if picked == 0 else Wearables.LIST[chosen].name as String if there else "Noch nicht gefunden"
 	Ui.spring(foot)
+	# Kleine Pfeile, wenn darüber oder darunter noch Reihen liegen.
+	if first > 0:
+		foot.add_child(Glyph.new(&"hoch", 14, Ui.MUTED))
+	if last < count:
+		foot.add_child(Glyph.new(&"runter", 14, Ui.MUTED))
 	Ui.key(foot, "E").modulate.a = 1.0 if there else 0.0
 
 
