@@ -5,7 +5,6 @@ extends RefCounted
 
 ## Paletten rühren sich selten: So viele Bilder gilt die letzte Liste.
 const PALLETS_EVERY := 12
-const VEHICLES_EVERY := 15
 
 
 ## Ein Rechteck auf dem Boden, das sich verschiebt und dreht.
@@ -43,8 +42,6 @@ class Walker:
 
 
 var blocks: Array[Block] = []
-## Fahrzeug -> [so viele Bilder gilt das noch, Stelle, Ladung, Umriss]. Was steht, wird nicht jedes Bild neu vermessen.
-var _standing := {}
 var walkers: Array[Walker] = []
 ## Steigt, sobald ein Fahrzeug anders steht oder eine Palette woanders ist: Dann kann ein Weg versperrt sein.
 var version := 0
@@ -69,16 +66,7 @@ func refresh(game: Game, members: Array[CrewMember]) -> void:
 			vehicles.append(he.truck)
 	vehicles.append_array(game.crew.jacks())
 	for vehicle: Vehicle in vehicles:
-		var block: Block = null
-		var known: Array = _standing.get(vehicle, [])
-		if known and known[0] > 0 and vehicle.speed == 0.0 and known[1] == vehicle.global_transform and known[2] == vehicle.load_pallet:
-			block = known[3]
-			if block:
-				block.spin = 0.0
-			known[0] -= 1
-		else:
-			block = _of_vehicle(vehicle)
-			_standing[vehicle] = [VEHICLES_EVERY, vehicle.global_transform, vehicle.load_pallet, block]
+		var block := _of_vehicle(vehicle)
 		if block:
 			blocks.append(block)
 			var turned: float = _since(vehicle, vehicle.global_position, vehicle.global_rotation.y)[1]
@@ -91,9 +79,6 @@ func refresh(game: Game, members: Array[CrewMember]) -> void:
 	if _age <= 0:
 		_age = PALLETS_EVERY
 		_note_pallets(game, members)
-		for vehicle: Variant in _standing.keys():
-			if not is_instance_valid(vehicle):
-				_standing.erase(vehicle)
 	for block in _pallets:
 		blocks.append(block)
 		parked.append(block.middle.snappedf(0.1))
