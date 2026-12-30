@@ -56,6 +56,7 @@ var _offsets := {}
 var _rooms := WalkGrid.new(Vector3(0.52, 1.2, 0.52))
 ## Was im Weg ist, für alle zusammen, und wer als Nächstes einen Weg bekommt.
 var _around := Surroundings.new()
+var _jam_rest := 0.0
 var _turn := 0
 ## Wo Fahrzeuge durchkommen. Wird laufend neu abgetastet, solange jemand vom Personal fährt.
 var _lanes := WalkGrid.new(Vector3(1.4, 1.2, 1.4), Layers.SOLID | Layers.LOOSE, 200)
@@ -264,6 +265,7 @@ func _run(delta: float) -> void:
 	var seconds := _game.progress.work_time()
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, _game.player.rig.global_position.y) * (1.0 - _game.player.rig.aerial())
 	_around.refresh(_game, _members)
+	_watch_jams(delta)
 	_watch_lanes()
 	_find_a_way()
 	for i in _members.size():
@@ -317,6 +319,45 @@ func _find_a_way() -> void:
 			return
 
 
+## Warten zwei aufeinander, macht genau einer Platz: wer auf dem Gerät sitzt vor dem, der zu Fuß ist, dann der Hintere der Liste.
+func _watch_jams(delta: float) -> void:
+	_jam_rest -= delta
+	if _jam_rest > 0.0:
+		return
+	_jam_rest = 1.0
+	var waits := _members.filter(func(member: CrewMember) -> bool: return maxf(member.errand.stalled(), member.picking.waits if member.picking else 0.0) > Balance.CREW_JAM.after)
+	waits = waits.filter(func(member: CrewMember) -> bool:
+		return waits.any(func(other: CrewMember) -> bool: return other != member and other.position.distance_to(member.position) < Balance.CREW_JAM.near))
+	waits = waits.filter(func(member: CrewMember) -> bool: return member.picking != null and not member.errand.drive.is_committed())
+	if waits.is_empty():
+		return
+	var riding := waits.filter(func(member: CrewMember) -> bool: return member.errand.rides())
+	var first: CrewMember = (riding if riding else waits)[-1]
+	_jam_rest = Balance.CREW_JAM.rest
+	first.picking.make_room()
+
+
+## Ein Stück weg von allen anderen, wo Platz ist; sonst zum eigenen Stellplatz.
+func way_out(member: CrewMember) -> Vector3:
+	var from := member.jack.position
+	var best := member.home
+	var most := 0.0
+	for i in 12:
+		var at := from + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12) * float(Balance.CREW_JAM.away)
+		if not _lanes.is_free(at) or not _lanes.is_free(at + (at - from).normalized() * 0.8):
+			continue
+		var gap := 8.0
+		for other in _members:
+			if other != member:
+				gap = minf(gap, at.distance_to(other.position))
+				if other.jack:
+					gap = minf(gap, at.distance_to(other.jack.position))
+		if gap > maxf(most, 3.0):
+			most = gap
+			best = at
+	return best
+
+
 ## BT-Fahrer holen von der Warenannahme und bringen Fertiges zum Tor, solange gearbeitet wird.
 func _let_haul(member: CrewMember, number: int, delta: float) -> void:
 	if not _lanes.is_usable():
@@ -324,7 +365,11 @@ func _let_haul(member: CrewMember, number: int, delta: float) -> void:
 	if member.hauling == null:
 		member.hauling = Hauling.new(_game, member, _jack_of(member, LongJack.new()))
 	if not _lunch and not member._in_meeting:
-		member.hauling.step(delta, _game.staff.hauler_tasks(number) if _game.day.takes_orders() else [])
+		var tasks := _game.staff.hauler_tasks(number) if _game.day.is_working() else []
+		if not _game.day.takes_orders():
+			# Nach dem letzten Auftrag fährt nur noch hinaus, was fertig ist.
+			tasks = tasks.filter(func(task: StringName) -> bool: return task == Flow.VERLADEN)
+		member.hauling.step(delta, tasks)
 
 
 func lanes() -> WalkGrid:

@@ -160,6 +160,9 @@ func tick(delta: float, player: Player, wanted: bool, avoid: Array[Control]) -> 
 	var free := PlanMarks.free_spot(Rect2(straight - half, _sign.size), Rect2(low - half, high - low + _sign.size), taken)
 	# Nur das Ausweichen gleitet, dem Ziel selbst folgt das Schild sofort.
 	_aside = _aside.lerp(free.get_center() - straight, 1.0 - exp(-14.0 * delta))
+	# Beim schnellen Umschauen glitte es sonst hinter den Karten hindurch.
+	if taken.any(func(other: Rect2) -> bool: return other.intersects(Rect2(straight + _aside - half, _sign.size))):
+		_aside = free.get_center() - straight
 	var held := straight + _aside
 	_sign.position = (held - half).round()
 	var off := spot - held

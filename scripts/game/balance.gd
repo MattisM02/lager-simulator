@@ -530,12 +530,12 @@ const AREAS := {
 ## Bereiche, die durch Investitionen dazukommen. Lage und Maße stehen in Areas. Gekauft wie ein Ausbau (game.buy_upgrade),
 ## „Sonstige ab“ gehört zu Gang 1. Gleiche Felder wie UPGRADES, aber nicht im Ausbaubaum, sondern im Hallenplan.
 const ZONES := {
-	&"gang": {"name": "Gang", "base": 400, "growth": 30.0, "max": 2, "level": 1, "levels": [1, 9]},
+	&"gang": {"name": "Gang", "base": 400, "growth": 20.0, "max": 2, "level": 1, "levels": [1, 9]},
 	&"obst": {"name": "Obst", "base": 1800, "growth": 1.0, "max": 1, "level": 3, "needs": {&"gang": 1}},
 	&"ladestation": {"name": "Ladestation", "base": 1200, "growth": 4.0, "max": 3, "level": 4},
 	&"presse": {"name": "Pappresse", "base": 4000, "growth": 1.0, "max": 1, "level": 6},
-	&"aktuell": {"name": "Aktuell", "base": 7000, "growth": 1.0, "max": 1, "level": 8, "needs": {&"obst": 1}},
-	&"kuehle": {"name": "Kühle", "base": 22000, "growth": 3.0, "max": 3, "level": 11, "needs": {&"gang": 2}},
+	&"aktuell": {"name": "Aktuell", "base": 6000, "growth": 1.0, "max": 1, "level": 8, "needs": {&"obst": 1}},
+	&"kuehle": {"name": "Kühle", "base": 14000, "growth": 3.0, "max": 3, "level": 11, "needs": {&"gang": 2}},
 	&"rolltor": {"name": "Rolltor", "base": 14000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"kuehle": 1}},
 }
 ## Kühlware bringt so viel mal Verkaufspreis. Dafür ist der Kühlbereich-Spezialist der teuerste.
@@ -560,9 +560,9 @@ const GATE_PACE := 1.3
 const ROLES := {
 	&"kommi_hand": {"name": "Kommissionierer · Hand-Ameise", "base": 400, "growth": 1.7, "max": 4, "level": 2, "share": 0.10, "pace": 0.6, "pallets": 1},
 	&"personal": {"name": "Kommissionierer · Ameise", "base": 900, "growth": 1.75, "max": 8, "level": 3, "share": 0.20, "pace": 1.0, "pallets": 1},
-	&"kommi_doppel": {"name": "Kommissionierer · Lange Ameise", "base": 7000, "growth": 1.8, "max": 6, "level": 8, "share": 0.32, "pace": 1.6, "pallets": 2},
-	&"fahrer_stapler": {"name": "Gabelstaplerfahrer", "base": 2200, "growth": 2.0, "max": 4, "level": 5, "share": 0.18, "pace": 0.0, "pallets": 1},
-	&"fahrer_bt": {"name": "BT-Fahrer", "base": 3500, "growth": 2.0, "max": 4, "level": 6, "needs": {&"gang": 1}, "share": 0.18, "pace": 0.0, "pallets": 3},
+	&"kommi_doppel": {"name": "Kommissionierer · Lange Ameise", "base": 6000, "growth": 1.7, "max": 6, "level": 8, "share": 0.32, "pace": 1.6, "pallets": 2},
+	&"fahrer_stapler": {"name": "Gabelstaplerfahrer", "base": 2200, "growth": 1.8, "max": 4, "level": 5, "share": 0.18, "pace": 0.0, "pallets": 1},
+	&"fahrer_bt": {"name": "BT-Fahrer", "base": 3500, "growth": 1.8, "max": 4, "level": 6, "needs": {&"gang": 1}, "share": 0.18, "pace": 0.0, "pallets": 3},
 	&"kuehl_profi": {"name": "Kühlbereich-Spezialist", "base": 20000, "growth": 2.0, "max": 4, "level": 11, "needs": {&"kuehle": 1}, "share": 0.40, "pace": 1.0, "pallets": 1},
 }
 ## Wie viele Kommissionierer mit Ameise jede Stelle der Kette versorgen kann. self: was der Spieler nebenher schafft, solange
@@ -584,7 +584,7 @@ const STAFF := {
 }
 ## Geräte fürs Personal, einzeln gekauft: rund die Hälfte der ersten Einstellung. Wer eingestellt wird, bringt seines mit.
 ## So viel kostet es, wenn bei einem Wechsel, der sonst nichts kostet, nur das Gerät fehlt.
-const STAFF_GEAR := {&"hand": 200, &"bt": 450, &"lange_ameise": 3500, &"langer_bt": 1750, &"stapler": 1100}
+const STAFF_GEAR := {&"hand": 200, &"bt": 450, &"lange_ameise": 3000, &"langer_bt": 1750, &"stapler": 1100}
 ## Umteilen in eine teurere Rolle kostet einmalig den Aufpreis zur direkten Einstellung, Gerät inklusive
 ## (Staffing.price_to, Progress.switch_price). false: Umteilen kostet nie etwas, nur ein fehlendes Gerät wird gekauft.
 const STAFF_SWITCH_PAYS := true
@@ -631,11 +631,11 @@ const UPGRADES := {
 			"words": "einstellen leute mitarbeiter hire staff picker"},
 	&"schulung": {"name": "Schulung", "area": &"team", "base": 800, "growth": 1.65, "max": 12, "level": 4, "needs": {&"personal": 1},
 			"words": "lernen schneller personal training faster staff"},
-	&"einkaeufer": {"name": "Einkäufer", "area": &"team", "base": 3500, "growth": 1.0, "max": 1, "level": 5,
+	&"einkaeufer": {"name": "Einkäufer", "area": &"team", "base": 2500, "growth": 1.0, "max": 1, "level": 5,
 			"words": "bestellen ware automatisch buyer order goods automatic"},
 	&"ansporn": {"name": "Teamgeist", "area": &"team", "base": 700, "growth": 2.5, "max": 2, "level": 9, "needs": {&"personal": 1},
 			"words": "anspornen motivation schneller cheer boost spirit"},
-	&"einlagerer": {"name": "Einlagerer", "area": &"team", "base": 45000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"einkaeufer": 1},
+	&"einlagerer": {"name": "Einlagerer", "area": &"team", "base": 12000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"einkaeufer": 1},
 			"words": "wareneingang regal isabella stapler putaway shelf inbound"},
 	# Geschäft
 	&"vertraege": {"name": "Bessere Verträge", "area": &"geschaeft", "base": 220, "growth": 1.45, "max": 30, "level": 1,
@@ -711,7 +711,7 @@ const OLD_UPGRADES := {
 ## Was jede Stufe eines Ausbaus bringt. Die ersten drei wirken mit jeder Stufe als Faktor auf das
 ## Ergebnis der vorigen, die übrigen zählen einfach zusammen.
 const CONTRACT_STEP := 1.12
-const INTERVAL_STEP := 0.84
+const INTERVAL_STEP := 0.8
 const TRAINING_STEP := 0.9
 const WALK_STEP := 0.07
 const DRIVE_STEP := 0.12
@@ -812,6 +812,10 @@ const CREW_AT_THE_DRAWBAR := 2.0
 ## Neigung der Deichsel, wenn es eng ist (Bogenmaß von der Senkrechten).
 ## So lange (s) darf jemand mitten in der Arbeit nicht vorankommen, dann setzt er neu an.
 const CREW_STALLS := 25.0
+## Warten zwei so lange (s) aufeinander und näher als so viele Meter, weicht einer, höchstens alle so viele Sekunden.
+const CREW_JAM := {"after": 6.0, "near": 5.0, "rest": 10.0, "away": 6.0, "pause": 4.0}
+## Abstand (m) zwischen zwei Halteplätzen an der Ware.
+const CREW_STAND_GAP := 1.7
 const CREW_DRAWBAR_NEAR := 0.45
 ## So lange überlegt jemand, wenn es nicht weitergeht (s).
 const CREW_THINKS := 1.0
@@ -1006,6 +1010,8 @@ const TUTORIAL_FOCUS := &"sorgfalt"
 ## Zeitdruck im ersten Auftrag: Er eilt so viele Sekunden, ab da, wo man die Hand-Ameise nimmt. Geübte brauchen knapp die Hälfte.
 ## Wer es nicht schafft, bekommt den gewöhnlichen Lohn, 0 = kein Zeitdruck.
 const TUTORIAL_TIME := 360.0
+## So viele Kisten hat er dann höchstens, aus zwei Sorten: Man trägt sie einzeln.
+const TUTORIAL_CRATES := 12
 ## Sein Tempo in m/s: gemütlich vorneweg, wenn man ihm auf den Fersen ist (schneller als der Spieler geht), und wenn man ihn überholt hat.
 const TUTORIAL_PACE: Array[float] = [2.2, 5.2, 3.9]
 ## Bei so vielen Metern Abstand geht er am schnellsten und ab so vielen gemütlich. So bleibt er vor einem und nie im Bild kleben.
