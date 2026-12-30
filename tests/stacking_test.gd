@@ -786,6 +786,7 @@ func _open_sheet() -> GoodsSheet:
 	_player.rig.toggle_plan()
 	await physics_frames(60)
 	var hud: Hud = _game.get_node("Hud")
+	hud._sheet.build_time = 1000000
 	hud._open_sheet()
 	await physics_frames(10)
 	return hud._sheet
@@ -974,13 +975,16 @@ func test_goods_sheet_folds_far_locked_goods() -> void:
 	var last: StringName = Goods.locked()[-1]
 	check(sheet._spots.size() <= Goods.listed().size() + GoodsSheet.SOON_LINES * sheet._columns and sheet._spots.has(GoodsSheet.FOLD)
 			and not sheet._spots.has(last), "Eine Wand aus Gesperrtem: %d" % sheet._spots.size())
+	var large := sheet._zoom()
+	check(large > 1.2 and sheet._board.custom_minimum_size.y <= sheet._scroll.custom_minimum_size.y, "Wenige Waren füllen die Ansicht nicht: %.2f" % large)
 	sheet.field.ask(Goods.title(last))
-	check(sheet._spots.has(last), "Die Suche findet %s nicht" % last)
+	check(sheet._spots.has(last) and is_equal_approx(sheet._zoom(), large), "Die Suche findet %s nicht" % last)
 	sheet.field.ask("")
 	sheet._glide.jump(sheet._spots[GoodsSheet.FOLD].y)
 	await physics_frames(3)
 	(sheet._tiles[GoodsSheet.FOLD] as PlanBar.Tile).pressed.emit()
 	check(sheet._spots.size() == Goods.listed().size() + Goods.locked().size(), "Aufgeklappt fehlen Waren: %d" % sheet._spots.size())
+	check(sheet._zoom() >= 0.99 and sheet._zoom() < large, "Viele Waren stehen zu groß da: %.2f" % sheet._zoom())
 
 
 func test_goods_sheet_shows_locked_goods_last() -> void:
@@ -1037,6 +1041,7 @@ func test_the_pad_reaches_every_good_in_the_plan() -> void:
 		await physics_frames(2)
 	check(pad._tile == row[0] and pad._tile.get_global_rect().has_point(pad._pointer), "Kommt nicht zurück")
 	var hud: Hud = _game.get_node("Hud")
+	hud._sheet.build_time = 1000000
 	hud._open_sheet()
 	await physics_frames(5)
 	var sheet := hud._sheet

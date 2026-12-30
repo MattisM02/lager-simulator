@@ -235,6 +235,7 @@ func test_the_collection_opens_in_the_shop() -> void:
 	var page := shop._collection
 	check(page.visible and page._rare_sum.text.begins_with("2 /") and page._day_sum.text.begins_with("1 /"), "%s, %s" % [page._rare_sum.text, page._day_sum.text])
 	check(page._days[&"ernte"]._name.text == Words.of("Erntetag") and page._days[&"andrang"]._name.text == "?" and not page._days[&"andrang"]._row.visible, "Verrät, was man noch nicht kennt")
+	check(page._days.values().filter(func(tile: Control) -> bool: return tile.visible).size() == CollectionPage.COLUMNS, "Mehr als eine Reihe Fragezeichen")
 	check(not shop._scroll.clip_contents, "Passt nicht ohne Schieben: %.0f von %.0f" % [page.get_minimum_size().y, shop._room().y])
 
 

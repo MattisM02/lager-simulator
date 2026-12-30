@@ -2,7 +2,7 @@ class_name StaffPage
 extends VBoxContainer
 ## Das Personal im Laden: je Aufgabe und Gerät eine Zeile. Jeder Kopf ist einer, der da ist; gelb wartet er, daneben steht worauf.
 ## Plus stellt ein, Minus entlässt. Ein Klick auf einen Kopf hebt genau diesen heraus: Der Pfeil in einer anderen Zeile teilt ihn dorthin um,
-## Minus entlässt ihn. Wer gemeint ist, steht mit Namen neben den Köpfen. Oben steht, was alle zusammen kosten.
+## Minus entlässt ihn. Wer gemeint ist, steht mit Namen unter der Aufgabe, sonst steht dort ihr Lohn. Oben steht, was alle zusammen kosten.
 
 ## Einstellen (1) oder entlassen (-1).
 signal wanted(id: StringName, way: int)
@@ -19,8 +19,13 @@ const WAITS := {&"ware": &"einkaeufer", &"geraet": &"bt", &"auftrag": &"auftraeg
 const WAIT_WORDS := {&"ware": "wartet auf Ware", &"geraet": "wartet auf ein Gerät", &"auftrag": "wartet auf Aufträge", &"platz": "wartet auf Platz", &"weg": "kommt nicht durch"}
 ## Mehr Köpfe passen nicht in die Zeile, dann steht die Zahl da.
 const HEADS := 10
-## Breite eines Kopfs in der Zeile.
+## Breite und Höhe eines Kopfs in der niedrigsten Zeile; in höheren wächst er mit.
 const HEAD := 24.0
+const HEAD_HIGH := 26.0
+const HEAD_ZOOM := 1.6
+## Die Zeilen teilen sich die Seite, zwischen diesen Höhen.
+const LEAST := 60.0
+const MOST := 88.0
 
 ## Angewählte Zeile und darin die Stelle, von rechts gezählt: 0 ist Plus, dann Minus, Gerät und die Köpfe.
 var chosen := 0
@@ -55,18 +60,21 @@ class Row extends PanelContainer:
 	var hover := -1
 	var ringed := -1
 	var _wait: Glyph
-	var _wage: Label
+	## Lohn der Zeile oder die gemeinte Person.
+	var _about: Label
 	var _rings: Dictionary[Button, Panel] = {}
 
 	func _init() -> void:
 		var line := Ui.row(self, 14)
 		_sign = Glyph.new(&"tragen", 28)
 		line.add_child(_sign)
-		_name = Ui.label(line, Ui.BODY, Ui.TEXT, Ui.BOLD)
-		_name.custom_minimum_size.x = 260
+		var words := Ui.column(line, 0)
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.custom_minimum_size.x = 290
+		_name = Ui.label(words, 18, Ui.TEXT, Ui.BOLD)
+		_about = Ui.label(words, Ui.BODY, Ui.MUTED)
 		heads.size_flags_horizontal = SIZE_EXPAND_FILL
-		heads.custom_minimum_size = Vector2(HEADS * HEAD, 26)
-		heads.size_flags_vertical = SIZE_SHRINK_CENTER
+		heads.custom_minimum_size = Vector2(8 * HEAD, HEAD_HIGH)
 		heads.mouse_filter = MOUSE_FILTER_STOP
 		heads.draw.connect(_draw_heads)
 		heads.mouse_exited.connect(_hover.bind(-1))
@@ -77,15 +85,12 @@ class Row extends PanelContainer:
 		gear.focus_mode = FOCUS_NONE
 		gear.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		gear.size_flags_vertical = SIZE_SHRINK_CENTER
-		gear.custom_minimum_size = Vector2(96, 40)
+		gear.custom_minimum_size = Vector2(84, 40)
 		gear.tooltip_text = "Gerät kaufen"
 		Ui.dress(gear, false)
 		gear.add_theme_color_override("font_color", Ui.TEXT)
 		gear.add_theme_color_override("font_disabled_color", Ui.FAINT)
 		line.add_child(gear)
-		_wage = Ui.label(line, Ui.BODY, Ui.MUTED)
-		_wage.custom_minimum_size.x = 100
-		_wage.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		for button: Button in [minus, plus]:
 			button.focus_mode = FOCUS_NONE
 			button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
@@ -113,10 +118,15 @@ class Row extends PanelContainer:
 		if at != hover:
 			hover = at
 			heads.queue_redraw()
+			_tell()
+
+	## So viel größer als HEAD, damit die Zeile gefüllt ist und alle nebeneinander passen.
+	func zoom() -> float:
+		return clampf(minf((custom_minimum_size.y - 24.0) / HEAD_HIGH, heads.size.x / (HEAD * maxi(post.most, 1))), 0.8, HEAD_ZOOM)
 
 	## Kopf an dieser Stelle, -1: keiner.
 	func head_at(x: float) -> int:
-		var at := floori(x / HEAD)
+		var at := floori(x / (HEAD * zoom()))
 		return at if at >= 0 and at < people.size() and post.most <= HEADS else -1
 
 	## Wo der Rahmen hinkann, von rechts nach links: Knöpfe, dann Köpfe (ihre Stelle).
@@ -136,6 +146,21 @@ class Row extends PanelContainer:
 			_rings[button].visible = at is Button and at == button
 		ringed = at if at is int else people.size() - 1 if at is Button and at == minus and lifted != 0 else -1
 		heads.queue_redraw()
+		_tell()
+
+	## Wer gemeint ist: der Herausgehobene, sonst der unter Maus oder Rahmen.
+	func _tell() -> void:
+		var named := {}
+		for i in people.size():
+			if people[i].get("up", false) or named.is_empty() and i in [hover, ringed]:
+				named = people[i]
+		_about.visible = post.level == 0
+		_about.text = tr("−%s am Tag") % Ui.euro(post.wage)
+		if named:
+			_about.text = named.get("name", "")
+			if named.get("idle", false) and WAIT_WORDS.has(named.waits):
+				_about.text += "  ·  " + tr(WAIT_WORDS[named.waits])
+		Ui.tint(_about, Ui.TEXT if named else Ui.MUTED)
 
 	func show_post(to: Dictionary, money: int, who: Array, lift := -1) -> void:
 		post = to
@@ -155,9 +180,6 @@ class Row extends PanelContainer:
 		gear.mouse_filter = MOUSE_FILTER_STOP if lacking else MOUSE_FILTER_IGNORE
 		gear.text = Ui.euro(to.gear_price) if lacking else ""
 		gear.disabled = not lacking or money < to.gear_price
-		_wage.text = "−" + Ui.euro(to.wage)
-		_wage.tooltip_text = "Lohn am Tag"
-		_wage.modulate.a = 0.0 if locked else 1.0
 		minus.modulate.a = 0.0 if locked or to.has("fixed") else 1.0
 		minus.disabled = to.count == 0 or to.has("fixed")
 		var full: bool = to.count >= to.most and not locked
@@ -176,30 +198,23 @@ class Row extends PanelContainer:
 	func _draw_heads() -> void:
 		if post.is_empty() or post.level > 0:
 			return
+		var big := Vector2.ONE * zoom()
+		var top := (heads.size.y - HEAD_HIGH * big.y) / 2
 		if post.most > HEADS:
+			heads.draw_set_transform(Vector2(0, top), 0, big)
 			_head(0, Ui.TEXT)
-			Ui.write(heads, "%d / %d" % [post.count, post.most], Rect2(26, 0, 120, 26), HORIZONTAL_ALIGNMENT_LEFT, Ui.BODY, Ui.ACCENT if post.idle > 0 else Ui.TEXT, Ui.font(Ui.BOLD))
+			heads.draw_set_transform(Vector2.ZERO)
+			Ui.write(heads, "%d / %d" % [post.count, post.most], Rect2(HEAD * big.x + 6, 0, 120, heads.size.y), HORIZONTAL_ALIGNMENT_LEFT, Ui.BODY, Ui.ACCENT if post.idle > 0 else Ui.TEXT, Ui.font(Ui.BOLD))
 			return
-		var named := -1
 		for i: int in post.most:
 			var one: Dictionary = people[i] if i < people.size() else {}
 			var up: bool = one.get("up", false)
-			if up or named < 0 and i in [hover, ringed] and one:
-				named = i
-			heads.draw_set_transform(Vector2(0, -4 if up else 0))
+			heads.draw_set_transform(Vector2(0, top - (4 if up else 0)), 0, big)
 			# Wer gerade nicht gemeint ist, tritt zurück.
 			var faint := 0.45 if lifted == 0 and not up else 1.0
 			_head(i * HEAD, Color(1, 1, 1, 0.14) if i >= post.count else Color(Ui.ACCENT if one.get("idle", false) else Ui.TEXT, faint))
 			if up or i == ringed or i == hover and one:
 				heads.draw_style_box(Ui.box(Color.TRANSPARENT, 6, 0, Color(1, 1, 1, 1.0 if up or i == ringed else 0.4), 2), Rect2(i * HEAD - 3, -2, HEAD, 30))
-		heads.draw_set_transform(Vector2.ZERO)
-		if named < 0:
-			return
-		var text: String = people[named].get("name", "")
-		if people[named].get("idle", false) and WAIT_WORDS.has(people[named].waits):
-			text += "  ·  " + tr(WAIT_WORDS[people[named].waits])
-		var from: float = post.most * HEAD + 12
-		Ui.write(heads, text, Rect2(from, 0, maxf(heads.size.x - from, 1.0), 26), HORIZONTAL_ALIGNMENT_LEFT, Ui.BODY, Ui.TEXT)
 
 	func _head(x: float, color: Color) -> void:
 		heads.draw_circle(Vector2(x + 9, 8), 5.0, color, true, -1.0, true)
@@ -259,9 +274,12 @@ func refresh(posts: Array[Dictionary], wages: int, money: int, people: Array[Dic
 
 
 func _show() -> void:
+	# Der Laden gibt die Höhe vor; oben steht noch die Summe.
+	var high := clampf((custom_minimum_size.y - 36.0) / maxi(_posts.size(), 1) - 8.0, LEAST, MOST)
 	for i in _posts.size():
 		var post := _posts[i]
 		var row := _rows[post.id]
+		row.custom_minimum_size.y = high
 		var who := []
 		for one in _people:
 			if one.post == post.id:

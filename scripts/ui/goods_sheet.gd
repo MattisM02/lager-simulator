@@ -10,7 +10,8 @@ const LATER := -1
 const REST := -2
 const NAMES := {Supply.MISSING: "Fehlt", Supply.COMING: "Unterwegs", Supply.TIGHT: "Knapp", REST: "Übrige", LATER: "Später"}
 const GAP := PlanBar.Shelf.GAP
-const LINE := PlanBar.TILE.y + GAP
+## So viel größer als in der Leiste werden die Kacheln höchstens. Je weniger Waren, desto größer; bei vielen bleibt es bei 1.
+const ZOOM_MOST := 1.65
 const HEAD := 28.0
 const WAYS := {"ui_left": Vector2i.LEFT, "ui_right": Vector2i.RIGHT, "ui_up": Vector2i.UP, "ui_down": Vector2i.DOWN}
 
@@ -45,6 +46,11 @@ var _tiles: Dictionary[StringName, PlanBar.Tile] = {}
 var _heads: Array[Label] = []
 var _chosen := &""
 var _columns := 1
+var _tile := PlanBar.TILE
+## Für diese Stelle beim Rollen stehen die Kacheln da, -1: neu nachsehen.
+var _built_at := -1.0
+## So viele Mikrosekunden je Bild dürfen neue Kacheln kosten; der Rest folgt im nächsten. Sonst ruckt es beim Öffnen und Rollen.
+var build_time := 5000
 ## Wofür die Anordnung gilt: Kommt eine Ware dazu oder ändert sich die Breite, ordnet sie sich neu.
 var _made_for := []
 var _ring := Panel.new()
@@ -116,7 +122,7 @@ func _init(game: Game, bar: PlanBar) -> void:
 	rows.add_child(frame)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	frame.add_child(_scroll)
-	_glide = Glide.new(_scroll, LINE, false)
+	_glide = Glide.new(_scroll, PlanBar.TILE.y + GAP, false)
 	_board.mouse_filter = MOUSE_FILTER_PASS
 	_scroll.add_child(_board)
 	frame.add_child(Shop.More.new(_scroll))
@@ -198,34 +204,49 @@ func _process(_delta: float) -> void:
 	if not is_open:
 		return
 	var from := float(_scroll.scroll_vertical)
+	if from != _built_at:
+		_built_at = from
+		_build_around(from)
+	_ring.visible = Pad.active and _spots.has(_chosen)
+	if _ring.visible:
+		_ring.position = _spots[_chosen] - Vector2(3, 3)
+		_ring.size = _tile + Vector2(6, 6)
+
+
+func _build_around(from: float) -> void:
+	var begun := Time.get_ticks_usec()
 	for good in _spots:
 		var at := _spots[good]
-		var shown := at.y + PlanBar.TILE.y > from - LINE and at.y < from + _scroll.size.y + LINE
+		var shown := at.y + 2 * _tile.y > from and at.y - _tile.y < from + _scroll.size.y
 		if shown and not _tiles.has(good):
+			if Time.get_ticks_usec() - begun > build_time:
+				_built_at = -1.0
+				continue
 			_build(good)
 		if _tiles.has(good):
 			_tiles[good].visible = shown
 			_tiles[good].position = at
-	_ring.visible = Pad.active and _spots.has(_chosen)
-	if _ring.visible:
-		_ring.position = _spots[_chosen] - Vector2(3, 3)
+
+
+func _zoom() -> float:
+	return _tile.x / PlanBar.TILE.x
 
 
 func _build(good: StringName) -> void:
 	if good == FOLD:
-		var more := PlanBar.Tile.new(tr("+%d weitere") % _folded.size(), null, _unfold)
+		var more := PlanBar.Tile.new(tr("+%d weitere") % _folded.size(), null, _unfold, false, _zoom())
 		_tiles[good] = more
 		_board.add_child(more)
-		more.size = PlanBar.TILE
-		var lock := Glyph.new(&"schloss", 18, Ui.MUTED)
-		lock.position = Vector2(12, (PlanBar.TILE.y - 18) / 2)
+		more.size = _tile
+		var lock := Glyph.new(&"schloss", 18 * _zoom(), Ui.MUTED)
+		lock.position = Vector2(12, (PlanBar.TILE.y - 18) / 2) * _zoom()
 		more.add_child(lock)
 		more.show_sub(tr("ab Stufe %d") % Goods.level_of(_folded[0]))
 		return
-	var tile := _bar.new_tile(good)
+	var tile := _bar.new_tile(good, _zoom())
 	_tiles[good] = tile
 	_board.add_child(tile)
-	tile.size = PlanBar.TILE
+	tile.size = _tile
 	if _bar.supply.has(good):
 		tile.pressed.connect(func() -> void: _chosen = good)
 		_bar.show_good(tile, good, false, "")
@@ -260,18 +281,37 @@ func _soon(goods: Array) -> Array:
 
 
 func _now() -> Array:
-	return [Goods.listed().hash(), Goods.locked().size(), _scroll.custom_minimum_size.x, Words.is_english()]
+	return [Goods.listed().hash(), Goods.locked().size(), _scroll.custom_minimum_size, Words.is_english()]
 
 
 ## Ordnet nur beim Öffnen, beim Suchen und wenn Ware dazukommt. Wer bestellt, behält die Kachel unter dem Zeiger.
 func _arrange() -> void:
 	_made_for = _now()
+	_built_at = -1.0
+	var wide := _scroll.custom_minimum_size.x - Shop.SLIDER
+	var most := maxi(int((wide + GAP) / (PlanBar.TILE.x + GAP)), 1)
+	# Beim Suchen bleibt die Größe, sonst springt sie mit jedem Buchstaben.
+	if field.text:
+		_place(wide, mini(_columns, most))
+	else:
+		for columns in range(mini(ceili((wide + GAP) / (PlanBar.TILE.x * ZOOM_MOST + GAP)), most), most + 1):
+			if _place(wide, columns) <= _scroll.custom_minimum_size.y:
+				break
+	_none.visible = _spots.is_empty()
+	for good: StringName in _tiles.keys():
+		if not _spots.has(good) or _tiles[good].disabled == _bar.supply.has(good) or not _tiles[good].size.is_equal_approx(_tile):
+			_tiles[good].queue_free()
+			_tiles.erase(good)
+
+
+## Verteilt alles auf so viele Spalten und sagt, wie hoch es wird.
+func _place(wide: float, columns: int) -> float:
+	_columns = columns
+	_tile = PlanBar.TILE * ((wide + GAP) / columns - GAP) / PlanBar.TILE.x
 	_spots.clear()
 	for label in _heads:
 		label.queue_free()
 	_heads.clear()
-	var wide := _scroll.custom_minimum_size.x - Shop.SLIDER
-	_columns = maxi(int((wide + GAP) / (PlanBar.TILE.x + GAP)), 1)
 	var y := 0.0
 	if field.text:
 		y = _lay(Goods.search(field.text, Goods.listed() + Goods.locked()), y)
@@ -284,12 +324,8 @@ func _arrange() -> void:
 					y = _lay_group(shelf, shelves[shelf], y)
 			elif groups[group]:
 				y = _lay_group(NAMES[group], _soon(groups[group]) if group == LATER else groups[group], y)
-	_none.visible = _spots.is_empty()
 	_board.custom_minimum_size = Vector2(wide, y)
-	for good: StringName in _tiles.keys():
-		if not _spots.has(good) or _tiles[good].disabled == _bar.supply.has(good):
-			_tiles[good].queue_free()
-			_tiles.erase(good)
+	return y
 
 
 func _lay_group(title: String, goods: Array, y: float) -> float:
@@ -301,8 +337,8 @@ func _lay_group(title: String, goods: Array, y: float) -> float:
 
 func _lay(goods: Array, y: float) -> float:
 	for i in goods.size():
-		_spots[goods[i]] = Vector2(i % _columns * (PlanBar.TILE.x + GAP), y + i / _columns * LINE)
-	return y + ceili(goods.size() / float(_columns)) * LINE
+		_spots[goods[i]] = Vector2(i % _columns * (_tile.x + GAP), y + i / _columns * (_tile.y + GAP))
+	return y + ceili(goods.size() / float(_columns)) * (_tile.y + GAP)
 
 
 ## Name der Abteilung -> Waren, in der Reihenfolge der Abteilungen; Obst zuerst.
@@ -357,7 +393,7 @@ func step(way: Vector2i) -> void:
 				best = far
 				_chosen = good
 	var at := _spots[_chosen].y
-	_glide.jump(clampf(_glide.goal(), at + LINE - _scroll.size.y, maxf(at - HEAD, 0.0)))
+	_glide.jump(clampf(_glide.goal(), at + _tile.y + GAP - _scroll.size.y, maxf(at - HEAD, 0.0)))
 
 
 ## Gibt zurück, ob die Taste gemeint war. Alles Getippte geht in die Suche.

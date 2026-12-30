@@ -112,6 +112,8 @@ func refresh(progress: Progress) -> void:
 		(_rare[id] as Tile).show_state(tr(Rarities.name_of(id)), have)
 	_rare_sum.text = "%d / %d" % [sum, _rare.size() * Rarities.MEDALS.size()]
 	sum = 0
+	# Unbekannte Tage füllen nur die angefangene Reihe; wie viele es noch gibt, sagt die Zahl.
+	var guesses := COLUMNS - _days.keys().filter(func(id: StringName) -> bool: return variety.seen.has(id)).size() % COLUMNS
 	for id: StringName in _days:
 		var best: int = variety.records.get(id, 0)
 		var have := DayRecords.medals(id, best)
@@ -123,6 +125,8 @@ func refresh(progress: Progress) -> void:
 			(_days[id] as Tile).show_state(title.get_slice(": ", title.get_slice_count(": ") - 1), have, str(best) if best > 0 else "")
 		else:
 			(_days[id] as Tile).show_unknown()
+			guesses -= 1
+		(_days[id] as Tile).visible = variety.seen.has(id) or guesses >= 0
 	for id: StringName in _days:
 		(_days[id] as Tile).tooltip_text = Briefing.whole(id, 1) if variety.seen.has(id) else ""
 	_day_sum.text = "%d / %d" % [sum, _days.size() * Rarities.MEDALS.size()]

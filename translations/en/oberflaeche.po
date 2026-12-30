@@ -175,8 +175,8 @@ msgstr "+ %s: %s"
 msgid "lohnt nach %s"
 msgstr "pays off in %s"
 
-msgid "auf den Grundlohn, bei jedem Auftrag. Alle Boni nehmen sich gegenseitig mal."
-msgstr "on base pay, for every order. All bonuses multiply each other."
+msgid "auf den Grundlohn"
+msgstr "on base pay"
 
 msgid "Immer, auch fürs Personal"
 msgstr "Always, for staff too"
@@ -250,8 +250,8 @@ msgstr "All tiers reached"
 msgid "+%d %% Erlös"
 msgstr "+%d%% revenue"
 
-msgid "Jede Stufe bringt +%d %%. Dein Personal zählt mit, und alles bleibt nach einem Umzug."
-msgstr "Each tier adds +%d%%. Your staff counts too, and it all stays after a move."
+msgid "Je Stufe +%d %%, auch durchs Personal"
+msgstr "+%d%% per tier, your staff counts too"
 
 msgid "Umzug: neuer Standort %s"
 msgstr "Move: new site %s"
@@ -595,9 +595,6 @@ msgstr "cannot get through"
 
 msgid "−%s am Tag"
 msgstr "−%s a day"
-
-msgid "Lohn am Tag"
-msgstr "Wage per day"
 
 msgid "Gang 1"
 msgstr "Aisle 1"

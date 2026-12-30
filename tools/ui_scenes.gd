@@ -108,8 +108,9 @@ func _large() -> void:
 	progress.stars = 12
 	progress.level = 48
 	progress.goal = 12
-	for id: StringName in progress.stats:
-		progress.stats[id] = 1234567
+	for id: StringName in Progress.MILESTONES:
+		progress._tiers[id] = 7
+		progress.stats[id] = roundi(Progress.tier_target(id, 7) * 0.62)
 	for good: StringName in Goods.CATALOG:
 		progress.sold[good] = 5000
 	progress.practice["Ameise"] = 60000.0

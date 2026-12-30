@@ -20,6 +20,8 @@ const PAD_TOOL_HINTS := [["Enter", "Setzen"], ["turn_object", "Drehen"], ["Esc",
 
 class Tile extends Button:
 	var price := 0
+	## Wie viel größer als in der Leiste, siehe GoodsSheet.
+	var zoom := 1.0
 	var _picture: TextureRect
 	var _title: Label
 	var _sub: Label
@@ -49,16 +51,17 @@ class Tile extends Button:
 	var _kind: Glyph
 	var _lock: Glyph
 
-	func _init(title: String, picture: Texture2D, action: Callable, toggles := false) -> void:
+	func _init(title: String, picture: Texture2D, action: Callable, toggles := false, larger := 1.0) -> void:
+		zoom = larger
 		toggle_mode = toggles
 		focus_mode = FOCUS_NONE
-		custom_minimum_size = TILE
+		custom_minimum_size = TILE * zoom
 		mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		pressed.connect(action)
 		add_theme_stylebox_override("hover", Ui.box(Color(1, 1, 1, 0.13), Ui.RADIUS_SMALL, 4, Color(Ui.ACCENT, 0.8)))
 		var lines := Ui.column(self, 0)
-		lines.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 4)
-		lines.offset_left = 41
+		lines.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 4 * zoom)
+		lines.offset_left = 41 * zoom
 		lines.offset_right = 0
 		lines.alignment = BoxContainer.ALIGNMENT_CENTER
 		_picture = TextureRect.new()
@@ -69,16 +72,16 @@ class Tile extends Button:
 		_picture.mouse_filter = MOUSE_FILTER_IGNORE
 		_picture.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		add_child(_picture)
-		_picture.position = Vector2(3, 7)
-		_picture.size = Vector2(36, 37)
+		_picture.position = Vector2(3, 7) * zoom
+		_picture.size = Vector2(36, 37) * zoom
 		_title = Ui.label(lines, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		_name = title
 		_sub = Ui.label(lines, Ui.SMALL)
 		for line: Label in [_title, _sub]:
 			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			line.clip_text = true
-		_write(_title, title, Ui.SMALL)
-		_badge = Ui.label(self, Ui.TINY, Ui.MUTED, Ui.BOLD)
+		_write(_title, title)
+		_badge = Ui.label(self, roundi(Ui.TINY * zoom), Ui.MUTED, Ui.BOLD)
 		_badge.grow_horizontal = GROW_DIRECTION_BEGIN
 		_badge.grow_vertical = GROW_DIRECTION_BEGIN
 
@@ -127,15 +130,15 @@ class Tile extends Button:
 		_way.visible = shown and (_countdown == null or _countdown.size.x < 1.0)
 
 	func show_sub(text: String) -> void:
-		_write(_sub, text, Ui.SMALL)
+		_write(_sub, text)
 
 	## Lange Namen enden mit Punkten; die Kachel bleibt, wie sie ist.
-	func _write(label: Label, text: String, size: int) -> void:
+	func _write(label: Label, text: String) -> void:
 		if label.text == text:
 			return
 		label.text = text
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		label.add_theme_font_size_override("font_size", size)
+		label.add_theme_font_size_override("font_size", roundi(Ui.SMALL * zoom))
 
 	func show_badge(text: String, color: Color, sign_id := &"") -> void:
 		if text == _badge.text and color == _urgency and sign_id == _marked:
@@ -153,11 +156,11 @@ class Tile extends Button:
 			look.expand_margin_top = 0
 			look.expand_margin_bottom = 0
 			if sign_id:
-				look.content_margin_left = MARK + 3
+				look.content_margin_left = MARK * zoom + 3
 			_badge.add_theme_stylebox_override("normal", look)
 			if _mark == null:
-				_mark = Glyph.new(&"", MARK)
-				_mark.size = Vector2(MARK, MARK)
+				_mark = Glyph.new(&"", MARK * zoom)
+				_mark.size = Vector2(MARK, MARK) * zoom
 				_badge.add_child(_mark)
 			_mark.visible = sign_id != &""
 			_mark.id = sign_id
@@ -166,7 +169,7 @@ class Tile extends Button:
 		_badge.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 8)
 		_badge.position.y -= 1.5
 		if _mark:
-			_mark.position = Vector2(0, (_badge.size.y - MARK) / 2)
+			_mark.position = Vector2(0, (_badge.size.y - MARK * zoom) / 2)
 
 	## Fehlt etwas, bekommt die Kachel einen Rahmen.
 	func show_need(needs: bool) -> void:
@@ -179,10 +182,10 @@ class Tile extends Button:
 		if _gauge == null:
 			_gauge = Control.new()
 			_gauge.mouse_filter = MOUSE_FILTER_IGNORE
-			_gauge.position = Vector2(41, TILE.y - 5)
+			_gauge.position = Vector2(41, TILE.y - 5) * zoom
 			_gauge.draw.connect(_draw_use)
 			add_child(_gauge)
-		_gauge.size = Vector2(size.x - 49, 4)
+		_gauge.size = Vector2(size.x - 49 * zoom, 4)
 		_gauge.visible = need > 0 and (_countdown == null or _countdown.size.x < 1.0)
 		if _use != Vector3i(have, coming, need) or _short != short:
 			_use = Vector3i(have, coming, need)
@@ -206,9 +209,9 @@ class Tile extends Button:
 		if id == &"" and _kind == null:
 			return
 		if _kind == null:
-			_kind = Glyph.new(id, 15, Ui.TEXT)
-			_kind.position = Vector2(3, TILE.y - 19)
-			_kind.size = Vector2(15, 15)
+			_kind = Glyph.new(id, 15 * zoom, Ui.TEXT)
+			_kind.position = Vector2(3, TILE.y - 19) * zoom
+			_kind.size = Vector2(15, 15) * zoom
 			add_child(_kind)
 		_kind.visible = id != &""
 		_kind.id = id
@@ -223,9 +226,9 @@ class Tile extends Button:
 		Ui.tint(_sub, Ui.MUTED)
 		_level = level
 		show_sub(tr("ab Stufe %d") % level if Goods.shelved else tr("Gang 1"))
-		_lock = Glyph.new(&"schloss", 16, Ui.MUTED)
-		_lock.size = Vector2(16, 16)
-		_lock.position = Vector2(13, (TILE.y - 16) / 2)
+		_lock = Glyph.new(&"schloss", 16 * zoom, Ui.MUTED)
+		_lock.size = Vector2(16, 16) * zoom
+		_lock.position = Vector2(13, (TILE.y - 16) / 2) * zoom
 		add_child(_lock)
 
 	func _frame() -> void:
@@ -265,7 +268,7 @@ class Tile extends Button:
 		Ui.tint(_sub, Ui.MONEY if _back else Ui.BAD if _dear else Ui.TEXT)
 
 	func _tell() -> void:
-		_write(_title, _back if _back else "%s %s" % [tr(_name), Ui.times(Game.DEMAND_FACTOR)] if _hot else _name, Ui.SMALL)
+		_write(_title, _back if _back else "%s %s" % [tr(_name), Ui.times(Game.DEMAND_FACTOR)] if _hot else _name)
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_TRANSLATION_CHANGED and _title:
@@ -413,8 +416,8 @@ func _watch(tile: Tile) -> void:
 
 
 ## Eine Kachel zum Bestellen, hier und in der Bestellansicht.
-func new_tile(good: StringName) -> Tile:
-	var tile := Tile.new(Goods.all()[good].name, _pictures.of_good(good), order.bind(good))
+func new_tile(good: StringName, zoom := 1.0) -> Tile:
+	var tile := Tile.new(Goods.all()[good].name, _pictures.of_good(good), order.bind(good), false, zoom)
 	tile.show_kind(Goods.trait_of(good))
 	tile.gui_input.connect(_take_back.bind(good))
 	return tile
