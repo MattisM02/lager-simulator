@@ -19,9 +19,12 @@ Stand 30.12.2026, aus den Bildern jeder Ansicht. ✔ = behoben.
 1. ✔ Bestellen: sechs Kacheln breit rollen, ein Drittel davon gesperrt. Mit tausend Waren unbrauchbar (Punkt 1, 10).
 2. ✔ Engpassleiste sagt, dass etwas fehlt, aber nicht was (3).
 3. ✔ Auftragskarte: winzige Bilder, Wagen in jeder Zeile, viermal „Packungen“ (1, 4).
-4. Personalseite ohne Einzelwahl, Umteilen am Gamepad umständlich (8).
-5. Halle: „bestellen“ steht dreimal gleichzeitig (1).
+4. ✔ Personalseite ohne Einzelwahl, Umteilen am Gamepad umständlich (8).
+5. ✔ Halle: „bestellen“ steht dreimal gleichzeitig (1).
 6. ✔ Ausbauten: „oder“ verdeckt Namen (7). Offen: „0 / 8“ neben „1 eingestellt“ (4).
+7. ✔ Bestellansicht: Gesperrtes füllt mehr als die Hälfte; „11 von 28 311 €“ neben „11“ und „17“ (1).
+8. Auftragszeile: Paletten und Kisten für alle, Lohn nur für eine Palette (4).
+9. Boni und Meilensteine: Meldungen verdecken Text (7).
 
 ## Quellen
 [1] NN/g, 10 Usability Heuristics Applied to Video Games: https://www.nngroup.com/articles/usability-heuristics-applied-video-games/
