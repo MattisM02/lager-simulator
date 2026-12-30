@@ -98,7 +98,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	if driver:
 		# Klemmt es oder wendet man, wo Paletten stehen, dreht man sich zur Ameise und rangiert sie dicht vor sich, bis man
 		# vorbei ist: Voraus stünde man selbst an und fegte die Reihe weg.
-		_tight = Walk.near_time if absf(throttle) > 0.1 and (not contact.stuck.is_empty() or absf(steer) > Walk.near_steer and _is_crowded()) else maxf(_tight - delta, 0.0)
+		_tight = Walk.near_time if absf(throttle) > 0.1 and (wedged or not contact.stuck.is_empty() or absf(steer) > Walk.near_steer and _is_crowded()) else maxf(_tight - delta, 0.0)
 		near = _tight > 0.0
 	super.drive(throttle * cos(steer), turn, brake or not is_led() and pilot == null, delta)
 
