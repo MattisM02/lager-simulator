@@ -9,7 +9,7 @@ func clean_up() -> void:
 	for file in DirAccess.get_files_at("user://"):
 		if file.begins_with(PATH.get_file()):
 			DirAccess.remove_absolute("user://" + file)
-	super()
+	await super()
 
 
 ## Ein Spiel, das diesen Stand lädt wie beim Start.

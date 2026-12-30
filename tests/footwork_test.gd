@@ -9,7 +9,7 @@ var _player: Player
 
 
 func clean_up() -> void:
-	super()
+	await super()
 	Engine.physics_ticks_per_second = 60
 	Settings.change(&"ducken", 0)
 

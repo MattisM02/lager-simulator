@@ -9,7 +9,7 @@ var _size: Vector2
 
 func clean_up() -> void:
 	Goods.only_fruit = false
-	super()
+	await super()
 
 
 func _open() -> void:

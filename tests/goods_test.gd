@@ -16,7 +16,7 @@ func _start(level := 1) -> void:
 
 
 func clean_up() -> void:
-	super()
+	await super()
 	Goods.level = 1
 	Goods.cool = 0
 	Goods.kept.clear()
