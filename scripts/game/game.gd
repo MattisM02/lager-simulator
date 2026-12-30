@@ -706,7 +706,9 @@ func set_quality(quality: Quality) -> void:
 	environment.ssil_enabled = quality == Quality.HIGH
 	environment.ssr_enabled = quality != Quality.LOW
 	environment.ssao_enabled = quality != Quality.LOW
-	environment.ambient_light_energy = 1.0 if quality == Quality.LOW else 0.32
+	environment.ambient_light_energy = 1.0 if quality == Quality.LOW else 0.25
+	# Shader mit teuren Feinheiten richten sich danach: 2 hoch, 1 mittel, 0 niedrig.
+	RenderingServer.global_shader_parameter_set(&"detail", float(Quality.LOW - quality))
 	for lamp: Light3D in get_tree().get_nodes_in_group("lamps"):
 		lamp.visible = quality != Quality.LOW
 		lamp.shadow_enabled = quality == Quality.HIGH
