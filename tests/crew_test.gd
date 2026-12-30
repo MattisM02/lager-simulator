@@ -540,7 +540,27 @@ func _load_again() -> void:
 	_game = load("res://scenes/main.tscn").instantiate()
 	_game._saved = save
 	add_child(_game)
+	_watch = CrewWatch.new(_game)
 	await physics_frames(20)
+
+
+## Ein BT-Fahrer mit so vielen Paletten auf der Gabel.
+func _loaded_hauler(count: int) -> LongJack:
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if Flow.station_at(pallet.global_position) == Flow.ANNAHME:
+			pallet.free()
+	_game.progress.owned[&"fahrer_bt"] = 1
+	_game.progress.changed.emit()
+	for i in 300:
+		await _look(1)
+		if _game.crew.haulers() and _game.crew.haulers()[0].jack:
+			break
+	var jack: LongJack = _game.crew.haulers()[0].jack
+	for i in count:
+		var at: Vector3 = jack.global_transform * Vector3(0, 0, [0.86, 2.08, 3.3][i])
+		jack.grab(_pallet(at * Vector3(1, 0, 1), 12))
+	check(jack.loads().size() == count, "Trägt %d statt %d" % [jack.loads().size(), count])
+	return jack
 
 
 ## Wer mitten in der Arbeit speichert, findet danach genau dieselbe Ware vor: nichts fehlt, nichts ist doppelt.
@@ -548,20 +568,7 @@ func test_saving_keeps_what_the_hauler_carries() -> void:
 	for count: int in [1, 2, 3]:
 		await _start(0)
 		_send_player_away()
-		for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
-			if Flow.station_at(pallet.global_position) == Flow.ANNAHME:
-				pallet.free()
-		_game.progress.owned[&"fahrer_bt"] = 1
-		_game.progress.changed.emit()
-		for i in 300:
-			await _look(1)
-			if _game.crew.haulers() and _game.crew.haulers()[0].jack:
-				break
-		var jack: LongJack = _game.crew.haulers()[0].jack
-		for i in count:
-			var at: Vector3 = jack.global_transform * Vector3(0, 0, [0.86, 2.08, 3.3][i])
-			jack.grab(_pallet(at * Vector3(1, 0, 1), 12))
-		check(jack.loads().size() == count, "Trägt %d statt %d" % [jack.loads().size(), count])
+		await _loaded_hauler(count)
 		var before := _all_goods()
 		await _load_again()
 		check(_all_goods() == before, "%d Paletten auf der Gabel: vorher %s, nachher %s" % [count, before, _all_goods()])
@@ -569,13 +576,13 @@ func test_saving_keeps_what_the_hauler_carries() -> void:
 
 
 func test_saving_keeps_what_the_picker_packs() -> void:
-	await _start(1)
-	_send_player_away()
-	var member := _game.crew.members()[0]
-	_game.orders.resize(1)
-	_game.orders[0].lines = {&"zitronen": 6} as Dictionary[StringName, int]
 	# Einmal mit Ware in den Händen, einmal mit Ware auf der angefangenen Palette.
 	for hands: bool in [true, false]:
+		await _start(1)
+		_send_player_away()
+		var member := _game.crew.members()[0]
+		_game.orders.resize(1)
+		_game.orders[0].lines = {&"zitronen": 6} as Dictionary[StringName, int]
 		for i in 60 * 80:
 			await _look(1)
 			if (not member.grip.goods.is_empty()) if hands else (member.pallet and member.grip.goods.is_empty() and member.pallet.crates.size() > 0):
@@ -583,17 +590,54 @@ func test_saving_keeps_what_the_picker_packs() -> void:
 		var before := _all_goods()
 		var carried: Array = member.grip.goods + (member.pallet.crates if member.pallet else [] as Array[StringName])
 		check(not carried.is_empty(), "Er trägt noch nichts")
-		var sum := {}
-		var data := _game.to_save()
-		for entry: Array in data.pallets:
-			for thing: Variant in entry[1]:
-				var good: StringName = thing[0] if thing is Array else thing
-				sum[good] = int(sum.get(good, 0)) + (int(thing[1]) if thing is Array else 1)
-		if not hands:
-			await _load_again()
-			check(_all_goods() == before, "Vorher %s, nachher %s" % [before, _all_goods()])
-		else:
-			check(sum.get(&"zitronen", 0) >= carried.size(), "In den Händen %s, gespeichert %s" % [carried, sum])
+		await _load_again()
+		check(_all_goods() == before, "Vorher %s, nachher %s" % [before, _all_goods()])
+		_game.free()
+
+
+## Abends ausgestempelt, während der BT noch beladen ist: Am nächsten Morgen ist alles noch da, auch nach dem Laden.
+func test_goods_stay_hauler_at_the_end_of_the_day() -> void:
+	await _start(0)
+	_send_player_away()
+	_game.orders.clear()
+	_game._order_timer = INF
+	var jack := await _loaded_hauler(3)
+	var before := _all_goods()
+	_game.day.running = true
+	_game.day._stamp_out()
+	await _look(60 * 2)
+	check(jack.loads().size() > 0, "Die Gabel ist schon leer")
+	check(_all_goods() == before, "Nach dem Ausstempeln: vorher %s, nachher %s" % [before, _all_goods()])
+	_game.day._go_home(false)
+	_game.day.go_on()
+	await _look(60)
+	check(_all_goods() == before, "Am nächsten Morgen: vorher %s, nachher %s" % [before, _all_goods()])
+	await _load_again()
+	check(_all_goods() == before, "Nach dem Laden: vorher %s, nachher %s" % [before, _all_goods()])
+
+
+## In Spielständen von früher kann Ware fehlen, die gerade unterwegs war. Der Auftrag bleibt trotzdem zu schaffen.
+func test_old_save_with_lost_goods_can_still_be_finished() -> void:
+	await _start(0)
+	_send_player_away()
+	_game.progress.level = 20
+	_game.money = 100000
+	_game.orders.resize(1)
+	_game.orders[0].lines = {&"mehl": 6} as Dictionary[StringName, int]
+	for pallet: Node in _game.find_children("*", "", true, false):
+		if pallet is Pallet and &"mehl" in pallet.crates:
+			(pallet as Pallet).fill([])
+	check(_game.stock().get(&"mehl", 0) == 0, "Es ist noch Mehl da")
+	await _load_again()
+	check(_game.may_save, "Der Stand lädt nicht sauber")
+	check(_game.orders.any(func(order: Order) -> bool: return order.lines.get(&"mehl", 0) == 6), "Der Auftrag ist weg: %s" % [_game.orders.map(func(order: Order) -> Dictionary: return order.lines)])
+	check(_game.refill_needs().any(func(need: Dictionary) -> bool: return need.good == &"mehl"), "Niemand sieht, dass Mehl fehlt: %s" % [_game.refill_needs()])
+	check(_game.order_goods(&"mehl"), "Mehl lässt sich nicht nachbestellen")
+	for i in 60 * 60:
+		await _look(1)
+		if _game.stock().get(&"mehl", 0) >= 6:
+			break
+	check(_game.stock().get(&"mehl", 0) >= 6, "Das Mehl kommt nicht: %s" % [_game.stock()])
 
 
 ## Entlassen, umgeteilt oder Feierabend mitten in der Arbeit: Die Ware bleibt im Lager, bei Packern wie beim Stapler.
@@ -713,6 +757,7 @@ func test_hauler_spot_is_free_again_after_the_day_and_after_loading() -> void:
 	_game = load("res://scenes/main.tscn").instantiate()
 	_game._saved = save
 	add_child(_game)
+	_watch = CrewWatch.new(_game)
 	await physics_frames(60)
 	check(_game.may_save and _game.flow._spots_promised().is_empty(), "Nach dem Laden noch vergeben")
 
@@ -894,6 +939,7 @@ func test_picker_leaves_a_rack_while_saving_and_at_the_end_of_the_day() -> void:
 	_game = load("res://scenes/main.tscn").instantiate()
 	_game._saved = save
 	add_child(_game)
+	_watch = CrewWatch.new(_game)
 	await physics_frames(60)
 	check(_game.may_save and get_tree().get_nodes_in_group("pallets").size() == pallets, "Nach dem Laden %d statt %d Paletten" % [get_tree().get_nodes_in_group("pallets").size(), pallets])
 	for person in _game.crew.members():
@@ -1143,12 +1189,13 @@ func test_crew_notices_someone_who_only_shuffles_back_and_forth() -> void:
 	check(not member.errand.circles(), "Wer vorankommt, steht nicht im Stau")
 
 
-func test_picker_waits_for_a_taken_stop_and_drives_on_once_it_is_free() -> void:
+## Zwei Packer, der eine will Zitronen, der andere steht nur herum: [der eine, der andere].
+func _two_pickers() -> Array[CrewMember]:
+	var both: Array[CrewMember] = []
 	await _start(2)
 	_send_player_away()
 	_game.orders.resize(2)
 	_game.orders[0].lines = {&"zitronen": 2} as Dictionary[StringName, int]
-	# Der andere packt nichts, er hält nur die Plätze an den Zitronen.
 	_game.orders[1].lines = {&"aepfel": 2} as Dictionary[StringName, int]
 	Picking.replanned.clear()
 	var picker: CrewMember = null
@@ -1164,18 +1211,70 @@ func test_picker_waits_for_a_taken_stop_and_drives_on_once_it_is_free() -> void:
 		if picker and other and picker.picking.pallet and not picker.picking.goods.is_empty():
 			break
 	check(picker != null and other != null, "Es packen nicht beide")
-	if picker == null or other == null:
-		return
-	var picking := picker.picking
-	var source := picking._source(&"zitronen")
+	if picker and other:
+		both.assign([picker, other])
+	return both
+
+
+## Der andere hält jeden Platz an dieser Palette.
+func _hold_all(picker: CrewMember, other: CrewMember, source: Pallet) -> Array[Vector3]:
 	var held: Array[Vector3] = []
+	other.drop_duty()
+	other.jack.position = source.global_position * Vector3(1, 0, 1) + Vector3(0, 0, 5)
 	for i in 40:
-		var stop := picking._stop_beside(source)
+		var stop := picker.picking._stop_beside(source)
 		if stop.is_empty():
 			break
 		held.append_array(stop.stands)
 		other.picking.claim.assign(held)
-	check(picking._stop_beside(source).is_empty(), "Nicht jeder Halteplatz besetzt")
+	check(picker.picking._stop_beside(source).is_empty(), "Nicht jeder Halteplatz besetzt")
+	return held
+
+
+## Vor der angebrochenen Palette ist alles besetzt, daneben steht dieselbe Ware frei: Er nimmt sie von dort.
+func test_picker_takes_the_same_goods_from_where_there_is_room() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var picking := both[0].picking
+	var sources := picking._sources(&"zitronen")
+	check(sources.size() > 1, "Es gibt nur eine Palette Zitronen")
+	_hold_all(both[0], both[1], sources[0])
+	var duty := picking._pick(0)
+	check(duty != null and picking._from != sources[0] and picking._from in sources, "Wartet, statt zur nächsten zu gehen: %s" % picking.stuck)
+
+
+## Wer erst quer durch die Halle kommt, hält niemandem den Platz frei, der schon da ist. Er sucht sich nachher einen anderen.
+func test_picker_far_away_holds_no_stop() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var picking := both[0].picking
+	var other := both[1]
+	var source := picking._sources(&"zitronen")[0]
+	var held := _hold_all(both[0], other, source)
+	both[0].jack.position = source.global_position * Vector3(1, 0, 1) + Vector3(0, 0, 6)
+	other.jack.position = source.global_position * Vector3(1, 0, 1) + Vector3(38, 0, 0)
+	check(not picking._stop_beside(source).is_empty(), "Der Platz gilt als besetzt, obwohl der andere 38 m weg ist")
+	picking._pick(0)
+	check(picking.claim.size() > 0 and other.picking.claim.is_empty(), "Beide halten denselben Platz")
+	other.picking.claim.assign(held)
+	other.jack.position = held[0]
+	check(other.picking._is_claimed(picking.claim), "Auch wer schon da ist, verliert den Platz")
+
+
+func test_picker_waits_for_a_taken_stop_and_drives_on_once_it_is_free() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var picker := both[0]
+	var other := both[1]
+	var picking := picker.picking
+	var source := picking._source(&"zitronen")
+	for more in picking._sources(&"zitronen"):
+		if more != source:
+			more.fill([])
+	var held := _hold_all(picker, other, source)
 	picker.drop_duty()
 	for i in 60 * 20:
 		other.picking.claim.assign(held)
@@ -1183,8 +1282,8 @@ func test_picker_waits_for_a_taken_stop_and_drives_on_once_it_is_free() -> void:
 		if picking.stuck == Duty.NO_SPACE and picker.duty == null:
 			break
 	check(picking.stuck == Duty.NO_SPACE and picker.duty == null, "Wartet nicht auf den Platz: %s" % picking.stuck)
-	# Eine gute Minute Wartezeit, im Zeitraffer: Zu Fuß geht er deshalb noch nicht.
-	for i in 70:
+	# Eine Weile Wartezeit, im Zeitraffer: Zu Fuß geht er deshalb noch nicht.
+	for i in Balance.CREW_QUEUES - 5.0:
 		picking._watch(1.0)
 	check(Picking.replanned.is_empty() and picking._plans == 0, "Geht zu Fuß los: %s" % [Picking.replanned])
 	held.clear()

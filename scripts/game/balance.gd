@@ -855,7 +855,7 @@ const CREW_STALLS := 25.0
 const CREW_REPLANS := 45.0
 ## So lange (s) wartet er auf einen Halteplatz, den gerade ein anderer hat. Danach geht er zu Fuß, aber nur, wenn sein Gerät
 ## höchstens so weit (m) von der Ware steht; sonst fährt er es erst heran.
-const CREW_QUEUES := 120.0
+const CREW_QUEUES := 25.0
 const CREW_WALKS_FAR := 10.0
 ## So lange (s) darf ein BT-Fahrer seinem Ziel nicht näher kommen. Dann setzt er neu an, beim zweiten Mal bringt er die Palette
 ## zurück und nimmt eine andere.
@@ -874,6 +874,10 @@ const CREW_CIRCLES := {"after": 10.0, "within": 3.0}
 const CREW_JAM := {"after": 6.0, "near": 9.0, "rest": 10.0, "away": 6.0, "pause": 4.0}
 ## Abstand (m) zwischen zwei Halteplätzen an der Ware.
 const CREW_STAND_GAP := 1.7
+## Wer weiter als so viele Meter von seinem Halteplatz weg ist, hält ihn nicht gegen jemanden, der näher ist.
+const CREW_CLAIMS := 8.0
+## So weit (m) vor der Regalmitte halten Packer noch. Wer sein Gerät länger abstellt, tut es weiter draußen.
+const CREW_RACK_FRONT := 3.6
 ## So schnell (m/s) schwenkt sie dort beim Drehen höchstens mit.
 const CREW_SWINGS := 2.4
 ## Neigung der Deichsel, wenn es eng ist (Bogenmaß von der Senkrechten).

@@ -572,7 +572,8 @@ func _jack_of(member: CrewMember, kind: Vehicle = null) -> Vehicle:
 
 
 ## Der nächste freie Platz auf dem Boden, mindestens so weit weg, nicht auf einer Ladebahn und nicht auf einem Stellplatz.
-func free_floor(from: Vector3, least := 0.0) -> Transform3D:
+## off_racks: auch nicht dort, wo jemand vor einem Regal halten will.
+func free_floor(from: Vector3, least := 0.0, off_racks := false) -> Transform3D:
 	var best := from
 	var nearest := INF
 	for x in range(-9, 10):
@@ -585,9 +586,18 @@ func free_floor(from: Vector3, least := 0.0) -> Transform3D:
 				continue
 			if _around.blocks.any(func(block: Surroundings.Block) -> bool: return block.gap(Surroundings.flat(at)) < 0.8):
 				continue
+			if off_racks and is_before_a_rack(_game, at):
+				continue
 			nearest = far
 			best = at
 	return Transform3D(Basis.IDENTITY, best)
+
+
+## Vor einem Regal, wo Packer halten.
+static func is_before_a_rack(game: Game, at: Vector3) -> bool:
+	return game.get_tree().get_nodes_in_group("stores").any(func(store: Store) -> bool:
+		var there := (store.global_transform.affine_inverse() * at).abs()
+		return store.kind() == &"regal" and there.x < 3.5 and there.z < Balance.CREW_RACK_FRONT)
 
 
 func _is_before_a_stack(at: Vector3) -> bool:
