@@ -3677,6 +3677,47 @@ func test_way_from_the_entrance_is_bright_on_the_first_day() -> void:
 		check(not over.is_empty() and over.any(func(lamp: Light3D) -> bool: return per_row.call(lamp) > brightest * 0.7), "Weg vom Eingang ist gedimmt")
 
 
+## Ist die Halle voll, findet das Regal aus dem Wendeplatz keinen Platz: Es wird mit seiner Ware erstattet, statt in einem
+## anderen zu stehen. Eine gemischte Palette darin bleibt.
+func test_old_saves_pay_for_racks_without_a_place() -> void:
+	await _start(true)
+	var save := _game.to_save()
+	save.layout = 3
+	var planner: Planner = _game.get_node("Planner")
+	var room := Hall.room_rect()
+	for x in range(ceili(room.position.x), floori(room.end.x) + 1):
+		for z in range(ceili(room.position.y), floori(room.end.y) + 1):
+			for yaw: float in [0.0, PI / 2]:
+				if planner.problem(&"regal", Vector3(x, 0, z), yaw) == "":
+					var store: Store = _game.add_store(&"regal", Vector3(x, 0, z), yaw)
+					var empty := []
+					empty.resize(store.slots.size())
+					save.racks.append([store.global_transform, empty])
+	var racks: int = save.racks.size()
+	var pallets: int = save.pallets.size()
+	var slots := []
+	slots.resize(save.racks[-1][1].size())
+	slots[0] = [&"mehl", &"mehl"] as Array[StringName]
+	slots[1] = [&"mehl", &"zucker"] as Array[StringName]
+	save.racks.append([Transform3D(Basis.IDENTITY, Vector3(8.45, 0, 1)), slots])
+	var money: int = save.money
+	for turn in ["alt", "neu"]:
+		_game.free()
+		_game = load("res://scenes/main.tscn").instantiate()
+		_game._saved = save
+		var told: Array[String] = []
+		_game.message.connect(func(text: String) -> void: told.append(text))
+		add_child(_game)
+		await physics_frames(5)
+		check(_game.may_save, "%s: Lässt sich nicht sichern" % turn)
+		var back := roundi(Planner.ITEMS[&"regal"].price + Goods.buy(&"mehl") * 2)
+		check(_game.money == money + back, "%s: %d € statt %d €" % [turn, _game.money, money + back])
+		check(told.any(func(text: String) -> bool: return "erstattet" in text) == (turn == "alt"), "%s: Meldungen %s" % [turn, told])
+		save = _game.to_save()
+		check(save.racks.size() == racks, "%s: %d statt %d Regale" % [turn, save.racks.size(), racks])
+		check(save.pallets.size() == pallets + 1, "%s: %d statt %d Paletten" % [turn, save.pallets.size(), pallets + 1])
+
+
 ## Wo jetzt der BT wendet, standen Regale und Paletten. Beim Laden ziehen sie um, und nichts geht verloren.
 func test_old_saves_leave_the_turning_place_free() -> void:
 	await _start(true)

@@ -43,6 +43,8 @@ var waits := 0.0
 
 ## So weit vor dem Gerät geht, wer es zieht, mindestens.
 const STANDS := 1.4
+## So nah (m) am Stapel holt immer nur einer.
+const STACK_ROOM := 3.0
 
 
 func _init(for_game: Game, member: CrewMember, vehicle: Vehicle, task: Order) -> void:
@@ -190,7 +192,7 @@ func _next() -> Duty:
 ## Am Stapel ist nur für einen Platz, die anderen warten bei ihrem Gerät.
 func _is_my_turn(at: Vector3) -> bool:
 	for other in game.crew.members():
-		if other != who and other.duty and other.duty.kind == &"holen" and other.picking and is_instance_valid(other.picking.pallet) and other.jack.load_pallet != other.picking.pallet and other.picking.pallet.global_position.distance_to(at) < 3.0:
+		if other != who and other.duty and other.duty.kind == &"holen" and other.picking and is_instance_valid(other.picking.pallet) and other.jack.load_pallet != other.picking.pallet and other.picking.pallet.global_position.distance_to(at) < STACK_ROOM:
 			stuck = Duty.NO_SPACE
 			return false
 	return true
@@ -204,6 +206,7 @@ func _fetch_empty() -> Duty:
 	stacks = stacks.filter(func(stack: Transform3D) -> bool: return _is_my_turn(stack.origin))
 	if stacks.is_empty():
 		return null
+	stuck = &""
 	pallet = Pallet.create()
 	pallet.by_crew = true
 	game.add_child(pallet)

@@ -331,17 +331,22 @@ func _weigh(member: Variant, check: String, who: String, seconds: int) -> void:
 	else:
 		_holds.erase([member, check])
 	if seconds == SLOW:
-		_say("AUFFÄLLIG, %s seit %d s: %s" % [check, SLOW, who])
 		_tell(member)
-		if _second - SLOW >= _noted.get(member, -1):
-			_notes.append("%s ab %d s (%s)" % [who, _second - SLOW, check])
-		_noted[member] = _second
+		_note(member, check, who, SLOW)
 	elif seconds > SLOW:
 		_noted[member] = _second
 	if seconds == STUCK:
 		_say("%s seit %d s: %s" % [check, STUCK, who])
 		_tell(member)
 		_faults.append("%s ab %d s (%s)" % [who, _second - STUCK, check])
+
+
+## Meldet eine Auffälligkeit und zählt sie, wenn dasselbe Stehen nicht schon gezählt ist.
+func _note(member: Variant, check: String, who: String, seconds: int) -> void:
+	_say("AUFFÄLLIG, %s seit %d s: %s" % [check, seconds, who])
+	if _second - seconds >= _noted.get(member, -1):
+		_notes.append("%s ab %d s (%s)" % [who, _second - seconds, check])
+	_noted[member] = _second
 
 
 ## Wer gerade auffällig festhängt. Am Ende des Laufs zeigt erst mehr Zeit, ob es sich löst.
@@ -399,6 +404,7 @@ func _check_picking() -> void:
 		var picking := member.picking
 		if picking == null:
 			_progress.erase(member)
+			_holds.erase([member, "KEIN FORTSCHRITT"])
 			continue
 		var count := picking.pallet.crates.size() if is_instance_valid(picking.pallet) else 0
 		var was: Dictionary = _progress.get_or_add(member, {"order": picking.order, "count": 0, "since": _second, "failed": false})
@@ -408,7 +414,13 @@ func _check_picking() -> void:
 		_say("STAND %s #%d: %d von %d gepackt %s" % [member.nickname, picking.order.number, count, picking.goods.size(), picking.stuck])
 		var idle: int = _second - _progress[member].since
 		if idle < NOTED:
+			_holds.erase([member, "KEIN FORTSCHRITT"])
 			continue
+		if idle == NOTED:
+			# Auch wer dabei läuft und dessen Schritte alle gelingen: Auf der Palette kommt nichts an.
+			_note(member, "KEIN FORTSCHRITT", "%s, #%d" % [member.nickname, picking.order.number], NOTED)
+		_holds[[member, "KEIN FORTSCHRITT"]] = "%s, #%d (KEIN FORTSCHRITT)" % [member.nickname, picking.order.number]
+		_noted[member] = _second
 		_say("STOCKT %s seit %d s, fehlt %s" % [member.nickname, idle, picking.goods.slice(count, count + 1)])
 		_tell(member)
 		if idle >= FAILED and not _progress[member].failed:

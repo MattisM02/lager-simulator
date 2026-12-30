@@ -1147,7 +1147,8 @@ func prompt(task := {}) -> String:
 	if wrong_pallet():
 		unwanted = true
 		return tr("Falsche Ware: %s gehört nicht hierher") % Goods.title(carried.back())
-	if _hands_block():
+	# Auch wo nichts sie nimmt, etwa vor der vollen Palette: Sonst weiß niemand, wie man sie loswird.
+	if _hands_block() or carried and _look(_gaze(), REACH + longer_arm):
 		return tr("put_down  %s abstellen") % Goods.title(carried.back())
 	return ""
 
