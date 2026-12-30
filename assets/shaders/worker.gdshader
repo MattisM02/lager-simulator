@@ -625,7 +625,7 @@ void fragment() {
 			if (shaved) {
 				// Rasiert: nur ein Hauch Stoppeln unter der Haut, Poren und Farbe kommen aus dem Bild.
 				float speck = texture(stains, rest.xz * 46.0 + rest.y * 31.0).r;
-				color = mix(color, hair_tint.rgb * 0.8 + 0.01, smoothstep(-0.04, 0.16, over) * mix(0.08, 0.3, speck));
+				color = mix(color, hair_tint.rgb * 0.8 + 0.01, smoothstep(-0.35, 0.45, over) * mix(0.08, 0.26, speck));
 				ink = 0.0;
 				dense = 0.0;
 			}
@@ -637,8 +637,20 @@ void fragment() {
 			SSS_STRENGTH *= 1.0 - dense;
 			BACKLIGHT *= 1.0 - dense;
 			// Das Relief zeigt noch das alte gemalte Haar.
-			NORMAL_MAP_DEPTH *= 1.0 - smoothstep(-0.22, -0.08, over);
-			SPECULAR *= mix(1.0, shaved ? 0.9 : 0.35, smoothstep(-0.05, 0.05, over));
+			if (shaved) {
+				// Rasiert läuft die Haut ohne Kante weiter: dieselben Poren, derselbe Glanz wie auf der Stirn.
+				float bare_top = smoothstep(-0.5, 0.1, over);
+				vec2 pore_at = vec2(atan(rest.x, -rest.y) * 0.09, rest.z) * 13.0;
+				float pore = texture(stains, pore_at).r;
+				vec2 pit = vec2(texture(stains, pore_at + vec2(0.004, 0.0)).r, texture(stains, pore_at + vec2(0.0, 0.004)).r) - pore;
+				float near_by = (1.0 - smoothstep(0.0004, 0.0016, fwidth(rest.z))) * pores;
+				NORMAL_MAP = mix(NORMAL_MAP, vec3(vec2(0.5) + pit * near_by * 0.9, 1.0), smoothstep(-0.3, 0.05, over));
+				ROUGHNESS = mix(ROUGHNESS, 0.44 + 0.12 * (0.5 - pore) * near_by, bare_top);
+				SPECULAR = mix(SPECULAR, 0.46, bare_top);
+			} else {
+				NORMAL_MAP_DEPTH *= 1.0 - smoothstep(-0.22, -0.08, over);
+				SPECULAR *= mix(1.0, 0.35, smoothstep(-0.05, 0.05, over));
+			}
 		}
 		if (shaved && !on_scalp) {
 			// Der kleine Kopf sitzt weiter hinten.

@@ -156,6 +156,8 @@ static func outfit(look: Dictionary) -> Dictionary:
 		result["shaved"] = true
 	if result.hairdo != &"":
 		result["cut"] = TAILS.get(result.head, 0.0)
+	if result.hairdo in [&"rasiert", &"irokese"]:
+		result.shape[&"dome"] = 1.0
 	if result.moustache == 1:
 		result["lip_hair"] = 1.0
 	for id: StringName in [&"beard", &"age", &"freckles", &"girth", &"bulk"]:
