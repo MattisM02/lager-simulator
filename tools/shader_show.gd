@@ -62,6 +62,11 @@ func _scenes() -> void:
 	await _wait(1.0)
 	# Angehalten, sonst fährt mal ein Stapler durchs Bild und mal nicht. Dann misst man den Stapler.
 	paused = true
+	# Die Einstellungen des Spiels könnten den Bildtakt wieder eingeschaltet haben.
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	if _time:
+		await _probe()
 	if _parts:
 		await _split()
 		return
@@ -185,6 +190,19 @@ func _split() -> void:
 				await _frames_pass(4)
 		for name: String in parts:
 			print("GPU %-8s ohne %-16s %6.2f statt %6.2f ms: %+.2f" % [title, name, _quick(less[name]), _quick(full), _quick(full) - _quick(less[name])])
+
+
+## Gegenprobe: Mit mehr Bildpunkten muss die Zeit wachsen. Bleibt sie stehen, misst man den Bildtakt statt der Karte.
+func _probe() -> void:
+	_eye.look_at_from_position(VIEWS["tore"][0], VIEWS["tore"][1])
+	for dense: float in [1.0, 2.0, 1.5, 2.0, 1.0]:
+		root.scaling_3d_scale = dense
+		await _frames_pass(40)
+		var start := Time.get_ticks_usec()
+		var values := await _gpu(40)
+		var frame := (Time.get_ticks_usec() - start) / 40000.0
+		print("GPU Probe %.1f: %6.2f ms, Bild %6.2f ms, Takt %d" % [dense, _quick(values), frame, DisplayServer.window_get_vsync_mode()])
+	root.scaling_3d_scale = 1.0
 
 
 func _frames_pass(count: int) -> void:
