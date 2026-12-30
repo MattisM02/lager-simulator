@@ -13,6 +13,61 @@ const MAIN_WAY := Vector3(0, 0, 7)
 const GIVE_UP := 60 * 300
 
 var _means_of: Dictionary
+var _loading := {}
+var _debug := 0.0
+var _money_was := 0
+var _out := ""
+var _way := PackedStringArray()
+var _count_shots := 0
+var _shoot := []
+var _pending := Callable()
+
+
+func _shot(what: String, at: Vector3, to: Vector3) -> void:
+	print("  WEG ", " ".join(_way))
+	var vehicle := _player.vehicle
+	if vehicle:
+		print("  FAHRZEUG %s Drehung %.0f Tempo %.2f Last %s ausgerichtet %s am Tor %s eng %d Versuch %d Schwung %d Weg %s" % [vehicle.title, vehicle.global_rotation_degrees.y, vehicle.speed, vehicle.load_pallet != null, _lined_up, _at_gate, _tight, _try, _swing, _path])
+	# Käme ein Mensch hier weg? In jede Richtung eine Sekunde, jedes Mal von derselben Stelle.
+	var mover: Node3D = vehicle if vehicle else _player
+	var home := mover.global_transform
+	var turned := _player.rig.yaw
+	for i in 8 if vehicle == null else 6:
+		if vehicle:
+			_move([&"forward", &"back"][i % 2], [&"", &"left", &"right"][i / 2])
+		else:
+			_player.rig.yaw = TAU * i / 8
+			_move(&"forward")
+		for k in 60:
+			await physics_frame
+		print("  BEFREIEN %d: %.2f m" % [i, mover.global_position.distance_to(home.origin)])
+		_release()
+		mover.global_transform = home
+		mover.reset_physics_interpolation()
+		if vehicle:
+			vehicle.speed = 0.0
+	_player.rig.yaw = turned
+	if DisplayServer.get_name() == "headless":
+		return
+	_count_shots += 1
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 16
+	camera.near = 0.05
+	var mid := at.lerp(to, 0.5) if to.is_finite() and at.distance_to(to) < 14 else at
+	camera.global_position = Vector3(mid.x, 4.2, mid.z)
+	camera.rotation_degrees = Vector3(-90, 0, 0)
+	var before := root.get_camera_3d()
+	camera.make_current()
+	RenderingServer.render_loop_enabled = true
+	for i in 6:
+		await process_frame
+	root.get_texture().get_image().save_png(_out + "/%s_%.3f.png" % [what, _clock / 216000.0])
+	RenderingServer.render_loop_enabled = false
+	if before:
+		before.make_current()
+	camera.queue_free()
 var _days_done := 0
 var _off_since := 0
 var _kind := &"normal"
@@ -44,6 +99,7 @@ var _hung_at := ""
 ## Der Auftrag, an dem er gerade packt.
 var _doing: Order
 var _moved_at := 0
+var _held_before := 0
 var _stood := Vector3.INF
 var _shipped := 0
 var _spans: Array[float] = []
@@ -71,16 +127,66 @@ func _run() -> void:
 	_type = TYPES[_kind]
 	_means_of = Model.PLAYERS[_kind]
 	var start := {}
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("laden="):
+			_loading = str_to_var(FileAccess.get_file_as_string(arg.get_slice("=", 1)))
+			_clock = _loading.clock
+			_days_done = _loading.day - 1
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("debug="):
+			_debug = float(arg.get_slice("=", 1))
+	_out = OS.get_cmdline_user_args()[0]
+	if DisplayServer.get_name() != "headless":
+		RenderingServer.render_loop_enabled = false
 	if _from > 0.0:
 		var model := Model.new(_kind, _seed)
 		model.run(_from)
 		model.progress.owned.erase(&"einlagerer")
 		start = model.progress.to_save()
 	await _open(start)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("klemme="):
+			var here := arg.get_slice("=", 1).split_floats(",")
+			for carry: bool in [false, true]:
+				for i in 8:
+					_player.carry([&"reis"] if carry else [])
+					_player.global_position = Vector3(here[0], 0.01, here[1])
+					_player.rig.yaw = TAU * i / 8
+					for k in 20:
+						await physics_frame
+					var from := _player.global_position
+					_move(&"forward")
+					for k in 120:
+						await physics_frame
+					_release()
+					print("KLEMME Ware %s Richtung %d: von %s nach %s" % [carry, i * 45, from, _player.global_position])
+		if arg.begins_with("foto="):
+			var spot := arg.get_slice("=", 1).split_floats(",")
+			_way.append("Foto")
+			await _shot("foto_%d_%d" % [spot[0], spot[1]], Vector3(spot[0], 0, spot[1]), Vector3.INF)
 	if _from > 0.0:
 		_game.money = int(Balance.UPGRADES[&"einlagerer"].base) * 10
 	while _clock < hours * 3600.0 * 60.0:
 		_clock += 1
+		if _clock % 21600 == 0:
+			var file := FileAccess.open(_out + "/stand_%.1f.txt" % (_clock / 216000.0), FileAccess.WRITE)
+			file.store_string(var_to_str({"clock": _clock, "day": _game.day.number, "game": _game.to_save()}))
+			file.close()
+			print("STAND %.1f" % (_clock / 216000.0))
+		if _debug and _clock % 6 == 0 and _player.vehicle and _clock > int(_debug * 216000.0) and _clock < int(_debug * 216000.0) + 900:
+			var v := _player.vehicle
+			print("D %.4f %s %s y %.0f v %.2f lined %s gate %s halt %s swing %d aside %d" % [_clock / 216000.0, _hud._waypoint.step().get("text"), v.global_position.snappedf(0.01), v.global_rotation_degrees.y, v.speed, _lined_up, _at_gate, _held.keys().filter(func(k: Variant) -> bool: return _held[k]), _swing, _aside])
+		if _game.money > _money_was + 60:
+			print("GELD %.3f h +%d, selbst verladen %d, alle %d, offene Aufträge mit mehreren Paletten %s" % [_clock / 216000.0, _game.money - _money_was, _game.progress.stat(&"own"), _game.progress.stat(&"shipped"),
+					_game.jobs.list.map(func(job: Job) -> String: return "#%d %d/%d" % [job.number, job.staged.size(), job.size])])
+		_money_was = _game.money
+		if _clock % 60 == 0:
+			var it: Node3D = _player.vehicle if _player.vehicle else _player
+			_way.append("%.1f/%.1f/%.0f" % [it.global_position.x, it.global_position.z, it.global_rotation_degrees.y])
+			_way = _way.slice(-60)
+			if _debug and _clock % 300 == 0:
+				var now := _hud._waypoint.step()
+				print("SPUR %.4f %s nach %s | %s | verschoben %d" % [_clock / 216000.0, now.get("text"), now.get("at"), _way[-1], get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.rack == null).size()])
 		if _clock % 60 == 0 and _game.day.is_working() and not _game.day.is_over():
 			var there := _game.progress.count(&"personal")
 			var busy := _game.orders.filter(func(order: Order) -> bool: return order.helper >= 0).size()
@@ -89,6 +195,11 @@ func _run() -> void:
 			var open := _game.orders.filter(func(order: Order) -> bool: return order.helper < 0 and order.quirks.is_empty() and order.rush <= 0.0).size()
 			_crew_waits += mini(there - busy, open)
 		_frame += 1
+		if _shoot:
+			var shoot := _shoot
+			_shoot = []
+			await _shot(shoot[0], shoot[1], shoot[2])
+			_pending.call()
 		if not _between_shifts():
 			if _by_sum and not _game.day.is_over():
 				_reckon()
@@ -112,10 +223,12 @@ func _open(progress: Dictionary) -> void:
 	_player.capture_mouse = false
 	if progress:
 		_game._saved = {"progress": progress, "day": {"number": _days_done + 1}}
+	if _loading:
+		_game._saved = _loading.game
 	root.add_child(_game)
 	_hud = _game.get_node("Hud")
 	_game.rng.seed = _seed + _game.progress.site * 100
-	if progress.is_empty():
+	if progress.is_empty() and _loading.is_empty():
 		_game.progress.variety.start(_seed)
 	var now := _game.progress
 	now.goal_reached.connect(func(goal: Dictionary) -> void:
@@ -232,7 +345,10 @@ func _turn() -> void:
 		return
 	_play()
 	var mover: PhysicsBody3D = _player.vehicle if _player.vehicle else _player
-	if step.is_empty() or not (step.at as Vector3).is_finite() or mover.global_position.distance_to(_stood) > 2.0:
+	# Wer Kisten umsetzt, hängt nicht, auch wenn er dabei auf der Stelle steht.
+	var held := _player.carried.size()
+	if step.is_empty() or not (step.at as Vector3).is_finite() or mover.global_position.distance_to(_stood) > 2.0 or held != _held_before:
+		_held_before = held
 		_stood = mover.global_position
 		_moved_at = _clock
 	var own_work := Guide.own_work(_game)
@@ -257,27 +373,34 @@ func _turn() -> void:
 		_hung += 1
 		print("HÄNGT %.3f h bei %s, Schritt %s %s, in der Hand %s" % [_clock / 216000.0, mover.global_position, step.text, step.at, _player.carried])
 		_tell_around()
-		_release()
-		# Schon wieder am selben Schritt: absteigen, und was er belädt, kommt mit auf den Fahrweg.
-		if _hung_at == step.text:
-			if _player.vehicle:
-				_player.leave()
-				mover = _player
-			for jack: Vehicle in get_nodes_in_group("vehicles"):
-				if jack.load_pallet and jack.load_pallet.global_position.distance_to(step.at) < 0.5:
-					jack.global_position = MAIN_WAY + Vector3(0, 0, 4)
-					jack.reset_physics_interpolation()
-		_hung_at = step.text
-		if step.text == "Angefangene Palette aufnehmen" and _player.vehicle and _player.vehicle.load_pallet == null:
-			# Rückwärts unter eine Palette rangieren kann der Testspieler schlecht, ein Mensch schon: Dann hat er sie einfach darauf.
-			for pallet: Pallet in get_nodes_in_group("pallets"):
-				if pallet.global_position.distance_to(step.at) < 0.5 and pallet.rack == null:
-					_player.vehicle.grab(pallet)
-					break
-		mover.global_position = MAIN_WAY
-		mover.reset_physics_interpolation()
 		_moved_at = _clock
-		_goal = Vector3.INF
+		_shoot = ["haengt", mover.global_position, step.at]
+		_pending = _recover.bind(step, mover)
+		return
+
+
+func _recover(step: Dictionary, mover: PhysicsBody3D) -> void:
+	_release()
+	# Schon wieder am selben Schritt: absteigen, und was er belädt, kommt mit auf den Fahrweg.
+	if _hung_at == step.text:
+		if _player.vehicle:
+			_player.leave()
+			mover = _player
+		for jack: Vehicle in get_nodes_in_group("vehicles"):
+			if jack.load_pallet and jack.load_pallet.global_position.distance_to(step.at) < 0.5:
+				jack.global_position = MAIN_WAY + Vector3(0, 0, 4)
+				jack.reset_physics_interpolation()
+	_hung_at = step.text
+	if step.text == "Angefangene Palette aufnehmen" and _player.vehicle and _player.vehicle.load_pallet == null:
+		# Rückwärts unter eine Palette rangieren kann der Testspieler schlecht, ein Mensch schon: Dann hat er sie einfach darauf.
+		for pallet: Pallet in get_nodes_in_group("pallets"):
+			if pallet.global_position.distance_to(step.at) < 0.5 and pallet.rack == null:
+				_player.vehicle.grab(pallet)
+				break
+	mover.global_position = MAIN_WAY
+	mover.reset_physics_interpolation()
+	_moved_at = _clock
+	_goal = Vector3.INF
 
 
 func _storing_time() -> float:

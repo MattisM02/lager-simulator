@@ -36,6 +36,10 @@ var _gentle := false
 var _type: Array = [0.0, 3.0]
 var _think := 0
 var _asked := ""
+var _asked_before := ""
+## Das Maß, in dem gerade rangiert wird: +z zeigt dorthin, wo das Fahrzeug Anlauf nimmt.
+var _bay := Hall.DOCKS
+var _bay_for := []
 var _ready_made := false
 ## Nummer -> {twin, opens}: was zu Doppelfuhre und Abholfenster versprochen war, samt Zeitpunkt in Sekunden.
 var _promised := {}
@@ -50,8 +54,6 @@ var _most := 60
 ## Zurücksetzen auf die Gabelseite: erst Anlauf nehmen, dann rückwärts.
 var _lined_up := false
 var _at_gate := false
-## So viele Bilder schon dicht um denselben Punkt vor dem Tor.
-var _rounds := 0
 var _goal := Vector3.INF
 var _path := PackedVector3Array()
 var _stuck := 0
@@ -158,10 +160,7 @@ func _run() -> void:
 	# Ohne Personal kennt noch niemand die Wege zu Fuß.
 	_game.crew._grid.scan(Hall.room_rect())
 	if "regal" in args:
-		# Gleich mit Regalware anfangen, statt erst das Obst zu verladen. Die gibt es ab Gang 1.
-		_game.progress.owned[&"gang"] = 1
-		_game.open_bought()
-		_game.fit_out_aisle()
+		# Gleich mit Regalware anfangen, statt erst das Obst zu verladen.
 		_game.orders.clear()
 		_game._order_count = Balance.FRUIT_FIRST
 		while _game.orders.is_empty() or not _game.orders[0].is_stacked():
@@ -336,9 +335,12 @@ func _play() -> void:
 		_move(&"")
 		return
 	var asked := "%s %s" % [step.sign, step.good]
-	if asked != _asked:
-		_asked = asked
+	# Nehmen und Ablegen wechseln sich ab: Im Takt schaut man nicht vor jedem Griff neu.
+	if asked != _asked and asked != _asked_before:
 		_think = roundi(_type[0] * 60.0)
+	if asked != _asked:
+		_asked_before = _asked
+		_asked = asked
 	if _think > 0:
 		_think -= 1
 		_move(&"brake" if _player.vehicle and absf(_player.vehicle.speed) > 0.05 else &"")
@@ -648,6 +650,7 @@ func _drive(step: Dictionary) -> void:
 		if absf(vehicle.speed) > 0.05 or step.sign == &"verladen" and _is_early():
 			_move(&"brake")
 		else:
+			print("TASTE %s: %s | Schritt %s | Last %s Tor %s" % [_hud._prompt_key.text, _hud._prompt_text.text, step, vehicle.load_point().snappedf(0.01), Game.lane_at(vehicle.load_point())])
 			_tap(_hud._prompt_key.text, 45)
 		return
 	var fork: bool = step.sign in [&"palette", &"verladen"]
@@ -655,28 +658,70 @@ func _drive(step: Dictionary) -> void:
 		_steer_to(_next_point(step.at), false)
 		return
 	# Mit der Gabel voran: vor den Toren (Osten) Anlauf nehmen, dann gerade zurück. Gerechnet im Maß der Tore, siehe Hall.DOCKS.
-	var goal: Vector3 = Hall.DOCKS.affine_inverse() * step.at
-	var at: Vector3 = Hall.DOCKS.affine_inverse() * vehicle.global_position
+	# Eine Palette am Boden hat ihre eigene Richtung: Schräg steckt die Gabel nicht, sie schiebt sie nur weg.
+	var place := [step.sign, step.at.snapped(Vector3.ONE * 0.1), vehicle.load_pallet == null]
+	if place != _bay_for:
+		_bay_for = place
+		_bay = _bay_of(step)
+	var goal: Vector3 = _bay.affine_inverse() * step.at
+	var at: Vector3 = _bay.affine_inverse() * vehicle.global_position
 	var run: float = _once(&"anlauf", [step.at.snapped(Vector3.ONE * 0.1), _frame / 300], _run_up.bind(goal))
 	var start := goal + Vector3(0, 0, run)
 	if not _lined_up:
 		var near := at.distance_to(start)
-		var straight := absf(wrapf(vehicle.global_rotation.y - Hall.DOCKS.basis.get_euler().y - PI, -PI, PI))
-		_lined_up = near < 2.5 and straight < 0.6 or at.z > start.z - 2.0 and absf(at.x - start.x) < 1.2 and straight < 0.5
+		var straight := absf(wrapf(vehicle.global_rotation.y - _bay.basis.get_euler().y - PI, -PI, PI))
+		_lined_up = near < 2.5 and straight < 0.6 or at.z - goal.z > 2.0 and absf(at.x - start.x) < 1.2 and straight < 0.3
 		if not _lined_up:
-			var gate := goal + Vector3(0, 0, minf(4.0, run - 1.0))
-			# Schief angekommen: noch eine Runde.
-			if _at_gate and near < 1.8 and straight > 0.6:
-				_at_gate = false
-			_at_gate = _at_gate or at.distance_to(gate) < 2.0
-			# So eng lenkt die Hand-Ameise nicht: Kreist er nur noch um den Punkt, fährt er zum anderen und kommt neu an.
-			_rounds = _rounds + 1 if at.distance_to(start if _at_gate else gate) < 4.0 else 0
-			if _rounds > 60 * 8:
-				_rounds = 0
-				_at_gate = not _at_gate
-			_steer_to(_next_point(Hall.DOCKS * (start if _at_gate else gate)), false)
+			# Auf der Achse vor dem Tor angekommen: in Zügen vor und zurück drehen, bis die Gabel gerade darauf zeigt.
+			var side := absf(at.x - goal.x)
+			var away := at.z - goal.z
+			var room := side < 1.2 and away > minf(3.0, run - 0.8) and away < run + 1.5
+			_at_gate = room or _at_gate and side < 2.0 and away > 1.8 and away < run + 3.0
+			if _at_gate:
+				_turn_in_place(_bay.basis.get_euler().y + PI)
+			else:
+				_steer_to(_next_point(_bay * (goal + Vector3(0, 0, minf(run, 5.5)))), false)
 			return
-	_steer_to(Hall.DOCKS * Vector3(goal.x, 0, maxf(at.z - 3.0, goal.z - 2.0)), true)
+	_steer_to(_bay * Vector3(goal.x, 0, maxf(at.z - 3.0, goal.z - 2.0)), true)
+
+
+## Wenden in Zügen: vor mit eingeschlagenem Lenkrad, zurück mit dem Gegeneinschlag. Stößt er an, wechselt er früher.
+func _turn_in_place(to: float) -> void:
+	var vehicle := _player.vehicle
+	var off := wrapf(to - vehicle.global_rotation.y, -PI, PI)
+	_stuck = _stuck + 1 if vehicle.global_position.distance_to(_last) < 0.004 else 0
+	_last = vehicle.global_position
+	_leg += 1
+	if _leg > 80 or _leg > 25 and _stuck > 12:
+		_leg = 0
+		_stuck = 0
+		_leg_back = not _leg_back
+	_move(&"back" if _leg_back else &"forward", &"left" if (off > 0.0) != _leg_back else &"right")
+
+
+## Von wo die Gabel hinein muss: die Längsachse der Palette, von der Seite mit mehr Anlauf, bei Gleichstand der näheren.
+func _bay_of(step: Dictionary) -> Transform3D:
+	if step.sign != &"palette":
+		return Hall.DOCKS
+	var yaw := INF
+	for pallet: Pallet in get_nodes_in_group("pallets"):
+		if pallet.rack == null and pallet.global_position.distance_to(step.at) < 0.6:
+			yaw = pallet.global_rotation.y
+	for stack in _game.hall.empty_stacks():
+		if stack.origin.distance_to(step.at) < 0.6:
+			yaw = stack.basis.get_euler().y
+	if yaw == INF:
+		return Hall.DOCKS
+	var best := Hall.DOCKS
+	var most := -INF
+	for turned: float in [0.0, PI]:
+		_bay = Transform3D(Basis(Vector3.UP, yaw + turned), Vector3.ZERO)
+		var goal: Vector3 = _bay.affine_inverse() * step.at
+		var worth := minf(_run_up(goal), 6.0) - (_bay * (goal + Vector3(0, 0, 4))).distance_to(_player.global_position) * 0.1
+		if worth > most:
+			most = worth
+			best = _bay
+	return best
 
 
 ## So viel Anlauf ist davor Platz: 9 m auf freier Fläche, in einer Gasse bis kurz vor das nächste Regal.
@@ -684,11 +729,15 @@ func _drive(step: Dictionary) -> void:
 func _run_up(at: Vector3) -> float:
 	var free := 9.0
 	for side: float in [-0.6, 0.0, 0.6]:
-		var ray := PhysicsRayQueryParameters3D.create(Hall.DOCKS * Vector3(at.x + side, 0.5, at.z + 1.0), Hall.DOCKS * Vector3(at.x + side, 0.5, at.z + 11.0), Layers.SOLID)
+		var ray := PhysicsRayQueryParameters3D.create(_bay * Vector3(at.x + side, 0.5, at.z + 1.0), _bay * Vector3(at.x + side, 0.5, at.z + 11.0), Layers.SOLID)
 		ray.exclude = [_player.vehicle.get_rid(), _player.vehicle.load_pallet.get_rid()] if _player.vehicle.load_pallet else [_player.vehicle.get_rid()]
 		var hit := _player.get_world_3d().direct_space_state.intersect_ray(ray)
+		# Kollegen gehen aus dem Weg, wenn man kommt: Sie nehmen keinen Anlauf weg.
+		while hit and hit.collider is CharacterBody3D:
+			ray.exclude += [hit.rid]
+			hit = _player.get_world_3d().direct_space_state.intersect_ray(ray)
 		if hit:
-			free = minf(free, (Hall.DOCKS.affine_inverse() * (hit.position as Vector3)).z - at.z - 1.6)
+			free = minf(free, (_bay.affine_inverse() * (hit.position as Vector3)).z - at.z - 1.6)
 	return maxf(free, 3.0)
 
 
@@ -697,13 +746,23 @@ func _run_up(at: Vector3) -> float:
 func _path_around(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var plan: WalkGrid = _game.crew._grid
 	var blocked: Array[Vector2i] = []
-	for vehicle: Vehicle in get_nodes_in_group("vehicles"):
-		var middle := plan._cell(vehicle.global_position)
-		for x in range(-4, 5):
-			for y in range(-4, 5):
+	var wide := 0.5 if _player.vehicle else 0.0
+	var things: Array = get_nodes_in_group("vehicles")
+	# Auch um abgestellte Paletten fährt er herum; zu Fuß geht er bis an sie heran.
+	if _player.vehicle:
+		things += get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.rack == null and pallet.global_position.y < 0.5 and pallet != _player.vehicle.load_pallet)
+	# In den Spalt hinter Doppelregalen geht niemand zum Greifen, solange es davor einen breiten Gang gibt.
+	things += get_nodes_in_group("stores").filter(func(store: Store) -> bool: return store is Rack or _player.vehicle != null)
+	for thing: Node3D in things:
+		if thing == _player.vehicle:
+			continue
+		var half := Vector2(0.75, 1.5) if thing is Vehicle else Vector2(Store.LENGTH / 2, (thing as Store).depth() / 2 + (0.5 if thing is Rack else 0.0) - (wide if thing is Rack else 0.0)) if thing is Store else Vector2(0.7, 0.7)
+		var middle := plan._cell(thing.global_position)
+		for x in range(-6, 7):
+			for y in range(-6, 7):
 				var cell := middle + Vector2i(x, y)
-				var local := vehicle.to_local(plan._place(cell)).abs()
-				if local.x < 0.75 and local.z < 1.5 and plan._grid.is_in_boundsv(cell) and not plan._grid.is_point_solid(cell):
+				var local := thing.to_local(plan._place(cell)).abs()
+				if local.x < half.x + wide and local.z < half.y + wide and plan._grid.is_in_boundsv(cell) and not plan._grid.is_point_solid(cell):
 					plan._grid.set_point_solid(cell, true)
 					blocked.append(cell)
 	var result := plan.path(from, to)
@@ -719,8 +778,8 @@ func _next_point(to: Vector3) -> Vector3:
 	_since = _since + 1 if not _player.vehicle and to.distance_to(_bound) < 0.1 else 0
 	_bound = to
 	if _path.is_empty() or _frame % (300 if _since > 900 else 60) == 0 or _path[-1].distance_to(Vector3(to.x, _path[-1].y, to.z)) > 1.5:
-		_path = _game.crew._grid.path(from, to) if _player.vehicle else _path_around(from, to)
-	var near := 1.6 if _player.vehicle else 0.5
+		_path = _path_around(from, to)
+	var near := 1.1 if _player.vehicle else 0.5
 	while _path.size() > 1 and Vector2(_path[0].x - from.x, _path[0].z - from.z).length() < near:
 		_path.remove_at(0)
 	return _path[0] if not _path.is_empty() else to
