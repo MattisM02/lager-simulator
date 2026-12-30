@@ -640,11 +640,15 @@ static func _strike(free: Array, store: Store, index: int) -> void:
 func _best(free: Array, pallet: Pallet) -> Array:
 	var best := []
 	var least := INF
+	# Je Lagerplatz, nicht je Fach: Passt die Ware hinein, und was ist es wert, dass sie dort schon liegt?
+	var worth := {}
 	for place: Array in free:
 		var store: Store = place[0]
-		if not store.takes(pallet):
+		if not worth.has(store):
+			worth[store] = (15.0 if store.amount_of(pallet.crates[0]) > 0 else 0.0) if store.takes(pallet) else -1.0
+		if worth[store] < 0.0:
 			continue
-		var far := store.slot_spot(place[1]).distance_to(pallet.global_position) - (15.0 if store.amount_of(pallet.crates[0]) > 0 else 0.0)
+		var far: float = store.slot_spot(place[1]).distance_to(pallet.global_position) - worth[store]
 		if far < least:
 			least = far
 			best = place
