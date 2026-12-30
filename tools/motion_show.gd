@@ -1,9 +1,11 @@
 extends SceneTree
 ## Filmt und misst die Grundbewegungen der Figuren auf einer leeren Bühne: Stehen, Gehen, Rennen, Anhalten, Drehen, Kurve, Bücken.
-##   Film, braucht ein Fenster:  godot --fixed-fps 60 --path . -s res://tools/motion_show.gd -- <Datei.jpg> [nur=gehen,kurve] [person=1]
-##   Nur messen:                 godot --headless --fixed-fps 60 --path . -s res://tools/motion_show.gd -- messen
+##   Messen und aufnehmen, ohne Fenster:  godot --headless --fixed-fps 60 --path . -s res://tools/motion_show.gd -- auf=<Datei> [nur=gehen,kurve] [person=1]
+##   Filmen, mehrere Aufnahmen nebeneinander (etwa vorher und nachher), braucht ein Fenster:
+##                                        godot --path . -s res://tools/motion_show.gd -- film=<Ordner> von=<Datei>,<Datei> [nur=…]
+## Der Film ist eine Folge von Bildern mit 30 je Sekunde, dazu ein Kontaktblatt je Aufnahme.
 ## Gemessen wird am fertigen Skelett:
-##   rutscht  Tempo des ruhigsten Punkts beider Füße (Ferse oder Ballen) über den Boden, Mitte und 95 %, in cm/s
+##   rutscht  Tempo des ruhigsten Punkts am Boden (Ferse oder Ballen eines Fußes), Mitte und 95 %, in cm/s
 ##   ruck     größte Drehung eines Knochens zum Vorgänger in einem Bild, in Grad
 ##   gegen    Becken gegen Schultern, ganzer Ausschlag um die Hochachse, in Grad
 ##   arme     ganzer Schwung der Oberarme vor und zurück, in Grad
@@ -11,6 +13,10 @@ extends SceneTree
 
 const CELL := Vector2i(200, 300)
 const COLUMNS := 12
+## Bei jedem so vielten Bild wird aufgenommen.
+const EVERY := 2
+## So nah über der Ruhehöhe berührt ein Fuß den Boden.
+const TOUCHES := 0.025
 ## Länge in Sekunden
 const MOTIONS := {"stehen": 12.0, "gehen": 3.0, "rennen": 2.0, "anhalten": 4.0, "drehen": 3.0, "kurve": 3.0, "seitlich": 2.5, "buecken": 3.0}
 const WALK := 1.45
@@ -24,6 +30,7 @@ var _camera := Camera3D.new()
 var _speed := 0.0
 var _last := {}
 var _data := {}
+var _count := 0
 
 
 func _initialize() -> void:
@@ -31,52 +38,97 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var args := OS.get_cmdline_user_args()
-	create_timer(200.0, true, false, true).timeout.connect(quit)
+	create_timer(220.0, true, false, true).timeout.connect(quit)
 	await process_frame
-	var only := PackedStringArray()
-	var person := 1
-	for arg in args:
-		if arg.begins_with("nur="):
-			only = arg.get_slice("=", 1).split(",")
-		elif arg.begins_with("person="):
-			person = int(arg.get_slice("=", 1))
+	var values := {"nur": "", "person": "1", "auf": "", "film": "", "von": ""}
+	for arg in OS.get_cmdline_user_args():
+		values[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
+	var motions := MOTIONS.keys().filter(func(motion: String) -> bool: return values.nur == "" or motion in values.nur.split(","))
+	if values.film != "":
+		await _film(values.film, values.von.split(","), motions, int(values.person))
+	else:
+		await _record(values.auf, motions, int(values.person))
+	quit()
+
+
+func _record(path: String, motions: Array, person: int) -> void:
+	var takes := {"person": person}
+	# Die Füße setzt nur, wer nah an der Kamera ist.
 	_stage()
-	var films := args[0] != "messen"
-	var motions := MOTIONS.keys().filter(func(motion: String) -> bool: return only.is_empty() or motion in only)
-	var sheet := Image.create(CELL.x * COLUMNS, CELL.y * motions.size(), false, Image.FORMAT_RGB8)
-	for row in motions.size():
-		var motion: String = motions[row]
-		_who = Avatar.new()
-		_who.outfit = Crew.outfit(person)
-		_who.steps_in_place = true
-		root.add_child(_who)
-		_skeleton = _who.find_children("Skeleton3D", "Skeleton3D", true, false)[0]
+	for motion: String in motions:
+		_make(person)
 		_skeleton.skeleton_updated.connect(_measure)
 		# Einschwingen in dem Zustand, mit dem die Bewegung beginnt
 		for i in 90:
-			_pose(motion, 0.0)
+			_pose(motion, (i - 90) / 60.0)
 			await process_frame
 		_last.clear()
-		_data = {"slip": [], "jerk": 0.0, "bone": "", "against": [INF, -INF], "arm": [INF, -INF], "up": [INF, -INF], "side": [INF, -INF]}
-		var frames := int(MOTIONS[motion] * 60)
-		var shot := 0
-		for i in frames:
+		_data = {"slip": [], "jerk": 0.0, "bone": "", "against": [INF, -INF], "arm": [INF, -INF], "up": [INF, -INF], "side": [INF, -INF], "take": []}
+		for i in int(MOTIONS[motion] * 60):
 			_pose(motion, i / 60.0)
 			await process_frame
-			if films and shot < COLUMNS and i >= shot * frames / COLUMNS:
-				await RenderingServer.frame_post_draw
-				var image := root.get_texture().get_image()
-				image.convert(Image.FORMAT_RGB8)
-				image.resize(int(CELL.y * image.get_width() / float(image.get_height())), CELL.y, Image.INTERPOLATE_LANCZOS)
-				sheet.blit_rect(image, Rect2i((image.get_width() - CELL.x) / 2, 0, CELL.x, CELL.y), Vector2i(shot * CELL.x, row * CELL.y))
-				shot += 1
+		takes[motion] = _data.take
 		_tell(motion)
 		_who.queue_free()
 		await process_frame
-	if films:
-		sheet.save_jpg(args[0], 0.88)
-	quit()
+	if path != "":
+		FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD).store_var(takes)
+
+
+func _film(folder: String, paths: PackedStringArray, motions: Array, person: int) -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	_stage()
+	var all := []
+	var sheets: Array[Image] = []
+	for path in paths:
+		all.append(FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD).get_var())
+		sheets.append(Image.create(CELL.x * COLUMNS, CELL.y * motions.size(), false, Image.FORMAT_RGB8))
+	var people: Array[Avatar] = []
+	for take: Dictionary in all:
+		_make(take.get("person", person))
+		_who.process_mode = Node.PROCESS_MODE_DISABLED
+		(_who.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer).stop()
+		for modifier: SkeletonModifier3D in _skeleton.find_children("*", "SkeletonModifier3D", true, false):
+			modifier.active = false
+		people.append(_who)
+	var number := 0
+	for row in motions.size():
+		var motion: String = motions[row]
+		var count: int = all[0][motion].size()
+		for i in count:
+			var strip := Image.create(CELL.x * 2 * all.size(), CELL.y * 2, false, Image.FORMAT_RGB8)
+			for n in all.size():
+				var frame: Array = all[n][motion][mini(i, all[n][motion].size() - 1)]
+				for who in people:
+					who.visible = who == people[n]
+				_who = people[n]
+				_skeleton = _who.find_children("Skeleton3D", "Skeleton3D", true, false)[0]
+				_who.transform = frame[0]
+				for bone in _skeleton.get_bone_count():
+					_skeleton.set_bone_pose(bone, frame[1][bone])
+				_look_at_it(motion)
+				await process_frame
+				await RenderingServer.frame_post_draw
+				var image := root.get_texture().get_image()
+				image.convert(Image.FORMAT_RGB8)
+				image.resize(int(CELL.y * 2.0 * image.get_width() / image.get_height()), CELL.y * 2, Image.INTERPOLATE_LANCZOS)
+				var part := image.get_region(Rect2i(image.get_width() / 2 - CELL.x, 0, CELL.x * 2, CELL.y * 2))
+				strip.blit_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(n * CELL.x * 2, 0))
+				if i * COLUMNS % count < COLUMNS:
+					part.resize(CELL.x, CELL.y, Image.INTERPOLATE_LANCZOS)
+					sheets[n].blit_rect(part, Rect2i(Vector2i.ZERO, CELL), Vector2i(i * COLUMNS / count * CELL.x, row * CELL.y))
+			strip.save_jpg(folder.path_join("b%04d.jpg" % number), 0.85)
+			number += 1
+	for n in sheets.size():
+		sheets[n].save_jpg(folder.path_join("blatt%d.jpg" % n), 0.88)
+
+
+func _make(person: int) -> void:
+	_who = Avatar.new()
+	_who.outfit = Crew.outfit(person)
+	_who.steps_in_place = true
+	root.add_child(_who)
+	_skeleton = _who.find_children("Skeleton3D", "Skeleton3D", true, false)[0]
 
 
 ## Wo die Figur zur Zeit t ist, wohin sie schaut und wie schnell sie geht.
@@ -96,12 +148,17 @@ func _pose(motion: String, t: float) -> void:
 		"kurve":
 			var turn := PI * 0.5 * smoothstep(1.0, 1.7, t)
 			_who.rotation.y = turn
-			_who.position += Vector3(-sin(turn), 0, -cos(turn)) * WALK / 60.0 if t > 0.0 else Vector3.ZERO
+			_who.position += Vector3(-sin(turn), 0, -cos(turn)) * WALK / 60.0
 		"seitlich": _who.position.x = 0.9 * t
 		"buecken": stoop = 0.75 * (smoothstep(0.3, 1.0, t) - smoothstep(1.7, 2.4, t))
-	_speed = Vector2(_who.position.x - before.x, _who.position.z - before.z).length() * 60.0 if t > 0.0 else {"gehen": WALK, "rennen": RUN, "kurve": WALK, "seitlich": 0.9}.get(motion, 0.0)
+	# Das allererste Bild springt an den Anfang des Vorlaufs.
+	_speed = 0.0 if t < -1.49 else Vector2(_who.position.x - before.x, _who.position.z - before.z).length() * 60.0
 	_who.stoop = stoop
 	_who.update(null, _speed, false, 0.0, false)
+	_look_at_it(motion)
+
+
+func _look_at_it(motion: String) -> void:
 	var at := _who.position + Vector3(0, 0.95, 0)
 	_camera.look_at_from_position(at + (Vector3(0, 0, -5) if motion in ["stehen", "seitlich", "drehen"] else Vector3(5, 0.0, 0)), at)
 
@@ -134,12 +191,19 @@ func _stage() -> void:
 func _measure() -> void:
 	if _data.is_empty():
 		return
+	_count += 1
+	if _count % EVERY == 0:
+		var bones := []
+		for bone in _skeleton.get_bone_count():
+			bones.append(_skeleton.get_bone_pose(bone))
+		_data.take.append([_who.transform, bones])
 	var world := _skeleton.global_transform
 	var delta := 1.0 / 60.0
 	var calmest := INF
 	for bone: String in ["Bip01 L Foot", "Bip01 R Foot", "Bip01 L Toe0", "Bip01 R Toe0"]:
-		var at := world * _skeleton.get_bone_global_pose(_skeleton.find_bone(bone)).origin
-		if _last.has(bone):
+		var index := _skeleton.find_bone(bone)
+		var at := world * _skeleton.get_bone_global_pose(index).origin
+		if _last.has(bone) and at.y < _skeleton.get_bone_global_rest(index).origin.y + TOUCHES:
 			calmest = minf(calmest, Vector2(at.x - _last[bone].x, at.z - _last[bone].z).length() / delta)
 		_last[bone] = at
 	if calmest < INF:
