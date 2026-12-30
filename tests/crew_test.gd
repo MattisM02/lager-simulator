@@ -344,6 +344,23 @@ func test_duty_ends_when_the_vehicle_is_taken() -> void:
 	check(await _run_duty(member, duty, 5.0) == Duty.NO_GEAR, "„%s“" % duty.reason)
 
 
+## Zwei Stapel, zwei Packer: Keiner wartet, bis der andere seine leere Palette hat.
+func test_crew_two_fetch_empty_pallets_at_once() -> void:
+	await _start(2)
+	Checker.fill_hall(_game, 4)
+	var most := 0
+	for i in 60 * 90:
+		await _look(1)
+		var fetching := _game.crew.members().filter(func(member: CrewMember) -> bool:
+			return member.duty and member.duty.kind == &"holen" and member.picking and is_instance_valid(member.picking.pallet) and member.jack.load_pallet != member.picking.pallet)
+		most = maxi(most, fetching.size())
+		if most == 2:
+			var gap: float = fetching[0].picking.pallet.global_position.distance_to(fetching[1].picking.pallet.global_position)
+			check(gap >= Picking.STACK_ROOM, "beide am selben Stapel, %.1f m" % gap)
+			break
+	check(most == 2, "Es holt immer nur einer")
+
+
 func test_crew_packs_an_order_crate_by_crate() -> void:
 	await _start(1)
 	Checker.fill_hall(_game, 4)
