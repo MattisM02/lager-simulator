@@ -9,7 +9,7 @@ const LOOK := "res://assets/shaders/soap_bubble.gdshader"
 const MOST: Array[int] = [40, 28, 14]
 const MOST_EACH: Array[int] = [12, 9, 5]
 ## So lange lebt eine Blase (s), so groß ist ihr Halbmesser (m), so schnell steigt sie (m/s).
-const LIFE := Vector2(2.0, 3.8)
+const LIFE := Vector2(1.6, 3.0)
 const SIZE := Vector2(0.04, 0.12)
 const RISE := Vector2(0.1, 0.28)
 ## Zur Kamera hin wird jede durchsichtig (Shader), näher als das verschwindet sie: Keine hängt einem vor dem Gesicht.
@@ -99,8 +99,8 @@ func blow(owner: int, at: Vector3, drift: Vector3) -> bool:
 	bubble.owner = owner
 	bubble.at = at
 	bubble.rise = randf_range(RISE.x, RISE.y)
-	# Sie bleibt hinter dem zurück, der läuft, und treibt etwas zur Seite.
-	bubble.speed = drift * randf_range(0.2, 0.45) + Vector3(randf_range(-0.15, 0.15), bubble.rise, randf_range(-0.15, 0.15))
+	# Sie nimmt viel Schwung mit und bleibt erst nach und nach zurück: So hängt die Wolke dicht hinter dem, der läuft.
+	bubble.speed = drift * randf_range(0.55, 0.8) + Vector3(randf_range(-0.15, 0.15), bubble.rise, randf_range(-0.15, 0.15))
 	bubble.life = randf_range(LIFE.x, LIFE.y)
 	# Gemischt: viele kleine, ab und zu eine große.
 	bubble.size = lerpf(SIZE.x, SIZE.y, pow(randf(), 1.6))
@@ -137,7 +137,7 @@ func _process(delta: float) -> void:
 		else:
 			# Träge Luft: Der Schwung klingt ab, sie steigt weiter und taumelt.
 			var wander := Vector3(sin(bubble.age * 1.7 + bubble.phase * 40.0), 0.0, cos(bubble.age * 1.3 + bubble.phase * 23.0)) * 0.05
-			bubble.speed = bubble.speed.lerp(Vector3(wander.x, bubble.rise, wander.z), minf(delta * 1.6, 1.0))
+			bubble.speed = bubble.speed.lerp(Vector3(wander.x, bubble.rise, wander.z), minf(delta * 1.1, 1.0))
 			bubble.at += bubble.speed * delta
 	for bubble in _bubbles:
 		var burst := maxf(bubble.pop, 0.0) / POP

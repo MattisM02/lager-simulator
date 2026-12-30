@@ -117,7 +117,7 @@ func _run() -> void:
 
 
 ## Geht eine freie Strecke hin, rennt zurück, geht wieder hin, rennt zurück und bleibt stehen.
-## Die Kamera fährt vor der Figur her und sieht zurück: So liegt die Spur der Blasen hinter ihr im Bild.
+## Die Kamera fährt schräg vor der Figur her und sieht zurück: So liegt die Spur der Blasen neben ihr im Bild.
 ## Die Figur füllt etwa die halbe Bildhöhe. An jeder Wende ein Schnitt.
 func _film() -> void:
 	_wear({})
@@ -135,8 +135,9 @@ func _film() -> void:
 	# Vor und hinter der Strecke braucht die Kamera Platz.
 	var start := _avatar.global_position + way * 5.5
 	far = minf(far - 12.0, 18.0)
-	var side := way.cross(Vector3.UP)
-	_camera.fov = 40.0
+	# Auf der freien Seite: Gegenüber steht die Wand.
+	var side := -way.cross(Vector3.UP)
+	_camera.fov = 46.0
 	var run := Balance.WALK_SPEED * Balance.SPRINT
 	# [Tempo, Ziel auf der Strecke von 0 bis 1]
 	var legs := [[Balance.WALK_SPEED, 1.0], [run, 0.0], [Balance.WALK_SPEED, 1.0], [run, 0.0]]
@@ -174,7 +175,7 @@ func _film() -> void:
 ## Stellt die Kamera schräg vor die Figur, die in Richtung travel unterwegs ist.
 func _aim(travel: Vector3, side: Vector3) -> void:
 	var feet := _avatar.global_position
-	_camera.look_at_from_position(feet + travel * 4.4 + side * 1.1 + Vector3.UP * 1.7, feet - travel * 0.6 + Vector3.UP * 1.5)
+	_camera.look_at_from_position(feet + travel * 3.2 + side * 2.8 + Vector3.UP * 1.6, feet - travel * 1.0 + Vector3.UP * 1.45)
 
 
 ## GPU-Zeit je Bild mit vollem Vorrat an Blasen rund um die Figur, abwechselnd je zehn Bilder gezeigt und versteckt.
