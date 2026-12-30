@@ -232,18 +232,6 @@ msgstr "Day record: %d %s"
 msgid "Sammlung"
 msgstr "Collection"
 
-msgid "Einlagerer"
-msgstr "Stower"
-
-msgid "räumt den Wareneingang leer"
-msgstr "clears the inbound area"
-
-msgid "du lagerst selbst ein"
-msgstr "you put stock away yourself"
-
-msgid "%s räumt jetzt den Wareneingang leer"
-msgstr "%s now clears the inbound area"
-
 msgid "Kein Fach frei!"
 msgstr "No free slot!"
 
@@ -471,3 +459,18 @@ msgstr "Cold store specialist"
 
 msgid "Gang 1 ist offen, der Stapler gehört dazu"
 msgstr "Aisle 1 is open and comes with the forklift"
+
+msgid "Ladung sichern"
+msgstr "Secure load"
+
+msgid "+%d %% Halt für die Ladung"
+msgstr "+%d %% hold on the load"
+
+msgid "Leitstand"
+msgstr "Control desk"
+
+msgid "Stapler füllen vor dem Leerlaufen nach"
+msgstr "forklifts refill before a slot runs empty"
+
+msgid "Stapler füllen erst leere Fächer nach"
+msgstr "forklifts only refill empty slots"

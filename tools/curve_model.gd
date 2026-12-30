@@ -56,7 +56,7 @@ const HELP := {
 const TRIALS := {
 	&"tor3": {"price": 250000, "level": 16, "store": 0.0, "supply": 77.0 / 56.0},
 }
-## Dasselbe für den Einlagerer, den es gibt (Stower), gemessen mit play_long.gd ab=1.6 typ=normal gerechnet:
+## Dasselbe für den ersten Gabelstaplerfahrer (Stower, früher der Ausbau „Einlagerer“), in der alten Halle gemessen mit play_long.gd ab=1.6 typ=normal gerechnet:
 ## in je sechs Schichten im Schnitt 49 statt 27 Aufträge des Personals. store ist angenommen.
 const STOWER := {"store": 0.8, "supply": 1.8}
 ## Ausbauten, die nur beim Selberarbeiten helfen: Der Kaufberater kann sie nicht bewerten. Gekauft wird,
@@ -216,7 +216,7 @@ func _cycle() -> void:
 	var storing: float = float(_type.store) / lerpf(1.0, progress.drive_factor(&"stapler") * progress.fork_factor(&"stapler"), 0.5)
 	var pallets := clampi(progress.count(&"personal"), 1, STORING_MOST)
 	storing *= pallets
-	if progress.count(&"einlagerer"):
+	if progress.count(&"fahrer_stapler"):
 		storing *= 1.0 - float(STOWER.store)
 	if _has_trial:
 		storing *= 1.0 - float(trial.store)
@@ -441,7 +441,7 @@ func _staff(span: float) -> void:
 		return
 	var pace: float = links.values().min()
 	_due += maxf(minf(span * pace * progress.variety.effect(&"staff") / progress.work_time(),
-			span * minf(1.0 / (progress.order_interval() * progress.variety.effect(&"interval")), _supply() * (float(trial.supply) if _has_trial else 1.0) * (float(STOWER.supply) if progress.count(&"einlagerer") else 1.0)) - 1.0), 0.0)
+			span * minf(1.0 / (progress.order_interval() * progress.variety.effect(&"interval")), _supply() * (float(trial.supply) if _has_trial else 1.0) * (float(STOWER.supply) if progress.count(&"fahrer_stapler") else 1.0)) - 1.0), 0.0)
 	while _due >= 1.0:
 		_due -= 1.0
 		var order := _order()
@@ -555,10 +555,7 @@ static func wish(progress: Progress, money: float, save: float, seen: Dictionary
 	for id: StringName in Progress.UPGRADES:
 		if progress.is_open(id) and (has_bt or Balance.UPGRADES[id].area != &"bt") and not seen.has("ausbau %s" % id) and progress.price(id) * save <= money:
 			return id
-	# Was er bringt, sieht der Kaufberater nicht: Er rechnet, als käme immer genug herein.
-	if progress.is_open(&"einlagerer") and progress.price(&"einlagerer") * save <= money:
-		return &"einlagerer"
-	for id: StringName in [&"tragen", &"ameise_tempo", &"schuhe", &"stapler_hub", &"griff", &"stapler_tempo", &"ruf", &"serie", &"ameise_hub", &"rad_tempo", &"ansporn", &"sprint", &"rutschen", &"ameise_kurve", &"stapler_last", &"bt_tempo", &"bt_hub", &"bt_zug"]:
+	for id: StringName in [&"tragen", &"ameise_tempo", &"schuhe", &"stapler_hub", &"griff", &"stapler_tempo", &"ruf", &"serie", &"ameise_hub", &"rad_tempo", &"ansporn", &"sprint", &"rutschen", &"ameise_kurve", &"stapler_last", &"bt_tempo", &"bt_hub", &"bt_zug", &"sichern", &"leitstand"]:
 		if progress.is_open(id) and (has_bt or Balance.UPGRADES[id].area != &"bt") and progress.price(id) <= money * HANDY:
 			return id
 	return progress.best_buy(roundi(money), per_second)

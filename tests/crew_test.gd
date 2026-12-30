@@ -217,6 +217,31 @@ func test_duty_carries_every_crate_by_hand() -> void:
 		check(_watch.total([kind]) == 0, "%s: %s" % [kind, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == kind).slice(0, 3)])
 
 
+## Nimmt ihm jemand die Ware weg, während er hinlangt, hört er auf. Er darf nicht mit leeren Händen ablegen wollen.
+func test_duty_ends_when_the_goods_vanish_under_the_hand() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var from := _pallet(FREE + Vector3(2, 0, 0), 8)
+	var to := _pallet(FREE + Vector3(-2, 0, 0), 0)
+	await _look(20)
+	var duty := Duty.new().take(from, 2).put(to)
+	member.give(duty)
+	for i in 60 * 20:
+		await _look(1)
+		if member.grip.phase == Grip.Phase.REACH:
+			break
+	check(member.grip.phase == Grip.Phase.REACH, "Langt nicht hin")
+	while from.crates:
+		from.remove_crate(&"aepfel")
+	for i in 60 * 20:
+		if duty.is_over():
+			break
+		await _look(1)
+	check(duty.reason == Duty.NO_GOODS, "Endet mit „%s“ bei Schritt %d" % [duty.reason, duty.at])
+	check(not member.grip.is_busy() and member.grip.goods.is_empty() and to.crates.is_empty(), "Hält oder legt etwas ab, das es nicht gibt")
+
+
 func test_duty_dropped_midway_brings_the_goods_back() -> void:
 	await _start(1)
 	_send_player_away()

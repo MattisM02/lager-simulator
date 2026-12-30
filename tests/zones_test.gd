@@ -111,3 +111,15 @@ func test_switching_roles_is_no_shortcut() -> void:
 				check(worth + progress.switch_price(role, worth) >= progress.price(role), "%s über %s ist billiger" % [role, from])
 				check(progress.switch_price(from, maxi(worth, progress.price(role))) == 0, "Zurück zu %s kostet" % from)
 				progress.owned.erase(role)
+
+
+## „Ladung sichern“ wirkt auf jedes Gerät, und in jeder Stufe bleibt der Stapel auf glatter Fahrt nicht unverwüstlich.
+func test_securing_the_load_helps_on_every_device() -> void:
+	var game: Game = add_scene("res://scenes/main.tscn")
+	await physics_frames(3)
+	var vehicle: Vehicle = get_tree().get_nodes_in_group("vehicles")[0]
+	game._tune(vehicle)
+	check(vehicle.load_hold == 1.0, "Ohne Ausbau schon %.2f" % vehicle.load_hold)
+	game.progress.owned[&"sichern"] = Balance.UPGRADES[&"sichern"].max
+	game._tune(vehicle)
+	check(is_equal_approx(vehicle.load_hold, 1.36), "Mit allen Stufen %.2f" % vehicle.load_hold)

@@ -663,25 +663,56 @@ func _show_ask() -> void:
 
 
 func refresh() -> void:
-	var stock := _game.stock()
+	for i in STEPS:
+		_step = i
+		refresh_next()
+
+
+## Die Leiste in Happen, einer je Bild: Alle Kacheln auf einmal kosten bei vollem Sortiment über 10 ms.
+const STEPS := 9
+var _step := 0
+var _chain := {}
+
+
+func refresh_next() -> void:
+	match _step:
+		0:
+			_read_stock()
+		1:
+			_report.refresh(_game.stock(), full)
+			_show_first_tools()
+		8:
+			_show_ask()
+			for tile: Tile in tiles():
+				tile.show_dear(_game.money < tile.price)
+			if _pointed:
+				_show_info()
+		_:
+			_refresh_goods(_step - 2, STEPS - 3)
+	_step = (_step + 1) % STEPS
+
+
+func _read_stock() -> void:
 	if _goods.size() < Goods.listed().size() or _locked.size() < mini(PREVIEW, Goods.locked().size()):
 		_add_goods()
-	var supply := Supply.of(_game)
-	_report.basket = Supply.basket(_game, supply)
-	_report.refresh(stock, full)
-	_show_first_tools()
-	for good: StringName in _goods:
+	_chain = Supply.of(_game)
+	_report.basket = Supply.basket(_game, _chain)
+
+
+## Jede parts-te Kachel, ab part.
+func _refresh_goods(part: int, parts: int) -> void:
+	var listed := _goods.keys()
+	for i in range(part, listed.size(), parts):
+		var good: StringName = listed[i]
+		if not _chain.has(good):
+			continue
 		var tile: Tile = _goods[good]
 		tile.price = _game.delivery_price(good)
 		tile.show_hot(good == _game.demand)
 		_show_way_back(tile, good)
 		tile.show_rank(tile == _pointed, _game.progress.good_level(good), _game.progress.good_part(good))
-		_show_supply(tile, supply[good])
-	_show_ask()
-	for tile: Tile in tiles():
-		tile.show_dear(_game.money < tile.price)
-	if _pointed:
-		_show_info()
+		_show_supply(tile, _chain[good])
+
 
 
 func _show_first_tools() -> void:
