@@ -367,7 +367,7 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 	var piece := geo.instance(holder, "Gear")
 	var shift := lower if woman and bone == "Bip01 Head" else Vector3(0, -0.06, 0) if woman and WearParts.BONES.has(item) else Vector3.ZERO
 	# Der kleine Kopf ist schmaler: Bügel stünden sonst ab.
-	if woman and _own and item in [&"brille", &"sonnenbrille"]:
+	if woman and _own and item in [&"brille", &"sonnenbrille", &"sternbrille"]:
 		place.basis = Basis.from_scale(Vector3(0.92, 1, 1))
 	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * place.translated(shift)
 	# Was statt des Helms auf dem Kopf sitzt, bleibt auch von weitem.
@@ -526,6 +526,7 @@ func equip(shoes: int, harness: int, level: int) -> void:
 			_head_look.set_shader_parameter("colors", load(FOLDER + head + ("_head_bare.jpg" if off else "_head_color.jpg")))
 		_body_look.set_shader_parameter("gloves", _worn_color(&"haende", GLOVES))
 		_body_look.set_shader_parameter("glove_kind", 0 if not _worn.has(&"haende") else 2 if Wearables.LIST[_worn[&"haende"]].has("metal") else 1)
+	_body_look.set_shader_parameter("shoes_gold", _worn.has(&"schuhe") and Wearables.LIST[_worn[&"schuhe"]].has("metal"))
 	_body_look.set_shader_parameter("vest_gold", _works and _worn.has(&"weste") and Wearables.LIST[_worn[&"weste"]].has("metal"))
 	if _works:
 		_body_look.set_shader_parameter("vest", _worn_color(&"weste", Color(0, 0, 0, 0)))
@@ -679,11 +680,39 @@ func mark_player(number: int) -> void:
 	_helmet_look.set_shader_parameter("badge_tint", look.helmet_ink)
 
 
+static func _pull_in(arrays: Array, cut: float) -> void:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var each := bones.size() / points.size()
+	var spot := Vector3(0, cut - 0.008, 1.6)
+	var near := 0
+	for i in points.size():
+		if points[i].y <= cut and points[i].distance_squared_to(spot) < points[near].distance_squared_to(spot):
+			near = i
+	for i in points.size():
+		if points[i].y <= cut:
+			continue
+		points[i] = spot
+		normals[i] = Vector3(0, 1, 0)
+		for k in each:
+			bones[i * each + k] = bones[near * each + k]
+			weights[i * each + k] = weights[near * each + k]
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+
+
 ## Dasselbe Netz, jeder Punkt kennt zusätzlich seine Lage in der Ruhepose. without: Dreiecke, die ganz darin liegen, fallen weg.
-static func _with_rest_pose(source: Mesh, without := AABB()) -> ArrayMesh:
+## cut: Ein Zopf hinter dieser Tiefe wird in den Kopf gezogen (0 = bleibt). Er hat eigene Knochen, darum hier und nicht im Shader.
+static func _with_rest_pose(source: Mesh, without := AABB(), cut := 0.0) -> ArrayMesh:
 	var result := ArrayMesh.new()
 	for i in source.get_surface_count():
 		var arrays := source.surface_get_arrays(i)
+		if cut > 0.0:
+			_pull_in(arrays, cut)
 		arrays[Mesh.ARRAY_CUSTOM0] = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).to_byte_array().to_float32_array()
 		if without.has_volume():
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -738,9 +767,10 @@ func _wear(person: String, part: String, look: String) -> void:
 	var source := _part_mesh(person, part)
 	# Über einem Bauch stünden die Bändel der Weste in der Luft.
 	var loose: bool = part == "body" and person == "m107" and outfit.get("girth", 0.0) > 0.05
-	var key := person + part + ("untied" if loose else "")
+	var cut: float = outfit.get("cut", 0.0) if part == "head" else 0.0
+	var key := person + part + ("untied" if loose else "") + ("cut" if cut > 0.0 else "")
 	if not _posed.has(key):
-		_posed[key] = _with_rest_pose(source, TIES if loose else AABB())
+		_posed[key] = _with_rest_pose(source, TIES if loose else AABB(), cut)
 	piece.mesh = _posed[key]
 	if part == "head" and outfit.get("shape", {}):
 		piece.mesh = HeadShape.apply(piece.mesh, outfit.shape)
@@ -802,7 +832,6 @@ func _material(look: String, part: String) -> ShaderMaterial:
 		for feature: String in ["trim", "lip_hair"]:
 			material.set_shader_parameter(feature, outfit.get(feature, 0.0))
 		material.set_shader_parameter("skin", outfit.get("tone", Vector3.ONE))
-		material.set_shader_parameter("cut", outfit.get("cut", 0.0))
 		if outfit.has("shaved"):
 			material.set_shader_parameter("shaved", true)
 			material.set_shader_parameter("scalp_at", _forehead())

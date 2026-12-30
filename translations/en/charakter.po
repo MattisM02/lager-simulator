@@ -319,3 +319,23 @@ msgstr "No"
 msgid "Buschig"
 msgstr "Bushy"
 
+msgid "Rote Nase"
+msgstr "Red nose"
+
+msgid "Sternenbrille"
+msgstr "Star glasses"
+
+msgid "Zylinder aus Pappe"
+msgstr "Cardboard top hat"
+
+msgid "Feuerlöscher zum Umhängen"
+msgstr "Fire extinguisher backpack"
+
+msgid "Helm mit Quietscheente"
+msgstr "Helmet with rubber duck"
+
+msgid "Regal auf dem Rücken"
+msgstr "Rack on your back"
+
+msgid "Goldene Schuhe"
+msgstr "Golden shoes"

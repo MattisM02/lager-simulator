@@ -166,5 +166,5 @@ func to_save() -> Dictionary:
 
 
 func from_save(data: Dictionary) -> void:
-	_night = true
+	_night = not data.is_empty()
 	next_day = data.get("next_day", 0)

@@ -16,6 +16,12 @@ const BONES := {
 	&"zollstock": "Bip01 Pelvis",
 	&"trinkflasche": "Bip01 Pelvis",
 	&"rollenturm": "Bip01 Spine2",
+	&"rote_nase": "Bip01 Head",
+	&"sternbrille": "Bip01 Head",
+	&"zylinder": "Bip01 Head",
+	&"quietscheente": "Bip01 Head",
+	&"feuerloescher": "Bip01 Spine2",
+	&"kleinregal": "Bip01 Spine2",
 	&"kleinpalette": "Bip01 Spine2",
 	&"sonnenbrille": "Bip01 Head",
 	&"stirnlampe": "Bip01 Head",
@@ -56,6 +62,12 @@ static func build(item: StringName, geo: Geo, tint: Color, skin: Callable) -> vo
 		&"kleinpalette": _small_pallet(geo)
 		&"obstschale": _fruit_bowl(geo)
 		&"propeller": _propeller(geo)
+		&"rote_nase": _red_nose(geo, skin)
+		&"sternbrille": _star_glasses(geo)
+		&"zylinder": _top_hat(geo)
+		&"feuerloescher": _extinguisher(geo)
+		&"quietscheente": _duck(geo)
+		&"kleinregal": _small_rack(geo)
 		&"bleistift": _pencil(geo)
 		&"sonnenbrille": _shades(geo)
 		&"stirnlampe": _headlamp(geo)
@@ -514,3 +526,112 @@ static func _propeller(geo: Geo) -> void:
 				var tilt := lerpf(0.6, 0.25, u)
 				var off := (v * 2.0 - 1.0) * wide
 				return Vector3(side * (0.008 + 0.125 * u), 1.905 + side * off * sin(tilt) - 0.0022 * under, -0.012 - off * cos(tilt)), 24, 6, (under == 1) == (side > 0.0))
+
+
+## Rote Schaumstoffnase, vorn auf der Nasenspitze.
+static func _red_nose(geo: Geo, skin: Callable) -> void:
+	var tip: Vector3 = skin.call(Vector3(0, 1.645, 0.3), Vector3.FORWARD)
+	geo.sphere(Geo.material(Color(0.78, 0.03, 0.03), 0.42), 0.0185, Vector3(0, 1.645, tip.z - 0.003), Vector3.ONE, 32)
+
+
+## Zwei Sterne als Gläser, mit gelbem Rahmen.
+static func _star_glasses(geo: Geo) -> void:
+	var frame := Geo.material(Color(0.95, 0.6, 0.04), 0.25)
+	var glass := Geo.material(Color(0.42, 0.02, 0.16), 0.06, 0.2)
+	for side: float in [-1.0, 1.0]:
+		var middle := Vector3(side * 0.037, 1.684, 0.1405)
+		var turn := Basis(Vector3.UP, side * deg_to_rad(20))
+		var corners: Array[Vector3] = []
+		for i in 11:
+			var angle := PI / 2 + i * TAU / 10
+			var far := 0.0315 if i % 2 == 0 else 0.0185
+			corners.append(middle + turn * Vector3(cos(angle) * far, sin(angle) * far, 0))
+		for back: bool in [false, true]:
+			_shell(geo, glass, func(u: float, v: float) -> Vector3:
+				var at := u * 10.0
+				var i := mini(int(at), 9)
+				return middle.lerp(corners[i].lerp(corners[i + 1], at - i), v), 10, 1, back)
+		for i in 10:
+			geo.rod(frame, 0.0024, corners[i], corners[i + 1], 8)
+			geo.sphere(frame, 0.0024, corners[i], Vector3.ONE, 8)
+		geo.rod(frame, 0.0018, Vector3(side * 0.062, 1.692, 0.131), Vector3(side * 0.084, 1.692, 0.085), 8)
+		geo.rod(frame, 0.0018, Vector3(side * 0.084, 1.692, 0.085), Vector3(side * 0.089, 1.688, -0.002), 8)
+	geo.rod(frame, 0.002, Vector3(-0.016, 1.691, 0.148), Vector3(0.016, 1.691, 0.148), 8)
+
+
+## Aus Wellpappe gerollt, das Hutband ist Klebeband.
+static func _top_hat(geo: Geo) -> void:
+	var card := Geo.material(Color(0.5, 0.35, 0.19), 0.92)
+	var edge := Geo.material(Color(0.36, 0.24, 0.125), 0.95)
+	var tape := Geo.material(Color(0.7, 0.06, 0.05), 0.3)
+	geo.cylinder(card, 0.166, 0.006, Vector3(0, 1.744, -0.006), Vector3.ZERO, -1.0, 48)
+	geo.cylinder(edge, 0.1665, 0.003, Vector3(0, 1.744, -0.006), Vector3.ZERO, -1.0, 48)
+	geo.cylinder(card, 0.111, 0.19, Vector3(0, 1.84, -0.006), Vector3.ZERO, 0.117, 48)
+	geo.cylinder(edge, 0.1175, 0.005, Vector3(0, 1.936, -0.006), Vector3.ZERO, -1.0, 48)
+	geo.cylinder(tape, 0.1125, 0.034, Vector3(0, 1.768, -0.006), Vector3.ZERO, 0.1135, 48)
+	# Die Naht der gerollten Pappe
+	geo.box(edge, Vector3(0.004, 0.185, 0.02), Vector3(0.112, 1.84, -0.03), Vector3(0, 12, -1.8), 0.001)
+
+
+## Roter Behälter mit Griff, Schlauch und Druckanzeige.
+static func _extinguisher(geo: Geo) -> void:
+	var red := Geo.material(Color(0.72, 0.03, 0.025), 0.22)
+	var dark := Geo.material(Color(0.03, 0.03, 0.035), 0.55)
+	var steel := Geo.material(Color(0.62, 0.63, 0.65), 0.3, 0.85)
+	var at := Vector3(0, 1.19, -0.262)
+	geo.cylinder(red, 0.074, 0.3, at, Vector3.ZERO, -1.0, 40)
+	geo.sphere(red, 0.074, at + Vector3(0, 0.15, 0), Vector3(1, 0.62, 1), 40)
+	geo.cylinder(dark, 0.076, 0.03, at - Vector3(0, 0.15, 0), Vector3.ZERO, -1.0, 40)
+	geo.cylinder(Geo.material(Color(0.9, 0.9, 0.88), 0.4), 0.0745, 0.1, at + Vector3(0, 0.02, 0), Vector3.ZERO, -1.0, 40)
+	geo.cylinder(steel, 0.02, 0.04, at + Vector3(0, 0.205, 0), Vector3.ZERO, -1.0, 24)
+	geo.box(dark, Vector3(0.026, 0.012, 0.11), at + Vector3(0, 0.23, -0.025), Vector3(-10, 0, 0), 0.004)
+	geo.box(dark, Vector3(0.026, 0.01, 0.1), at + Vector3(0, 0.255, -0.03), Vector3(12, 0, 0), 0.004)
+	geo.cylinder(steel, 0.014, 0.012, at + Vector3(0.024, 0.205, 0), Vector3(0, 0, 90), -1.0, 24)
+	geo.hose(dark, 0.0085, [at + Vector3(-0.02, 0.205, 0), at + Vector3(-0.075, 0.2, -0.005), at + Vector3(-0.098, 0.12, -0.01), at + Vector3(-0.09, 0.0, -0.012),
+			at + Vector3(-0.088, -0.07, -0.012)] as Array[Vector3], 6, 10)
+	geo.cylinder(dark, 0.017, 0.06, at + Vector3(-0.088, -0.095, -0.012), Vector3.ZERO, 0.01, 20)
+	geo.box(dark, Vector3(0.12, 0.3, 0.012), Vector3(0, 1.2, -0.182), Vector3.ZERO, 0.003)
+	_straps(geo, dark)
+
+
+## Eine gelbe Ente aus Gummi, oben auf dem Helm.
+static func _duck(geo: Geo) -> void:
+	var yellow := Geo.material(Color(0.96, 0.67, 0.03), 0.28)
+	var beak := Geo.material(Color(0.9, 0.25, 0.02), 0.35)
+	var black := Geo.material(Color(0.02, 0.02, 0.02), 0.2)
+	var white := Geo.material(Color(0.93, 0.93, 0.9), 0.3)
+	geo.sphere(yellow, 0.05, Vector3(0, 1.862, -0.018), Vector3(0.86, 0.68, 1.12), 36)
+	geo.sphere(yellow, 0.026, Vector3(0, 1.880, -0.07), Vector3(0.7, 0.75, 1.1), 24)
+	geo.sphere(yellow, 0.0335, Vector3(0, 1.912, 0.016), Vector3.ONE, 32)
+	for side: float in [-1.0, 1.0]:
+		geo.sphere(yellow, 0.03, Vector3(side * 0.037, 1.868, -0.024), Vector3(0.42, 0.62, 1.05), 24)
+		geo.sphere(white, 0.0072, Vector3(side * 0.0145, 1.920, 0.0435), Vector3(1, 1.15, 0.6), 18)
+		geo.sphere(black, 0.0044, Vector3(side * 0.0147, 1.920, 0.0472), Vector3(1, 1.15, 0.6), 16)
+	geo.sphere(beak, 0.0165, Vector3(0, 1.905, 0.052), Vector3(1, 0.3, 1), 24)
+	geo.sphere(beak, 0.014, Vector3(0, 1.900, 0.049), Vector3(1, 0.3, 1), 24)
+
+
+## Blaue Ständer, orange Balken und auf jedem Boden ein paar Kartons, wie draußen in der Halle.
+static func _small_rack(geo: Geo) -> void:
+	var blue := Geo.material(Color(0.03, 0.13, 0.42), 0.4, 0.2)
+	var orange := Geo.material(Color(0.9, 0.28, 0.02), 0.4, 0.2)
+	var card := Geo.material(Color(0.52, 0.36, 0.2), 0.9)
+	var tape := Geo.material(Color(0.72, 0.55, 0.33), 0.4)
+	for side: float in [-1.0, 1.0]:
+		for deep: float in [-0.195, -0.325]:
+			geo.box(blue, Vector3(0.014, 0.46, 0.014), Vector3(side * 0.158, 1.25, deep), Vector3.ZERO, 0.002)
+		for step in 3:
+			geo.rod(blue, 0.0035, Vector3(side * 0.158, 1.05 + step * 0.14, -0.195), Vector3(side * 0.158, 1.17 + step * 0.14, -0.325), 8)
+	for level in 3:
+		var high := 1.06 + level * 0.15
+		for deep: float in [-0.195, -0.325]:
+			geo.box(orange, Vector3(0.302, 0.02, 0.012), Vector3(0, high, deep), Vector3.ZERO, 0.002)
+		geo.box(Geo.material(Color(0.55, 0.56, 0.58), 0.4, 0.6), Vector3(0.3, 0.004, 0.12), Vector3(0, high + 0.01, -0.26), Vector3.ZERO, 0.001)
+		for i in 3:
+			if level == 2 and i == 1:
+				continue
+			var size := Vector3(0.082, 0.062 + 0.022 * ((level + i) % 3), 0.095)
+			var at := Vector3((i - 1) * 0.096, high + 0.012 + size.y / 2, -0.26)
+			geo.box(card, size, at, Vector3(0, (i * 5 + level * 3) % 7 - 3.0, 0), 0.002)
+			geo.box(tape, Vector3(0.016, size.y + 0.0012, 0.0965), at, Vector3(0, (i * 5 + level * 3) % 7 - 3.0, 0), 0.001)
+	_straps(geo, Geo.material(Color(0.10, 0.075, 0.05), 0.8))

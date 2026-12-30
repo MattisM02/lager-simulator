@@ -11,6 +11,7 @@ uniform float rough = 0.8;
 uniform vec4 vest : source_color = vec4(0.0);
 // Goldfolie statt Stoff.
 uniform bool vest_gold = false;
+uniform bool shoes_gold = false;
 uniform vec4 cloth : source_color = vec4(0.0);
 uniform vec3 skin = vec3(1.0);
 // Der Helm ist ganz aus einem Stück, auch verblichene Stellen gehören dazu.
@@ -72,8 +73,6 @@ uniform float cropped = 0.0;
 // Kopf rasiert, mit Stoppeln. scalp_at: Stelle der Stirn im Bild, von dort kommt die Hautfarbe.
 uniform bool shaved = false;
 uniform vec2 scalp_at = vec2(0.5);
-// Dahinter ist Schluss: Manche Köpfe haben einen Zopf im Netz, der zu keiner anderen Frisur passt. 0 = alles bleibt.
-uniform float cut = 0.0;
 // Helm ab: Haare glänzen dann nicht wie Lack.
 uniform bool airy = false;
 /** Kopf: Unterhalb dieser Höhe deckt das Hemd den Hals. */
@@ -155,10 +154,6 @@ void vertex() {
 	}
 	if (trim > 0.0) {
 		VERTEX -= NORMAL * 0.009 * trim * smoothstep(1.735, 1.775, rest.z);
-	}
-	if (cut > 0.0 && rest.y > cut - 0.06 * smoothstep(1.603, 1.543, rest.z)) {
-		// In den Kopf hinein, ein discard würde alle Figuren bremsen.
-		VERTEX += vec3(0.0, cut - 0.04, 1.69) - rest;
 	}
 	if (pressed) {
 		VERTEX -= NORMAL * press * smoothstep(1.70, 1.74, rest.z);
@@ -402,14 +397,14 @@ void fragment() {
 		if (shaved) {
 			// Der kleine Kopf sitzt weiter hinten.
 			float back = rest.y - (raise > 0.0 ? 0.064 : 0.0);
-			float ear_here = smoothstep(0.066, 0.072, abs(rest.x)) * smoothstep(0.03, 0.018, back) * smoothstep(1.704, 1.694, rest.z);
+			float ear_here = smoothstep(0.066, 0.072, abs(rest.x)) * smoothstep(0.034, 0.024, back) * smoothstep(-0.026, -0.016, back) * smoothstep(1.692, 1.684, rest.z);
 			float bare_here = max(smoothstep(-0.02, 0.035, back) * smoothstep(1.59, 1.65, rest.z), smoothstep(1.715, 1.765, rest.z));
-			bare_here = max(bare_here, smoothstep(0.044, 0.06, abs(rest.x)) * smoothstep(1.674, 1.694, rest.z) * smoothstep(-0.075, -0.045, back));
+			bare_here = max(bare_here, smoothstep(0.044, 0.06, abs(rest.x)) * smoothstep(1.655, 1.68, rest.z) * smoothstep(-0.075, -0.045, back));
 			bare_here = max(bare_here, smoothstep(0.08, 0.1, back) * smoothstep(1.57, 1.62, rest.z));
 			bare_here = max(bare_here, (1.0 - smoothstep(0.1, 0.25, high)) * max(smoothstep(1.712, 1.722, rest.z), smoothstep(0.05, 0.058, abs(rest.x)) * smoothstep(1.62, 1.64, rest.z))) * (1.0 - ear_here);
 			float speck_here = texture(stains, rest.xz * 46.0 + back * 31.0).r;
 			vec3 bald = textureLod(colors, scalp_at, 3.5).rgb * skin;
-			float shadow_here = smoothstep(1.735, 1.765, rest.z + 0.25 * smoothstep(0.0, 0.05, back)) * mix(0.2, 0.5, speck_here);
+			float shadow_here = smoothstep(1.665, 1.77, rest.z + 0.07 * smoothstep(-0.07, 0.09, back)) * mix(0.15, 0.4, speck_here);
 			color = mix(color, mix(bald, hair_tint.rgb * 0.8, shadow_here), bare_here);
 			NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), bare_here * 0.85);
 			ROUGHNESS = mix(ROUGHNESS, 0.5, bare_here);
@@ -489,6 +484,7 @@ void fragment() {
 		float stripe = max(band(rest.y + 0.01 - rest.z * 0.5, 0.007), band(rest.y - 0.016 - rest.z * 0.5, 0.007)) * step(rest.z, 0.085);
 		vec3 upper = mix(shoes.rgb * (0.75 + 1.2 * high), vec3(0.92), stripe);
 		color = mix(color, mix(upper, sole, base), shoe);
+		gold_here = shoes_gold ? max(gold_here, shoe * (1.0 - base) * (1.0 - stripe)) : gold_here;
 		EMISSION = sole * sole_glow * base * shoe;
 		ROUGHNESS = mix(rough, 0.45, shoe);
 	}
