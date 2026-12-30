@@ -1493,6 +1493,27 @@ func test_the_way_to_the_drawbar_leads_around_the_jack() -> void:
 	check(inside == 0, "Der Weg führt an %d Stellen durch die Hand-Ameise" % inside)
 
 
+## Während er zu seiner Hand-Ameise geht, stellt jemand etwas an die Deichsel. Er steigt von einer anderen Seite auf.
+func test_nobody_waits_for_a_blocked_drawbar() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := _vehicle("Ameise")
+	jack.position = FREE + Vector3(4, 0, 0)
+	jack.rotation.y = 0.0
+	await _look(5)
+	var duty := Duty.new(&"probe").mount(jack)
+	member.give(duty)
+	await _look(20)
+	var drawbar: Vector3 = member.errand._mount_at
+	_pallet(Vector3(drawbar.x, 0, drawbar.z), 12)
+	var took := 0
+	while took < 60 * 30 and not duty.is_over():
+		await _look(1)
+		took += 1
+	check(duty.reason == Duty.DONE and took < 60 * 12, "Kommt nicht aufs Gerät: %s nach %.1f s bei %s" % [duty.reason, took / 60.0, member.position])
+
+
 ## Auf die andere Regalseite geht es außen herum. Er hält dort so, wie er ankommt, statt vor dem Regal zu wenden.
 func test_picker_stops_the_way_he_arrives() -> void:
 	var both := await _two_pickers()

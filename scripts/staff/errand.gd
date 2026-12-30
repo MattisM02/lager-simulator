@@ -505,6 +505,12 @@ func _do_mount(target: Variant) -> void:
 		vehicle.worker = who
 		drive.vehicle = vehicle
 	look = vehicle.global_position
+	if _walks and who.gait.blocked >= Balance.CREW_MEETS.tries:
+		# Dort steht inzwischen etwas, etwa der Stapler an der Deichsel: an eine andere Seite, statt davor zu warten.
+		_shut.append(_mount_at)
+		who.gait.stop()
+		who.wants = Vector3.INF
+		_walks = false
 	var spot := _beside(vehicle) if not _walks else Vector3.INF
 	if not _walks and not spot.is_finite():
 		_shut.clear()
