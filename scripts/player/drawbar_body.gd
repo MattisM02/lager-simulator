@@ -60,6 +60,16 @@ func follow(body: Transform3D, steer: float, faces_jack: bool, hands: Array[Node
 	twist = lerpf(twist, turned, soft)
 
 
+## Wirkliches Tempo der Figur über dem Boden (m/s) und wohin sie vom Körper aus geht, siehe Legs.way.
+func pace() -> float:
+	return _speed.length()
+
+
+func way(body: Basis) -> Vector2:
+	var goes := body.inverse() * _speed
+	return Vector2(-goes.x, -goes.z).normalized()
+
+
 func rest() -> void:
 	_at = Vector3.INF
 	_speed = Vector3.ZERO

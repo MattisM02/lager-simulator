@@ -248,6 +248,25 @@ func test_handjack_feet_stay_while_steering() -> void:
 		check(watch.slip(0.5) < 10.0, "%s: Füße gleiten mit %.1f cm/s" % [keys, watch.slip(0.5)])
 
 
+## Mitten im Schritt von vorwärts auf rückwärts: Kein Knie schlägt um, und die Beine laufen durch.
+func test_handjack_knees_stay_calm_when_changing_direction() -> void:
+	await _start()
+	var skeleton: Skeleton3D = _player._avatar.find_children("Skeleton3D", "Skeleton3D", true, false)[0]
+	var watch := MotionWatch.new(skeleton)
+	watch.legs = _player._avatar._rig.legs
+	skeleton.skeleton_updated.connect(watch.measure.bind(1.0 / 60.0))
+	for keys: Array in [[&"move_left", &"move_right"], [&"move_forward", &"move_back"], [&"move_back", &"move_forward"]]:
+		_place()
+		await physics_frames(120)
+		watch.clear()
+		for key: StringName in keys:
+			Input.action_press(key)
+			await physics_frames(90)
+			Input.action_release(key)
+		check(watch.jerk.legs < 28.0, "%s: %s springt um %.0f°" % [keys, watch.jerk_at.legs, watch.jerk.legs])
+		check(watch.slip(0.5) < 12.0, "%s: Füße gleiten mit %.1f cm/s" % [keys, watch.slip(0.5)])
+
+
 ## Wer eine Ameise gekauft hat, wird zu ihr geschickt, auch wenn die Hand-Ameise näher steht.
 func test_handjack_steps_back_once_there_is_a_better_one() -> void:
 	await _start()
