@@ -58,11 +58,11 @@ global uniform vec3 head_beam_way;
 // Kopf: Poren, Röte, fettiger Glanz auf Stirn und Nase, feuchte Augen.
 uniform bool face = false;
 /** Wie stark Poren und feine Fältchen die Haut aufrauen. */
-uniform float pores = 0.35;
+uniform float pores = 0.5;
 /** Glanzkarte des Kopfes: wo die Haut fettig oder feucht ist. */
 uniform sampler2D gloss : hint_default_black, filter_linear_mipmap;
 /** Wie weit Licht unter die Haut dringt. */
-uniform float soft_skin = 0.25;
+uniform float soft_skin = 0.14;
 /** Durchblutung an Wangen, Nase und Ohren, 0 bis 1 */
 uniform float flush = 0.22;
 // Körper statt Kopf oder Helm: Falten, Schmutz und Handschuhe gelten nur hier.
@@ -76,6 +76,8 @@ uniform vec4 gloves : source_color = vec4(0.0);
 uniform int glove_kind = 0;
 // Lage des Handgelenks entlang des Arms in der Ruhepose, siehe arm().
 uniform float wrist = -0.362;
+/** Ab dieser Höhe im Körperbild liegen die Hände. Dort endet der Ärmel genau am Saum. */
+uniform float hand_top = 0.831;
 // Bauchumfang: so viele Meter weiter außen liegt der Stoff am Bauch.
 uniform float girth = 0.0;
 // Bartstoppeln, 0 bis 1.
@@ -174,6 +176,11 @@ void vertex() {
 	if (jersey > 0 && abs(rest.x) > 0.25) {
 		// Bloßer Unterarm: dünner als der Ärmel, der ihn sonst umgibt.
 		VERTEX -= NORMAL * 0.013 * smoothstep(SLEEVE, SLEEVE + 0.015, arm(rest)) * (1.0 - smoothstep(wrist - 0.06, wrist, arm(rest)));
+	}
+	if (gloves.a > 0.0 && abs(rest.x) > 0.42 && UV.y > hand_top) {
+		// Der Handschuh ist dicker als die Haut, am Bund und an den Fingerkuppen am meisten.
+		float past = arm(rest) - wrist;
+		VERTEX += NORMAL * (0.0013 + 0.0012 * smoothstep(0.125, 0.16, past) + 0.0012 * (1.0 - smoothstep(0.012, 0.02, past)));
 	}
 	if (trim > 0.0) {
 		VERTEX -= NORMAL * 0.009 * trim * smoothstep(1.735, 1.775, rest.z);
@@ -361,18 +368,27 @@ void fragment() {
 				}
 			}
 		}
-		float hand = smoothstep(-0.045, -0.035, along - wrist) * step(0.42, abs(rest.x));
+		float hand = step(hand_top, UV.y) * step(0.42, abs(rest.x));
 		if (gloves.a > 0.0) {
 			// Strickhandschuh: Handfläche und Finger beschichtet, Bund farbig abgesetzt
 			float knit = 0.5 + 0.5 * sin(along * 1900.0) * sin(rest.y * 1500.0);
 			knit = mix(knit, 0.5, clamp(fwidth(along) * 700.0, 0.0, 1.0));
-			float coated = glove_kind == 2 ? 0.0 : glove_kind == 1 ? smoothstep(0.098, 0.108, along - wrist) : smoothstep(0.018, 0.03, along - wrist);
 			float grip = texture(stains, rest.xy * 9.0).r;
+			float past = along - wrist;
+			float rim = 1.0 - smoothstep(0.004, 0.006, UV.y - hand_top);
+			// Getaucht: innen ganz, außen nur bis über die Knöchel, mit unregelmäßigem Rand.
+			float back = (raise > 0.0 ? 1.188 : 1.175) - 0.33 * max(past - 0.01, 0.0) - mix(0.033, 0.018, smoothstep(0.06, 0.09, past));
+			float outside = smoothstep(-0.004, 0.006, dot(vec2(abs(rest.x), rest.z), vec2(0.730, 0.683)) - back);
+			float dip = past - mix(0.022, 0.082, outside) + (grip - 0.5) * 0.012;
+			float edge = max(fwidth(past), 0.0006);
+			float coated = glove_kind == 2 ? 0.0 : glove_kind == 1 ? smoothstep(0.098, 0.108, along - wrist) : smoothstep(-edge, edge, dip);
 			vec3 glove = mix(gloves.rgb * mix(0.7, 1.1, knit), (glove_kind == 1 ? gloves.rgb * 0.42 : vec3(0.035, 0.037, 0.04)) * mix(0.7, 1.7, grip), coated);
-			glove = mix(glove, gloves.rgb * (glove_kind == 2 ? 0.08 : 0.45), 1.0 - smoothstep(-0.026, -0.022, along - wrist));
+			glove = mix(glove, gloves.rgb * (glove_kind == 2 ? 0.08 : 0.45), rim);
+			// Am Rand der Beschichtung liegt ein schmaler Schatten.
+			glove *= glove_kind == 0 ? 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.0025, abs(dip + 0.0015))) : 1.0;
 			color = mix(color, glove, hand);
 			ROUGHNESS = mix(ROUGHNESS, glove_kind == 2 ? 0.28 : mix(0.95, 0.62, coated), hand);
-			gold_here = glove_kind == 2 ? max(gold_here, hand * smoothstep(-0.026, -0.022, along - wrist)) : gold_here;
+			gold_here = glove_kind == 2 ? max(gold_here, hand * (1.0 - rim)) : gold_here;
 		}
 		float patches = texture(stains, rest.xz * vec2(1.7, 1.3) + rest.y).r;
 		float knees = exp(-pow((rest.z - 0.5) / 0.1, 2.0)) * smoothstep(0.03, -0.03, rest.y);
@@ -405,15 +421,15 @@ void fragment() {
 		float eyes = ball;
 		if (ball > 0.5) {
 			vec2 slant = vec2(dot(VIEW, TANGENT), -dot(VIEW, BINORMAL)) / max(dot(VIEW, NORMAL), 0.35);
-			vec2 behind = on_ball - slant * 0.32 * max(1.0 - from_middle * from_middle, 0.0);
+			vec2 behind = on_ball - slant * 0.16 * max(1.0 - from_middle * from_middle, 0.0);
 			float ring = length(behind);
 			float around = atan(behind.y, behind.x) / TAU;
 			float fiber = 0.6 * textureLod(stains, vec2(around * 4.0, ring * 0.07), 0.0).r + 0.4 * textureLod(stains, vec2(around * 9.0, 0.4 + ring * 0.05), 0.0).r;
 			vec3 own = textureLod(colors, EYE_AT + vec2(0.0, 0.7) * EYE_WIDE, 2.0).rgb;
 			vec3 hue = iris.a > 0.0 ? mix(vec3(dot(iris.rgb, vec3(0.3, 0.55, 0.15))), iris.rgb, 0.5) * 0.6 : own;
-			hue *= mix(0.45, 1.55, fiber) * mix(1.3, 0.9, smoothstep(0.4, 0.65, ring));
+			hue *= mix(0.45, 1.55, fiber) * mix(1.7, 1.15, smoothstep(0.45, 0.7, ring));
 			hue *= 1.0 - 0.8 * smoothstep(0.74, 1.0, from_middle);
-			hue = mix(vec3(0.003), hue, smoothstep(0.34, 0.41, ring));
+			hue = mix(vec3(0.003), hue, smoothstep(0.38, 0.45, ring));
 			vec3 white = mix(vec3(dot(color, vec3(0.33))), color, 0.8) * 0.82;
 			color = mix(hue, white, smoothstep(0.95, 1.08, from_middle));
 			// Das obere Lid und die Wimpern werfen Schatten.
@@ -421,8 +437,8 @@ void fragment() {
 			color *= mix(1.0, 0.4, smoothstep(0.02, 0.4, up)) * mix(1.0, 0.75, smoothstep(-0.15, -0.4, up));
 			// Lichtpunkt von oben. Er steckt in der Farbe, damit er im Dunkeln nicht leuchtet.
 			vec3 bent = normalize(NORMAL + (TANGENT * on_ball.x - BINORMAL * on_ball.y) * 0.28 * (1.0 - smoothstep(0.9, 1.4, from_middle)));
-			vec3 lamp = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz * 0.55 + VIEW + vec3(0.32, 0.0, 0.0));
-			color = mix(color, vec3(1.0), 0.9 * smoothstep(0.985, 0.994, dot(bent, normalize(lamp + VIEW))));
+			vec3 lamp = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz * 0.32 + VIEW + vec3(0.26, 0.0, 0.0));
+			color = mix(color, vec3(1.0), 0.6 * smoothstep(0.989, 0.997, dot(bent, normalize(lamp + VIEW))));
 			NORMAL_MAP = vec3(vec2(0.5) + vec2(on_ball.x, -on_ball.y) * 0.16 * (1.0 - smoothstep(0.85, 1.25, from_middle)), 1.0);
 		}
 		float lips = (1.0 - smoothstep(0.7, 1.0, length((mid - vec2(0.0, 1.612)) / vec2(0.03, 0.013)))) * front;
@@ -445,6 +461,8 @@ void fragment() {
 		float shine_here = smoothstep(0.02, 0.5, texture(gloss, UV).r + 0.07 * oily);
 		ROUGHNESS = mix(mix(0.66, 0.36, shine_here), 0.85, 1.0 - skin_only) + 0.12 * (0.5 - tip) * close;
 		ROUGHNESS = mix(ROUGHNESS, 0.4, lips);
+		// Lippen sind besser durchblutet als die Haut darum.
+		color *= mix(vec3(1.0), vec3(1.02, 0.84, 0.86), lips);
 		ROUGHNESS = mix(ROUGHNESS, 0.05, eyes);
 		SPECULAR = mix(mix(0.22, 0.5, shine_here), 0.55, eyes);
 		SSS_STRENGTH = soft_skin * skin_only * (1.0 - eyes);
@@ -660,15 +678,17 @@ void fragment() {
 	}
 	if (gold_here > 0.0) {
 		METALLIC = mix(METALLIC, 0.8, gold_here);
+		vec3 bent = normalize(NORMAL + (TANGENT * (NORMAL_MAP.x * 2.0 - 1.0) + BINORMAL * (NORMAL_MAP.y * 2.0 - 1.0)) * 1.3);
 		if (tailored && fabric && orange > 0.5) {
 			// Stoff aus Goldfäden, keine glatte Folie
-			vec3 bent = normalize(NORMAL + (TANGENT * (NORMAL_MAP.x * 2.0 - 1.0) + BINORMAL * (NORMAL_MAP.y * 2.0 - 1.0)) * 1.3);
 			ROUGHNESS = mix(ROUGHNESS, 0.6, gold_here);
 			color *= mix(1.0, 0.45, gold_here);
 			EMISSION += cloth_gold(bent, VIEW, VIEW_MATRIX, weave, cloth_seen(UV, 1.5)) * gold_here;
 		} else {
-			ROUGHNESS = mix(ROUGHNESS, 0.3, gold_here);
-			EMISSION += gold_shine(normalize(NORMAL), VIEW, VIEW_MATRIX) * 0.55 * gold_here;
+			// Schuhe und Handschuhe: Nähte, Knicke und Narben brechen den Glanz, in Rillen bleibt es dunkel.
+			ROUGHNESS = mix(ROUGHNESS, 0.36, gold_here);
+			color *= mix(1.0, 0.5, gold_here);
+			EMISSION += gold_shine(bent, VIEW, VIEW_MATRIX) * 0.5 * mix(0.55, 1.1, smoothstep(0.02, 0.16, high)) * gold_here;
 		}
 	}
 	ALBEDO = min(color, vec3(1.0));

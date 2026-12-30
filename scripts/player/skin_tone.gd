@@ -10,10 +10,10 @@ const CHEEKS := {
 }
 const LIGHT := Vector3(0.2126, 0.7152, 0.0722)
 ## So hell bleibt auch die dunkelste Haut.
-const DARKEST := 0.08
+const DARKEST := 0.095
 ## Grün und Blau im Verhältnis zu Rot, bei dunkler und bei heller Haut
 const DARK_HUE := Vector2(0.53, 0.36)
-const FAIR_HUE := Vector2(0.56, 0.41)
+const FAIR_HUE := Vector2(0.6, 0.43)
 ## Wie weit die Farbe dorthin rückt: dunkel, hell
 const PULL := Vector2(0.8, 0.45)
 

@@ -16,6 +16,7 @@ const PEOPLE: Array[Dictionary] = [
 	{"look": {&"bare": 1, &"hairdo": 1, &"body": 1}, "worn": {&"weste": &"weste_limette"}},
 	{"look": {&"bare": 1, &"hairdo": 1, &"body": 2}, "worn": {&"weste": &"weste_pink"}},
 	{"look": {&"bare": 1, &"hairdo": 1}, "worn": {&"ruecken": &"sackkarre", &"guertel": &"trinkflasche"}},
+	{"look": {&"bare": 1, &"hairdo": 1}, "worn": {&"schuhe": &"schuhe_gold", &"haende": &"handschuhe_gold"}},
 ]
 const WALK := 1.45
 
@@ -147,8 +148,8 @@ func _group() -> Image:
 	var aside := Vector3.RIGHT.rotated(Vector3.UP, turn)
 	var from := _floor_at("halle")
 	var row: Array[Avatar] = []
-	for i in PEOPLE.size():
-		row.append(_make(PEOPLE[i], from + aside * (i - (PEOPLE.size() - 1) / 2.0) * 0.8, turn))
+	for i in PEOPLE.size() - 1:
+		row.append(_make(PEOPLE[i], from + aside * (i - (PEOPLE.size() - 2) / 2.0) * 0.8, turn))
 	var size := root.size
 	var sheet := Image.create(size.x, size.y * 2, false, Image.FORMAT_RGB8)
 	for k in 2:

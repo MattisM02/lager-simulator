@@ -15,8 +15,9 @@ const REACH := 0.08
 const MOST := 0.02
 ## So weit gleicht der Rand seine Nachbarn an, sonst wird er zackig.
 const SMOOTH := 0.025
-## Bögen an Armloch und Hals: so weit reicht das Glätten.
+## Bögen an Armloch und Hals: so weit reicht das Glätten. Am Hals weniger, sonst rutscht die Weste über das Funkgerät.
 const ROUND := 0.045
+const ROUND_NECK := 0.03
 ## Taille: Höhe, halbe Breite des Bereichs, Einzug an der Seite und vorn als Anteil
 const WAIST := [1.1, 0.12, 0.075, 0.05]
 const ARMS := ["UpperArm", "Forearm", "Hand", "Finger"]
@@ -121,8 +122,9 @@ func _fit(person: String) -> void:
 	for one in edge:
 		var middle := Vector3.ZERO
 		var weight := 0.0
+		var wide := lerpf(ROUND_NECK, ROUND, smoothstep(0.12, 0.16, absf(one.at.x)))
 		for other in edge:
-			var near: float = exp(-one.at.distance_squared_to(other.at) / (ROUND * ROUND)) * maxf(one.up.dot(other.up), 0.0)
+			var near: float = exp(-one.at.distance_squared_to(other.at) / (wide * wide)) * maxf(one.up.dot(other.up), 0.0)
 			middle += other.at * near
 			weight += near
 		bent.append((middle / weight - one.at) * smoothstep(1.2, 1.26, one.at.z + raise))

@@ -31,6 +31,8 @@ func _init() -> void:
 		# Zweite Bildlage und Punktfarben nutzt der Shader nicht.
 		arrays[Mesh.ARRAY_TEX_UV2] = null
 		arrays[Mesh.ARRAY_COLOR] = null
+		if "body" in file:
+			_close_tips(arrays)
 		var coarse: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
 		var gaps := _weld_normals(arrays)
@@ -74,6 +76,46 @@ func _weld_normals(arrays: Array) -> int:
 			normals[i] = sum.normalized()
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	return hard
+
+
+## Schließt Löcher an den Fingerkuppen: m107 fehlen dort in der Vorlage Dreiecke.
+func _close_tips(arrays: Array) -> void:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var open := {}
+	for t in range(0, indices.size(), 3):
+		for k in 3:
+			var from := indices[t + k]
+			var to := indices[t + (k + 1) % 3]
+			var back := [_key(points[to]), _key(points[from])]
+			if open.has(back):
+				open.erase(back)
+			else:
+				open[[_key(points[from]), _key(points[to])]] = [from, to]
+	# Der Rand läuft andersherum als die Dreiecke daran.
+	var next := {}
+	for edge: Array in open:
+		var spot := points[open[edge][0]]
+		if absf(spot.x) > 0.6 and spot.z < 0.95:
+			next[edge[1]] = [edge[0], open[edge][1]]
+	var closed := 0
+	while next:
+		var start: Vector3i = next.keys()[0]
+		var at := start
+		var ring := PackedInt32Array()
+		while next.has(at):
+			ring.append(next[at][1])
+			var after: Vector3i = next[at][0]
+			next.erase(at)
+			at = after
+		if at != start or ring.size() < 3:
+			print("  offener Rand mit %d Kanten bleibt" % ring.size())
+			continue
+		for i in range(1, ring.size() - 1):
+			indices.append_array([ring[0], ring[i], ring[i + 1]])
+		closed += 1
+	arrays[Mesh.ARRAY_INDEX] = indices
+	print("  Löcher an den Fingern geschlossen: %d" % closed)
 
 
 func _split(arrays: Array, cloth: bool) -> void:

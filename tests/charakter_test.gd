@@ -376,6 +376,15 @@ func test_ear_bud_fits_every_head_and_gives_way() -> void:
 	check(avatar._worn_gear.all(func(holder: Node3D) -> bool: return holder.visible), "Hörer fehlt unter der Mütze")
 
 
+func test_figure_skin_stops_every_ray() -> void:
+	for body: int in [0, 2]:
+		for head: String in Looks.HEADS[body == 2]:
+			var shape := Avatar._part_mesh(head, "head").generate_triangle_mesh()
+			for aside: float in [-0.01, 0.0, 0.01]:
+				var tip := Avatar._on_skin(shape, Vector3(aside, 1.645, 0.3), Vector3.FORWARD)
+				check(tip.z > 0.04, "Strahl geht durchs Gesicht von %s: %.3f" % [head, tip.z])
+
+
 func test_locker_pages_fit_the_screen() -> void:
 	await _start()
 	var view: WardrobeView = (_game.get_node("Hud") as Hud)._wardrobe
