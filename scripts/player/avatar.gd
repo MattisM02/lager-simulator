@@ -590,7 +590,7 @@ func equip(shoes: int, harness: int, level: int) -> void:
 		if on_scalp or head in BARE:
 			_head_look.set_shader_parameter("colors", load(FOLDER + head + ("_head_scalp.jpg" if on_scalp else "_head_bare.jpg" if off else "_head_color.jpg")))
 			_head_look.set_shader_parameter("on_scalp", on_scalp)
-			_head_look.set_shader_parameter("hair_line", HairStyles.hairline_row(head))
+			_head_look.set_shader_parameter("hair_line", HairStyles.hairline_row(head, outfit.get("hairdo", &"")))
 		_body_look.set_shader_parameter("gloves", _worn_color(&"haende", GLOVES))
 		_body_look.set_shader_parameter("glove_kind", 0 if not _worn.has(&"haende") else 2 if Wearables.LIST[_worn[&"haende"]].has("metal") else 1)
 	_body_look.set_shader_parameter("shoes_gold", _worn.has(&"schuhe") and Wearables.LIST[_worn[&"schuhe"]].has("metal"))
