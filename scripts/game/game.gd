@@ -268,6 +268,7 @@ func _ready() -> void:
 	add_child(_wing)
 	marks = PlanMarks.new(self)
 	add_child(marks)
+	add_child(JamMark.new(self))
 	add_child(_rush_sign)
 	add_child(SkidMarks.new())
 	var traffic := Traffic.new()
