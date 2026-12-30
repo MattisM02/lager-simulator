@@ -6079,7 +6079,7 @@ func test_hud_orders_fit_their_panel() -> void:
 		# Nur der nächste ist groß und zeigt Waren, die übrigen sagen, wie viel Arbeit kommt.
 		check(card._slim == (card != cards[0]), "Auftrag #%d hat die falsche Größe" % card.number)
 		if card != cards[0]:
-			check(card._load.visible and card._packs.text == str(Goods.CATALOG.size() * 5), "Kommender Auftrag zeigt seinen Umfang nicht: %s" % text)
+			check(card._load.visible and card._packs.text.begins_with(Ui.short(Goods.CATALOG.size() * 5) + " "), "Kommender Auftrag zeigt seinen Umfang nicht: %s" % text)
 			continue
 		for good: StringName in Goods.CATALOG:
 			check("5× %s" % Goods.title(good) in _card_lines(hud), "Auftrag ohne %s: %s" % [good, text])
