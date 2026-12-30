@@ -13,6 +13,8 @@ uniform vec3 under : source_color = vec3(0.72, 0.69, 0.62);
 uniform float ground = 1.0;
 uniform float painted = 1.15;
 uniform float top = 3.6;
+// 1 = benutzt wie im Flur, 0 = frisch gestrichen
+uniform float used : hint_range(0.0, 1.0) = 1.0;
 
 varying vec3 at;
 varying vec3 out_normal;
@@ -53,8 +55,8 @@ float stroke(vec2 uv, vec2 size, float share, float wide, float pixel) {
 
 void fragment() {
 	float worn = wear_at(at.xz, 2.4);
-	float wear_level = mix(wear_stages.x, wear_stages.y, worn);
-	float dirt_level = mix(dirt_stages.x, dirt_stages.y, worn);
+	float wear_level = mix(wear_stages.x, wear_stages.y, worn) * used;
+	float dirt_level = mix(dirt_stages.x, dirt_stages.y, worn) * used;
 	vec2 uv = abs(out_normal.y) > 0.5 ? at.xz : vec2(abs(out_normal.x) > 0.5 ? at.z : at.x, at.y);
 	float high = at.y - ground;
 	float pixel = max(length(fwidth(uv)), 0.00001);
@@ -73,7 +75,7 @@ void fragment() {
 	float rubber = max(stroke(uv, vec2(0.9, 0.17), 0.9 * wear_level * knock, 0.0045, pixel), stroke(uv + 5.7, vec2(0.45, 0.11), 0.8 * wear_level * knock, 0.0022, pixel));
 	float cut = stroke(uv + 11.3, vec2(0.6, 0.13), 0.8 * wear_level * knock, 0.0014, pixel);
 	// Abgeplatzt bis auf den Putz, kleine Stellen mit hartem Rand
-	float chip_need = 0.875 - 0.13 * wear_level * (0.35 + knock);
+	float chip_need = 0.875 + 0.08 * (1.0 - used) - 0.13 * wear_level * (0.35 + knock);
 	float chip = smoothstep(chip_need, chip_need + 0.02, noise(uv * 6.3) * 0.62 + noise(uv * 23.0) * 0.38);
 	color = mix(color, under, max(chip, cut * 0.7));
 	color = mix(color, vec3(0.035), rubber * 0.62 * (0.4 + fine));

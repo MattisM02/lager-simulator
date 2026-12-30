@@ -25,4 +25,6 @@ Aus `sky.hdr` ist die Landschaft über dem Horizont herausgenommen und liegt in 
 
 `staff_prints.png` (Pläne, Schilder, Bilder und Bildschirme für Chefbüro, Kantine, Flur und Treppe) ist selbst gemalt, mit `tools/staff_prints.gd`.
 
+- `hair_strands.png`: Haarsträhnen, selbst gerechnet mit `tools/hair_strands.py`, keine fremde Vorlage.
+
 `wear_prints.png` (Etiketten auf den Dosen und Fläschchen der Spaßhelme, erfundene Marken) ist selbst gemalt, mit `tools/wear_prints.py`. Schrift: Barlow aus `assets/fonts`.

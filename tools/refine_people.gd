@@ -12,6 +12,11 @@ const SAG_CLOTH := 0.0011
 const HANDS := 0.45
 const SHORTEST := 0.0035
 const ROUNDS := 2
+## Die Ohren sind klein und stark gebogen, sie bekommen eine Runde mehr und kürzere Kanten.
+const SAG_EAR := 0.0001
+const SHORTEST_EAR := 0.0012
+## Ab diesem Winkel (Kosinus) zwischen zwei Flächen ist es eine Kante: Krempe, Kragen, Saum.
+const EDGE := 0.7
 ## Abweichung der alten Netze, ab der Godot auf sie wechselt.
 const OLD_ERROR := 0.004
 
@@ -31,12 +36,20 @@ func _init() -> void:
 		# Zweite Bildlage und Punktfarben nutzt der Shader nicht.
 		arrays[Mesh.ARRAY_TEX_UV2] = null
 		arrays[Mesh.ARRAY_COLOR] = null
+		if "body" in file:
+			_close_tips(arrays)
 		var coarse: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
 		var gaps := _weld_normals(arrays)
 		var far := _far(arrays.duplicate(true))
+		var ears := AABB()
+		if "head" in file:
+			var high := source.get_aabb().end.z
+			ears = AABB(Vector3(0.066, -0.03, high - 0.2), Vector3(0.05, 0.08, 0.11))
 		for i in ROUNDS:
-			_split(arrays, "body" in file)
+			_split(arrays, "body" in file, "helmet" in file, ears)
+		if "head" in file:
+			_split(arrays, false, false, ears, true)
 		var lods := {OLD_ERROR: coarse}
 		lods.merge(far)
 		var result := ArrayMesh.new()
@@ -76,7 +89,48 @@ func _weld_normals(arrays: Array) -> int:
 	return hard
 
 
-func _split(arrays: Array, cloth: bool) -> void:
+## Schließt Löcher an den Fingerkuppen: m107 fehlen dort in der Vorlage Dreiecke.
+func _close_tips(arrays: Array) -> void:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var open := {}
+	for t in range(0, indices.size(), 3):
+		for k in 3:
+			var from := indices[t + k]
+			var to := indices[t + (k + 1) % 3]
+			var back := [_key(points[to]), _key(points[from])]
+			if open.has(back):
+				open.erase(back)
+			else:
+				open[[_key(points[from]), _key(points[to])]] = [from, to]
+	# Der Rand läuft andersherum als die Dreiecke daran.
+	var next := {}
+	for edge: Array in open:
+		var spot := points[open[edge][0]]
+		if absf(spot.x) > 0.6 and spot.z < 0.95:
+			next[edge[1]] = [edge[0], open[edge][1]]
+	var closed := 0
+	while next:
+		var start: Vector3i = next.keys()[0]
+		var at := start
+		var ring := PackedInt32Array()
+		while next.has(at):
+			ring.append(next[at][1])
+			var after: Vector3i = next[at][0]
+			next.erase(at)
+			at = after
+		if at != start or ring.size() < 3:
+			print("  offener Rand mit %d Kanten bleibt" % ring.size())
+			continue
+		for i in range(1, ring.size() - 1):
+			indices.append_array([ring[0], ring[i], ring[i + 1]])
+		closed += 1
+	arrays[Mesh.ARRAY_INDEX] = indices
+	print("  Löcher an den Fingern geschlossen: %d" % closed)
+
+
+## flat: Kanten bleiben auf ihrer Höhe und runden sich nur waagerecht (Krempe), sonst bleiben sie gerade.
+func _split(arrays: Array, cloth: bool, flat: bool, ears: AABB, only_ears := false) -> void:
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
@@ -92,6 +146,17 @@ func _split(arrays: Array, cloth: bool) -> void:
 		if facing.has(key) and facing[key].dot(normals[i]) < 0.999:
 			hard[key] = true
 		facing[key] = normals[i]
+	var sides := {}
+	var edges := {}
+	for at in range(0, corners.size(), 3):
+		var out := (points[corners[at + 2]] - points[corners[at]]).cross(points[corners[at + 1]] - points[corners[at]]).normalized()
+		for k in 3:
+			var one := _key(points[corners[at + k]])
+			var two := _key(points[corners[at + (k + 1) % 3]])
+			var edge := [one, two] if one < two else [two, one]
+			if sides.has(edge) and sides[edge].dot(out) < EDGE:
+				edges[edge] = true
+			sides[edge] = out
 	# Beide Seiten einer Naht entscheiden gleich, denn es zählen nur Ort und Normale.
 	var made := {}
 	var middle := func(a: int, b: int) -> int:
@@ -100,7 +165,17 @@ func _split(arrays: Array, cloth: bool) -> void:
 			return made[pair]
 		var way := points[b] - points[a]
 		var bow := -(normals[a] * way.dot(normals[a]) - normals[b] * way.dot(normals[b])) / 8.0
-		if way.length() < SHORTEST or bow.length() < (SAG_CLOTH if cloth and absf(points[a].x) < HANDS else SAG) or normals[a].dot(normals[b]) < 0.3 or hard.has(_key(points[a])) or hard.has(_key(points[b])):
+		var middle_at := (points[a] + points[b]) / 2.0
+		var ear := ears.has_point(Vector3(absf(middle_at.x), middle_at.y, middle_at.z))
+		if only_ears and not ear:
+			made[pair] = -1
+			return -1
+		var one := _key(points[a])
+		var two := _key(points[b])
+		if not ear and edges.has([one, two] if one < two else [two, one]):
+			bow = Vector3(bow.x, bow.y, 0.0) if flat else Vector3.ZERO
+		var sag := SAG_EAR if ear else SAG_CLOTH if cloth and absf(points[a].x) < HANDS else SAG
+		if way.length() < (SHORTEST_EAR if ear else SHORTEST) or bow.length() < sag or normals[a].dot(normals[b]) < (-0.2 if ear else 0.3) or hard.has(_key(points[a])) or hard.has(_key(points[b])):
 			made[pair] = -1
 			return -1
 		points.append((points[a] + points[b]) / 2.0 + bow.limit_length(way.length() * 0.15))

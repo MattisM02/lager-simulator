@@ -21,6 +21,8 @@ var _floor := Entrance.FLOOR
 ## Eine Spiegelung für alle Räume: Sie zieht mit in den Raum, in dem man steht, und wird dort einmal aufgenommen.
 var _probe := ReflectionProbe.new()
 var _reflected: Room
+## Was die Leute aufhängen, liegen lassen und abnutzen
+var _deco := Deco.new(self)
 
 
 ## Ein eingerichteter Raum und von wo man hineinsieht.
@@ -66,6 +68,7 @@ func _ready() -> void:
 	_room(&"Toilet", Entrance.TOILET, Vector2(Entrance.HALLWAY_EAST, Entrance.TOILET_DOOR), _toilet)
 	_room(&"Larder", Entrance.LARDER, Vector2(Entrance.HALLWAY_EAST, Entrance.LARDER_DOOR), _larder)
 	StaffRooms.new(self).furnish()
+	_deco.outside()
 	_made.clear()
 	_build_probe()
 
@@ -78,6 +81,7 @@ func _room(title: StringName, area: Rect2, door_at: Vector2, fill: Callable, par
 	room.high = _floor + Entrance.ROOF
 	_geo = Geo.new()
 	fill.call()
+	_deco.decorate(title)
 	# Auf hellen Fliesen überstrahlt das Licht zarte Flecken.
 	_soil(area, door_at, 9, 0.6 if title in [&"Men", &"Women", &"Toilet", &"Kitchen"] else 0.38)
 	room.node = _finish(title, parent)
@@ -103,6 +107,13 @@ func _finish(title: StringName, parent: Node3D) -> MeshInstance3D:
 			thing.used.connect(_reflect)
 	_things.clear()
 	return node
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		DecoPrint.speak()
+		StaffPrint.speak()
+		RoomPrint.speak()
 
 
 func _process(_delta: float) -> void:
@@ -231,14 +242,14 @@ func _pick(from: Array) -> Variant:
 
 
 ## Reihe Spinde. from: Mitte der Rückwand des ersten, step: zum nächsten, skip: hier steht der eigene Spind.
-func _lockers(from: Vector2, step: Vector2, count: int, yaw: float, first: int, skip := -1) -> void:
+func _lockers(from: Vector2, step: Vector2, count: int, yaw: float, first: int, skip := -1, tone := 0) -> void:
 	for i in count:
 		if i == skip:
 			continue
 		var spot := from + step * i
 		# Etwa ein Drittel ist mitgenommen: Delle oder offener Spalt.
 		var kind: int = _pick([1, 4, 1, 4, 5]) if _dice.randf() < 1.0 / 3.0 else _pick([0, 2, 3])
-		var place := _put(RoomParts.locker.bind(kind), spot.x, spot.y, yaw)
+		var place := _put(RoomParts.locker.bind(kind, tone), spot.x, spot.y, yaw)
 		if kind != 5:
 			RoomPrint.number(_geo, "%d" % (first + i), 0.03, place * RoomParts.at(RoomParts.LOCKER_NUMBER.x, RoomParts.LOCKER_NUMBER.y, RoomParts.LOCKER_NUMBER.z))
 			if _dice.randf() < 0.3:
@@ -302,7 +313,9 @@ func _bin(x: float, z: float, color: Color, lid := false) -> void:
 
 ## Innenkanten eines Raums an der Ostseite des Flurs: Außenwand im Osten, sonst dünne Zwischenwände.
 func _inside(room: Rect2) -> Rect2:
-	return Rect2(room.position + Vector2(0.07, 0.06), room.size - Vector2(0.17, 0.12))
+	# Die Außenwand im Norden ist dicker als die Wände zwischen den Räumen.
+	var north := 0.102 if is_equal_approx(room.position.y, Entrance.NORTH) else 0.06
+	return Rect2(room.position + Vector2(0.07, north), room.size - Vector2(0.17, north + 0.06))
 
 
 func _men() -> void:
@@ -315,8 +328,8 @@ func _men() -> void:
 	var middle := west + 8.75
 	# Spinde: Südwand mit dem eigenen, in der Mitte zwei Reihen Rücken an Rücken
 	_lockers(Vector2(Entrance.MEN_LOCKER.x - 2.4, south - 0.04), Vector2(0.4, 0), 28, 180.0, 1, 6)
-	_lockers(Vector2(middle - 2.8, north + 5.55), Vector2(0.4, 0), 15, 180.0, 29)
-	_lockers(Vector2(middle - 2.8, north + 5.55), Vector2(0.4, 0), 15, 0.0, 44)
+	_lockers(Vector2(middle - 2.8, north + 5.55), Vector2(0.4, 0), 15, 180.0, 29, -1, 1)
+	_lockers(Vector2(middle - 2.8, north + 5.55), Vector2(0.4, 0), 15, 0.0, 44, -1, 1)
 	# Bänke zwischen den Reihen
 	var blue := RoomParts.sports_bag.bind(RoomParts.CLOTHS[0])
 	var red := RoomParts.sports_bag.bind(RoomParts.CLOTHS[1])
@@ -366,7 +379,7 @@ func _women() -> void:
 	var east := room.end.x
 	var south := room.end.y
 	_lockers(Vector2(Entrance.WOMEN_LOCKER.x - 2.4, north + 0.04), Vector2(0.4, 0), 28, 0.0, 61, 6)
-	_lockers(Vector2(west + 0.75, south - 0.04), Vector2(0.4, 0), 9, 180.0, 89)
+	_lockers(Vector2(west + 0.75, south - 0.04), Vector2(0.4, 0), 9, 180.0, 89, -1, 2)
 	var row := north + 3.4
 	_hook_bench(west + 6.6, row, 0.0, 3.2, [-0.75, 0.15, 1.05], [-0.45, 0.45], -1.15, RoomParts.TOWELS[3],
 			[[RoomParts.shoes.bind(1), -1.0, 0.157, 0.0, 4.0], [RoomParts.shoes.bind(0), 0.3, 0.157, 0.0, -3.0], [RoomParts.shoes.bind(2), 1.0, 0.157, 0.0, 180.0],

@@ -687,6 +687,12 @@ func _send_to_break(index: int, wait := 0.0) -> void:
 	var to := canteen_spot(index) if _lunch else _break_spot(index)
 	member.rest_look = _canteen_table(index) if _lunch else _table_of(index)
 	member.rest(to, wait)
+	# Reichen die Stühle nicht, steht der Rest am Tisch.
+	if _lunch and index < Entrance.CANTEEN_TABLES.size() * 4:
+		member.take_seat(Entrance.chair(_canteen_table(index), index % 4))
+		# Nach Feierabend sitzt man noch zusammen, gegessen wird mittags.
+		if _game.day.is_lunch():
+			member.take_tray(Entrance.tray(_canteen_table(index), index % 4), index)
 
 
 ## Während der Arbeit wartet man bei seinem Gerät, nicht am Pausentisch. Warum, steht über dem Kopf, siehe Staffing.
@@ -715,12 +721,20 @@ func _canteen_table(index: int) -> Vector3:
 	return Entrance.CANTEEN_TABLES[index / 4 % Entrance.CANTEEN_TABLES.size()]
 
 
+## Erst neben den Stühlen; wer keinen mehr bekommt, steht am Kopfende eines Tisches.
 func canteen_spot(index: int) -> Vector3:
-	return _canteen_table(index) + Vector3(0.95 if index % 2 else -0.95, 0, 0.3 if index % 4 < 2 else -0.3)
+	var late := index - Entrance.CANTEEN_TABLES.size() * 4
+	if late >= 0:
+		return Entrance.CANTEEN_TABLES[late / 2 % Entrance.CANTEEN_TABLES.size()] + Vector3(1.22 if late % 2 else -1.22, 0, 0)
+	return Entrance.beside_chair(_canteen_table(index), index % 4)
 
 
 ## Fußweg, auch durch die Räume neben der Halle. Beides trifft sich am Durchgang.
 func way(from: Vector3, to: Vector3) -> PackedVector3Array:
+	if _is_in_canteen(from) and not _is_in_canteen(to):
+		var out := _rooms.path(from, Entrance.OUTSIDE_CANTEEN)
+		out.append_array(way(Entrance.OUTSIDE_CANTEEN, to))
+		return out
 	var inside := Entrance.covers(from)
 	if inside and Entrance.covers(to):
 		return _rooms.path(from, to)
@@ -733,6 +747,10 @@ func way(from: Vector3, to: Vector3) -> PackedVector3Array:
 		result.append_array(_rooms.path(Entrance.HALL_SPOT, to))
 		return result
 	return _grid.path(from, to)
+
+
+func _is_in_canteen(at: Vector3) -> bool:
+	return Entrance.CANTEEN.has_point(Vector2(at.x, at.z))
 
 
 ## Türen öffnen sich dem Personal und zählen deshalb nicht als Wand.

@@ -1,5 +1,5 @@
 extends SceneTree
-## Malt Pläne, Schilder und Bildschirme (StaffPrint.ITEMS) in ein gemeinsames Bild:
+## Malt Pläne, Schilder und Bildschirme (StaffPrint.ITEMS) in ein Bild je Sprache:
 ##   godot --path . --audio-driver Dummy --screen 1 -s res://tools/staff_prints.gd
 ## Danach einmal --headless --import, damit Godot das neue Bild übernimmt.
 
@@ -11,18 +11,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	await process_frame
-	var view := SubViewport.new()
-	view.size = Vector2i(1024, 1024)
-	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	view.transparent_bg = true
-	view.msaa_2d = Viewport.MSAA_8X
-	view.disable_3d = true
-	view.add_child(Boards.new())
-	root.add_child(view)
-	for i in 4:
-		await process_frame
-	view.get_texture().get_image().save_png(ProjectSettings.globalize_path(StaffPrint.PRINTS))
+	await RoomSheet.paint(self, StaffPrint.PRINTS, Boards)
 	quit()
 
 
@@ -36,13 +25,6 @@ class Boards extends RoomSheet.Sheet:
 			var area: Rect2 = StaffPrint.ITEMS[item]
 			draw_set_transform(area.position)
 			call("_" + item, area.size)
-
-	## Text am linken Rand statt in der Mitte
-	func _left(text: String, at: Vector2, high: float, wide: float, color: Color, font := medium) -> void:
-		var size := int(high)
-		while size > 6 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > wide:
-			size -= 1
-		draw_string(font, at + Vector2(0, high * 0.75), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 	func _head(title: String, size: Vector2, high: float, color: Color) -> void:
 		_sheet(size)

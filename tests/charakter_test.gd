@@ -376,6 +376,33 @@ func test_ear_bud_fits_every_head_and_gives_way() -> void:
 	check(avatar._worn_gear.all(func(holder: Node3D) -> bool: return holder.visible), "Hörer fehlt unter der Mütze")
 
 
+func test_figure_skin_stops_every_ray() -> void:
+	for body: int in [0, 2]:
+		for head: String in Looks.HEADS[body == 2]:
+			var shape := Avatar._part_mesh(head, "head").generate_triangle_mesh()
+			for aside: float in [-0.01, 0.0, 0.01]:
+				var tip := Avatar._on_skin(shape, Vector3(aside, 1.645, 0.3), Vector3.FORWARD)
+				check(tip.z > 0.04, "Strahl geht durchs Gesicht von %s: %.3f" % [head, tip.z])
+
+
+func test_figure_eyes_jump_between_work_and_player() -> void:
+	await _start()
+	var skeleton: Skeleton3D = _game.player._avatar.find_children("*", "Skeleton3D", true, false)[0]
+	var face := WorkerFace.new(skeleton)
+	var there := 0
+	var blinks := 0
+	var shut := false
+	seed(7)
+	for i in 3600:
+		face.update(1.0 / 60.0, Vector3(0.0, 1.6, 2.0))
+		there += int(face._target == WorkerFace.Target.WATCHER)
+		check(absf(face._gaze.x) <= WorkerFace.EYE_LIMIT.x + 0.001 and absf(face._gaze.y) <= WorkerFace.EYE_LIMIT.y + 0.001, "Augen verdreht")
+		blinks += int(face._blink_in < 0.0 and not shut)
+		shut = face._blink_in < 0.0
+	check(there > 360 and there < 3200, "Blick zum Spieler in %d von 3600 Bildern" % there)
+	check(blinks > 8 and blinks < 50, "%d Lidschläge in einer Minute" % blinks)
+
+
 func test_locker_pages_fit_the_screen() -> void:
 	await _start()
 	var view: WardrobeView = (_game.get_node("Hud") as Hud)._wardrobe

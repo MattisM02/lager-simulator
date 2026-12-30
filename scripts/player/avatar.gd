@@ -6,7 +6,16 @@ const FOLDER := "res://assets/characters/worker/"
 ## Ab diesem Tempo wird aus Gehen Laufen.
 ## Mit den Augen im Kopf wirft sich der Rücken höchstens so weit (rad), sonst steht er bei einer Vollbremsung im Bild.
 const FIRST_SWAY := 0.04
-const RUN_FROM := 2.4
+## So schnell (1/s) geht der Schritt im Sprung dem Aufsetzen entgegen.
+const AIR_STEP := 4.0
+## Die ersten Schritte sind um so viel kürzer, und so lange (s) dauert es bis zur vollen Länge.
+const FIRST_STEPS := 0.74
+const FIRST_TIME := 0.55
+## So lange (s) gehen Bewegungen ineinander über: los und in den Lauf, und zurück in den Stand.
+const EASE := 0.22
+## So viel (rad je rad/s) sind Kopf und Schultern beim Drehen voraus.
+const LEADS := Vector2(0.2, 0.09)
+const EASE_OUT := 0.35
 ## So hoch über der Unterkante einer Kiste sitzt der Griff.
 const GRIP_UP := 0.08
 ## So weit steht der Körper aus den eigenen Augen zurück, wenn er Packungen seitlich hält: geradeaus, und mehr je Radiant nach unten.
@@ -30,13 +39,20 @@ const NEWS := {
 }
 
 ## Handschuhe und Arbeitsschmutz der Spielfigur
-const GLOVES := Color(0.2, 0.3, 0.34)
+const GLOVES := Color(0.5, 0.52, 0.54)
 const SOIL := 0.55
 ## Haaransatz ohne Kopfbedeckung, Höhe in der Ruhepose (siehe worker.gdshader)
 const HAIRLINE := 1.722
+## Haut der Hände passend zum Gesicht. Nur die Körpertextur von m107 zeigt selbst bloße Hände.
+const HAND_SKIN := {"sf004": Color(0.56, 0.38, 0.24), "f101": Color(0.7, 0.52, 0.38), "sf003": Color(0.68, 0.5, 0.36), "f170": Color(0.6, 0.42, 0.29),
+	"m108": Color(0.54, 0.35, 0.23), "m102": Color(0.33, 0.21, 0.14)}
 const BARE: Array[String] = ["m107", "m101", "m102", "f170"]
 ## Handgelenk in der Ruhepose, je Körper: m, f (siehe worker.gdshader)
 const WRIST := {"m": -0.362, "f": -0.468}
+## Diese Köpfe sind für den Körper zu klein geraten; danach ist die Person etwa 7,6 Köpfe hoch.
+const HEAD_SIZE := {"f170": 1.06, "sf003": 1.06, "sf004": 1.07, "m108": 1.03}
+## Oberkante der Hände im Körperbild
+const HAND_TOP := {"m": 0.831, "f": 0.7965}
 ## Was jemand am Kopf oder am Gürtel trägt, sieht man nur von nahem.
 const GEAR_RANGE := 22.0
 
@@ -60,10 +76,16 @@ var _owed := 0.0
 var _turn := randi() % 6
 
 var _player: AnimationPlayer
+var _style: WalkStyle
+## Wo die Figur im letzten Bild war und wohin sie gerade geht, vom Körper aus (siehe Legs.way).
+var _was := Vector3.INF
+var _way := Vector2(0, 1)
+## So lange (s) geht oder läuft sie schon.
+var _going := 0.0
+var _momentum := Momentum.new()
 var _rig: WorkerRig
 var _agree := 0.0
 var _model: Node3D
-var _pace := 0.0
 var _heading := 0.0
 ## Hält Packungen seitlich statt Kisten am Griff.
 var hugs := false
@@ -84,6 +106,7 @@ var _greet := 0.0
 var _hip := Vector3.INF
 var _feet: Array[Node3D] = []
 var _lean := 0.0
+var _tip := 0.0
 ## Kaffeepause: beide Hände um den Becher, alle paar Sekunden ein Schluck.
 var has_break := false
 const SIP_EVERY := 8.0
@@ -96,7 +119,9 @@ var _hollow_looks: Array[ShaderMaterial] = []
 var _hollow := false
 var _body_look: ShaderMaterial
 var _helmet_look: ShaderMaterial
+## Beim Personal: der Kopf und der Helm darauf; null, wenn es Mütze, Kappe oder nichts trägt.
 var _head_look: ShaderMaterial
+var _helmet: MeshInstance3D
 ## Netze mit Ruhepose, je Teil einmal für alle.
 ## Wo an der Weste von m107 die Bändel sitzen, in der Ruhepose des Netzes.
 const TIES := AABB(Vector3(-0.072, -0.212, 1.137), Vector3(0.119, 0.057, 0.053))
@@ -129,7 +154,7 @@ func _build() -> void:
 		if not _posed.has("whole"):
 			var whole := ArrayMesh.new()
 			for part: String in ["body", "head", "helmet"]:
-				_add_posed(whole, _part_mesh("m107", part), AABB(), 0.0, INF)
+				_add_posed(whole, _part_mesh("m107", part), AABB(), 0.0, INF, part == "body" and _fits("m107"))
 			_posed["whole"] = whole
 		mesh.mesh = _posed["whole"]
 		mesh.skin = _part_mesh("m107", "body").get_meta("skin")
@@ -153,12 +178,16 @@ func _build() -> void:
 			(_model.get_node("Skeleton3D").get_child(-1) as MeshInstance3D).hide()
 			if outfit.hat != &"ohne":
 				_add_gear(outfit.hat)
+		else:
+			_helmet = _model.get_node("Skeleton3D").get_child(-1)
 	_player = _model.find_children("*", "AnimationPlayer", true, false)[0]
 	_player.add_animation_library("worker", load(FOLDER + "worker_animations.res"))
 	_rig = WorkerRig.new()
 	_model.get_node("Skeleton3D").add_child(_rig)
 	if not outfit.is_empty():
 		_rig.smaller = 0.068 if woman else 0.0
+		if not outfit.get("own_skin", false):
+			_rig.head_size = HEAD_SIZE.get(outfit.get("head", ""), 1.0)
 		# Die Spielfigur steht so, wie man sie steuert.
 		if not _own:
 			_rig.stance = WorkerStance.new()
@@ -167,6 +196,7 @@ func _build() -> void:
 		_rig.face.mood.merge(outfit.get("mood", {}), true)
 	for item: StringName in outfit.get("gear", []):
 		_add_gear(item)
+	_style = WalkStyle.new(outfit, _own)
 	_player.play("worker/idle")
 	# Nicht alle atmen im selben Takt.
 	_player.seek(randf() * _player.current_animation_length)
@@ -359,10 +389,11 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 			up = (up - along * up.dot(along)).normalized()
 			place = Transform3D(Basis(along, up, along.cross(up)), (index + middle) / 2 + along * 0.012)
 		&"haar_oben", &"haar_unten":
-			HairStyles.build(look.hairdo, geo, look.hair, on_skin, item == &"haar_unten")
+			HairStyles.build(look.hairdo, geo, look.hair, on_skin, item == &"haar_unten", outfit.get("head", "m107"))
 		_ when WearParts.BONES.has(item):
 			bone = WearParts.BONES[item]
-			WearParts.build(item, geo, look.get("hat_color", Color.WHITE), on_skin, _ear(lower) if item == &"einzelhoerer" else Vector3.ZERO)
+			WearParts.build(item, geo, look.get("hat_color", Color.WHITE), on_skin, _ear(lower) if item == &"einzelhoerer" else Vector3.ZERO,
+					Vector3(1.0 if woman else 0.0, outfit.get("girth", 0.0), outfit.get("bulk", 0.0)))
 		_:
 			push_error("Unbekannte Ausrüstung: %s" % item)
 			return null
@@ -388,7 +419,7 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 func _forehead() -> Vector2:
 	var mesh := _part_mesh(outfit.head, "head")
 	var from := Vector3(0.02, -0.3, 1.722) + (Vector3(0, 0.064, -0.073) if outfit.body[0] == "f" else Vector3.ZERO)
-	var hit := mesh.generate_triangle_mesh().intersect_ray(from, Vector3(0, 1, 0))
+	var hit := mesh.generate_triangle_mesh().intersect_ray(from, Vector3(0, 1000, 0))
 	if hit.is_empty():
 		return Vector2(0.5, 0.5)
 	var arrays := mesh.surface_get_arrays(0)
@@ -423,11 +454,13 @@ func _head_shape() -> TriangleMesh:
 
 ## Wo ein Strahl von from aus die Haut trifft, in den Achsen von _add_gear.
 static func _on_skin(shape: TriangleMesh, from: Vector3, way: Vector3) -> Vector3:
-	# Das Netz liegt: y zeigt nach hinten, z nach oben.
-	var hit := shape.intersect_ray(Vector3(from.x, -from.z, from.y), Vector3(way.x, -way.z, way.y))
+	# Das Netz liegt: y zeigt nach hinten, z nach oben. Die Richtung ist absichtlich lang: Mit einer kurzen übersieht Godot
+	# die kleinen Dreiecke des feinen Kopfs, der Strahl trifft dann erst den Hinterkopf.
+	var far := Vector3(way.x, -way.z, way.y) * 1000.0
+	var hit := shape.intersect_ray(Vector3(from.x, -from.z, from.y), far)
 	if hit.is_empty():
 		# Genau zwischen zwei Dreiecken durch: eine Spur daneben noch einmal.
-		hit = shape.intersect_ray(Vector3(from.x + 0.0007, -from.z + 0.0005, from.y + 0.0009), Vector3(way.x, -way.z, way.y))
+		hit = shape.intersect_ray(Vector3(from.x + 0.0007, -from.z + 0.0005, from.y + 0.0009), far)
 	if hit.is_empty():
 		return from + way * 0.16
 	var at: Vector3 = hit.position
@@ -548,8 +581,11 @@ func equip(shoes: int, harness: int, level: int) -> void:
 		_head_look.set_shader_parameter("press", hat.get("press", 0.02))
 		# Manche Köpfe tragen den Schatten des Helms im Bild; ohne Helm nehmen sie das Bild ohne ihn (tools/helmet_shadow.py).
 		var head: String = outfit.get("head", "m107")
-		if head in BARE:
-			_head_look.set_shader_parameter("colors", load(FOLDER + head + ("_head_bare.jpg" if off else "_head_color.jpg")))
+		var on_scalp: bool = outfit.get("hairdo", &"") in HairStyles.ON_SCALP
+		if on_scalp or head in BARE:
+			_head_look.set_shader_parameter("colors", load(FOLDER + head + ("_head_scalp.jpg" if on_scalp else "_head_bare.jpg" if off else "_head_color.jpg")))
+			_head_look.set_shader_parameter("on_scalp", on_scalp)
+			_head_look.set_shader_parameter("hair_line", HairStyles.hairline_row(head))
 		_body_look.set_shader_parameter("gloves", _worn_color(&"haende", GLOVES))
 		_body_look.set_shader_parameter("glove_kind", 0 if not _worn.has(&"haende") else 2 if Wearables.LIST[_worn[&"haende"]].has("metal") else 1)
 	_body_look.set_shader_parameter("shoes_gold", _worn.has(&"schuhe") and Wearables.LIST[_worn[&"schuhe"]].has("metal"))
@@ -623,12 +659,13 @@ func is_greeting() -> bool:
 
 
 ## Setzt sich hin und bleibt sitzen. hip im Raum der Figur, feet links und rechts, lean unter 0 heißt zurückgelehnt.
-## elbow: Dort liegt der linke Ellbogen auf.
-func sit(hip: Vector3, feet: Array[Node3D], lean := 0.0, elbow := Vector3.INF) -> void:
+## elbow: Dort liegt der linke Ellbogen auf. tip: So weit kippt das Becken nach vorn, damit es bis an die Lehne passt.
+func sit(hip: Vector3, feet: Array[Node3D], lean := 0.0, elbow := Vector3.INF, tip := 0.0) -> void:
 	_rig.elbow = elbow
 	_hip = hip
 	_feet = feet
 	_lean = lean
+	_tip = tip
 
 
 ## Führt die Zigarette zum Mund.
@@ -685,6 +722,23 @@ func show_rank(rank: int) -> void:
 		look.set_shader_parameter("rank", rank)
 
 
+func helmet() -> MeshInstance3D:
+	return _helmet
+
+
+## Nur Personal, in der Pause: Helm samt Gehörschutz und Handschuhe ab oder wieder an. Farben und Rang bleiben, wie sie sind.
+func bare(head: bool, hands: bool) -> void:
+	_body_look.set_shader_parameter("bare_hands", hands)
+	if _helmet == null or _helmet.visible != head:
+		return
+	_helmet.visible = not head
+	# Unter dem Helm ist das Haar angedrückt.
+	_head_look.set_shader_parameter("pressed", not head)
+	var muffs := _helmet.get_parent().get_node_or_null("gehoerschutz") as Node3D
+	if muffs:
+		muffs.visible = not head
+
+
 ## Feierabend: bloße Hände, Strickjacke statt Arbeitszeug.
 func wear_private(cloth := Color(0.2, 0.21, 0.23)) -> void:
 	_body_look.set_shader_parameter("gloves", Color(0, 0, 0, 0))
@@ -734,13 +788,13 @@ static func _pull_in(arrays: Array, cut: float) -> void:
 ## Dasselbe Netz, jeder Punkt kennt zusätzlich seine Lage in der Ruhepose. without: Dreiecke, die ganz darin liegen, fallen weg.
 ## cut: Ein Zopf hinter dieser Tiefe wird in den Kopf gezogen (0 = bleibt). Er hat eigene Knochen, darum hier und nicht im Shader.
 ## tuck: Beim Kopf verschwindet der Brustlatz unter dem Shirt, sonst tritt Haut hindurch (Zuschlag auf die Höhe, INF = nicht).
-static func _with_rest_pose(source: Mesh, without := AABB(), cut := 0.0, tuck := INF) -> ArrayMesh:
+static func _with_rest_pose(source: Mesh, without := AABB(), cut := 0.0, tuck := INF, fit := false) -> ArrayMesh:
 	var result := ArrayMesh.new()
-	_add_posed(result, source, without, cut, tuck)
+	_add_posed(result, source, without, cut, tuck, fit)
 	return result
 
 
-static func _add_posed(result: ArrayMesh, source: Mesh, without: AABB, cut: float, tuck: float) -> void:
+static func _add_posed(result: ArrayMesh, source: Mesh, without: AABB, cut: float, tuck: float, fit := false) -> void:
 	var arrays := source.surface_get_arrays(0)
 	if cut > 0.0:
 		_pull_in(arrays, cut)
@@ -750,12 +804,17 @@ static func _add_posed(result: ArrayMesh, source: Mesh, without: AABB, cut: floa
 			bib[k].y += 0.025 * smoothstep(1.482, 1.468, bib[k].z + tuck) * smoothstep(0.02, -0.015, bib[k].y)
 		arrays[Mesh.ARRAY_VERTEX] = bib
 	arrays[Mesh.ARRAY_CUSTOM0] = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).to_byte_array().to_float32_array()
+	# Anliegende Weste aus tools/fit_vests.gd; CUSTOM0 behält die alte Lage, an ihr hängen die Höhen im Shader.
+	if fit:
+		arrays[Mesh.ARRAY_VERTEX] = source.get_meta("fit")
+		arrays[Mesh.ARRAY_NORMAL] = source.get_meta("fit_turn")
 	# Fernstufen aus tools/refine_people.gd
 	var lods: Dictionary = source.get_meta("lods", {}).duplicate()
 	if without.has_volume():
-		arrays[Mesh.ARRAY_INDEX] = _outside(arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_INDEX], without)
+		var at_rest: PackedVector3Array = source.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		arrays[Mesh.ARRAY_INDEX] = _outside(at_rest, arrays[Mesh.ARRAY_INDEX], without)
 		for error: float in lods:
-			lods[error] = _outside(arrays[Mesh.ARRAY_VERTEX], lods[error], without)
+			lods[error] = _outside(at_rest, lods[error], without)
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods,
 			Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	result.set_meta("lods", lods)
@@ -815,9 +874,9 @@ func _wear(person: String, part: String, look: String) -> void:
 	# Über einem Bauch stünden die Bändel der Weste in der Luft.
 	var loose: bool = part == "body" and person == "m107" and outfit.get("girth", 0.0) > 0.05
 	var cut: float = outfit.get("cut", 0.0) if part == "head" else 0.0
-	var key := person + part + ("untied" if loose else "") + ("cut" if cut > 0.0 else "")
+	var key := person + part + ("untied" if loose else "") + ("cut" if cut > 0.0 else "") + ("fit" if part == "body" and _fits(person) else "")
 	if not _posed.has(key):
-		_posed[key] = _with_rest_pose(source, TIES if loose else AABB(), cut, (_raise(person)) if part == "head" else INF)
+		_posed[key] = _with_rest_pose(source, TIES if loose else AABB(), cut, (_raise(person)) if part == "head" else INF, part == "body" and _fits(person))
 	piece.mesh = _posed[key]
 	if part == "head" and outfit.get("shape", {}):
 		piece.mesh = HeadShape.apply(piece.mesh, outfit.shape)
@@ -840,6 +899,11 @@ static func _part_mesh(person: String, part: String) -> Mesh:
 	return load(FOLDER + "parts/%s_%s.res" % [person, part])
 
 
+## Trägt diese Person die anliegende Weste? Trikot und Karohemd bleiben, wie sie sind.
+func _fits(person: String) -> bool:
+	return not outfit.has("jersey") and not outfit.has("plaid") and _part_mesh(person, "body").has_meta("fit")
+
+
 func _material(look: String, part: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = load("res://assets/shaders/worker.gdshader")
@@ -852,8 +916,11 @@ func _material(look: String, part: String) -> ShaderMaterial:
 	material.set_shader_parameter("flush", outfit.get("flush", 0.22))
 	material.set_shader_parameter("beard", outfit.get("beard", 0.0) if part == "head" else 0.0)
 	if body:
+		material.set_shader_parameter("tailored", _fits(outfit.get("body", "m107")))
 		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 		material.set_shader_parameter("wrist", WRIST[look[0]])
+		material.set_shader_parameter("bare_skin", HAND_SKIN.get(outfit.get("head", ""), Color(0, 0, 0, 0)) if look != "m107" else Color(0, 0, 0, 0))
+		material.set_shader_parameter("hand_top", HAND_TOP[look[0]])
 		material.set_shader_parameter("gloves", GLOVES if outfit.is_empty() or _own else outfit.get("gloves", Color(0, 0, 0, 0)))
 		material.set_shader_parameter("soil", outfit.get("soil", SOIL))
 		material.set_shader_parameter("girth", outfit.get("girth", 0.0))
@@ -893,16 +960,79 @@ var low := 0.0
 var flat := 0.0
 
 
+## Tablett, mit dem die Hände beschäftigt sind, im Gehen wie im Sitzen.
+var at_table: LunchTray
+
+
+## Wohin sich die Figur bewegt, vom Körper aus, siehe Legs.way.
+func _heads(step: float) -> Vector2:
+	var moved := global_position - _was if _was.is_finite() else Vector3.ZERO
+	_was = global_position
+	if moved.length_squared() > 1e-6 and moved.length_squared() < 1.0:
+		moved = global_basis.inverse() * moved
+		_way = _way.lerp(Vector2(-moved.x, -moved.z).normalized(), 1.0 - exp(-10.0 * step))
+	return _way
+
+
+## Stellt die Beine auf den gewählten Gang ein und gibt zurück, wie viele Doppelschritte je Sekunde es sind. Schneller heißt
+## auch: längere Schritte.
+func _steps(speed: float, heads: Vector2) -> float:
+	var legs := _rig.legs
+	var mix := _rig.mix
+	var back := signf(speed)
+	if heads.y < -0.2:
+		# Rückwärts läuft der Schritt rückwärts.
+		heads = -heads
+		back = -back
+	legs.walks = true
+	legs.way = heads.normalized() if heads.length() > 0.1 else Vector2(0, 1)
+	legs.stands = mix.stands
+	legs.shift = mix.shift
+	legs.stretch = clampf(sqrt(absf(speed) / (mix.stride * mix.beat)) * _style.length, 0.55, 1.35)
+	# Losgelaufen wird mit kurzen, schnellen Schritten.
+	legs.stretch *= lerpf(FIRST_STEPS, 1.0, smoothstep(0.0, FIRST_TIME, _going))
+	return absf(speed) / (mix.stride * legs.stretch) * back
+
+
+## Von Gang zu Gang geht es im selben Schritt weiter; aus dem Stand hebt sich zuerst der Fuß, der gerade leer steht.
+func _change_clip(clip: String) -> void:
+	var before := _player.current_animation
+	var at := _player.current_animation_position / _player.current_animation_length if before != "" else 0.0
+	var goes_on := before != "" and _player.get_animation(before).has_meta("stands")
+	# Von Gang zu Gang blendet schon GaitMix.
+	_player.play(clip, EASE_OUT if not _rig.legs.walks else 0.0 if goes_on else EASE)
+	if not _rig.legs.walks:
+		return
+	if not goes_on:
+		var free := 1 if _rig.stance and _rig.stance.side() > 0.0 else 0
+		at = fposmod((_rig.legs.stands[free] as Vector2).y - 0.04, 1.0)
+	# Sofort schreiben, sonst läge ein Bild lang noch der alte Gang unter der neuen Mischung.
+	_player.seek(at * _player.current_animation_length, goes_on)
+
+
 func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_person: bool, pitch := 0.0) -> void:
 	# Die Spielfigur rechnet im Takt der Physik, das Personal im Takt der Bilder.
 	var step := get_physics_process_delta_time() if Engine.is_in_physics_frame() else get_process_delta_time()
 	_cheer = maxf(_cheer - step, 0.0)
 	_greet = maxf(_greet - step, 0.0)
 	_rig.raise = 0.0 if vehicle or carrying else clampf(minf(_greet, GREET_TIME - _greet) / 0.28, 0.0, 1.0)
+	var spin := clampf(angle_difference(_heading, rotation.y) / maxf(step, 0.001), -4.0, 4.0)
+	_heading = rotation.y
+	if vehicle or first_person or _hip.is_finite():
+		_momentum.rest()
+	else:
+		_momentum.follow(global_position, speed, spin, _rig.mix.gear, not carrying and at_table == null, step)
+		speed = _momentum.speed
+	_rig.legs.carry = _momentum.hips
+	_momentum.lean *= 1.0 - flat
 	var clip := "worker/idle"
 	var pace := 1.0
+	_rig.legs.walks = false
+	_rig.legs.plants = false
+	var heads := _heads(step)
 	_rig.hip = Vector3.INF
 	_rig.lean = 0.0
+	_rig.tip = 0.0
 	_rig.feet = []
 	_rig.hands = []
 	_rig.palms_inward = vehicle == null
@@ -920,7 +1050,8 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_rig.lean = vehicle.lean
 		if led and absf(led.steps_pace) > 0.12:
 			clip = "worker/walk"
-			pace = led.steps_pace / float(_player.get_animation(clip).get_meta("speed"))
+			_rig.mix.single(_player.get_animation(clip))
+			pace = _steps(led.steps_pace, Vector2(0, 1)) * _player.get_animation(clip).length
 		if vehicle.hip.is_finite():
 			clip = "worker/sit"
 			_rig.hip = (vehicle.hip - vehicle.seat).rotated(Vector3.UP, -vehicle.seat_turn)
@@ -929,6 +1060,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_rig.hip = _hip
 		_rig.feet = _feet
 		_rig.lean = _lean
+		_rig.tip = _tip
 		_rig.on_floor = false
 	else:
 		if carrying:
@@ -940,14 +1072,32 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 			_rig.hands = _cheer_hands
 		elif has_break and speed < 0.2:
 			_hold_cup()
-		_rig.plants = steps_in_place and speed < WALKS_FROM and leap.state == Leap.GROUND
+		_rig.legs.plants = leap.state == Leap.GROUND and flat < 0.5
 		if speed > (WALKS_FROM if steps_in_place else 0.2) and flat < 0.5:
-			clip = "worker/run" if speed > RUN_FROM else "worker/walk"
-			pace = speed / float(_player.get_animation(clip).get_meta("speed"))
+			if _going == 0.0 and flat > 0.0:
+				# Aus dem Rutschen geht es gleich im Lauf weiter, nicht mit Gehschritten.
+				_rig.mix.gear = 1.0
+			clip = _rig.mix.choose(speed, _style.gaits, _player, step, _going)
+			pace = _steps(speed, heads) * _player.get_animation(clip).length
+	if at_table:
+		_rig.hands = at_table.hands
 	if _player.current_animation != clip:
-		_player.play(clip, 0.22)
+		_change_clip(clip)
+	_going = _going + step if _rig.legs.walks else 0.0
+	if not _rig.legs.walks:
+		_rig.mix.fade(step, EASE_OUT)
+	if _rig.legs.walks:
+		_rig.legs.phase = _player.current_animation_position / _player.current_animation_length
+		_rig.mix.phase = _rig.legs.phase
 	# In der Luft läuft niemand weiter.
-	_player.speed_scale = pace * (1.0 - 0.9 * leap.weight) if vehicle == null else pace
+	var in_air := vehicle == null and leap.state == Leap.AIR
+	_rig.legs.flies = in_air or vehicle == null and flat > 0.0
+	_player.speed_scale = pace
+	if in_air and _rig.legs.walks:
+		# Bis zur Landung kommt der linke Fuß nach vorn, mit ihm geht es gleich weiter.
+		_player.speed_scale = maxf(0.98 - _rig.legs.phase, 0.0) * _player.current_animation_length * AIR_STEP
+	elif in_air:
+		_player.speed_scale = 0.1
 	_rig.look = clampf(wrapf(look, -PI, PI), -1.1, 1.1)
 	_rig.twist = 0.0
 	_rig.nod = clampf(-pitch, -0.35, 0.5) * 0.6
@@ -968,10 +1118,13 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 			_rig.look = -1.1
 			_rig.twist = -0.55
 	else:
-		var delta := maxf(get_process_delta_time(), 0.001)
-		var push := clampf((speed - _pace) / delta, -8.0, 8.0)
-		var bank := clampf(angle_difference(_heading, rotation.y) / delta, -4.0, 4.0) * speed
-		_rig.sway = Vector2(0.02 * push + 0.018 * speed, clampf(-0.014 * bank, -0.16, 0.16))
+		if not first_person:
+			# Wer sich dreht, schaut zuerst hin, dann kommen die Schultern, zuletzt Becken und Füße.
+			_rig.look = clampf(_rig.look + spin * LEADS.x, -1.1, 1.1)
+			_rig.twist = spin * LEADS.y
+		_rig.sway = Vector2(0.018 * speed, 0.0) if first_person else _momentum.lean
+		# Der Blick bleibt vorn, auch wenn sich der Rumpf neigt.
+		_rig.nod -= _momentum.lean.x * 0.4
 		var stance: Vector3 = outfit.get("stance", Vector3.ZERO)
 		_rig.sway += Vector2(stance.x, stance.y)
 		_rig.nod += stance.z
@@ -979,8 +1132,6 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 			_rig.sway.x -= strain
 	if first_person:
 		_rig.sway = _rig.sway.limit_length(FIRST_SWAY)
-	_pace = speed
-	_heading = rotation.y
 	_rig.hide_head = first_person
 	# Auf dem Rad sitzt der Rücken fast in der Kamera.
 	var hollow := first_person and vehicle is Bicycle
@@ -1012,6 +1163,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_model.position.z = behind * cos(look)
 	_model.position.y = eye_lag.y if first_person else 0.0
 	_model.position.z += eye_lag.z if first_person else 0.0
+	_model.position += global_basis.inverse() * _momentum.trail
 	if thrifty and not outfit.is_empty():
 		_take_turn(step)
 
