@@ -46,7 +46,8 @@ func _init() -> void:
 func title() -> String:
 	if broken:
 		return Words.of("Bruch")
-	return "%d× %s" % [count, Goods.title(good)] if count > 1 else Goods.title(good)
+	var many := Goods.units_in(good, count)
+	return "%d× %s" % [many, Goods.title(good)] if many > 1 else Goods.title(good)
 
 
 func grip_point() -> Vector3:

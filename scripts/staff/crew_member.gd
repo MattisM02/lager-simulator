@@ -316,6 +316,7 @@ func work(delta: float) -> void:
 	if errand.rides():
 		_ride(delta)
 		return
+	gait.brisk = errand.brisk()
 	gait.step(delta, _pace_now() if _wait <= 0.0 else 0.0, _looks_at(), around, grid)
 	_give_up_if_stuck()
 	rotation.y = gait.yaw

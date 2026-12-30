@@ -48,13 +48,13 @@ static func is_closing(order: Order) -> bool:
 	return job != null and job.closing > 0.0
 
 
-## Paletten und Packungen des ganzen Auftrags. Was noch nicht ausgedacht ist, zählt wie der Schnitt der übrigen.
+## Paletten und Griffe (Umkartons oder Kisten) des ganzen Auftrags. Was noch nicht ausgedacht ist, zählt wie der Schnitt der übrigen.
 static func load_of(order: Order) -> Vector2i:
 	var job := job_of(order)
 	var parts: Array = [order]
 	if job:
 		parts = job.staged + job.ahead + ([] if order in job.staged else [order])
-	var packs: int = parts.reduce(func(sum: int, part: Order) -> int: return sum + part.lines.values().reduce(func(a: int, b: int) -> int: return a + b, 0), 0)
+	var packs: int = parts.reduce(func(sum: int, part: Order) -> int: return sum + part.units(), 0)
 	var size: int = job.size if job else 1
 	return Vector2i(size, roundi(packs * float(size) / parts.size()))
 

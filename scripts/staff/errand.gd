@@ -13,6 +13,8 @@ var look := Vector3.INF
 var _duty: Duty
 ## Der Schritt läuft schon.
 var _begun := false
+## Geht dieser Griff fließend in den nächsten über?
+var _flows := false
 ## Sie ist auf dem Weg zu Fuß.
 var _walks := false
 var _left := 0.0
@@ -56,7 +58,30 @@ func reaches() -> bool:
 
 
 func haste() -> float:
-	return who.pace() * who.skill
+	return who.pace() * who.skill * brisk()
+
+
+## So viel flotter gehen Obstkisten von der Hand, siehe CREW_CRATE.
+func brisk() -> float:
+	return Balance.CREW_CRATE_EASY / Balance.CREW_CRATE if _is_at_fruit() else 1.0
+
+
+## Greift oder stellt sie gerade Obst, eine Kiste nach der anderen?
+func _is_at_fruit() -> bool:
+	if _begun:
+		return _flows
+	var now := _duty.step() if _duty else []
+	if now.is_empty() or _mounted:
+		return false
+	var good: StringName = now[3] if now[0] == Duty.Step.TAKE else who.grip.goods[0] if now[0] == Duty.Step.PUT and who.grip.goods else &""
+	return good != &"" and not Goods.is_pack(good)
+
+
+## Mitten im Griff schon dorthin drehen, wo es weitergeht: angehoben zur eigenen Palette, losgelassen zur nächsten Kiste.
+func _turns_on() -> void:
+	var next: Array = _duty.steps[_duty.at + 1] if _duty.at + 1 < _duty.steps.size() else []
+	if next and next[0] in [Duty.Step.TAKE, Duty.Step.PUT] and is_instance_valid(next[1]) and who.grip.is_past(Balance.CREW_TURNS_ON):
+		look = (next[1] as Pallet).global_position
 
 
 func begin(duty: Duty) -> void:
@@ -110,6 +135,7 @@ func _finish(reason: StringName) -> void:
 func _next() -> void:
 	who.gait.docks = false
 	_begun = false
+	_flows = false
 	_walks = false
 	_tries = 0
 
@@ -278,6 +304,8 @@ func _do_crates(now: Array) -> void:
 				_fail(Duty.NO_GOODS)
 			else:
 				_done()
+		elif _flows:
+			_turns_on()
 		return
 	look = pallet.global_position
 	if not _walks:
@@ -290,6 +318,7 @@ func _do_crates(now: Array) -> void:
 		return
 	if not _walk(who.wants if who.wants.is_finite() else _goal(pallet), 0.45) or not _faces(look):
 		return
+	_flows = _is_at_fruit()
 	_begun = who.grip.take(pallet, now[2], now[3]) if takes else who.grip.put(pallet, now[2])
 	if not _begun:
 		if _ending:
@@ -306,7 +335,7 @@ func _goal(pallet: Pallet) -> Vector3:
 
 
 func _faces(at: Vector3) -> bool:
-	return absf(angle_difference(who.gait.yaw, atan2(who.position.x - at.x, who.position.z - at.z))) < 0.35
+	return absf(angle_difference(who.gait.yaw, atan2(who.position.x - at.x, who.position.z - at.z))) < (Balance.CREW_LEANS_IN if _is_at_fruit() else 0.35)
 
 
 ## Der nächste freie Platz an einer Palette, unendlich, wenn keiner frei ist.
