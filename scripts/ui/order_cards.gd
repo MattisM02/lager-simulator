@@ -72,11 +72,14 @@ class Line extends HBoxContainer:
 
 
 class Card extends PanelContainer:
+	const GOLD := Color(1.0, 0.82, 0.32)
 	var number := 0
 	var slide: Tween
 	var slid := 0
 	var _mine := false
 	var _rush := false
+	var _golden := false
+	var _golden_sign: Glyph
 	var _timed := false
 	var _number: Label
 	var _lane: Label
@@ -165,6 +168,8 @@ class Card extends PanelContainer:
 			_quirks.append(QuirkRow.new())
 			lines.add_child(_quirks[i])
 		_work_row = Ui.row(lines)
+		_golden_sign = Glyph.new(&"stern", 16, GOLD)
+		_work_row.add_child(_golden_sign)
 		_worker = Ui.caption(_work_row, "")
 		_work = Meter.new(5, Ui.MONEY)
 		_work_row.add_child(_work)
@@ -181,13 +186,19 @@ class Card extends PanelContainer:
 	func show_order(order: Order, payout: int, pictures: Dictionary, own := {}, slim := false, hot := &"", bare := false, known := true) -> void:
 		var mine: bool = own.get("order") == order
 		var rush := order.rush > 0.0
-		if mine != _mine or rush != _rush or slim != _slim:
+		var golden: bool = order.job != null and order.job.golden and not rush
+		if mine != _mine or rush != _rush or slim != _slim or golden != _golden:
+			_golden = golden
 			_slim = slim
 			_mine = mine
 			_rush = rush
-			var style := Ui.glass(10, Color(Ui.ACCENT, 0.7)) if mine or rush else Ui.glass(10)
+			var style := Ui.glass(10, Color(Ui.ACCENT, 0.7)) if mine or rush or golden else Ui.glass(10)
 			if rush:
 				style.bg_color = Color(0.2, 0.125, 0.01, 0.92)
+			elif golden:
+				style.bg_color = Color(0.17, 0.13, 0.03, 0.92)
+				style.set_border_width_all(2)
+				style.border_color = GOLD
 			# Vier Waren mit zweistelligen Mengen müssen in die eine Zeile passen.
 			_top.add_theme_constant_override("separation", 5 if slim else 8)
 			_chip.content_margin_left = 3 if slim else 7
@@ -198,8 +209,8 @@ class Card extends PanelContainer:
 				style.content_margin_top = 4
 				style.content_margin_bottom = 4
 			add_theme_stylebox_override("panel", style)
-			_work.color = Ui.ACCENT if rush else Ui.MONEY
-			Ui.tint(_worker, Ui.ACCENT if rush else Ui.MUTED)
+			_work.color = Ui.ACCENT if rush else GOLD if golden else Ui.MONEY
+			Ui.tint(_worker, Ui.ACCENT if rush else GOLD if golden else Ui.MUTED)
 		number = order.number
 		_number.text = "#%d" % order.number
 		_kind.id = &"karton" if order.is_stacked() else &"kiste"
@@ -260,9 +271,10 @@ class Card extends PanelContainer:
 			if _signs[i].visible:
 				_signs[i].id = order.quirks[i].sign_id()
 			_quirks[i].visible = not slim and i < order.quirks.size()
-		_timed = mine and order.seconds >= 0.0 and not rush and not slim
-		_work_row.visible = order.work > 0.0 or rush or _timed
-		_worker.visible = rush or not slim
+		_timed = mine and order.seconds >= 0.0 and not rush and not slim and not _golden
+		_work_row.visible = order.work > 0.0 or rush or _timed or _golden
+		_golden_sign.visible = _golden
+		_worker.visible = rush or _golden or not slim
 		# Hohe Nummern und Beträge: Tor, Ware und Lohn sind wichtiger als die Auftragsnummer.
 		_number.visible = true
 		if slim and get_combined_minimum_size().x > WIDTH:
@@ -281,6 +293,9 @@ class Card extends PanelContainer:
 		if order.rush > 0.0:
 			_worker.text = tr("EILT · ×2 · %s") % order.rush_clock()
 			_work.show_value(order.rush / Game.RUSH_TIME, false)
+		elif _golden and order.job.golden:
+			_worker.text = tr("GOLD · %s") % Order.clock(order.job.left)
+			_work.show_value(order.job.left / order.job.goal, false)
 		elif _timed:
 			_show_time(order, progress)
 		else:
@@ -477,7 +492,7 @@ func refresh() -> void:
 			_pictures.size()]
 	var factor := _game.reward_factor(true)
 	for order in orders:
-		now.append([order.number, order.packed, order.lane, _game.reward_for(order, true, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare, JobRow.key(order)])
+		now.append([order.number, order.packed, order.lane, _pay(order, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.job != null and order.job.golden, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare, JobRow.key(order)])
 	if now != _shown:
 		_shown = now
 		_lay_out(orders, room, own, slim, board)
@@ -519,7 +534,7 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool, bo
 			move_child(_more, -1)
 		var card := _cards[i]
 		card.visible = true
-		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim or orders[i] != board and orders[i] != current and not JobRow.is_closing(orders[i]), _game.demand, orders[i] == board, orders[i] == current)
+		card.show_order(orders[i], _pay(orders[i]), _pictures, own, slim or orders[i] != board and orders[i] != current and not JobRow.is_closing(orders[i]), _game.demand, orders[i] == board, orders[i] == current)
 		var need := card.get_combined_minimum_size().y + gap
 		if card._slim and rows == (SLIM_MOST if slim else SLIM_HALL) or need + (footer if i < orders.size() - 1 else 0.0) > left:
 			break
@@ -534,3 +549,8 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool, bo
 		_cards[i].visible = i < fit
 	_more.visible = fit < orders.size()
 	_more_text.text = tr("+%d weitere") % (orders.size() - fit)
+
+
+## Beim goldenen Auftrag steht der Lohn für alle Paletten da, sonst der für diese.
+func _pay(order: Order, factor := 0.0) -> int:
+	return _game.golden.pay_of(order.job) if order.job and order.job.golden else _game.reward_for(order, true, factor)

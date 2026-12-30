@@ -123,6 +123,9 @@ var entrance := Entrance.new(self)
 var day := Day.new(self)
 var quirk_watch: QuirkWatch
 var jobs := Jobs.new(self)
+## Goldener Auftrag, und was man damit gewinnt und trägt.
+var golden := Golden.new(self)
+var wardrobe := Wardrobe.new()
 ## Die Kette des Lagers: Stationen, Arbeit dazwischen, Phase und Engpass.
 var flow := Flow.new(self)
 ## Gehört die Zahlung, die paid gerade meldet, zu einem Auftrag, den job_done schon angekündigt hat?
@@ -146,6 +149,7 @@ var _last_demand := &""
 ## So lange ist die Leitung nach einem Anruf noch besetzt.
 var call_left := 0.0
 var _rush_sign := RushSign.new()
+var _golden_sign := RushSign.new("GOLDAUFTRAG", Color(1.0, 0.86, 0.45))
 var _display_timer := 0.0
 ## Stellplatz im Wareneingang -> Ware, die dorthin unterwegs ist.
 var _reserved := {}
@@ -235,6 +239,9 @@ func _ready() -> void:
 	progress.goal_reached.connect(func(goal: Dictionary) -> void:
 		money += goal.reward
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70))
+	wardrobe.from_save(_saved.get("wardrobe", {}))
+	golden.from_save(_saved.get("golden", {}))
+	wardrobe.changed.connect(_show_wardrobe)
 	var fresh_start := not _saved.has("racks")
 	Goods.level = 1
 	Goods.cool = 0
@@ -267,6 +274,7 @@ func _ready() -> void:
 	marks = PlanMarks.new(self)
 	add_child(marks)
 	add_child(_rush_sign)
+	add_child(_golden_sign)
 	add_child(SkidMarks.new())
 	var traffic := Traffic.new()
 	traffic.position.y = Hall.YARD_Y
@@ -299,6 +307,7 @@ func _ready() -> void:
 	($Player as Player).staff = staff
 	choose_quality(Settings.value(&"grafik"))
 	_apply_upgrades()
+	_show_wardrobe()
 	_started = true
 	if DisplayServer.get_name() != "headless":
 		var curtain := Curtain.new()
@@ -516,6 +525,8 @@ func _run_shift(delta: float) -> void:
 		_staff_time = 0.0
 	_run_rush(delta)
 	_run_demand(delta)
+	golden.tick(delta)
+	_golden_sign.show_golden(golden.job(), rush_order(), delta)
 	call_left = maxf(call_left - delta, 0.0)
 	if not day.takes_orders():
 		return
@@ -951,7 +962,8 @@ func reward_factor(by_hand := false) -> float:
 
 ## Was dieser Auftrag jetzt einbringt. factor: reward_factor(), wenn man es für viele Aufträge auf einmal braucht.
 func reward_for(order: Order, by_hand := false, factor := 0.0) -> int:
-	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * (factor if factor > 0.0 else reward_factor(by_hand)) * order.size_factor() * order.share * (order.special if by_hand else 1.0)
+	var gold := order.reward * Balance.GOLDEN_PAY * progress.income_factor() * order.share if order.job and order.job.golden and by_hand else 0.0
+	return roundi(gold + (order.reward + _known_extra(order) + _demand_extra(order)) * (factor if factor > 0.0 else reward_factor(by_hand)) * order.size_factor() * order.share * (order.special if by_hand else 1.0)
 			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste * order.clean * order.practice * order.neat * order.bond * (1.0 - order.damage) if by_hand else 1.0))
 
 
@@ -1016,7 +1028,7 @@ func move_on() -> bool:
 	progress.move()
 	if _keeps_save():
 		_write_save({"version": SAVE_VERSION, "edition": SaveGuard.edition(), "time": Time.get_unix_time_from_system(), "progress": progress.to_save(),
-				"day": {"number": day.number + 1}})
+				"day": {"number": day.number + 1}, "wardrobe": wardrobe.to_save(), "golden": golden.to_save()})
 		get_tree().reload_current_scene()
 	return true
 
@@ -1076,6 +1088,11 @@ func _run_wing(delta: float) -> void:
 	progress.earn(amount)
 
 
+## Die Spielfigur trägt, was am Spind gewählt ist.
+func _show_wardrobe() -> void:
+	player.wear(wardrobe.shown())
+
+
 func _apply_upgrades() -> void:
 	_open_express_gate()
 	_grow_wing()
@@ -1132,7 +1149,7 @@ func _let_staff_work(delta: float) -> void:
 			order.helper = -1
 	var taken: Array[Order] = []
 	for order in orders:
-		if day.takes_orders() and order != hurried and order != begun and not (order.job and order.job.own) and order.quirks.is_empty() and order.helper < 0 and not order.packed \
+		if day.takes_orders() and order != hurried and order != begun and not (order.job and (order.job.own or order.job.golden)) and order.quirks.is_empty() and order.helper < 0 and not order.packed \
 				and not free.is_empty() and flow.can_pack() and _take(order, left):
 			order.helper = free.pop_front()
 			if Flow.dispatch:
@@ -1505,6 +1522,7 @@ func close_job(job: Job) -> void:
 		message.emit(tr("Auftrag #%d komplett: +%s") % [job.number, Ui.euro(amount)])
 	else:
 		show_amount(amount, at)
+	golden.finish(job, at)
 	if job.size > 1:
 		# Was das Personal gerade fertig hat, soll noch mit.
 		_leave_at[job.lane] = _clock + (2.0 if job.staged[-1].by_hand else 8.0)
@@ -1779,6 +1797,9 @@ func lay_out(order: Order) -> void:
 
 ## Vielleicht mit Besonderheit. Zu einer Doppelfuhre kommt der zweite Auftrag gleich mit.
 func _dress(order: Order) -> void:
+	# Die vielen Paletten sind Aufgabe genug.
+	if order.job and order.job.golden:
+		return
 	var open := orders.filter(func(other: Order) -> bool: return not other.quirks.is_empty()).size()
 	if progress.variety.dress_rare(order, progress.stat(&"own")):
 		return
@@ -2902,6 +2923,7 @@ func to_save() -> Dictionary:
 		"player": [player.global_position, player.rig.yaw, player.rig.pitch, get_tree().get_nodes_in_group("vehicles").find(player.vehicle)],
 		"demand": demand, "demand_left": demand_left, "call_left": call_left, "day": day.to_save(),
 		"spills": spills.to_save(), "floor_care": FloorCare.to_save(), "staff": staff.to_save(),
+		"wardrobe": wardrobe.to_save(), "golden": golden.to_save(),
 	}
 
 

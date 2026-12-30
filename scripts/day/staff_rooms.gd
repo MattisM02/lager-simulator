@@ -145,7 +145,12 @@ func _canteen() -> void:
 	for i in 4:
 		_by._put(KitchenParts.heat_lamp.bind(0.1), Entrance.SERVING.x + 0.93 + i * 0.44, Entrance.COUNTER - 0.02, 0.0, 2.1)
 	_picture("speiseplan", 0.8, west, 48.35, 90.0, 1.6)
-	_picture("berge", 0.8, 34.4, south, 180.0, 1.75, true)
+	# In der Gasse zwischen zwei Tischen, das Bild hängt darüber hinweg über dem mittleren.
+	place = _by._put(LuckyMachine._body, 34.45, south, 180.0)
+	_by._use(LuckyMachine.new(), place)
+	_by._solid(place, LuckyMachine.SIZE)
+	_by._shade(place, 1.1, 0.95)
+	_picture("berge", 0.8, 36.0, south, 180.0, 1.75, true)
 	_picture("see", 0.8, 37.6, south, 180.0, 1.75, true)
 	_by._radiator(31.6, south, 180.0, 1.4)
 	for z: float in [49.2, 52.8]:

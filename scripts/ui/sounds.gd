@@ -14,6 +14,13 @@ const VOLUMES := {
 	&"goal": -6.0,
 	&"rush": -11.0,
 	&"level": -5.0,
+	# Fundkiste: eine Karte läuft unter dem Strich durch, dann je Stufe ein Ton.
+	&"tick": -19.0,
+	&"won_1": -12.0,
+	&"won_2": -8.0,
+	&"won_3": -6.0,
+	&"won_4": -3.0,
+	&"won_5": 2.0,
 	# Aufträge: Palette steht bereit, Auszahlung voll oder wegen Mängeln kleiner.
 	&"ready": -17.0,
 	&"payout": -3.0,
@@ -26,7 +33,7 @@ const VOLUMES := {
 ## Halbtöne, um die eine längere Serie den Münzton hebt. Alle passen zueinander.
 const STEPS: Array[int] = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
 ## Nachrichten drängen Umgebung und Fahrgeräusche kurz zurück, siehe SoundMix.duck.
-const NEWS := {&"denied": 0.4, &"rush": 0.7, &"goal": 0.6, &"payout": 0.6, &"level": 0.8}
+const NEWS := {&"denied": 0.4, &"rush": 0.7, &"goal": 0.6, &"payout": 0.6, &"level": 0.8, &"won_4": 0.6, &"won_5": 1.0}
 
 var _players := {}
 

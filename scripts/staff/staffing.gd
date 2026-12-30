@@ -716,7 +716,7 @@ func _look() -> void:
 		_arrange()
 	var flow := _game.flow
 	_tell_flow()
-	var open := _game.orders.filter(func(order: Order) -> bool: return order.helper < 0 and not order.packed and order.quirks.is_empty() and not (order.job and order.job.own))
+	var open := _game.orders.filter(func(order: Order) -> bool: return order.helper < 0 and not order.packed and order.quirks.is_empty() and not (order.job and (order.job.own or order.job.golden)))
 	# Was die BT-Fahrer gerade fahren.
 	var driven: Array[StringName] = []
 	var stuck := {}
