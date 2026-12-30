@@ -32,3 +32,6 @@ Relief (`_normal`, außer m107) und Glanz (`_gloss`, im Original `_specular`) de
 
 `m107_head_bare.jpg`, `m101_head_bare.jpg`, `m102_head_bare.jpg` und `f170_head_bare.jpg` sind dieselben Bilder ohne den hineingemalten Helmschatten, für Köpfe ohne Helm
 (`tools/helmet_shadow.py`).
+
+Die Bilder `_head_scalp.jpg` sind dieselben Köpfe ohne gemaltes Haar: Kopfhaut, Schläfen und Nacken mit Haut gefüllt, für Frisuren aus Strähnen und für Glatzen
+(`tools/scalp.py`).

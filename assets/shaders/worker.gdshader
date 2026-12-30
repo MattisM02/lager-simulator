@@ -94,6 +94,10 @@ uniform float hairline = 0.0;
 uniform float cropped = 0.0;
 // Kopf rasiert, mit Stoppeln. scalp_at: Stelle der Stirn im Bild, von dort kommt die Hautfarbe.
 uniform bool shaved = false;
+// Das Bild zeigt nackte Kopfhaut (tools/scalp.py), das Haar kommt ganz aus Strähnen.
+uniform bool on_scalp = false;
+// Höhe des Haaransatzes rund um den Kopf, siehe HairStyles.hairline.
+uniform float hair_line[49];
 // Unter dichten Locken: dunkler, kurz geschorener Grund mit eigenem Ansatz statt fast glatter Haut.
 uniform bool under_curls = false;
 uniform vec2 scalp_at = vec2(0.5);
@@ -503,7 +507,7 @@ void fragment() {
 	if (face) {
 		// Haare: Strähnen von oben nach unten mit eigenem Glanz statt einer matten Fläche
 		float hair = (1.0 - smoothstep(0.35, 0.6, strong) * step(0.16, high)) * smoothstep(-0.055, -0.02, rest.y) * (1.0 - smoothstep(0.22, 0.4, high));
-		hair *= smoothstep(1.6, 1.63, rest.z) * (1.0 - ball);
+		hair *= smoothstep(1.6, 1.63, rest.z) * (1.0 - ball) * (on_scalp ? 0.0 : 1.0);
 		float strand = texture(stains, vec2(atan(rest.x, rest.y) * 7.0, rest.z * 1.6)).r;
 		color *= mix(1.0, mix(0.55, 1.6, strand), hair);
 		if (hair_tint.a > 0.0) {
@@ -517,7 +521,7 @@ void fragment() {
 			float darker = 1.0 - smoothstep(0.45, 0.8, dot(texture(colors, UV).rgb, vec3(0.3, 0.55, 0.15)) / max(around_here, 0.001));
 			float brows = (1.0 - smoothstep(0.6, 1.1, length(off))) * smoothstep(0.0, -0.05, rest.y) * darker;
 			float gray = dot(color, vec3(0.3, 0.55, 0.15));
-			color = mix(color, hair_tint.rgb * (0.35 + 2.6 * gray), hair_tint.a * max(shaved ? 0.0 : grows, brows * 0.7));
+			color = mix(color, hair_tint.rgb * (0.35 + 2.6 * gray), hair_tint.a * max(shaved || on_scalp ? 0.0 : grows, brows * 0.7));
 			if (cropped > 0.0) {
 				// Buschige graue Brauen, Haar für Haar.
 				vec2 bushy = abs(vec2(abs(rest.x) - 0.037, rest.z - 1.7065 + (abs(rest.x) - 0.037) * 0.05)) / vec2(0.028, 0.0085);
@@ -526,7 +530,43 @@ void fragment() {
 				color = mix(color, hair_tint.rgb * mix(0.45, 1.5, tuft), thick * 0.85);
 			}
 		}
-		if (shaved) {
+		if (on_scalp) {
+			// Gemalte Haarwurzeln: am Ansatz einzelne feine Striche, dahinter dichter, am Scheitel scheint wieder Haut durch.
+			vec3 from = vec3(rest.x, rest.z - 1.715, 0.005 - rest.y) + (raise > 0.0 ? vec3(0.0, 0.005, 0.064) : vec3(0.0));
+			float turn = atan(from.x, from.z);
+			float slot = (turn / PI * 0.5 + 0.5) * 48.0;
+			int left = clamp(int(slot), 0, 47);
+			float over = asin(clamp(from.y / length(from), -1.0, 1.0)) - mix(hair_line[left], hair_line[left + 1], slot - float(left));
+			float dense = smoothstep(-0.06, 0.08, over);
+			// Der Scheitel (HairStyles._bob_path): eine schmale Linie Haut
+			dense *= mix(1.0, 0.55, smoothstep(0.012, 0.005, abs(from.x / length(from) + 0.16)) * smoothstep(0.0, 0.05, over) * step(0.0, from.z + 0.05));
+			float ink = 0.0;
+			for (int layer = 0; layer < 2; layer++) {
+				// Schräg nach hinten gekämmte Striche
+				vec2 cell = vec2(turn * cos(over) + over * 0.35 * sign(turn), over) * (layer == 0 ? vec2(150.0, 26.0) : vec2(210.0, 38.0));
+				vec2 id = floor(cell);
+				vec3 luck = fract(sin(vec3(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)), dot(id, vec2(419.2, 371.9)))) * 43758.5);
+				vec2 at = fract(cell) - vec2(0.3 + 0.4 * luck.y, 0.5);
+				float stroke = (1.0 - smoothstep(0.12, 0.34, abs(at.x))) * (1.0 - smoothstep(0.25, 0.5, abs(at.y)));
+				// Von weitem bleibt nur der Mittelwert.
+				ink = max(ink, step(luck.x + 0.004, dense) * mix(stroke, 0.45, smoothstep(0.25, 0.8, fwidth(cell.x))));
+			}
+			if (shaved) {
+				// Rasiert: nur ein Hauch Stoppeln unter der Haut, Poren und Farbe kommen aus dem Bild.
+				float speck = texture(stains, rest.xz * 46.0 + rest.y * 31.0).r;
+				color = mix(color, hair_tint.rgb * 0.8 + 0.01, smoothstep(-0.04, 0.16, over) * mix(0.08, 0.3, speck));
+				ink = 0.0;
+				dense = 0.0;
+			}
+			// Das Haar wirft einen weichen Schatten auf die Haut davor.
+			color *= mix(vec3(1.0), vec3(0.74, 0.63, 0.58), smoothstep(-0.16, 0.03, over) * (shaved ? 0.0 : 1.0));
+			// Der Grund ist dunkler als die Striche: Wo keine Strähne liegt, wirkt es tief statt flach.
+			color = mix(color, (hair_tint.rgb * 0.85 + 0.008) * mix(0.5, 1.0, ink), max(ink * 0.85, dense * dense * 0.92));
+			// Das Relief zeigt noch das alte gemalte Haar.
+			NORMAL_MAP_DEPTH *= 1.0 - smoothstep(-0.22, -0.08, over);
+			SPECULAR *= mix(1.0, shaved ? 0.9 : 0.35, smoothstep(-0.05, 0.05, over));
+		}
+		if (shaved && !on_scalp) {
 			// Der kleine Kopf sitzt weiter hinten.
 			float back = rest.y - (raise > 0.0 ? 0.064 : 0.0);
 			float ear_here = smoothstep(0.066, 0.072, abs(rest.x)) * smoothstep(0.027, 0.019, back) * smoothstep(-0.026, -0.016, back) * smoothstep(1.692, 1.684, rest.z);

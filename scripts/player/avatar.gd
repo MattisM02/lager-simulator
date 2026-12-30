@@ -389,7 +389,7 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 			up = (up - along * up.dot(along)).normalized()
 			place = Transform3D(Basis(along, up, along.cross(up)), (index + middle) / 2 + along * 0.012)
 		&"haar_oben", &"haar_unten":
-			HairStyles.build(look.hairdo, geo, look.hair, on_skin, item == &"haar_unten")
+			HairStyles.build(look.hairdo, geo, look.hair, on_skin, item == &"haar_unten", outfit.get("head", "m107"))
 		_ when WearParts.BONES.has(item):
 			bone = WearParts.BONES[item]
 			WearParts.build(item, geo, look.get("hat_color", Color.WHITE), on_skin, _ear(lower) if item == &"einzelhoerer" else Vector3.ZERO,
@@ -580,8 +580,11 @@ func equip(shoes: int, harness: int, level: int) -> void:
 		_head_look.set_shader_parameter("press", hat.get("press", 0.02))
 		# Manche Köpfe tragen den Schatten des Helms im Bild; ohne Helm nehmen sie das Bild ohne ihn (tools/helmet_shadow.py).
 		var head: String = outfit.get("head", "m107")
-		if head in BARE:
-			_head_look.set_shader_parameter("colors", load(FOLDER + head + ("_head_bare.jpg" if off else "_head_color.jpg")))
+		var on_scalp: bool = outfit.get("hairdo", &"") in HairStyles.ON_SCALP
+		if on_scalp or head in BARE:
+			_head_look.set_shader_parameter("colors", load(FOLDER + head + ("_head_scalp.jpg" if on_scalp else "_head_bare.jpg" if off else "_head_color.jpg")))
+			_head_look.set_shader_parameter("on_scalp", on_scalp)
+			_head_look.set_shader_parameter("hair_line", HairStyles.hairline_row(head))
 		_body_look.set_shader_parameter("gloves", _worn_color(&"haende", GLOVES))
 		_body_look.set_shader_parameter("glove_kind", 0 if not _worn.has(&"haende") else 2 if Wearables.LIST[_worn[&"haende"]].has("metal") else 1)
 	_body_look.set_shader_parameter("shoes_gold", _worn.has(&"schuhe") and Wearables.LIST[_worn[&"schuhe"]].has("metal"))
