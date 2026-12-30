@@ -72,6 +72,8 @@ var raise := 0.0
 var elbow := Vector3.INF
 # Von Anfang an, sonst blickt die Ich-Ansicht im ersten Bild in den eigenen Kopf.
 var hide_head := true
+## Der Hals im Raum des Skeletts. Von außen ist die angepasste Haltung nicht zu lesen.
+var neck := Vector3.ZERO
 
 ## Haltung im Stehen und Leben im Gesicht; null bei der Spielfigur.
 var stance: WorkerStance
@@ -187,8 +189,8 @@ func _process_modification_with_delta(delta: float) -> void:
 		_turn(skeleton, "Bip01 Spine", Basis(Vector3.RIGHT, lean * 0.6))
 		_turn(skeleton, "Bip01 Spine1", Basis(Vector3.RIGHT, lean * 0.4))
 		_turn(skeleton, "Bip01 Neck", Basis(Vector3.RIGHT, -lean * 0.8))
-	var neck := skeleton.find_bone("Bip01 Neck")
-	var upright := skeleton.get_bone_global_pose(neck).origin
+	var collar := skeleton.find_bone("Bip01 Neck")
+	var upright := skeleton.get_bone_global_pose(collar).origin
 	_turn_to_grips(skeleton, to_skeleton, delta)
 	if stance:
 		stance.update(delta, at_ease and hands.is_empty())
@@ -216,8 +218,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	_turn(skeleton, HEAD, Basis(Vector3.UP, _look * 0.6 + calm.y) * Basis.from_euler(Vector3(_nod + calm.x, 0, calm.z)))
 	if hide_head and hands.size() == 2 and hands[0] is HandGrip and hands[1] is HandGrip:
 		# Am Steuer dreht und neigt er sich innen um den Hals: Rückte der vor das Auge, sähe man durch den eigenen Kragen.
-		var off := skeleton.get_bone_global_pose(neck).origin - upright
+		var off := skeleton.get_bone_global_pose(collar).origin - upright
 		skeleton.set_bone_pose_position(0, skeleton.get_bone_pose_position(0) - Vector3(off.x, 0.0, off.z))
+	neck = skeleton.get_bone_global_pose(collar).origin
 
 	_arms_before = _arms_now
 	_arms_now = {}

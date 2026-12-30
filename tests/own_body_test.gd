@@ -8,12 +8,14 @@ const HIGHEST := -25.0
 const ARMS_HIGHEST := -15.0
 ## Kein Punkt liegt weiter als eine Armlänge von dem Knochen, dem er vor allem gehört.
 const ARM := 0.7
+## So stark (m/s) darf sich das Tempo des Auges beim Umsehen von Bild zu Bild ändern, bei 60 Bildern wie in der CI. Starr an der Maus waren es bis 1,9.
+const SOFT := 0.5
 const TORSO := ["Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2", "Bip01 Neck", "Bip01 Head", "Bip01 L Clavicle", "Bip01 R Clavicle"]
 const ARMS := ["Bip01 L UpperArm", "Bip01 R UpperArm"]
 ## Lenken und Fahren, dann Blick: Richtung und Neigung.
 const DRIVES := [[KEY_W, KEY_A], [KEY_W, KEY_D], [KEY_S, KEY_A], [KEY_W]]
 const LOOKS: Array[Vector2] = [Vector2(0, 0), Vector2(0.4, -0.35), Vector2(-0.4, -0.35), Vector2(0.3, 0.2), Vector2(-0.3, 0.2), Vector2(1.3, 0),
-		Vector2(-1.3, 0), Vector2(2.8, -0.1), Vector2(0, -1.1)]
+		Vector2(-1.3, 0), Vector2(PI / 2, 0), Vector2(-PI / 2, 0), Vector2(2.8, -0.1), Vector2(0, -1.1), Vector2(0, -1.53)]
 
 var _game: Game
 var _player: Player
@@ -44,24 +46,117 @@ func test_own_body_stays_low_on_the_others() -> void:
 		await _ride(_vehicle(title))
 
 
-## Jeder Körper, auch mit Bauch und dicker Jacke.
-func test_own_body_stays_low_in_every_build() -> void:
+func test_own_body_stays_low_as_the_widest() -> void:
 	await _start()
-	# Je Körper eine Person, schmal und mit Bauch, dazu Matze als Breitester.
-	var looks: Array[Dictionary] = [Matze.LOOK.duplicate()]
-	for body: String in ["f101", "m107", "m108"]:
-		for i in Crew.LOOKS.size():
-			if Crew.outfit(i).body == body:
-				looks.append(Crew.outfit(i).merged({"girth": 0.06, "bulk": 0.016} if body == "m108" else {"girth": -0.012, "bulk": -0.004}, true))
-				break
-	check(looks.size() == 4, "nur %d Körper" % looks.size())
-	for outfit in looks:
-		_player._avatar.hide()
-		var avatar := Avatar.new()
-		avatar.outfit = outfit
-		_player.add_child(avatar)
-		_player._avatar = avatar
-		await _ride(_vehicle("Ameise"), outfit)
+	await _ride_as(Matze.LOOK.duplicate())
+
+
+func test_own_body_stays_low_as_the_slimmest() -> void:
+	await _start()
+	await _ride_as(_look("f101", {"girth": -0.012, "bulk": -0.004}))
+
+
+func test_own_body_stays_low_as_a_slim_man() -> void:
+	await _start()
+	await _ride_as(_look("m107", {"girth": -0.012, "bulk": -0.004}))
+
+
+func test_own_body_stays_low_with_belly_and_thick_jacket() -> void:
+	await _start()
+	await _ride_as(_look("m108", {"girth": 0.06, "bulk": 0.016}))
+
+
+## Wer mit einer Kiste vor dem Bauch nach unten schaut, hält sie weiter fest.
+func test_hands_stay_on_the_crate_when_looking_down() -> void:
+	await _start()
+	for outfit: Dictionary in [{}, Matze.LOOK.duplicate(), _look("f101", {"girth": -0.012, "bulk": -0.004})]:
+		if outfit:
+			_wear(outfit)
+		_player.rig.zoom = 0.0
+		_player.rig.zoom_target = 0.0
+		_player.global_position = FREE
+		_player.carry([&"aepfel"] as Array[StringName])
+		var level := 0.0
+		for pitch: float in [0.0, -0.6, -1.1, -1.53]:
+			_player.rig.pitch = pitch
+			await physics_frames(50)
+			await _player._avatar._rig.modification_processed
+			var skeleton: Skeleton3D = _player._avatar._rig.get_skeleton()
+			var off := 0.0
+			for i in 2:
+				var hand := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Hand" % ["L", "R"][i])).origin
+				off = maxf(off, hand.distance_to(_player._avatar._carry_hands[i].global_position))
+			if pitch == 0.0:
+				level = off
+			print("    Hände an der Kiste, %s, Blick %.2f: %.3f m" % [outfit.get("body", "Spielfigur"), pitch, off])
+			check(off < level + 0.02, "%s, Blick %.2f: Hände %.2f m von der Kiste, geradeaus %.2f m" % [outfit.get("body", "Spielfigur"), pitch, off, level])
+		_player.carry([] as Array[StringName])
+		await physics_frames(10)
+
+
+## Umsehen in einem Zug: Das Auge wandert dabei, aber nie mit einem Ruck.
+func test_looking_around_moves_the_eye_softly() -> void:
+	await _start()
+	_game.lend_forklift()
+	var bt := _game.add_vehicle(LongJack.new(), FREE + Vector3(6, 0, 0), 0.0)
+	for vehicle: Vehicle in [_vehicle("Ameise"), bt, _vehicle("Gabelstapler"), _vehicle("Scheuersaugmaschine"), _vehicle("Fahrrad")]:
+		_place(vehicle)
+		_player.enter(vehicle)
+		_player.rig.zoom = 0.0
+		_player.rig.zoom_target = 0.0
+		_player.rig.yaw = 0.0
+		_player.rig.pitch = 0.0
+		await physics_frames(70)
+		var before := vehicle.to_local(_player.rig.camera.global_position)
+		var pace := Vector3.ZERO
+		var fastest := 0.0
+		var jerk := 0.0
+		var jerk_at := 0.0
+		# 90 Grad in einer halben Sekunde, zur Seite, zurück, nach unten und wieder hoch.
+		for i in 240:
+			var part := i % 60
+			var turned := minf(part / 30.0, 1.0)
+			match i / 60:
+				0: _player.rig.yaw = turned * PI / 2.0
+				1: _player.rig.yaw = (1.0 - turned) * PI / 2.0
+				2: _player.rig.pitch = -turned * 1.53
+				3: _player.rig.pitch = -(1.0 - turned) * 1.53
+			await get_tree().process_frame
+			var now := vehicle.to_local(_player.rig.camera.global_position)
+			var step := (now - before) * 60.0
+			before = now
+			if i > 1:
+				fastest = maxf(fastest, step.length())
+				if (step - pace).length() > jerk:
+					jerk = (step - pace).length()
+					jerk_at = i
+			pace = step
+		print("    Auge auf %s: höchstens %.2f m/s, Sprung %.2f m/s bei Bild %d" % [vehicle.title, fastest, jerk, jerk_at])
+		check(jerk < SOFT, "%s: Das Auge springt beim Umsehen um %.2f m/s in einem Bild (Bild %d)" % [vehicle.title, jerk, jerk_at])
+		_player.leave()
+		vehicle.global_position = Vector3(18, 0, 6)
+		await physics_frames(3)
+
+
+func _look(body: String, build: Dictionary) -> Dictionary:
+	for i in Crew.LOOKS.size():
+		if Crew.outfit(i).body == body:
+			return Crew.outfit(i).merged(build, true)
+	check(false, "niemand mit Körper %s" % body)
+	return Matze.LOOK.duplicate()
+
+
+func _ride_as(outfit: Dictionary) -> void:
+	_wear(outfit)
+	await _ride(_vehicle("Ameise"), outfit)
+
+
+func _wear(outfit: Dictionary) -> void:
+	_player._avatar.hide()
+	var avatar := Avatar.new()
+	avatar.outfit = outfit
+	_player.add_child(avatar)
+	_player._avatar = avatar
 
 
 func _ride(vehicle: Vehicle, outfit := {}) -> void:
@@ -86,12 +181,15 @@ func _ride(vehicle: Vehicle, outfit := {}) -> void:
 			if vehicle.global_position.distance_to(FREE) > 5.0:
 				vehicle.global_position = FREE
 				vehicle.reset_physics_interpolation()
-			for i in 14:
+			# Nach Zeit, nicht nach Bildern: Erst dann ruht auch das Auge, gleich wie schnell das Spiel läuft.
+			var left := 0.6
+			while left > 0.0:
+				left -= get_process_delta_time()
 				_player.rig.yaw = lerpf(_player.rig.yaw, view.x, 0.3)
 				_player.rig.pitch = lerpf(_player.rig.pitch, view.y, 0.3)
 				await get_tree().process_frame
 			await _player._avatar._rig.modification_processed
-			var seen := _seen(_player._avatar._hollow)
+			var seen := _seen()
 			check(seen.high < HIGHEST, "%s, Tasten %s, Blick %s: %s reicht bis %.0f Grad" % [name_here, keys, view, seen.who, seen.high])
 			check(seen.arms < ARMS_HIGHEST, "%s, Tasten %s, Blick %s: Oberarm reicht bis %.0f Grad" % [name_here, keys, view, seen.arms])
 			check(seen.far < ARM, "%s, Tasten %s, Blick %s: Punkt %.2f m von %s" % [name_here, keys, view, seen.far, seen.far_who])
@@ -123,7 +221,6 @@ func _collect(outfit: Dictionary) -> void:
 			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 			var many := bones.size() / points.size()
-			var rest := points.duplicate()
 			var owners := PackedInt32Array()
 			var heads := PackedFloat32Array()
 			for i in points.size():
@@ -153,12 +250,12 @@ func _collect(outfit: Dictionary) -> void:
 				var parts := [names[owners[three[0]]], names[owners[three[1]]], names[owners[three[2]]]]
 				if parts.any(func(part: String) -> bool: return part in TORSO or part in ARMS):
 					torso.append_array(three)
-			_pieces.append({"piece": piece, "skeleton": skeleton, "points": points, "rest": rest, "bones": bones, "weights": weights, "many": many,
+			_pieces.append({"piece": piece, "skeleton": skeleton, "points": points, "bones": bones, "weights": weights, "many": many,
 					"names": names, "numbers": numbers, "owners": owners, "torso": torso})
 
 
 ## high und arms: wie hoch (Grad gegen die Waagerechte) Rumpf und Oberarme im Bild reichen, far: der größte Abstand eines Punkts zu seinem Knochen.
-func _seen(hollow: bool) -> Dictionary:
+func _seen() -> Dictionary:
 	var result := {"high": -90.0, "who": "nichts", "arms": -90.0, "far": 0.0, "far_who": ""}
 	var camera := get_viewport().get_camera_3d()
 	var view := camera.global_transform
@@ -193,10 +290,6 @@ func _seen(hollow: bool) -> Dictionary:
 				result.far_who = data.names[data.owners[i]]
 		var torso: PackedInt32Array = data.torso
 		for t in range(0, torso.size(), 3):
-			# Am Steuer zeichnet der Shader den Rumpf innen nicht.
-			var rest: Vector3 = data.rest[torso[t]]
-			if hollow and rest.z > 0.92 and absf(rest.x) < 0.245:
-				continue
 			var shown := PackedVector3Array()
 			for k in 3:
 				var here := at[torso[t + k]]
