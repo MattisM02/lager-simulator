@@ -5936,6 +5936,27 @@ func test_hud_clipboard_replaces_the_own_card() -> void:
 	check(card.number == own and "EILT" in texts_of(card) and not "Äpfel" in texts_of(card) and not "WA" in texts_of(card), "Uhr: %s" % texts_of(card))
 
 
+## Dass bestellt werden muss, steht in der Halle nur einmal da: am Wegweiser, ohne ihn über den Karten.
+func test_hud_asks_only_once_to_order() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var order := _game.orders[0]
+	order.quirks.clear()
+	order.lines = {&"nektarinen": 3}
+	_game.orders.assign([order])
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+		if &"nektarinen" in pallet.crates:
+			pallet.queue_free()
+	_vehicle("Ameise").grab(Pallet.create())
+	_game.guide_on = true
+	await _frames(40)
+	check(hud._waypoint.step().get("note") == "bestellen" and not hud._orders._lack.visible, "Doppelt: %s" % hud._waypoint.step())
+	_game.guide_on = false
+	await _frames(40)
+	check(hud._orders._lack.visible, "Ohne Wegweiser sagt es niemand")
+
+
 func test_hud_orders_fit_their_panel() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")

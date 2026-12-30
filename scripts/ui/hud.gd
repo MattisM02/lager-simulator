@@ -402,6 +402,7 @@ func _refresh() -> void:
 	if _plan.visible:
 		_game.player.rig.covered = _plan.get_global_rect().size.y / get_viewport().get_visible_rect().size.y
 	_orders.below = _plan.get_global_rect().size.y + _plan.strip.get_global_rect().size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else 180.0 + _fork_view.size.y + Ui.GAP if _fork_view.visible else OrderCards.BELOW
+	_orders.told = _waypoint.step().get("note", "") == "bestellen"
 	_orders.refresh()
 	_game.marks.full = _help_full
 	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _day.clock.get_global_rect(), _plan.get_global_rect()]

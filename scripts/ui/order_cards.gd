@@ -317,6 +317,8 @@ var below := BELOW
 ## Seit so vielen Auffrischungen ist das Klemmbrett nicht im Blick.
 var _unseen := GLANCE
 ## In der Halle: so viele Paletten fehlen, und wo man sie bestellt. Nur wenn wirklich etwas fehlt.
+## Der Wegweiser sagt schon, dass bestellt werden muss: Dann steht es hier nicht noch einmal.
+var told := false
 var _lack: PanelContainer
 var _lack_text: Label
 ## Die Station, die gerade alles aufhält, siehe FlowChain.
@@ -465,7 +467,7 @@ func refresh() -> void:
 		pallets += _supply[good].pallets
 		marks.append(_supply[good].state if _supply[good].need > 0 else 0)
 	# Fehlende Ware geht vor, sonst die Station, an der es klemmt.
-	_lack.visible = (pallets > 0 or not _stuck.is_empty()) and not slim and _game.player.has_control()
+	_lack.visible = (pallets > 0 or not _stuck.is_empty()) and not slim and not told and _game.player.has_control()
 	_lack_sign.id = &"einkaeufer" if pallets > 0 or _stuck.is_empty() else FlowChain.SIGNS.get(_stuck.id, &"einkaeufer")
 	_lack_text.text = str(pallets if pallets > 0 or _stuck.is_empty() else _stuck.amount)
 	for card in _cards:

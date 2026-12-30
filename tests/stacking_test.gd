@@ -800,10 +800,6 @@ func test_every_good_can_be_ordered() -> void:
 	var bar := sheet._bar
 	check(bar.get_viewport_rect().encloses(bar.get_global_rect()), "Leiste ragt aus dem Bild: %s" % bar.get_global_rect())
 	check(bar._goods.size() < PlanBar.MOST * PlanBar.Shelf.ROWS, "In der Leiste stehen %d Waren" % bar._goods.size())
-	# Von den gesperrten stehen nur die nächsten da, eine Kachel klappt den Rest auf.
-	check(Goods.locked().size() > GoodsSheet.SOON_LINES * sheet._columns and sheet._spots.size() <= Goods.listed().size() + GoodsSheet.SOON_LINES * sheet._columns
-			and sheet._spots.has(GoodsSheet.FOLD), "Eine Wand aus Gesperrtem: %d" % sheet._spots.size())
-	sheet._unfold()
 	check(sheet._spots.size() == Goods.listed().size() + Goods.locked().size(), "Nur %d Waren in der Ansicht" % sheet._spots.size())
 	var window := sheet._scroll.get_global_rect()
 	check(sheet.get_viewport_rect().encloses(sheet._window.get_global_rect()), "Fenster ragt hinaus: %s" % sheet._window.get_global_rect())
@@ -971,6 +967,22 @@ func test_plan_bar_never_cuts_a_name() -> void:
 
 
 ## Gesperrte Ware steht am Ende, nennt ihre Stufe und lässt sich nicht bestellen; mit der Stufe wird sie normal.
+## Von den gesperrten Waren stehen nur die der nächsten Stufen da, eine Kachel klappt den Rest auf. Die Suche findet alle.
+func test_goods_sheet_folds_far_locked_goods() -> void:
+	await _start(false)
+	var sheet := await _open_sheet()
+	var last: StringName = Goods.locked()[-1]
+	check(sheet._spots.size() <= Goods.listed().size() + GoodsSheet.SOON_LINES * sheet._columns and sheet._spots.has(GoodsSheet.FOLD)
+			and not sheet._spots.has(last), "Eine Wand aus Gesperrtem: %d" % sheet._spots.size())
+	sheet.field.ask(Goods.title(last))
+	check(sheet._spots.has(last), "Die Suche findet %s nicht" % last)
+	sheet.field.ask("")
+	sheet._glide.jump(sheet._spots[GoodsSheet.FOLD].y)
+	await physics_frames(3)
+	(sheet._tiles[GoodsSheet.FOLD] as PlanBar.Tile).pressed.emit()
+	check(sheet._spots.size() == Goods.listed().size() + Goods.locked().size(), "Aufgeklappt fehlen Waren: %d" % sheet._spots.size())
+
+
 func test_goods_sheet_shows_locked_goods_last() -> void:
 	await _start(false)
 	var sheet := await _open_sheet()
