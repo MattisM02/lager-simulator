@@ -17,6 +17,10 @@ uniform vec2 sheet = vec2(3.0, 9.0);
 uniform float uneven = 0.09;
 uniform float grime = 0.35;
 uniform float top = 7.0;
+/** Weißer Lack wirft nie alles Licht zurück: So bleibt neben den Lampen Luft nach oben, und die Rillen zeichnen sich ab. */
+uniform float white = 0.86;
+/** Wie viel weniger Licht unten am Sockel und oben unter der Traufe ankommt. */
+uniform float gloom = 0.22;
 
 varying vec3 at;
 varying vec3 out_normal;
@@ -62,6 +66,11 @@ void fragment() {
 		dirt = min(dirt, 0.85);
 	}
 	color = mix(color, color * vec3(0.55, 0.52, 0.47), dirt);
+	color *= white;
+	if (wall) {
+		float shade = max(1.0 - smoothstep(0.0, 2.6, at.y), smoothstep(top - 2.2, top, at.y) * 0.8);
+		color *= 1.0 - gloom * shade * shade;
+	}
 	ROUGHNESS = mix(0.52, 0.85, clamp(fine * 0.7 + dirt, 0.0, 1.0));
 	SPECULAR = 0.4;
 	if (ribbed > 0.5 && wall) {
