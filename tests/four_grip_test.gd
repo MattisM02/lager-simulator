@@ -203,6 +203,7 @@ func test_takes_four_back_from_the_own_pallet() -> void:
 	var own := _supply(&"aepfel", 8)
 	_player.crate_hint = func(_pallet: Pallet, _puts: bool, _seen := &"") -> Dictionary: return {"text": "8/16", "tone": 0, "back": true, "own": true}
 	_player.rig.pitch = -0.6
+	_player.global_position.x = 4.2
 	await physics_frames(3)
 	check(_player._crate_seen(own) >= 0 and _player.prompt().begins_with("E  4× Äpfel zurücknehmen"), _player.prompt())
 	_player.interact()
