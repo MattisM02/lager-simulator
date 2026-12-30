@@ -6843,7 +6843,7 @@ func test_hud_plan_bar_marks_what_is_too_expensive() -> void:
 	await _frames(3)
 	check(planner.tool == &"stapler" and lift.button_pressed, "zu teures Werkzeug lässt sich nicht wählen")
 	hud._plan._hall.pressed.emit()
-	check(hud._notices.toasts().size() == 1 and _game.money == 500, "kein Hinweis beim zu teuren Anbau: %d €, %s" % [_game.money, hud._notices.toasts().map(func(toast: Control) -> String: return texts_of(toast))])
+	check(hud._notices.toasts().size() == 1 and _game.money == Rack.PRICE + 50, "kein Hinweis beim zu teuren Anbau: %d €, %s" % [_game.money, hud._notices.toasts().map(func(toast: Control) -> String: return texts_of(toast))])
 	_game.money = 100000
 	await _frames(12)
 	check(not lift._dear, "bleibt als zu teuer markiert")
