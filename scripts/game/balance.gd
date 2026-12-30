@@ -227,7 +227,7 @@ const JOB_SIZES: Array[Dictionary] = [
 	{"level": 9, "sizes": {3: 3, 4: 3, 5: 2, 6: 2}},
 ]
 ## So viel mehr zahlt jede Palette, je mehr der Auftrag hat; bezahlt wird alles auf einmal, wenn die letzte dasteht.
-const JOB_BONUS: Array[float] = [0.0, 0.0, 0.1, 0.15, 0.2, 0.25, 0.3]
+const JOB_BONUS: Array[float] = [0.0, 0.0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4]
 ## So viele Paletten verträgt eine Bahn, bereitgestellte und erwartete zusammen; darüber wird der nächste Auftrag kleiner.
 const LANE_ROOM := 8
 ## Sind alle Paletten da, aber nicht alle einwandfrei, kann man so viele Sekunden noch eine zurückholen.
@@ -979,6 +979,22 @@ const DRIVE_LET := 2.0
 const DRIVE_KIND := 0.01
 ## So lange vorher schlägt der Wegweiser den Auftrag vor: etwa so lange, wie man zum Packen braucht.
 const WINDOW_LEAD := 60.0
+
+# --- Goldener Auftrag und Automat (Golden, Wardrobe, Wearables) ---
+
+## Der erste kommt nach so vielen selbst verladenen Paletten, danach liegen so viele Tage dazwischen (von, bis).
+const GOLDEN_AFTER := 8
+const GOLDEN_PAUSE := Vector2i(2, 3)
+## Zu diesem Teil der Schicht kommt er (von, bis).
+const GOLDEN_WHEN := Vector2(0.05, 0.35)
+## So viele Paletten mehr als der größte gewöhnliche Auftrag der Lagerstufe, höchstens LANE_ROOM.
+const GOLDEN_MORE := 2
+## Gute Zeit je Palette: das eigene gemerkte Tempo, aber nur in diesen Grenzen, dazu der Weg zur nächsten. Ohne gemerktes Tempo gilt z.
+const GOLDEN_PACE := Vector3(60.0, 200.0, 150.0)
+const GOLDEN_WAY := 25.0
+const GOLDEN_COINS := 1
+## Chance je Stufe: Karton, Holz, Kupfer, Silber, Gold. Was man schon hat, kommt nicht mehr.
+const WEAR_CHANCES: Array[float] = [0.48, 0.27, 0.15, 0.075, 0.025]
 
 # --- Regen ---
 

@@ -658,6 +658,16 @@ func equip(shoes: int, harness: int, level: int) -> void:
 	_avatar.equip(shoes, harness, level)
 
 
+## Schuhe, Tragegurt und Stufe, wie sie gerade zu sehen sind.
+func gear() -> Array:
+	return _avatar._gear
+
+
+## Was am Spind gewählt ist, siehe Wardrobe.shown().
+func wear(look: Dictionary) -> void:
+	_avatar.wear(look)
+
+
 ## Arbeitskleidung an oder noch in eigenen Sachen.
 func dress(for_work: bool) -> void:
 	_avatar.dress(for_work)

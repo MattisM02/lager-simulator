@@ -1,0 +1,115 @@
+class_name Golden
+extends RefCounted
+## Goldener Auftrag: ungewöhnlich viele Paletten an einem Tor, nur für dich. Wer sie alle in guter Zeit hinstellt, bekommt eine
+## Münze für den Automaten in der Kantine. Danach oder ohne sie ist es ein gewöhnlicher großer Auftrag.
+
+signal came(job: Job)
+## coins: 0, wenn die Zeit um ist.
+signal ended(job: Job, coins: int)
+
+## An diesem Tag kommt der nächste, 0 = sobald man genug Übung hat.
+var next_day := 0
+
+var _game: Game
+var _pause := 0.0
+
+
+func _init(game: Game) -> void:
+	_game = game
+
+
+## Der laufende goldene Auftrag oder null.
+func job() -> Job:
+	for each in _game.jobs.list:
+		if each.golden:
+			return each
+	return null
+
+
+static func size_at(level: int) -> int:
+	return mini(int(Order.sizes_at(level).keys().max()) + Balance.GOLDEN_MORE, Balance.LANE_ROOM)
+
+
+## Gute Zeit für so viele Paletten bei diesem gemerkten Tempo (Sekunden je Palette, 0 = noch keins), auf Viertelminuten gerundet.
+static func goal_for(size: int, pallet_time: float) -> float:
+	var pace := Balance.GOLDEN_PACE
+	var each := clampf(pallet_time, pace.x, pace.y) if pallet_time > 0.0 else pace.z
+	return ceilf(size * (each + Balance.GOLDEN_WAY) / 15.0) * 15.0
+
+
+## Nur während der Schicht: über Nacht steht die Uhr.
+func tick(delta: float) -> void:
+	var now := job()
+	if now:
+		_run(now, delta)
+		return
+	_pause -= delta
+	if _pause > 0.0:
+		return
+	_pause = 1.0
+	if is_due():
+		call_in()
+
+
+func is_due() -> bool:
+	var day := _game.day
+	return day.running and day.takes_orders() and not day.tour.is_on() and day.number >= next_day \
+			and _game.progress.stat(&"own") >= Balance.GOLDEN_AFTER and day.part() >= _when(day.number)
+
+
+## Jeden Tag zu einer anderen Zeit, beim Laden wieder zur selben.
+func _when(number: int) -> float:
+	return lerpf(Balance.GOLDEN_WHEN.x, Balance.GOLDEN_WHEN.y, (hash([number, &"golden"]) % 1000) / 1000.0)
+
+
+## Bringt einen, wenn an einem Tor Platz ist und eine Mischung bereitliegt.
+func call_in() -> Job:
+	var size := size_at(_game.progress.level)
+	var only := _game.progress.variety.one_gate()
+	var lanes: Array = range(_game.served_lanes()) if only < 0 else [only]
+	lanes.sort_custom(func(one: int, other: int) -> bool: return _game.jobs.booked(one) < _game.jobs.booked(other))
+	if _game.jobs.booked(lanes[0]) + size > Balance.LANE_ROOM or not _game._has_mix():
+		return null
+	var made := _game.jobs.open_golden(lanes[0], size)
+	made.golden = true
+	made.goal = goal_for(size, _game.progress.pallet_time)
+	made.left = made.goal
+	came.emit(made)
+	return made
+
+
+## Die Uhr beginnt mit der ersten Kiste und hält an, sobald alles dasteht.
+func _run(now: Job, delta: float) -> void:
+	now.begun = now.begun or now.own or not now.staged.is_empty() \
+			or _game.orders.any(func(order: Order) -> bool: return order.job == now and order.seconds >= 0.0)
+	if not now.begun or now.is_whole():
+		return
+	now.left = maxf(now.left - delta, 0.0)
+	if now.left == 0.0:
+		_end(now, 0)
+
+
+## Der Auftrag ist abgeschlossen: Zählt er?
+func finish(done: Job, at: Vector3) -> void:
+	if not done.golden:
+		return
+	var full := done.staged.all(func(order: Order) -> bool: return order.by_hand and not order.flaws.has("missing") and not order.flaws.has("wrong"))
+	var coins := Balance.GOLDEN_COINS if full and done.left > 0.0 else 0
+	if coins:
+		_game.wardrobe.earn(coins)
+		Confetti.rain(_game, at + Vector3.UP * 4.5, 6.0, 200)
+	_end(done, coins)
+
+
+func _end(done: Job, coins: int) -> void:
+	done.golden = false
+	next_day = _game.day.number + _game.rng.randi_range(Balance.GOLDEN_PAUSE.x, Balance.GOLDEN_PAUSE.y)
+	ended.emit(done, coins)
+
+
+func to_save() -> Dictionary:
+	return {"next_day": next_day}
+
+
+func from_save(data: Dictionary) -> void:
+	next_day = data.get("next_day", 0)

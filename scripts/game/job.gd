@@ -18,6 +18,11 @@ var own := false
 var due := false
 ## Alle da, aber nicht alle einwandfrei: So viele Sekunden kann man noch nachbessern. 0 = läuft nicht.
 var closing := 0.0
+## Goldener Auftrag, siehe Golden: gute Zeit in Sekunden, was davon noch bleibt, und ob die Uhr schon läuft.
+var golden := false
+var goal := 0.0
+var left := 0.0
+var begun := false
 
 
 ## Was bisher zusammengekommen ist.

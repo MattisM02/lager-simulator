@@ -1,0 +1,126 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Goldener Auftrag"
+msgstr "Golden order"
+
+msgid "%d Paletten an Tor %d"
+msgstr "%d pallets at gate %d"
+
+msgid "Goldener Auftrag geschafft"
+msgstr "Golden order done"
+
+msgid "Eine Münze für die Fundkiste"
+msgstr "One coin for the lucky dip"
+
+msgid "Goldene Zeit vorbei, der Auftrag zählt trotzdem"
+msgstr "Golden time is up, the order still counts"
+
+msgid "GOLD · %s"
+msgstr "GOLD · %s"
+
+msgid "Fundkiste"
+msgstr "Lucky dip"
+
+msgid "Alles gefunden"
+msgstr "Everything found"
+
+msgid "Münzen gibt es für goldene Aufträge"
+msgstr "Golden orders earn coins"
+
+msgid "Münze einwerfen"
+msgstr "Insert coin"
+
+msgid "Liegt im Spind"
+msgstr "It's in your locker"
+
+msgid "%s %%"
+msgstr "%s%%"
+
+msgid "Spind"
+msgstr "Locker"
+
+msgid "E  Spind"
+msgstr "E  Locker"
+
+msgid "Nichts"
+msgstr "Nothing"
+
+msgid "Noch nicht gefunden"
+msgstr "Not found yet"
+
+msgid "Karton"
+msgstr "Cardboard"
+
+msgid "Holz"
+msgstr "Wood"
+
+msgid "Kupfer"
+msgstr "Copper"
+
+msgid "Kopf"
+msgstr "Head"
+
+msgid "Gesicht"
+msgstr "Face"
+
+msgid "Weste"
+msgstr "Vest"
+
+msgid "Rücken"
+msgstr "Back"
+
+msgid "Gürtel"
+msgstr "Belt"
+
+msgid "Hände"
+msgstr "Hands"
+
+msgid "Schuhe"
+msgstr "Shoes"
+
+msgid "Rote Strickmütze"
+msgstr "Red knit cap"
+
+msgid "Blaue Kappe"
+msgstr "Blue cap"
+
+msgid "Rote Handschuhe"
+msgstr "Red gloves"
+
+msgid "Limettenweste"
+msgstr "Lime vest"
+
+msgid "Schutzbrille"
+msgstr "Safety glasses"
+
+msgid "Petrolweste"
+msgstr "Teal vest"
+
+msgid "Schlüsselbund"
+msgstr "Bunch of keys"
+
+msgid "Grüne Schuhe"
+msgstr "Green shoes"
+
+msgid "Schiebermütze"
+msgstr "Flat cap"
+
+msgid "Große Kopfhörer"
+msgstr "Big headphones"
+
+msgid "Paketkopf"
+msgstr "Parcel head"
+
+msgid "Obstkiste zum Umhängen"
+msgstr "Fruit crate backpack"
+
+msgid "Klebebandkrone"
+msgstr "Packing tape crown"
+
+msgid "GOLDENER AUFTRAG"
+msgstr "GOLDEN ORDER"
+

@@ -83,6 +83,7 @@ var _hollow_looks: Array[ShaderMaterial] = []
 var _hollow := false
 var _body_look: ShaderMaterial
 var _helmet_look: ShaderMaterial
+var _head_look: ShaderMaterial
 ## Netze mit Ruhepose, je Teil einmal für alle.
 ## Wo an der Weste von m107 die Bändel sitzen, in der Ruhepose des Netzes.
 const TIES := AABB(Vector3(-0.072, -0.212, 1.137), Vector3(0.119, 0.057, 0.053))
@@ -102,7 +103,8 @@ func _ready() -> void:
 		for i in 3:
 			mesh.set_surface_override_material(i, _material("m107", ["body", "head", "helmet"][i]))
 		_body_look = mesh.get_surface_override_material(0)
-		_hollow_looks = [_body_look, mesh.get_surface_override_material(1)]
+		_head_look = mesh.get_surface_override_material(1)
+		_hollow_looks = [_body_look, _head_look]
 		_helmet_look = mesh.get_surface_override_material(2)
 		_helmet_look.set_shader_parameter("shell", true)
 		# Der Körper reicht mit IK weit über die Ruhepose hinaus.
@@ -145,12 +147,13 @@ func _ready() -> void:
 
 ## Hängt ein Stück Ausrüstung an seinen Knochen. Gebaut wird in Metern in der Ruhepose:
 ## x zur linken Hand, y nach oben, z nach vorn.
-func _add_gear(item: StringName) -> void:
+## Farben stehen in look, sonst gilt outfit.
+func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 	var skeleton: Skeleton3D = _model.get_node("Skeleton3D")
 	var geo := Geo.new()
 	var dark := Geo.material(Color(0.05, 0.055, 0.06), 0.6)
 	var bone := "Bip01 Head"
-	var woman: bool = (outfit.body as String).begins_with("f")
+	var woman: bool = (outfit.get("body", "m107") as String).begins_with("f")
 	var place := Transform3D.IDENTITY
 	match item:
 		&"gehoerschutz":
@@ -162,18 +165,18 @@ func _add_gear(item: StringName) -> void:
 				geo.cylinder(shell, 0.034, 0.024, Vector3(side * 0.108, 1.668, -0.012), Vector3(0, 0, 90 + side * 5), 0.026 if side < 0.0 else 0.034, 20)
 		&"muetze":
 			# Strickmütze mit Umschlag
-			var wool := Geo.material(outfit.get("hat_color", outfit.helmet), 0.95)
+			var wool := Geo.material(look.get("hat_color", look.helmet), 0.95)
 			geo.sphere(wool, 0.1, Vector3(0, 1.745, 0.0), Vector3(0.91, 0.95, 1.1), 28)
 			geo.sphere(wool, 0.1, Vector3(0, 1.738, 0.003), Vector3(0.945, 0.3, 1.135), 28)
 		&"kappe":
-			var cotton := Geo.material(outfit.get("hat_color", outfit.helmet), 0.9)
+			var cotton := Geo.material(look.get("hat_color", look.helmet), 0.9)
 			geo.sphere(cotton, 0.1, Vector3(0, 1.735, 0.0), Vector3(0.91, 0.92, 1.1), 28)
 			geo.box(cotton, Vector3(0.145, 0.006, 0.085), Vector3(0, 1.734, 0.13), Vector3(12, 0, 0), 0.003)
 			geo.sphere(cotton, 0.007, Vector3(0, 1.828, 0.0))
 		&"schiebermuetze":
 			# Flache alte Tweedmütze: nach vorn gezogen, Schirm fast verdeckt
-			var tweed := _tweed(outfit.get("hat_color", outfit.helmet))
-			var seam := Geo.material(Color(outfit.get("hat_color", outfit.helmet) * 0.45, 1.0), 1.0)
+			var tweed := _tweed(look.get("hat_color", look.helmet))
+			var seam := Geo.material(Color(look.get("hat_color", look.helmet) * 0.45, 1.0), 1.0)
 			geo.sphere(tweed, 0.1, Vector3(0, 1.733, -0.004), Vector3(0.87, 0.27, 1.07), 32)
 			geo.sphere(tweed, 0.1, Vector3(0, 1.745, 0.006), Vector3(0.905, 0.38, 1.13), 40)
 			for i in 6:
@@ -235,7 +238,7 @@ func _add_gear(item: StringName) -> void:
 			geo.box(dark, Vector3(0.02, 0.024, 0.004), Vector3(0.083, 1.268, 0.146), Vector3(-8, 14, 0))
 		&"schnauzbart":
 			# Dicht und weich: dunkler Grund, darüber feine Strähnen, die sich nach außen legen und unten ausfransen
-			var tint: Color = outfit.get("hair", Color(0.4, 0.4, 0.4))
+			var tint: Color = look.get("hair", Color(0.4, 0.4, 0.4))
 			var base := Geo.material(Color(Color(tint.r, tint.g, tint.b) * 0.55, 1.0), 0.95)
 			for side: float in [-1.0, 1.0]:
 				for i in 5:
@@ -277,7 +280,7 @@ func _add_gear(item: StringName) -> void:
 		&"becher":
 			# In der linken Hand, gebaut in ihrem Raum: x die Finger, y zum Daumen, z aus der Handfläche
 			bone = "Bip01 L Hand"
-			var china := Geo.material(outfit.get("cup", Color(0.85, 0.83, 0.76)), 0.3)
+			var china := Geo.material(look.get("cup", Color(0.85, 0.83, 0.76)), 0.3)
 			geo.cylinder(china, 0.038, 0.1, Vector3(0.085, 0.01, 0.052), Vector3.ZERO, 0.041, 20)
 			geo.cylinder(Geo.material(Color(0.09, 0.04, 0.015), 0.25), 0.036, 0.002, Vector3(0.085, 0.0605, 0.052))
 			geo.ring(china, 0.026, 0.0055, Vector3(0.125, 0.01, 0.06), Vector3(90, 0, 0))
@@ -290,7 +293,7 @@ func _add_gear(item: StringName) -> void:
 			place = Transform3D(Basis(along, up, along.cross(up)), hand)
 		&"oberlippenbart":
 			# Kurz gestutzt: feine Härchen dicht an der Haut
-			var tint: Color = outfit.get("hair", Color(0.1, 0.05, 0.03))
+			var tint: Color = look.get("hair", Color(0.1, 0.05, 0.03))
 			var skin := _head_shape()
 			var dice := RandomNumberGenerator.new()
 			dice.seed = 9
@@ -321,9 +324,12 @@ func _add_gear(item: StringName) -> void:
 			var up := index - middle
 			up = (up - along * up.dot(along)).normalized()
 			place = Transform3D(Basis(along, up, along.cross(up)), (index + middle) / 2 + along * 0.012)
+		_ when WearParts.BONES.has(item):
+			bone = WearParts.BONES[item]
+			WearParts.build(item, geo, look.get("hat_color", Color.WHITE))
 		_:
 			push_error("Unbekannte Ausrüstung: %s" % item)
-			return
+			return null
 	var holder := BoneAttachment3D.new()
 	holder.name = item
 	holder.bone_name = bone
@@ -333,9 +339,10 @@ func _add_gear(item: StringName) -> void:
 	var shift := Vector3(0, -0.073, -0.064) if woman and bone == "Bip01 Head" else Vector3.ZERO
 	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * place.translated(shift)
 	# Was statt des Helms auf dem Kopf sitzt, bleibt auch von weitem.
-	if item != outfit.get("hat", &""):
+	if item != look.get("hat", &""):
 		piece.visibility_range_end = GEAR_RANGE
 	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return holder
 
 
 ## Der Kopf in der Ruhepose, um etwas genau auf die Haut zu setzen.
@@ -366,6 +373,29 @@ var _gear := [0, 0, 1]
 var _mark := -1
 
 
+## Was am Spind gewählt ist, siehe Wardrobe.shown(): Platz -> Teil. Teile am Körper wechseln sofort, Farben setzt equip().
+var _worn := {}
+var _worn_gear: Array[BoneAttachment3D] = []
+
+
+func wear(look: Dictionary) -> void:
+	_worn = look.get("worn", {})
+	for holder in _worn_gear:
+		holder.free()
+	_worn_gear.clear()
+	for slot: StringName in _worn:
+		var part: Dictionary = Wearables.LIST[_worn[slot]]
+		if part.has("gear"):
+			var tint: Color = part.get("color", Color.WHITE)
+			_worn_gear.append(_add_gear(part.gear, {"hat": part.gear if slot == &"kopf" else &"", "hat_color": tint, "helmet": tint}))
+	equip.callv(_gear)
+
+
+## Farbe des getragenen Teils an diesem Platz, sonst otherwise.
+func _worn_color(slot: StringName, otherwise: Color) -> Color:
+	return Wearables.LIST[_worn[slot]].color if _worn.has(slot) else otherwise
+
+
 func dress(for_work: bool) -> void:
 	if for_work != _works:
 		_works = for_work
@@ -383,8 +413,9 @@ func clothes(for_work: bool) -> Dictionary:
 		if _gear[0] >= step[0]:
 			shoes = step[1]
 	var look := PlayerLook.of(_mark) if _mark >= 0 else {}
+	shoes = _worn_color(&"schuhe", shoes)
 	var hat: Color = Color(1.0, 0.68, 0.12) if _gear[2] >= GOLD_HELMET else outfit.get("helmet", Color(0.92, 0.75, 0.1))
-	return {"work": true, "top": look.get("vest", WORK_VEST), "trousers": WORK_CLOTH, "shoes": shoes,
+	return {"work": true, "top": look.get("vest", _worn_color(&"weste", WORK_VEST)), "trousers": WORK_CLOTH, "shoes": shoes,
 			"sole": GLOW_SOLE if _gear[0] >= GLOW_FROM else Color(0.1, 0.1, 0.1), "hat": look.get("helmet", hat)}
 
 
@@ -395,7 +426,12 @@ func equip(shoes: int, harness: int, level: int) -> void:
 	_body_look.set_shader_parameter("plain", not _works)
 	_body_look.set_shader_parameter("cloth", Color(0, 0, 0, 0) if _works else outfit.get("jacket", HOME_CLOTH))
 	_body_look.set_shader_parameter("legs", Color(0, 0, 0, 0) if _works else outfit.get("trousers", Color(0, 0, 0, 0)))
-	_helmet_look.set_shader_parameter("stowed", not _works)
+	_helmet_look.set_shader_parameter("stowed", not _works or _worn.has(&"kopf"))
+	if outfit.is_empty():
+		_head_look.set_shader_parameter("pressed", _worn.has(&"kopf") and Wearables.LIST[_worn[&"kopf"]].has("covers"))
+		_body_look.set_shader_parameter("gloves", _worn_color(&"haende", GLOVES))
+	if _works:
+		_body_look.set_shader_parameter("vest", _worn_color(&"weste", Color(0, 0, 0, 0)))
 	if not _works:
 		shoes = 0
 		harness = 0
@@ -403,6 +439,8 @@ func equip(shoes: int, harness: int, level: int) -> void:
 	for step: Array in SHOES:
 		if shoes >= step[0]:
 			color = step[1]
+	if _works:
+		color = _worn_color(&"schuhe", color)
 	_body_look.set_shader_parameter("shoes", color)
 	_body_look.set_shader_parameter("sole", GLOW_SOLE if shoes >= GLOW_FROM else Color(0.88, 0.88, 0.86))
 	_body_look.set_shader_parameter("sole_glow", 1.6 if shoes >= GLOW_FROM else 0.0)

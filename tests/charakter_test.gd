@@ -1,0 +1,202 @@
+extends TestCase
+## Der Weg zum neuen Teil: goldener Auftrag, Münze, Fundkiste, Spind. Und dass alte Spielstände ohne all das weitergehen.
+
+var _game: Game
+
+
+func _start(level := 1) -> void:
+	_game = add_scene("res://scenes/main.tscn")
+	_game.weather._left = INF
+	_game.orders.clear()
+	_game.jobs.list.clear()
+	_game._order_timer = INF
+	_game._rush_timer = INF
+	_game._demand_timer = INF
+	_game.golden._pause = INF
+	_game.progress.variety.today = &"normal"
+	_game.progress.level = level
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.rack == null:
+			pallet.free()
+	_game.player.global_position = Vector3(0, 0, 9)
+	await physics_frames(3)
+
+
+## Stellt die ausliegende Palette genau richtig in die Bahn.
+func _drop(order: Order, spot: int) -> void:
+	var area := Hall.outbound_lane(order.lane)
+	var crates: Array[StringName] = []
+	for good: StringName in order.lines:
+		for i in order.lines[good]:
+			crates.append(good)
+	var at := Vector3(area.position.x + 0.8 + spot % 6 * 1.4, 0, area.end.y - 0.8 - spot / 6 * 1.0)
+	_game._on_pallet_dropped(_game._add_pallet(crates, Transform3D(Basis.IDENTITY, at)))
+
+
+func _next(job: Job) -> Order:
+	_game.jobs.refill(job)
+	for order in _game.orders:
+		if order.job == job:
+			return order
+	return null
+
+
+func test_golden_is_bigger_than_usual_and_fits_the_gate() -> void:
+	for level: int in [1, 3, 6, 9, 20]:
+		var size := Golden.size_at(level)
+		check(size > Order.sizes_at(level).keys().max() and size <= Balance.LANE_ROOM, "Stufe %d: %d Paletten" % [level, size])
+		check(size < Balance.JOB_BONUS.size(), "Kein Zuschlag für %d Paletten" % size)
+	check(Golden.goal_for(4, 100.0) == 510.0, "Zeit für 4 Paletten: %s" % Golden.goal_for(4, 100.0))
+	check(Golden.goal_for(4, 5.0) == Golden.goal_for(4, Balance.GOLDEN_PACE.x), "Zu schnelles Tempo zählt voll")
+	check(Golden.goal_for(4, 0.0) > Golden.goal_for(4, 100.0), "Ohne Übung nicht mehr Zeit")
+
+
+func test_golden_in_time_gives_one_coin() -> void:
+	await _start(9)
+	var job := _game.golden.call_in()
+	check(job != null and job.golden and job.size == 8, "Kein goldener Auftrag")
+	_game.golden.tick(5.0)
+	check(job.left == job.goal and not job.begun, "Die Uhr läuft, bevor etwas geschieht")
+	for i in job.size:
+		var order := _next(job)
+		check(order != null and order.quirks.is_empty(), "Palette %d fehlt oder hat Besonderheiten" % (i + 1))
+		if order == null:
+			return
+		order.rare = &""
+		_drop(order, i)
+		if i == 0:
+			_game.golden.tick(5.0)
+			check(job.left == job.goal - 5.0, "Die Uhr läuft nicht")
+	check(job.staged.size() == 8, "%d stehen, Mängel %s" % [job.staged.size(), job.staged.map(func(order: Order) -> Dictionary: return order.flaws)])
+	check(_game.wardrobe.coins == 1, "%d Münzen" % _game.wardrobe.coins)
+	check(_game.golden.job() == null and _game.golden.next_day > _game.day.number, "Es bleibt golden")
+	check(job not in _game.jobs.list, "Der Auftrag bleibt offen")
+
+
+func test_golden_too_late_is_an_ordinary_order() -> void:
+	await _start()
+	var job := _game.golden.call_in()
+	job.begun = true
+	job.left = 1.0
+	var ends := []
+	_game.golden.ended.connect(func(_job: Job, coins: int) -> void: ends.append(coins))
+	_game.golden.tick(2.0)
+	check(ends == [0] and not job.golden and job in _game.jobs.list, "Nach der Zeit: %s" % [ends])
+	for i in job.size:
+		var order := _next(job)
+		order.quirks.clear()
+		order.rare = &""
+		_drop(order, i)
+	check(_game.wardrobe.coins == 0 and ends == [0], "Trotzdem eine Münze")
+	check(job not in _game.jobs.list, "Der Auftrag bleibt offen")
+
+
+func test_golden_and_wardrobe_survive_saving() -> void:
+	await _start()
+	var job := _game.golden.call_in()
+	job.begun = true
+	job.left = 77.0
+	_game.wardrobe.earn(3)
+	var id := _game.wardrobe.pull(_game.rng)
+	_game.wardrobe.put_on(id)
+	var data := _game.to_save()
+	var fresh := Jobs.new(_game)
+	fresh.from_save(data.jobs, [] as Array[Pallet])
+	check(fresh.list.size() == 1 and fresh.list[0].golden and fresh.list[0].left == 77.0 and fresh.list[0].begun, "Goldener Auftrag nicht gespeichert")
+	var wardrobe := Wardrobe.new()
+	wardrobe.from_save(data.wardrobe)
+	check(wardrobe.coins == 2 and wardrobe.has(id) and wardrobe.is_worn(id), "Spind nicht gespeichert")
+	# Ein alter Stand kennt das alles nicht.
+	for entry: Array in data.jobs:
+		entry.resize(7)
+	fresh = Jobs.new(_game)
+	fresh.from_save(data.jobs, [] as Array[Pallet])
+	check(fresh.list.size() == 1 and not fresh.list[0].golden, "Alter Auftrag geht nicht auf")
+	wardrobe.from_save({})
+	check(wardrobe.coins == 0 and wardrobe.owned.is_empty() and wardrobe.worn.is_empty(), "Leerer Spind ist nicht leer")
+	wardrobe.from_save({"owned": [&"gibt_es_nicht"], "worn": {&"kopf": &"gibt_es_nicht"}, "fresh": [&"gibt_es_nicht"]})
+	check(wardrobe.worn.is_empty() and wardrobe.fresh.is_empty() and wardrobe.has(&"gibt_es_nicht"), "Unbekanntes Teil stört")
+
+
+func test_wardrobe_draws_everything_once() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var wardrobe := Wardrobe.new()
+	check(wardrobe.pull(rng) == &"", "Ohne Münze gezogen")
+	wardrobe.earn(Wearables.LIST.size() + 1)
+	for i in Wearables.LIST.size():
+		var sum: float = wardrobe.chances().reduce(func(a: float, b: float) -> float: return a + b)
+		check(absf(sum - 1.0) < 0.001, "Chancen ergeben %s" % sum)
+		check(wardrobe.pull(rng) != &"", "Zug %d leer" % i)
+	check(wardrobe.is_complete() and wardrobe.owned.size() == Wearables.LIST.size(), "Doppelt oder unvollständig")
+	check(wardrobe.pull(rng) == &"" and wardrobe.coins == 1, "Die letzte Münze ist weg, obwohl es nichts mehr gibt")
+
+
+## Was am Automaten steht, muss auch herauskommen.
+func test_wardrobe_draws_as_often_as_it_says() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var hits: Array[int] = [0, 0, 0, 0, 0]
+	for i in 6000:
+		var wardrobe := Wardrobe.new()
+		wardrobe.earn(1)
+		hits[Wearables.LIST[wardrobe.pull(rng)].tier] += 1
+	for tier in 5:
+		check(absf(hits[tier] / 6000.0 - Balance.WEAR_CHANCES[tier]) < 0.02, "Stufe %d: %s statt %s" % [tier, hits[tier] / 6000.0, Balance.WEAR_CHANCES[tier]])
+
+
+func test_wearables_are_complete() -> void:
+	for id: StringName in Wearables.LIST:
+		var part: Dictionary = Wearables.LIST[id]
+		check(Wearables.SLOTS.has(part.slot) and part.tier < Wearables.TIERS.size(), "%s passt nirgends hin" % id)
+		check(part.has("gear") or part.has("color"), "%s sieht man nicht" % id)
+	for tier in Wearables.TIERS.size():
+		check(not Wearables.of_tier(tier).is_empty(), "Stufe %d ist leer" % tier)
+
+
+func test_figure_wears_each_part_and_takes_it_off() -> void:
+	await _start()
+	var avatar: Avatar = _game.player._avatar
+	for id: StringName in Wearables.LIST:
+		_game.wardrobe.owned.append(id)
+		_game.wardrobe.put_on(id)
+		var part: Dictionary = Wearables.LIST[id]
+		check(avatar._worn_gear.size() == _game.wardrobe.worn.values().filter(func(each: StringName) -> bool: return Wearables.LIST[each].has("gear")).size(), "%s hängt nicht" % id)
+		check(avatar._helmet_look.get_shader_parameter("stowed") == _game.wardrobe.worn.has(&"kopf"), "Helm und %s" % id)
+		if part.slot == &"weste":
+			check(avatar._body_look.get_shader_parameter("vest") == part.color, "Weste hat nicht die Farbe")
+	for slot: StringName in Wearables.SLOTS:
+		_game.wardrobe.take_off(slot)
+	check(avatar._worn_gear.is_empty() and not avatar._helmet_look.get_shader_parameter("stowed"), "Nicht alles ist wieder weg")
+
+
+func test_draw_and_locker_views_work_by_key() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	await physics_frames(2)
+	var press := InputEventAction.new()
+	press.action = &"interact"
+	press.pressed = true
+	var machine: LuckyMachine
+	for thing in get_tree().get_nodes_in_group(Usable.GROUP):
+		if thing is LuckyMachine:
+			machine = thing
+	check(machine != null, "Keine Fundkiste in der Kantine")
+	_game.wardrobe.earn(1)
+	machine.use(_game.player)
+	check(hud._draw.is_open and _game.player.in_menu, "Die Fundkiste geht nicht auf")
+	hud._draw._waited = 1.0
+	hud._draw.take_key(press)
+	check(hud._draw.step == DrawView.Step.ROLLING and _game.wardrobe.coins == 0 and _game.wardrobe.owned.size() == 1, "Es wird nicht gezogen")
+	hud._draw._waited = 1.0
+	hud._draw.take_key(press)
+	check(hud._draw.step == DrawView.Step.WON, "Überspringen geht nicht")
+	hud._draw.close()
+	check(not _game.player.in_menu, "Man kommt nicht mehr weg")
+	_game.day.locker_used.emit()
+	hud._wardrobe._waited = 1.0
+	hud._wardrobe._pick(Wearables.of_slot(hud._wardrobe.slot).find(_game.wardrobe.owned[0]) + 1)
+	hud._wardrobe.take_key(press)
+	check(_game.wardrobe.is_worn(_game.wardrobe.owned[0]), "Anziehen geht nicht")
+	hud._wardrobe.close()
+	check(not _game.player.in_menu and _game.wardrobe.fresh.is_empty(), "Spind bleibt offen")

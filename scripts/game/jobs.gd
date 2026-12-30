@@ -61,6 +61,16 @@ func begin(order: Order, size: int) -> void:
 		_open(order, size)
 
 
+## Ein goldener Auftrag liegt ganz oben, ohne Besonderheiten.
+func open_golden(lane: int, size: int) -> Job:
+	_game._order_count += 1
+	var order := _game._draw_order(_game.demand, _game._packs_there(_game.stock()))
+	order.move_to(lane)
+	_game.orders.push_front(order)
+	_open(order, size)
+	return order.job
+
+
 func _open(order: Order, size: int) -> void:
 	var job := Job.new()
 	job.number = order.number
@@ -199,7 +209,7 @@ func to_save(place_of: Callable) -> Array:
 			ready.append([order.to_save(), order.earned, order.by_hand, order.share, order.flaws.duplicate(), order.counted,
 					place_of.call(order.place) if order.by_hand else -1])
 		result.append([job.number, job.size, job.lane, job.drawn, job.own, ready,
-				job.ahead.map(func(order: Order) -> Array: return order.to_save())])
+				job.ahead.map(func(order: Order) -> Array: return order.to_save()), [job.golden, job.goal, job.left, job.begun]])
 	return result
 
 
@@ -212,6 +222,12 @@ func from_save(data: Array, pallets: Array[Pallet]) -> void:
 		job.lane = entry[2]
 		job.drawn = entry[3]
 		job.own = entry[4]
+		# Ältere Spielstände kennen den goldenen Auftrag noch nicht.
+		if entry.size() > 7:
+			job.golden = entry[7][0]
+			job.goal = entry[7][1]
+			job.left = entry[7][2]
+			job.begun = entry[7][3]
 		for part: Array in entry[5]:
 			var order := Order.from_save(part[0])
 			order.job = job

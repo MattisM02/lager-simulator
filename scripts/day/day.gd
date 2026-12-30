@@ -21,6 +21,8 @@ signal radio_used
 signal bet_taken
 ## Vor den Andenken an die Meilensteine.
 signal trophies_used
+signal locker_used
+signal machine_used(machine: LuckyMachine)
 
 ## MORNING: vom Auto bis zur Stempeluhr. WORK: eingestempelt. EVENING: ausgestempelt, auf dem Weg
 ## zum Auto. HOME: Der Tag ist abgerechnet, bis es weitergeht.
@@ -478,6 +480,11 @@ func _at_hand() -> Array:
 			# Nicht durch die Wand: Die beiden Spinde stehen Rücken an Rücken.
 			if _near(spot, REACH) and Entrance._zone(player.global_position) == Entrance._zone(spot):
 				return ["E  Umziehen", _change.bind(spot)]
+	# In Arbeitskleidung liegt dort, was man an der Fundkiste gewonnen hat.
+	elif changed:
+		for spot: Vector3 in [Entrance.MEN_LOCKER, Entrance.WOMEN_LOCKER]:
+			if _near(spot, REACH) and Entrance._zone(player.global_position) == Entrance._zone(spot):
+				return ["E  Spind", locker_used.emit]
 	if phase == Phase.MORNING and changed and bet.id != &"" and _near(Entrance.PINBOARD, REACH):
 		return ["Die Wette gilt", Callable()] if bet.taken else ["E  Wette annehmen", take_bet]
 	var errand := incidents.at_hand() if phase == Phase.WORK else []
