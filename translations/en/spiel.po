@@ -532,8 +532,8 @@ msgstr "+%d%% walking speed"
 msgid "%d Aufträge, alle %d s"
 msgstr "%d orders, every %d s"
 
-msgid "packt Aufträge selbst"
-msgstr "packs orders on their own"
+msgid "%d eingestellt"
+msgstr "%d hired"
 
 msgid "–%d %% Einkaufspreis"
 msgstr "–%d%% purchase price"

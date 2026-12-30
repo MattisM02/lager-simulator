@@ -198,7 +198,9 @@ func _tell() -> void:
 	_title.text = data.name
 	_area.text = "%s  ·  %d / %d" % [tr(_areas[data.area].name), count, data.max]
 	Ui.tint(_area, color)
-	_effect.text = _progress.effect(id, count) if full else change(_progress.effect(id, count) if count > 0 else "", _progress.effect(id, count + 1))
+	# Beim Personal sagt erst „0 → 1“, dass noch niemand da ist.
+	var shows_now := count > 0 or id == &"personal"
+	_effect.text = _progress.effect(id, count) if full else change(_progress.effect(id, count) if shows_now else "", _progress.effect(id, count + 1))
 	var needs := []
 	var rival := _progress.rival(id)
 	if state == SkillTree.Knot.State.BLOCKED:
