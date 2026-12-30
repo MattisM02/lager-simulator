@@ -40,6 +40,7 @@ func _run() -> void:
 	for i in 30:
 		await physics_frame
 	var watch := PackingWatch.new(_game, errors)
+	var crew_log := CrewLog.new(_game)
 	watch.open(int(values.saat), int(values.packer), values.voll != "0", int(values.bt))
 	var plays: bool = values.spieler != "0"
 	_game.crew._grid.scan(Hall.room_rect())
@@ -52,6 +53,7 @@ func _run() -> void:
 		if i == last:
 			print("%4d s  VERLÄNGERT, noch auffällig: %s" % [i, ", ".join(watch.held())])
 		watch.second(i)
+		crew_log.second(i)
 		if plays:
 			_order_goods()
 			var who: Node3D = _player.vehicle if _player.vehicle else _player
@@ -68,5 +70,6 @@ func _run() -> void:
 				_play()
 			await physics_frame
 	_release()
+	crew_log.close()
 	var title := "Saat %s, %s s, %s Packer%s" % [values.saat, values.sekunden, values.packer, (", Spieler packt mit" if plays else "") + (", Wareneingang voll" if values.voll != "0" else "") + (", %s BT-Fahrer" % values.bt if values.bt != "1" else "")]
 	quit(0 if watch.close(title, plays) else 1)
