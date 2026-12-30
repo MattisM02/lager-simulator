@@ -2665,7 +2665,7 @@ func test_hud_card_counts_own_crates() -> void:
 	await _frames(12)
 	var row := hud._orders.cards()[0]
 	check(not row._mine and not row._grid.visible, "zählt beim Auftrag des Personals mit")
-	check(row._load.visible and row._pallets.text == "1" and row._packs.text == "3" and not row._minis[0].visible, "Zeile nennt falschen Umfang")
+	check(row._load.visible and not row._pallets.visible and row._packs.text.begins_with("3 ") and not row._minis[0].visible, "Zeile nennt falschen Umfang")
 
 
 func test_hud_sounds_are_clean() -> void:
