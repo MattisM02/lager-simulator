@@ -103,31 +103,79 @@ static func _curls(geo: Geo, tint: Color, skin: Callable, low: bool, dice: Rando
 			geo.hose(mat, 0.0011, line, 1, 3)
 
 
-## Vom Scheitel zu beiden Seiten hinunter, vorn bis an die Schläfen: viele feine Strähnen in fast einem Ton.
+## Vom Scheitel zu beiden Seiten hinunter, vorn bis an die Schläfen. Unten eine dunkle Fläche, darüber drei Lagen Karten.
 static func _bob(geo: Geo, tint: Color, skin: Callable, low: bool, dice: RandomNumberGenerator) -> void:
-	const COUNT := 105
-	for layer in 3:
-		for half: float in [-1.0, 1.0]:
-			for i in COUNT:
-				var back := clampf((i + dice.randf_range(-0.6, 0.6)) / (COUNT - 1.0), 0.0, 1.0)
-				var turn := lerpf(deg_to_rad(54), PI - 0.01, back)
-				var out := Vector3(sin(turn) * half, 0, cos(turn))
-				var off := 0.0025 + 0.0035 * layer + dice.randf_range(0.0, 0.002)
-				var aside := (out + Vector3.UP * 0.12).normalized()
-				var line: Array[Vector3] = []
-				if not low:
-					var lean := lerpf(deg_to_rad(47), deg_to_rad(-55), back)
-					var root := Vector3(-0.1 + half * 0.03, cos(lean), sin(lean)).normalized()
-					for part: float in [0.0, 0.3, 0.65]:
-						var way := root.slerp(aside, part)
-						line.append(_on(skin, way) + way * off * (0.35 if part == 0.0 else 1.0))
-				var side := _on(skin, aside) + out * (off + 0.003)
-				line.append(side)
-				var end := Vector3(side.x, 1.594 + 0.006 * layer + dice.randf_range(-0.004, 0.004), side.z)
-				# Wangen und Kiefer sind manchmal breiter: Das Haar liegt davor, nicht darin.
-				line.append(_before(skin, side.lerp(end, 0.55) + out * 0.006, out, off))
-				line.append(_before(skin, end - out * 0.01, out, off))
-				geo.hose(_strand(tint, dice, 1.0, 0.07), 0.0031, line, 3, 4)
+	var hair := HairCards.new(dice)
+	for half: float in [-1.0, 1.0]:
+		var lines := []
+		var outs := []
+		for i in 25:
+			var path := _bob_path(skin, half, lerpf(0.035, 1.0, i / 24.0), 0.0, 1.604)
+			lines.append(path[0])
+			outs.append(path[1])
+		hair.sheet(lines, outs, BOB_SIDE, low)
+		for layer in 4:
+			var count: int = [30, 26, 16, 7][layer]
+			for i in count:
+				var back := clampf((i + dice.randf_range(-0.4, 0.4)) / (count - 1.0), 0.0, 1.0)
+				var path := _bob_path(skin, half, back, 0.0022 + 0.0024 * layer + dice.randf_range(0.0, 0.0015), 1.588 + 0.006 * layer + dice.randf_range(-0.008, 0.008))
+				hair.card(path[0], path[1], dice.randf_range(0.02, 0.028), layer as HairCards.Kind, dice.randf_range(-0.12, 0.12), 0.85, BOB_SIDE, low, 0.8)
+	if not low:
+		_hairline(hair, skin, -1.0, dice)
+		_hairline(hair, skin, 1.0, dice)
+	hair.finish(geo, HairCards.look(tint))
+
+
+## Der wievielte Punkt von _bob_path liegt an der Seite des Kopfes? Darüber ist kein Platz unter einem Helm.
+const BOB_SIDE := 6
+
+
+## Eine Strähne vom Scheitel nach unten: [Punkte, Richtungen vom Kopf weg]. back: 0 an der Schläfe, 1 am Hinterkopf.
+static func _bob_path(skin: Callable, half: float, back: float, off: float, end_high: float) -> Array:
+	var turn := lerpf(deg_to_rad(56), PI - 0.01, back)
+	var out := Vector3(sin(turn) * half, 0, cos(turn))
+	var aside := (out + Vector3.UP * 0.12).normalized()
+	var line: Array[Vector3] = []
+	var outs: Array[Vector3] = []
+	var lean := lerpf(deg_to_rad(65), deg_to_rad(-55), pow(back, 0.8))
+	var root := Vector3(-0.16, cos(lean), sin(lean)).normalized()
+	# Vorn liegt es am Ansatz an, dahinter hat es Fülle.
+	var full := lerpf(0.0025, 0.0095, smoothstep(0.0, 0.22, back))
+	for part: float in [0.0, 0.1, 0.24, 0.4, 0.58, 0.79]:
+		var way := root.slerp(aside, part)
+		line.append(_on(skin, way) + way * (off * (0.3 if part == 0.0 else 1.0) + lerpf(full, 0.009, part) * smoothstep(0.0, 0.24, part)))
+		outs.append(way)
+	var side := _on(skin, aside) + out * (off + 0.009)
+	line.append(side)
+	outs.append(aside)
+	# Unten zieht es leicht nach innen, über dem Ohr bleibt Platz.
+	for part: float in [0.2, 0.42, 0.7, 1.0]:
+		var at := Vector3(side.x, lerpf(side.y, end_high, part), side.z) + out * (0.008 * sin(part * PI) - 0.011 * part * part)
+		line.append(_before(skin, at, out, off + 0.005))
+		outs.append((out + Vector3.UP * lerpf(0.1, -0.25, part)).normalized())
+	# Kein Knick, wo es vom Kopf herunterfällt
+	for turn_round in 2:
+		var before := line.duplicate()
+		for i in range(3, line.size() - 1):
+			line[i] = before[i] * 0.5 + (before[i - 1] + before[i + 1]) * 0.25 + outs[i] * 0.0006
+	return [line, outs]
+
+
+## Der Ansatz an Stirn und Schläfe: kurze dünne Strähnen aus der Haut heraus, die sich unter das lange Haar legen.
+static func _hairline(hair: HairCards, skin: Callable, half: float, dice: RandomNumberGenerator) -> void:
+	for i in 26:
+		var turn := deg_to_rad(lerpf(-6.0, 74.0, (i + dice.randf_range(-0.4, 0.4)) / 25.0))
+		# Knapp unter dem Haar beginnen
+		var high := lerpf(0.41, 0.16, smoothstep(0.1, 1.15, absf(turn))) + dice.randf_range(-0.03, 0.02)
+		var root := Vector3(sin(turn) * half * cos(high), sin(high), cos(turn) * cos(high))
+		var to := (root + Vector3(half * 0.42, 0.34 * cos(turn), -0.3)).normalized()
+		var line: Array[Vector3] = []
+		var outs: Array[Vector3] = []
+		for part: float in [0.0, 0.35, 0.7, 1.0]:
+			var way := root.slerp(to, part)
+			line.append(_on(skin, way) + way * (0.0004 + 0.006 * part * part))
+			outs.append(way)
+		hair.card(line, outs, dice.randf_range(0.014, 0.022), HairCards.Kind.THIN if i % 3 else HairCards.Kind.LOOSE, 0.0, 1.0)
 
 
 static func _tail(geo: Geo, tint: Color, skin: Callable, dice: RandomNumberGenerator) -> void:
