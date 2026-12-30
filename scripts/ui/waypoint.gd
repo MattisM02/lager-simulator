@@ -138,7 +138,8 @@ func tick(delta: float, player: Player, wanted: bool, avoid: Array[Control]) -> 
 	if not placed:
 		_sign.position = Vector2((size.x - _sign.size.x) / 2, FREE[1])
 		return
-	_distance.text = "%d m" % roundi(away)
+	# Wer schon davorsteht, braucht keine Meter.
+	_distance.text = "%d m" % roundi(away) if away >= 1.5 else ""
 	var camera := get_viewport().get_camera_3d()
 	var target: Vector3 = _step.at + Vector3.UP * LIFT
 	var spot := camera.unproject_position(target)
