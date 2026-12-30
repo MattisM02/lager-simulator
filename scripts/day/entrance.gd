@@ -802,7 +802,8 @@ func _build_doors() -> void:
 		var leaf := _door(Vector3(OFFICE_DOOR + side * 0.375, FLOOR, SOUTH), 180.0 if side > 0.0 else 0.0, 0.75, SwingDoor.Kind.GLASS)
 		leaf.locked = true
 	var frames := Geo.new()
-	var dark := Geo.material(Color(0.3, 0.32, 0.34), 0.45, 0.5)
+	# Lackiert, nicht metallisch: Sonst springt die Farbe, sobald die Spiegelung des Raums wechselt.
+	var dark := Geo.material(Color(0.13, 0.14, 0.15), 0.6)
 	for door in _doors:
 		if door.locked:
 			continue
