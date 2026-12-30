@@ -160,6 +160,24 @@ func test_evening_lasts_as_long_as_it_has_to_tell() -> void:
 	check(lasted[0] < 5.0 and lasted[0] < lasted[1] and lasted[12] < 11.0, "Dauer in Sekunden: %s" % lasted)
 
 
+func test_evening_starts_the_engine_after_the_door() -> void:
+	await _start()
+	_go_home()
+	var heard: Array[StringName] = []
+	for i in 90:
+		for id: StringName in Balance.EVENING_SOUNDS:
+			if id not in heard and _plays(id):
+				heard.append(id)
+				if id == &"car_start":
+					check(_view.evening._look.get_shader_parameter("amount") < 0.2, "Das Bild ist schon vor dem Motor weich")
+		await physics_frames(1)
+	check(heard == Array(Balance.EVENING_SOUNDS.keys(), TYPE_STRING_NAME, &"", null), "Gehört: %s" % [heard])
+
+
+func _plays(id: StringName) -> bool:
+	return Noises._playing.any(func(player: Variant) -> bool: return is_instance_valid(player) and player.stream == Noises.stream(id))
+
+
 ## Der Host ist schon im nächsten Morgen, der Gast liest noch: Ihm wird nichts weggenommen und kein Tag übersprungen.
 func test_evening_of_a_guest_survives_the_host_moving_on() -> void:
 	await _start()

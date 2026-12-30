@@ -368,8 +368,10 @@ func _stamp_out() -> void:
 func _go_home() -> void:
 	phase = Phase.HOME
 	var result := _settle()
-	for id: StringName in [&"keys", &"car_door", &"car_start"]:
-		Noises.play(_place, id, Entrance.CAR + Vector3.UP)
+	# Schlüssel, Tür, Motor: nacheinander, sonst geht der Motor unter.
+	var sounds := _place.create_tween().set_parallel()
+	for id: StringName in Balance.EVENING_SOUNDS:
+		sounds.tween_callback(Noises.play.bind(_place, id, Entrance.CAR + Vector3.UP)).set_delay(Balance.EVENING_SOUNDS[id])
 	stepped.emit(&"feierabend")
 	ended.emit(result)
 	_game.store_now()

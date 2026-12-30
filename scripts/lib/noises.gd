@@ -109,7 +109,7 @@ const SHOTS := {
 	&"punch_clock": {"volume": -6.0, "reach": 18.0, "pitch": 0.2, "sway": 0.5},
 	&"coffee": {"volume": -12.0, "reach": 15.0, "pitch": 0.2, "sway": 0.5},
 	&"car_door": {"volume": -2.0, "reach": 45.0, "pitch": 0.5, "sway": 1.0},
-	&"car_start": {"volume": -9.0, "reach": 50.0, "pitch": 0.2, "sway": 0.5},
+	&"car_start": {"volume": -5.0, "reach": 50.0, "pitch": 0.2, "sway": 0.5},
 	&"keys": {"volume": -14.0, "reach": 10.0, "pitch": 0.8, "sway": 1.5},
 	&"stair": {"volume": -9.0, "reach": 25.0, "pitch": 0.9, "sway": 2.0},
 	# Bruch, Pfützen und Aufräumen
