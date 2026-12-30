@@ -296,6 +296,31 @@ func _all(pool: StringName) -> Array:
 	return MatzeLines.POOLS[pool]
 
 
+## Seine Sprechblase steht vor allem. Hinter einer Wand bleibt sie darum weg, im selben Raum und mit freiem Blick nicht.
+func test_tutorial_bubble_stays_behind_walls() -> void:
+	await _start()
+	_player.set_physics_process(false)
+	var matze := _tour.matze
+	matze.set_physics_process(false)
+	_tour.set_process(false)
+	_tour.set_physics_process(false)
+	var hall := Vector3(20, 0, 30)
+	var camera := Camera3D.new()
+	add_child(camera)
+	camera.make_current()
+	matze.global_position = hall
+	await physics_frames(3)
+	matze.grumble("Deichsel nehmen.")
+	for spot: Array in [[hall + Vector3(-4, 1.7, 0), true], [Vector3(-20, 1.7, -10), true], [Vector3(Entrance.HALLWAY, 1.7, 35), false],
+			[Vector3(Entrance.MEN.get_center().x, 1.7, 25), false], [Vector3(Entrance.WOMEN.get_center().x, 1.7, 31), false], [hall + Vector3(-4, 1.7, 0), true]]:
+		camera.look_at_from_position(spot[0], hall + Vector3.UP * 2.0)
+		await physics_frames(2)
+		matze._zoom_speech()
+		check(matze._speech._text.is_visible_in_tree() == spot[1], "von %s: zu sehen %s" % [spot[0], not spot[1]])
+		check(matze.bubble(camera).has_area() == spot[1], "von %s: Fläche %s" % [spot[0], matze.bubble(camera)])
+	camera.free()
+
+
 func _stand(at: Vector3) -> void:
 	_day._put(at, 0.0)
 	await physics_frames(3)

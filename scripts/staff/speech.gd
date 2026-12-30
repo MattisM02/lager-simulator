@@ -7,6 +7,12 @@ const LOOK := preload("res://assets/shaders/speech_plate.gdshader")
 ## Rand um die Schrift in Metern.
 const MARGIN := Vector2(0.055, 0.03)
 
+## Falsch: Er steht hinter einer Wand. Der Satz läuft weiter, zu sehen ist er nicht.
+var is_near := true:
+	set(value):
+		is_near = value
+		_plate.visible = value
+		_text.visible = value
 var _text: Label3D
 var _zoom := 1.0
 var _fine := 0.0
@@ -49,7 +55,7 @@ func zoom(factor: float) -> void:
 ## Wo die Platte im Bild steht, leer, wenn man sie nicht sieht.
 func rect(camera: Camera3D) -> Rect2:
 	var middle := global_position + camera.global_basis.y * _plate.position.y
-	if not visible or camera.is_position_behind(middle):
+	if not visible or not is_near or camera.is_position_behind(middle):
 		return Rect2()
 	var half := (_plate.mesh as QuadMesh).size / 2
 	var from := camera.unproject_position(middle - camera.global_basis.x * half.x + camera.global_basis.y * half.y)

@@ -87,6 +87,16 @@ func _zoom_speech() -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera and _speech and _speech.visible:
 		_speech.zoom(clampf(camera.global_position.distance_to(global_position) / SPEECH_NEAR, 1.0, SPEECH_ZOOM))
+		_speech.is_near = _is_heard(camera.global_position)
+
+
+## Seine Worte stehen vor allem, auch vor Wänden. Darum nur für alle in seinem Raum oder mit freiem Blick zu ihm; sonst
+## führt der Wegweiser.
+func _is_heard(from: Vector3) -> bool:
+	if Entrance._zone(from) == Entrance._zone(global_position):
+		return true
+	var query := PhysicsRayQueryParameters3D.create(from, _speech.global_position, Layers.WORLD)
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
 ## listener: dorthin schaut er im Stehen. taps: wippt mit dem Fuß. late: schaut auf die Uhr.
