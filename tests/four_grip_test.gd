@@ -101,8 +101,11 @@ func test_takes_and_puts_back_up_to_four() -> void:
 		if is_instance_valid(pallet) and not pallet.is_queued_for_deletion():
 			check(pallet.crates.size() == count - many, "Auf der Palette: %d" % pallet.crates.size())
 			await physics_frames(20)
+			var before := "Hinweis '%s', Ziel %s, zur Hand %s, Helfer %s, steht %s, Blick %.2f/%.2f" % [_player.prompt(), _player.find_target(),
+					_game.day._at_hand() if _game.day else [], _player.helper_in_reach(), _player.global_position, _player.rig.yaw, _player.rig.pitch]
 			_player.interact()
-			check(_player.carried.is_empty() and pallet.crates.size() == count, "Von %d: nicht alles zurück" % count)
+			check(_player.carried.is_empty() and pallet.crates.size() == count, "Von %d: nicht alles zurück, trägt %s, Palette %s mit %d; davor %s"
+					% [count, _player.carried, pallet, pallet.crates.size(), before])
 			await physics_frames(60)
 			pallet.free()
 		_player.carry([])
