@@ -7,6 +7,8 @@ extends "res://tools/play_first_order.gd"
 ## Der BT-Fahrer darf nie klemmen (NETZ BT) und nie müßig sein, solange etwas zu fahren ist (MUESSIG). Ein einzelner ist bei vier
 ## Packern ein gewollter Engpass. Ab bt=2 muss er mithalten: Nichts Gepacktes liegt länger als zwei Minuten, fast alles geht hinaus.
 ## BESTAND: Ware verschwand oder entstand. HAENGT: steht mitten in der Arbeit still. DRAUSSEN: außerhalb der Halle.
+## KOMMT NICHT VORAN: 60 s an derselben Sache, auch über mehrere Versuche und mit Schritten dazwischen.
+## STECKT IM REGAL: steht 10 s zu Fuß in der Grundfläche eines Regals.
 ## spieler=1: Jemand geht und fährt dazwischen, packt eigene Aufträge, verlädt sie und bestellt nach (Bot aus play_first_order.gd). Sonst steht
 ## die Figur still am Startplatz. Dann bestellt niemand nach und der Eilauftrag bleibt dem Spieler: Fehlt Ware, darf ein Packer frei sein.
 
