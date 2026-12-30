@@ -2658,14 +2658,14 @@ func test_building_rules() -> void:
 	var count := _racks().size()
 	check(planner.place(&"regal", Vector3(4, 0, 30), 0.0), "freier Platz abgelehnt")
 	await physics_frames(2)
-	check(_game.money == 550 and _racks().size() == count + 1, "Regal nicht gekauft")
+	check(_game.money == 1000 - Rack.PRICE and _racks().size() == count + 1, "Regal nicht gekauft")
 	for blocked: Vector3 in [Vector3(4, 0, 30), Vector3(6, 0, -4), Vector3(18, 0, 40), Vector3(0, 0, 16), Vector3(24, 0, 0)]:
 		check(not planner.can_place(&"regal", blocked, 0.0), "Regal bei %s erlaubt" % blocked)
 	_game.money = 100
 	check(not planner.place(&"regal", Vector3(4, 0, 34), 0.0), "Kauf ohne Geld")
 	check(planner.demolish(Vector3(4, 0, 30)), "leeres Regal nicht abgerissen")
 	check(not planner.demolish(_racks()[0].global_position), "volles Regal abgerissen")
-	check(_game.money == 325, "Geld nach Abriss: %d" % _game.money)
+	check(_game.money == 100 + Rack.PRICE / 2, "Geld nach Abriss: %d" % _game.money)
 
 
 func test_quality_levels_can_be_cycled() -> void:
@@ -6832,7 +6832,7 @@ func test_hud_plan_bar_marks_what_is_too_expensive() -> void:
 	_tap(KEY_TAB)
 	# Bis alle Kacheln an ihrem Platz sind.
 	await _frames(120)
-	_game.money = 500
+	_game.money = Rack.PRICE + 50
 	await _frames(12)
 	var planner: Planner = _game.get_node("Planner")
 	var lift: PlanBar.Tile = hud._plan._tools[&"stapler"]
