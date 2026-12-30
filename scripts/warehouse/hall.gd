@@ -1301,6 +1301,8 @@ func _build_shafts() -> void:
 	const LEAN := Vector3(1.9, 0, 1.3)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var spots := SurfaceTool.new()
+	spots.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var z := NORTH + 5.0
 	var count := 0
 	while z < MAX_SOUTH - 2.0:
@@ -1315,23 +1317,24 @@ func _build_shafts() -> void:
 				var a: Vector3 = corners[i]
 				var b: Vector3 = corners[(i + 1) % 4]
 				_quad(tool, [top + a, top + b, bottom + b * 1.35, bottom + a * 1.35], Vector2(0, count + i * 0.7))
-			_quad(tool, corners.map(func(at: Vector3) -> Vector3: return bottom + at * 1.6), Vector2(1, 0))
+			_quad(spots, corners.map(func(at: Vector3) -> Vector3: return bottom + at * 1.6), Vector2(1, 0))
 			count += 1
 		z += 9.0
-	var light := ShaderMaterial.new()
-	light.shader = load("res://assets/shaders/shaft.gdshader")
-	# Nach den Markierungen, aber vor den Lachen: Sonst läge der Lichtfleck wie Milch auf dunklem Wein.
-	light.render_priority = -3
-	light.set_shader_parameter("tint", Color(0.6, 0.7, 1.0) if Site.value("night") else Color(1.0, 0.94, 0.82))
-	light.set_shader_parameter("strength", Site.value("glass_light"))
-	tool.set_material(light)
-	var shafts := MeshInstance3D.new()
-	shafts.name = "Shafts"
-	shafts.mesh = tool.commit()
-	shafts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shafts.layers = Layers.INDOOR
-	_content.add_child(shafts)
-	_fade(shafts)
+	for part: Array in [["Shafts", tool, "shaft"], ["ShaftSpots", spots, "shaft_spot"]]:
+		var light := ShaderMaterial.new()
+		light.shader = load("res://assets/shaders/%s.gdshader" % part[2])
+		# Nach den Markierungen, aber vor den Lachen: Sonst läge der Lichtfleck wie Milch auf dunklem Wein.
+		light.render_priority = -3
+		light.set_shader_parameter("tint", Color(0.6, 0.7, 1.0) if Site.value("night") else Color(1.0, 0.94, 0.82))
+		light.set_shader_parameter("strength", Site.value("glass_light"))
+		part[1].set_material(light)
+		var shafts := MeshInstance3D.new()
+		shafts.name = part[0]
+		shafts.mesh = part[1].commit()
+		shafts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shafts.layers = Layers.INDOOR
+		_content.add_child(shafts)
+		_fade(shafts)
 
 
 func _quad(tool: SurfaceTool, at: Array, kind: Vector2) -> void:
