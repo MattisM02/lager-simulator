@@ -57,6 +57,8 @@ var _at_gate := false
 var _goal := Vector3.INF
 var _path := PackedVector3Array()
 var _stuck := 0
+var _rest := Vector3.INF
+var _rested := 0
 var _since := 0
 var _bound := Vector3.INF
 var _last := Vector3.ZERO
@@ -798,6 +800,13 @@ func _steer_to(point: Vector3, back: bool) -> void:
 	var vehicle := _player.vehicle
 	_stuck = _stuck + 1 if vehicle.global_position.distance_to(_last) < 0.004 else 0
 	_last = vehicle.global_position
+	# Zittert er nur auf der Stelle, zählt das nach drei Sekunden auch als fest.
+	if _rest.distance_to(_last) > 0.25:
+		_rest = _last
+		_rested = _frame
+	elif _frame - _rested > 180:
+		_rested = _frame
+		_stuck = maxi(_stuck, 41)
 	var way := point - vehicle.global_position
 	var nose := vehicle.global_basis.z if back else -vehicle.global_basis.z
 	var off := wrapf(atan2(way.x, way.z) - atan2(nose.x, nose.z), -PI, PI)
