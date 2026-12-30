@@ -25,6 +25,7 @@ const GOLD := Color(1.0, 0.8, 0.25)
 
 ## Tempo auf eigenen Wegen (m/s).
 var stroll := 0.0
+var _spurred := false
 var order: Order
 var nickname := ""
 ## Steigt mit jedem Auftrag, siehe Progress.train.
@@ -332,9 +333,8 @@ func work(delta: float) -> void:
 	_far_shadow.update()
 	# In der Besprechung steht jeder in seiner Haltung da, ohne Becher vor dem Gesicht.
 	_avatar.has_break = is_resting() and not _in_meeting
-	# Wer sich auf der Stelle dreht, setzt dabei die Füße um.
-	var strides := maxf(_speed, absf(gait.spin()) * 0.22)
-	_avatar.update(null, minf(strides / scale.x, 5.0), grip.uses_hands() or errand.reaches(), _head_turn(delta) if _in_meeting else 0.0, false)
+	_avatar.steps_in_place = true
+	_avatar.update(null, minf(_speed / scale.x, 5.0), grip.uses_hands() or errand.reaches(), _head_turn(delta) if _in_meeting else 0.0, false)
 
 
 ## Auf dem Fahrzeug: Sie sitzt oder steht, wo es sie hinträgt.
@@ -438,9 +438,10 @@ func _size_badge(distance: float) -> void:
 
 ## Name und Tätigkeit, nur von oben zu sehen: 0 = aus.
 func show_tag(amount: float) -> void:
-	# Schilder blenden weich, da genügt jedes dritte Bild.
-	if (Engine.get_process_frames() + get_index()) % 3:
+	# Schilder blenden weich, da genügt jedes fünfte Bild. Nur der Ansporn zeigt sich sofort.
+	if (Engine.get_process_frames() + get_index()) % 5 and _spurred == (boost > 0.0):
 		return
+	_spurred = boost > 0.0
 	tag.visible = amount > 0.01 and not is_resting()
 	if tag.visible:
 		tag.transparency = 1.0 - amount
