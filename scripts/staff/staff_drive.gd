@@ -115,10 +115,45 @@ func cargo() -> Pallet:
 
 func drive(to: Vector3, look := Vector3.INF) -> void:
 	_begin()
+	if not look.is_finite():
+		_moves = _way_out()
+		_moves.append([Move.DRIVE, to])
+		return
+	var yaw := atan2(to.x - look.x, to.z - look.z)
+	var turns := _turns_before(to, yaw)
 	_moves = _way_out()
-	_moves.append([Move.DRIVE, to])
-	if look.is_finite():
-		_moves.append([Move.LIFT, vehicle.fork_height, atan2(to.x - look.x, to.z - look.z)])
+	_moves.append_array([[Move.DRIVE, turns], [Move.LIFT, vehicle.fork_height, yaw]])
+	if turns != to:
+		_moves.append([Move.SLIDE, to])
+
+
+## Kommt er von der falschen Seite und dort nicht herum, etwa am Gangende, dreht er weiter vorn und schiebt rückwärts hinein.
+func _turns_before(to: Vector3, yaw: float) -> Vector3:
+	var out := Vector3(-sin(yaw), 0, -cos(yaw))
+	var way := (to - vehicle.position) * Vector3(1, 0, 1)
+	if not vehicle is HandJack or way.normalized().dot(out) > 0.3 or absf(angle_difference(vehicle.rotation.y, yaw)) < 0.3 and way.length() < 1.0:
+		return to
+	# Gedreht wird mit steiler Deichsel, dicht am Gerät.
+	var seat := vehicle.seat
+	vehicle.seat = (HandJackModel.handle(0.0, Balance.CREW_DRAWBAR_NEAR) + HandJack.Walk.pull) * Vector3(1, 0, 1)
+	var found := to
+	for far: float in [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]:
+		var there := to + out * far
+		if not grid.is_free(there):
+			break
+		if _turns_free(there, yaw):
+			found = there
+			break
+	vehicle.seat = seat
+	return found
+
+
+## Kommt er hier aus der Gegenrichtung herum, links oder rechts?
+func _turns_free(there: Vector3, yaw: float) -> bool:
+	for side: float in [1.0, -1.0]:
+		if not range(0, 11).any(func(i: int) -> bool: return not _touches(yaw + side * PI * i / 10.0, [], there).is_empty()):
+			return true
+	return false
 
 
 ## Alles auf der Gabel, von innen nach außen.
@@ -280,9 +315,8 @@ func _turning_place(at: Vector3, out: Vector3, yaw: float) -> Vector3:
 		var there := at + out * far
 		if not grid.is_free(there):
 			break
-		for side: float in [1.0, -1.0]:
-			if not range(0, 11).any(func(i: int) -> bool: return not _touches(yaw + side * PI * i / 10.0, [], there).is_empty()):
-				return there
+		if _turns_free(there, yaw):
+			return there
 	return at
 
 

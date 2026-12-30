@@ -22,10 +22,20 @@ var delivered := false
 var stuck := &""
 
 var _pause := 0.0
+var _checks := 0.0
 var _backs_off := false
 var _from: Pallet
 ## Der Halteplatz, der ihm gerade gehört: wo Gerät, Last und Person stehen. Kein anderer steuert ihn an.
 var claim: Array[Vector3] = []
+## Jedes Mal, wenn ein Packer neu planen musste. Nur zum Nachsehen: Im besten Fall bleibt das leer.
+static var replanned: Array[String] = []
+## So lange (s) geht nichts voran, bei wie vielen Packungen, und wie nah (m) er der Ware dabei schon war.
+var _idle := 0.0
+var _count := 0
+var _nearest := INF
+## Wie oft er bei dieser Ware schon neu geplant hat, und wo er nicht noch einmal hält.
+var _plans := 0
+var _shuns: Array[Vector3] = []
 ## So lange (s) wartet er schon auf einen Platz.
 var waits := 0.0
 
@@ -73,6 +83,7 @@ func part() -> float:
 
 func step(delta: float) -> void:
 	_pause -= delta
+	_watch(delta)
 	waits = waits + delta if stuck == Duty.NO_SPACE and who.duty == null else 0.0
 	if delivered or who.duty or _pause > 0.0 or not who.lanes.is_usable():
 		return
@@ -82,6 +93,50 @@ func step(delta: float) -> void:
 		return
 	duty.stays = true
 	who.give(duty)
+
+
+## Das Auffangnetz: Hat er lange nichts gepackt, plant er neu.
+func _watch(delta: float) -> void:
+	if delivered or not is_instance_valid(pallet) or jack.load_pallet != pallet or pallet.crates.size() >= goods.size():
+		_idle = 0.0
+		return
+	if pallet.crates.size() != _count:
+		_count = pallet.crates.size()
+		_nearest = INF
+		_idle = 0.0
+		_plans = 0
+		_shuns.clear()
+	_idle += delta
+	_checks -= delta
+	if _checks > 0.0:
+		return
+	_checks = 1.0
+	var source := _source(goods[_count])
+	if source == null and who.grip.goods.is_empty():
+		# Es fehlt Ware, da hilft kein anderer Plan.
+		_idle = 0.0
+		return
+	if source and jack.position.distance_to(source.global_position) < _nearest - 1.0:
+		_nearest = jack.position.distance_to(source.global_position)
+		_idle = 0.0
+	if _idle > Balance.CREW_REPLANS:
+		_replan()
+
+
+func _replan() -> void:
+	_idle = 0.0
+	_plans += 1
+	replanned.append("%s Auftrag #%d, %s bei %d von %d, %s, %s, Gerät %s" % [who.nickname, order.number, goods[_count], _count, goods.size(),
+			"zu Fuß" if _plans > 1 else "anderer Halteplatz", stuck, jack.position.snappedf(0.1)])
+	if claim:
+		_shuns.append(claim[0])
+	claim.clear()
+	waits = 0.0
+	if who.duty:
+		who.errand.restart()
+	# Zu Fuß bleibt das Gerät, wo es ist.
+	_backs_off = _plans == 1
+	_pause = 0.0
 
 
 ## Ein Stück ist zu Ende.
@@ -183,15 +238,16 @@ func _pick(there: int) -> Duty:
 	if source == null:
 		stuck = Duty.NO_GOODS
 		return null
-	var stop := _stop_beside(source)
-	if stop.is_empty():
+	var walks := _plans > 1
+	var stop := {} if walks else _stop_beside(source)
+	if stop.is_empty() and not walks:
 		stuck = Duty.NO_SPACE
 		return null
-	claim.assign(stop.stands)
+	claim.assign(stop.get("stands", []))
 	stuck = &""
 	_from = source
 	var duty := Duty.new(&"packen", order).mount(jack)
-	if jack.position.distance_to(stop.at) > 0.3:
+	if not walks and jack.position.distance_to(stop.at) > 0.3:
 		duty.drive(stop.at, stop.look)
 	# Alles, was hier liegt, in einem Halt, Einheit für Einheit.
 	var left: int = source.contents().get(good, 0)
@@ -222,7 +278,7 @@ func _stop_beside(source: Pallet) -> Dictionary:
 				if not who.lanes.is_free(at) or not who.lanes.is_free(middle + along * shift) or not who.lanes.is_free(at - back * STANDS) or _is_taken(at, middle + along * shift):
 					continue
 				var stands: Array[Vector3] = [at, middle + along * shift, at - back * STANDS]
-				if _is_claimed(stands):
+				if _is_claimed(stands) or _shuns.any(func(place: Vector3) -> bool: return place.distance_to(at) < 0.5):
 					continue
 				var from := at - jack.position
 				# Am liebsten so, wie er ohnehin ankommt: Wenden schwenkt im Gang weit aus.

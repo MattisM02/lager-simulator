@@ -391,3 +391,53 @@ func test_hauler_takes_three_at_once() -> void:
 			check(brought[i].global_position.distance_to(brought[k].global_position) > 0.9, "Zwei Paletten ineinander")
 	check(_watch.total(BODIES + ["sprung"]) == 0, "%s" % [_watch.events.filter(func(event: Dictionary) -> bool: return event.art in BODIES + ["sprung"]).slice(0, 5)])
 	check(_watch.seconds.wagen_fest < 0.3, "BT %.1f s in etwas Festem: %s" % [_watch.seconds.wagen_fest, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == "wagen_fest").slice(0, 4)])
+
+
+## Am Gangende vor der Ostwand: Er soll nach Westen schauen, kommt aber von Westen und kann dort nicht wenden.
+func test_picker_reaches_the_last_slot_of_the_aisle() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.money = 100000
+	_game.buy_upgrade(&"gang")
+	await physics_frames(120)
+	var member := await _only_one(Vector3(12, 0, 4.0))
+	var jack := _game.crew._jack_of(member)
+	jack.position = Vector3(12, 0, 2.95)
+	jack.rotation.y = -PI / 2
+	await physics_frames(60)
+	jack.grab(Pallet.create())
+	member.give(Duty.new(&"packen").mount(jack).drive(Vector3(21.67, 0, 2.95), Vector3(20.67, 0, 2.95)))
+	for i in 60 * 45:
+		await _look(1)
+		if member.duty == null:
+			break
+	check(member.duty == null and jack.position.distance_to(Vector3(21.67, 0, 2.95)) < 0.3, "Steht bei %s, %.2f" % [jack.position, jack.rotation.y])
+	check(absf(angle_difference(jack.rotation.y, PI / 2)) < 0.1, "Schaut nach %.2f" % jack.rotation.y)
+
+
+## Das Auffangnetz: Kommt sein Gerät nirgends mehr an, plant er neu und holt die Ware am Ende zu Fuß.
+func test_picker_who_never_arrives_walks_in_the_end() -> void:
+	await _start(1)
+	_send_player_away()
+	Picking.replanned.clear()
+	var member := _game.crew.members()[0]
+	member.position = _game.hall.empty_stacks()[0].origin + Vector3(0, 0, 4)
+	_game.orders.resize(1)
+	_game.orders[0].lines = {&"zitronen": 2} as Dictionary[StringName, int]
+	var most := 0
+	for i in 60 * 150:
+		await _look(1)
+		var picking := member.picking
+		if picking == null or not is_instance_valid(picking.pallet) or member.jack.load_pallet != picking.pallet:
+			continue
+		if member.duty and member.duty.step() and member.duty.step()[0] == Duty.Step.DRIVE:
+			member.errand.drive.result = Duty.NO_WAY
+		if picking._plans < 2:
+			# Die Uhr des Netzes läuft hier schneller.
+			picking._idle += 0.1
+		most = maxi(most, picking.pallet.crates.size())
+		if most == 2:
+			break
+	check(Picking.replanned.size() >= 2, "Netz griff nicht: %s" % [Picking.replanned])
+	check(most == 2, "Nur %d auf der Palette, %s" % [most, Picking.replanned])
+	check(_watch.total(["sprung"]) == 0, "Gesprungen")
