@@ -20,10 +20,12 @@ void fragment() {
 	// Dünner Film: Die Farbe wandert mit dem Blickwinkel und langsam mit der Zeit.
 	vec3 film = 0.5 + 0.5 * cos(6.2832 * (edge * 1.4 + phase + TIME * 0.05 + vec3(0.0, 0.33, 0.67)));
 	// Kräftiger als in echt, sonst verschwindet sie vor den hellen Hallenwänden.
-	film = clamp(mix(vec3(dot(film, vec3(0.333))), film, 1.6), 0.0, 1.0);
+	film = clamp(mix(vec3(dot(film, vec3(0.333))), film, 2.2), 0.0, 1.0);
 	// Glanzlichter wie von den Hallenlampen, eines oben, ein schwaches gegenüber.
 	float shine = pow(max(dot(NORMAL, normalize(vec3(-0.45, 0.62, 0.64))), 0.0), 48.0)
 			+ 0.5 * pow(max(dot(NORMAL, normalize(vec3(0.5, -0.55, 0.67))), 0.0), 80.0);
-	ALBEDO = mix(vec3(0.92, 0.97, 1.0), film, 0.85) + shine;
-	ALPHA = clamp(edge * 1.1 + shine + 0.1, 0.0, 1.0) * (1.0 - burst);
+	// Ganz außen eine dunklere Linie in der Farbe des Films: Die zeichnet die Blase auch vor Weiß.
+	float line = smoothstep(0.5, 1.0, edge);
+	ALBEDO = mix(mix(vec3(0.92, 0.97, 1.0), film, 0.9), film * 0.5, line * 0.65) + shine;
+	ALPHA = clamp(edge * 1.2 + shine + 0.12, 0.0, 1.0) * (1.0 - burst);
 }

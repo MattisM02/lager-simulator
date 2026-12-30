@@ -233,15 +233,18 @@ func test_first_person_shows_no_helmet_and_blows_above_the_eyes() -> void:
 	var whole := (piece.get_parent().get_parent() as Node3D).global_basis.get_scale().y
 	check(piece.global_basis.get_scale().y < 0.01 * whole, "In der Ich-Sicht ist der Helm noch %.3f groß" % (piece.global_basis.get_scale().y / whole))
 	var low := [INF]
+	var old := [0.0]
 	var watch := func() -> void:
 		for each: SoapBubbles in get_tree().get_nodes_in_group(SoapBubbles.GROUP):
 			for bubble in each._bubbles:
+				old[0] = maxf(old[0], bubble.age)
 				if bubble.age < 0.05:
 					low[0] = minf(low[0], bubble.at.y - camera.global_position.y)
 	await _walk(15.0, Balance.WALK_SPEED, true, watch)
 	var pool := SoapBubbles.of(_avatar)
 	check(pool.blown >= 2, "In der Ich-Sicht entstehen keine Blasen")
 	check(low[0] > 0.2, "Eine Blase entsteht %.2f m über den Augen" % low[0])
+	check(old[0] > 1.0, "Die Blasen platzen gleich wieder, die älteste wurde %.2f s alt" % old[0])
 	_avatar.free()
 	pool.free()
 

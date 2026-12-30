@@ -18,7 +18,7 @@ const PUFF_RUN := Vector2i(2, 4)
 ## Abstand zwischen zwei Blasen eines Stoßes (s).
 const GAP := Vector2(0.07, 0.16)
 ## In der Ich-Sicht ist der eigene Kopf weggeschrumpft: Dann pustet es so weit über und hinter der Kamera.
-const OVER_EYES := Vector2(0.34, 0.12)
+const OVER_EYES := Vector2(0.42, 0.15)
 
 ## Pustet dieser Helm Seifenblasen?
 var blows := false
@@ -93,11 +93,13 @@ func _blow(at: Vector3, speed: Vector3, delta: float, unseen: bool) -> void:
 		if _gap <= 0.0:
 			_gap = randf_range(GAP.x, GAP.y)
 			_left -= 1
-			var from := at + Vector3(randf_range(-0.012, 0.012), randf_range(-0.012, 0.012), randf_range(-0.012, 0.012))
-			if unseen:
-				var camera := get_viewport().get_camera_3d()
-				var behind := camera.global_basis.z if camera else Vector3.ZERO
-				from += Vector3.UP * OVER_EYES.x + Vector3(behind.x, 0.0, behind.z).normalized() * OVER_EYES.y
+			var from := at
+			var camera := get_viewport().get_camera_3d()
+			if unseen and camera:
+				# Der Ring ist mit dem Kopf weggeschrumpft und liegt am Hals: Maß nimmt hier die Kamera.
+				var behind := camera.global_basis.z
+				from = camera.global_position + Vector3.UP * OVER_EYES.x + Vector3(behind.x, 0.0, behind.z).normalized() * OVER_EYES.y
+			from += Vector3(randf_range(-0.012, 0.012), randf_range(-0.012, 0.012), randf_range(-0.012, 0.012))
 			if not SoapBubbles.of(self).blow(get_instance_id(), from, Vector3(speed.x, 0.0, speed.z)):
 				_left = 0
 		return

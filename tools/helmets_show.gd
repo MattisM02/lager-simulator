@@ -4,7 +4,7 @@ extends SceneTree
 ## Ohne Bogen: von vorn, schräg, von links, von hinten, von rechts und im Ganzen aus 2 m.
 ## film: Die Figur geht und rennt vor einer stehenden Kamera hin und her und bleibt stehen. Für ein Video:
 ##   godot ... --resolution 1280x720 --write-movie <Datei.avi> --fixed-fps 30 -s res://tools/helmets_show.gd -- - <Teil> film
-## messen: GPU-Zeit je Bild ohne Seifenblasen und mit vollem Vorrat, auf hoher Grafik.
+## messen: GPU-Zeit je Bild mit vollem Vorrat an Seifenblasen, abwechselnd gezeigt und versteckt, auf hoher Grafik.
 ## nah: drei große Bilder für die Einzelheiten, das dritte von unten. koepfe: alle neun Köpfe von schräg vorn und schräg hinten. mit: mit Frisuren, Brillen, Ohrhörer und anderem im Gesicht.
 
 const SHOT := 400
@@ -153,8 +153,8 @@ func _film() -> void:
 		await process_frame
 
 
-## GPU-Zeit je Bild, abwechselnd je fünf Sekunden ohne Blasen und mit vollem Vorrat rund um die Figur. Der Median zählt:
-## Andere Programme auf dem Rechner verschieben einzelne Bilder stark.
+## GPU-Zeit je Bild mit vollem Vorrat an Blasen rund um die Figur, abwechselnd je zehn Bilder gezeigt und versteckt.
+## Es zählt der Unterschied benachbarter Blöcke: Andere Programme auf dem Rechner verschieben beide gleich.
 func _measure(game: Game) -> void:
 	_wear({})
 	var head := _avatar.global_position + Vector3.UP * 1.75
@@ -164,42 +164,45 @@ func _measure(game: Game) -> void:
 	RenderingServer.viewport_set_measure_render_time(view, true)
 	game._auto_quality = false
 	var pool := SoapBubbles.of(game)
-	var times := {false: [], true: []}
-	# Zeichenaufrufe und Dreiecke hängen nicht davon ab, was sonst auf dem Rechner läuft.
+	var blocks: Array[float] = []
 	var calls := {false: 0, true: 0}
 	var corners := {false: 0, true: 0}
 	var most := 0
 	var saved := OS.get_cmdline_user_args()[0].begins_with("-")
-	for round in 12:
-		var full := round % 2 == 1
-		if not full:
-			pool._bubbles.clear()
-		var began := Time.get_ticks_msec()
-		while Time.get_ticks_msec() - began < 5000:
+	var began := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - began < 80000 or blocks.size() % 2 == 1:
+		var shown := blocks.size() % 2 == 1
+		pool.layers = 1 if shown else 0
+		var times: Array[float] = []
+		for frame in 10:
 			_avatar.update(null, 0.0, false, 0.0, false)
-			if full:
-				for owner in range(1, 9):
-					pool.blow(owner, head + Vector3(randf_range(-0.8, 0.8), randf_range(0.0, 0.5), randf_range(-0.8, 0.8)), Vector3.ZERO)
+			for owner in range(1, 9):
+				pool.blow(owner, head + Vector3(randf_range(-0.8, 0.8), randf_range(0.0, 0.5), randf_range(-0.8, 0.8)), Vector3.ZERO)
 			await process_frame
-			# Die erste Sekunde zählt nicht: Da entstehen die Blasen erst.
-			if Time.get_ticks_msec() - began < 1000:
+			# Die ersten Bilder eines Blocks zählen nicht: Die Messung hinkt ein, zwei Bilder nach.
+			if frame < 4:
 				continue
-			(times[full] as Array).append(RenderingServer.viewport_get_measured_render_time_gpu(view))
-			calls[full] = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
-			corners[full] = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
-			if full:
-				most = maxi(most, pool.count())
-				if not saved:
-					saved = true
-					await RenderingServer.frame_post_draw
-					root.get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0], 0.92)
-	for full: bool in [false, true]:
-		var list: Array = times[full]
+			times.append(RenderingServer.viewport_get_measured_render_time_gpu(view))
+			calls[shown] = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+			corners[shown] = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+			most = maxi(most, pool.count())
+			if shown and not saved and blocks.size() >= 3:
+				saved = true
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0], 0.92)
+		times.sort()
+		blocks.append(times[times.size() / 2])
+	var hidden: Array[float] = []
+	var seen: Array[float] = []
+	var more: Array[float] = []
+	for pair in blocks.size() / 2:
+		hidden.append(blocks[pair * 2])
+		seen.append(blocks[pair * 2 + 1])
+		more.append(blocks[pair * 2 + 1] - blocks[pair * 2])
+	for list: Array[float] in [hidden, seen, more]:
 		list.sort()
-		var sum := 0.0
-		for time: float in list:
-			sum += time
-		print("MESSUNG %s: Median %.3f ms GPU je Bild, Mittel %.3f, %d Bilder, höchstens %d Blasen, %d Zeichenaufrufe, %d Dreiecke" % ["mit" if full else "ohne", list[list.size() / 2], sum / list.size(), list.size(), most if full else 0, calls[full], corners[full]])
+	print("MESSUNG %d Blockpaare, %d Blasen: ohne %.3f ms GPU je Bild, mit %.3f ms, Unterschied im Median %+.3f ms (mittlere Hälfte %+.3f bis %+.3f)" % [more.size(), most, hidden[hidden.size() / 2], seen[seen.size() / 2], more[more.size() / 2], more[more.size() / 4], more[more.size() * 3 / 4]])
+	print("MESSUNG Zeichenaufrufe %d ohne, %d mit; Dreiecke %d ohne, %d mit" % [calls[false], calls[true], corners[false], corners[true]])
 
 
 func _wear(what: Dictionary) -> void:
