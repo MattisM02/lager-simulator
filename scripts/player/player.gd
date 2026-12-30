@@ -479,9 +479,9 @@ func _sets() -> bool:
 	return (stacker.visible or _places) and not carried.is_empty() and vehicle == null and rig.is_first_person()
 
 
-## Ein großer Griff wird beim Zielen durchsichtig, sonst verdeckt er die Palette.
+## Ein großer Griff Regalware wird beim Zielen durchsichtig, sonst verdeckt er die Palette.
 func _see_through(delta: float) -> void:
-	var goal := Balance.SET_THROUGH if _sets() and _held_top() - HANDS_HEIGHT > Balance.SET_BULKY else 0.0
+	var goal := Balance.SET_THROUGH if _sets() and Goods.is_pack(carried[0]) and _held_top() - HANDS_HEIGHT > Balance.SET_BULKY else 0.0
 	if is_equal_approx(goal, _through):
 		return
 	_through = move_toward(_through, goal, delta * 4.0)
