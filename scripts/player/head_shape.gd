@@ -17,7 +17,7 @@ static func apply(source: ArrayMesh, shape: Dictionary) -> ArrayMesh:
 		_turn_normals(arrays, points)
 		arrays[Mesh.ARRAY_VERTEX] = points
 		var format := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], source.get_meta("lods", {}), format)
 	return result
 
 

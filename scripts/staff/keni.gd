@@ -6,7 +6,7 @@ extends Usable
 ## Heller Hautton: Gesicht und Hände kommen aus verschiedenen Bildern, damit passen sie zusammen.
 const FACE := Vector3(1.21, 1.72, 2.8)
 const HAND := Vector3(0.93, 1.01, 0.99)
-const LOOK := {"vest": Color(0.5, 0.5, 0.5), "cloth": Color(0.05, 0.055, 0.07), "helmet": Color.WHITE, "skin": HAND, "tone": FACE,
+const LOOK := {"vest": Color(0.5, 0.5, 0.5), "cloth": Color(0.05, 0.055, 0.07), "helmet": Color.WHITE, "skin": HAND, "tone": FACE, "own_skin": true,
 		"body": "m107", "head": "m108", "hat": &"ohne", "hair": Color(0.21, 0.13, 0.075, 0.95), "hairline": 1.738, "trim": 1.0, "lip_hair": 1.0, "beard": 0.12, "flush": 0.3, "soil": 0.2,
 		"girth": -0.012, "bulk": 0.004, "jersey": 7, "habit": &"rauchen", "mood": {"smile": 0.15, "squint": 0.25},
 		"gear": [&"oberlippenbart", &"ohrstecker", &"zigarette"]}

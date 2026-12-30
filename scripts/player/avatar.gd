@@ -126,7 +126,13 @@ func _build() -> void:
 	add_child(_model)
 	if outfit.is_empty():
 		var mesh: MeshInstance3D = _model.find_children("*", "MeshInstance3D", true, false)[0]
-		mesh.mesh = _with_rest_pose(mesh.mesh)
+		if not _posed.has("whole"):
+			var whole := ArrayMesh.new()
+			for part: String in ["body", "head", "helmet"]:
+				_add_posed(whole, _part_mesh("m107", part), AABB(), 0.0, INF)
+			_posed["whole"] = whole
+		mesh.mesh = _posed["whole"]
+		mesh.skin = _part_mesh("m107", "body").get_meta("skin")
 		for i in 3:
 			mesh.set_surface_override_material(i, _material("m107", ["body", "head", "helmet"][i]))
 		_body_look = mesh.get_surface_override_material(0)
@@ -730,28 +736,38 @@ static func _pull_in(arrays: Array, cut: float) -> void:
 ## tuck: Beim Kopf verschwindet der Brustlatz unter dem Shirt, sonst tritt Haut hindurch (Zuschlag auf die Höhe, INF = nicht).
 static func _with_rest_pose(source: Mesh, without := AABB(), cut := 0.0, tuck := INF) -> ArrayMesh:
 	var result := ArrayMesh.new()
-	for i in source.get_surface_count():
-		var arrays := source.surface_get_arrays(i)
-		if cut > 0.0:
-			_pull_in(arrays, cut)
-		if tuck < INF:
-			var bib: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			for k in bib.size():
-				bib[k].y += 0.025 * smoothstep(1.482, 1.468, bib[k].z + tuck) * smoothstep(0.02, -0.015, bib[k].y)
-			arrays[Mesh.ARRAY_VERTEX] = bib
-		arrays[Mesh.ARRAY_CUSTOM0] = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).to_byte_array().to_float32_array()
-		if without.has_volume():
-			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-			var kept := PackedInt32Array()
-			for at in range(0, corners.size(), 3):
-				var three := corners.slice(at, at + 3)
-				if not Array(three).all(func(corner: int) -> bool: return without.has_point(points[corner])):
-					kept.append_array(three)
-			arrays[Mesh.ARRAY_INDEX] = kept
-		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
-				Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	_add_posed(result, source, without, cut, tuck)
 	return result
+
+
+static func _add_posed(result: ArrayMesh, source: Mesh, without: AABB, cut: float, tuck: float) -> void:
+	var arrays := source.surface_get_arrays(0)
+	if cut > 0.0:
+		_pull_in(arrays, cut)
+	if tuck < INF:
+		var bib: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for k in bib.size():
+			bib[k].y += 0.025 * smoothstep(1.482, 1.468, bib[k].z + tuck) * smoothstep(0.02, -0.015, bib[k].y)
+		arrays[Mesh.ARRAY_VERTEX] = bib
+	arrays[Mesh.ARRAY_CUSTOM0] = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).to_byte_array().to_float32_array()
+	# Fernstufen aus tools/refine_people.gd
+	var lods: Dictionary = source.get_meta("lods", {}).duplicate()
+	if without.has_volume():
+		arrays[Mesh.ARRAY_INDEX] = _outside(arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_INDEX], without)
+		for error: float in lods:
+			lods[error] = _outside(arrays[Mesh.ARRAY_VERTEX], lods[error], without)
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods,
+			Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	result.set_meta("lods", lods)
+
+
+## Die Dreiecke, die nicht ganz in diesem Raum liegen.
+static func _outside(points: PackedVector3Array, corners: PackedInt32Array, without: AABB) -> PackedInt32Array:
+	var kept := PackedInt32Array()
+	for at in range(0, corners.size(), 3):
+		if not (without.has_point(points[corners[at]]) and without.has_point(points[corners[at + 1]]) and without.has_point(points[corners[at + 2]])):
+			kept.append_array(corners.slice(at, at + 3))
+	return kept
 
 
 ## Fischgrät mit Noppen, in Metern des Körpers aufgetragen.
@@ -820,19 +836,8 @@ func _wear(person: String, part: String, look: String) -> void:
 	piece.skeleton = NodePath("..")
 
 
-## Der Kopf der Spielfigur steckt nur in ihrem ganzen Netz.
 static func _part_mesh(person: String, part: String) -> Mesh:
-	if person != "m107" or part != "head":
-		return load(FOLDER + "parts/%s_%s.res" % [person, part])
-	if not _posed.has("m107_whole"):
-		var model := (load(FOLDER + "worker.fbx") as PackedScene).instantiate()
-		var whole: MeshInstance3D = model.find_children("*", "MeshInstance3D", true, false)[0]
-		var head := ArrayMesh.new()
-		head.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, whole.mesh.surface_get_arrays(1))
-		head.set_meta("skin", whole.skin)
-		_posed["m107_whole"] = head
-		model.free()
-	return _posed["m107_whole"]
+	return load(FOLDER + "parts/%s_%s.res" % [person, part])
 
 
 func _material(look: String, part: String) -> ShaderMaterial:
@@ -862,7 +867,8 @@ func _material(look: String, part: String) -> ShaderMaterial:
 			material.set_shader_parameter(feature, outfit.get(feature, 0.0))
 		for feature: String in ["trim", "lip_hair"]:
 			material.set_shader_parameter(feature, outfit.get(feature, 0.0))
-		material.set_shader_parameter("skin", outfit.get("tone", Vector3.ONE))
+		material.set_shader_parameter("gloss", load(FOLDER + look + "_head_gloss.jpg"))
+		material.set_shader_parameter("skin", SkinTone.shade(look, outfit.get("tone", Vector3.ONE)) if not outfit.has("own_skin") else outfit.get("tone", Vector3.ONE))
 		if outfit.has("shaved"):
 			material.set_shader_parameter("shaved", true)
 			material.set_shader_parameter("under_curls", outfit.get("hairdo", &"") == &"locken")
