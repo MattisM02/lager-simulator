@@ -332,9 +332,63 @@ func _find_a_way() -> void:
 			_checked[member] = _around.version
 			member.gait.wants_way = not Entrance.covers(member.position) and _grid.is_cut(member.gait.way, member.position)
 		if member.needs_way():
-			member.take_way(way(member.position, member.aim()))
+			_find_way_for(member)
 			_checked[member] = _around.version
 			return
+
+
+## Zwischen Regal und Gerät passt nur einer durch. Stehen sich dort zwei gegenüber, fände jeder immer wieder denselben Weg
+## und beide blieben stehen. Einer tritt deshalb zur Seite, bis der andere vorbei ist. Um stehende Kollegen geht es außen herum.
+func _find_way_for(member: CrewMember) -> void:
+	var usual := way(member.position, member.aim())
+	if member.gait.blocked == 0 or usual.size() < 2 or Entrance.covers(member.position) or Entrance.covers(member.aim()):
+		member.take_way(usual)
+		return
+	var ahead := member.position.direction_to(usual[1])
+	var spots: Array[Vector3] = []
+	for other in _members:
+		var gap := other.position - member.position
+		if other == member or gap.length() > Balance.CREW_MEETS.near or gap.normalized().dot(ahead) < 0.3:
+			continue
+		if other.gait.is_there():
+			spots.append(other.position)
+		# Findet der eine keinen Platz, versucht es nach dem nächsten Halt der andere.
+		elif _yields(member, other) or member.gait.blocked > 1:
+			var aside := _spot_aside(member, other)
+			if aside.is_finite():
+				member.step_aside(aside)
+				return
+	member.take_way(_grid.path_off(member.position, member.aim(), spots, Balance.CREW_MEETS.apart) if spots else usual)
+
+
+## Der nächste freie Platz neben dem Weg des anderen, geradeaus zu erreichen und nicht an ihm vorbei.
+func _spot_aside(member: CrewMember, other: CrewMember) -> Vector3:
+	var towards := member.position.direction_to(other.position)
+	for far: float in [0.6, 1.0, 1.5, 2.0, 2.5, 3.0]:
+		for i in 16:
+			var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 16)
+			var at := member.position + out * far
+			if out.dot(towards) < 0.2 and _is_beside_way(at, other) and _grid.is_free(at) and member.errand.fits(at) \
+					and not _grid.is_cut(PackedVector3Array([at]), member.position):
+				return at
+	return Vector3.INF
+
+
+func _is_beside_way(at: Vector3, other: CrewMember) -> bool:
+	var from := other.position
+	for point in other.gait.way:
+		if Geometry3D.get_closest_point_to_segment(at, from, point).distance_to(at) < Balance.CREW_MEETS.apart:
+			return false
+		from = point
+	return true
+
+
+## Wer nichts trägt, geht dem anderen aus dem Weg, sonst der Hintere der Liste.
+func _yields(member: CrewMember, other: CrewMember) -> bool:
+	var carries := not member.grip.goods.is_empty()
+	if carries == other.grip.goods.is_empty():
+		return not carries
+	return _members.find(member) > _members.find(other)
 
 
 ## Warten zwei aufeinander, macht genau einer Platz: wer auf dem Gerät sitzt vor dem, der zu Fuß ist, dann der Hintere der Liste.

@@ -820,6 +820,10 @@ const CREW_BLOCK_DETOUR := 40.0
 const CREW_DETOUR := 1.25
 ## So oft sucht man einen anderen Weg, bevor man sich mit dem Platz begnügt.
 const CREW_TRIES := 4
+## Kommt man zu Fuß nicht aneinander vorbei: so nah (m) zählt der Kollege, und so weit bleibt der neue Weg von ihm weg.
+## lets_pass = so lange (s) lässt man ihn vorbei, wenn man zur Seite getreten ist.
+## tries = so oft versucht man einen anderen Weg zum Gerät, bis man an eine andere Seite geht.
+const CREW_MEETS := {"near": 1.3, "apart": 0.65, "tries": 2, "lets_pass": 2.5}
 ## Kommt man der Ware so viele Sekunden nicht näher, gibt man sie frei und plant neu.
 const CREW_GIVES_UP := 20.0
 ## Ist neben der Ware kein Platz zum Stehen, wartet man so lange (s), bis der Kollege fertig ist.

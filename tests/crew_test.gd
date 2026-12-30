@@ -1423,6 +1423,46 @@ func test_nobody_picks_a_gap_too_narrow_to_enter() -> void:
 	check(not member.grip.goods.is_empty(), "Kommt nicht an die Ware: %s bei %s" % [duty.reason, member.position])
 
 
+## Im schmalen Gang zwischen Regal und zwei abgestellten Hand-Ameisen kommen sich zwei zu Fuß entgegen. Einer geht außen
+## herum. Früher standen beide über 20 s voreinander.
+func test_two_on_foot_pass_between_rack_and_jacks() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	for who in both:
+		who.drop_duty()
+		who.picking._pause = INF
+	await _look(60)
+	for who in both:
+		who.give(Duty.new(&"probe").dismount())
+	await _look(120)
+	check(not both.any(func(who: CrewMember) -> bool: return who.errand.rides()), "Sitzt noch auf dem Gerät")
+	both[0].jack.position = Vector3(15.9, 0, 1)
+	both[1].jack.position = Vector3(19.4, 0, 2.95)
+	both[1].jack.rotation.y = -PI / 2
+	await physics_frames(3)
+	if both[1].jack.load_pallet == null:
+		both[1].jack.grab(_pallet(both[1].jack.global_transform * Vector3(0, 0, both[1].jack.load_z), 6))
+	var goals: Array[Vector3] = [Vector3(19.95, 0, 1.96), Vector3(18.62, 0, 2.18)]
+	both[0].position = Vector3(18.96, 0, 1.9)
+	both[1].position = Vector3(19.51, 0, 1.85)
+	await physics_frames(5)
+	for i in 2:
+		both[i].wants = goals[i]
+		both[i].gait.docks = true
+	var arrived: Array[float] = [INF, INF]
+	for frame in 60 * 20:
+		await _look(1)
+		for i in 2:
+			if is_inf(arrived[i]) and both[i].position.distance_to(goals[i]) < 0.3:
+				arrived[i] = frame / 60.0
+				# Dann hat er dort nichts mehr zu tun und geht aus dem Gang.
+				both[i].wants = Vector3(16.5, 0, 6)
+		if arrived.max() < INF:
+			break
+	check(arrived.max() < 12.0, "Stehen voreinander, angekommen nach %s s: %s und %s" % [arrived, both[0].position, both[1].position])
+
+
 ## Er steht dicht hinter seiner Hand-Ameise und will an die Deichsel: Der Weg führt um sie herum, nicht mitten hindurch.
 func test_the_way_to_the_drawbar_leads_around_the_jack() -> void:
 	var both := await _two_pickers()
