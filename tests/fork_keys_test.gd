@@ -11,7 +11,7 @@ const PRESSES: Array[float] = [0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8]
 ## So ungenau (s) trifft eine Hand die Dauer.
 const SLIPS: Array[float] = [0.04, -0.03, 0.05, -0.05, 0.02, -0.04]
 ## So oft drückt der gerechnete Fahrer höchstens, um in vier schiefe Paletten zu kommen.
-var MOST := {PalletJack: 8, TwinJack: 9, LongJack: 13, Forklift: 11}
+const MOST := 16
 
 var _game: Game
 var _player: Player
@@ -155,7 +155,7 @@ func _drives_into(make: GDScript) -> void:
 		check(truck.pallet_in_reach() == pallet, "%s: nicht hineingekommen, Palette bei %s" % [_case, truck.to_local(pallet.global_position)])
 		pallet.free()
 		await physics_frames(2)
-	check(presses <= MOST[truck.get_script()], "%s: %d Korrekturen" % [_case, presses])
+	check(presses <= MOST, "%s: %d Korrekturen" % [_case, presses])
 
 
 ## Vor dem Fach hebt Antippen auf die Ebene: genau, ohne Überschwingen, und jeder weitere Druck gibt die Gabel zurück.

@@ -96,9 +96,10 @@ var _keys_for := Vector2.ZERO
 ## Was der Fahrer gerade drückt: x Gas, y Lenkung. Nur mit _fine gerechnet.
 var _asks := Vector2.ZERO
 var _fine := false
-## Beschleunigung (m/s²), damit das Tempo weich beginnt und endet, und das Tempo nach dem letzten Schritt.
+## Beschleunigung (m/s²), damit das Tempo weich beginnt und endet.
 var _haul := 0.0
-var _went := 0.0
+## Einschlag des Rads, -1 bis 1.
+var _turned := 0.0
 ## Mittleres Tempo in diesem Schritt minus speed.
 var _lead := 0.0
 ## 1 = die Gabel hebt sich gerade, −1 = sie senkt sich.
@@ -298,7 +299,8 @@ func _press_gas(wanted: float, delta: float) -> float:
 		return _press_wish(wanted, delta)
 	wish = move_toward(wish, wanted, _ramp(_keys_for.y, feel.gas) * delta)
 	_keys_for.y += delta
-	return wish
+	# Der Schalter geht zügig mit dem Daumen mit, der Zug kommt erst sanft: So kriecht es beim Antippen.
+	return wish * absf(wish)
 
 
 ## Tasten als Lenkung: Antippen gibt eine kleine Korrektur, Halten den vollen Einschlag, bei Tempo ruhiger. Losgelassen geht es
@@ -309,6 +311,8 @@ func _press_turn(wanted: float, delta: float) -> float:
 		_keyed = wanted
 	elif is_zero_approx(wanted) or _keyed * wanted < 0.0:
 		_keys_for.x = 0.0
+		# Ab dort, wo das Rad wirklich steht. Sonst dreht es erst noch weiter.
+		_keyed = clampf(_keyed, -absf(_turned), absf(_turned))
 		_keyed = move_toward(_keyed, 0.0, (feel.turn_back if is_zero_approx(wanted) else feel.turn_over) * delta)
 	else:
 		var calm := lerpf(1.0, feel.turn_fast, clampf(absf(speed) / maxf(max_forward, 0.1), 0.0, 1.0))
@@ -375,9 +379,6 @@ func _set_drive(values: Dictionary) -> void:
 ## Ein Fahrschritt. throttle und turn von -1 bis 1, turn > 0 lenkt nach links.
 func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var old_speed := speed
-	if speed != _went:
-		# Angestoßen oder umgesetzt: Der alte Zug gilt nicht mehr.
-		_haul = 0.0
 	var slick := Spills.hold(global_position)
 	_brakes = absf(speed) > 0.1 and (brake or speed * throttle < 0.0)
 	# In kleinen Schritten gerechnet, fährt man mit jeder Schrittweite dieselbe Spur.
@@ -394,7 +395,6 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 		yaw_step += speed * tan(steer) / wheelbase * part
 	_lead = way / delta - speed if _fine else 0.0
 	_roll(yaw_step, throttle, turn, brake, old_speed, delta)
-	_went = speed
 
 
 ## Tempo und Einschlag ein Stück weiter.
@@ -425,9 +425,11 @@ func _go(throttle: float, turn: float, brake: bool, slick: float, delta: float) 
 	else:
 		# Kräftiger Antritt, der zum Höchsttempo hin sanft ausläuft.
 		var left := 1.0 - absf(speed / target)
-		_pull(target, acceleration * drive_factor * start_factor * lerpf(1.0, Balance.LOAD_START, heavy) * lerpf(0.35, 1.25, left), delta, feel.starts)
+		var zeal: float = feel.zeal if _fine and not Pad.active else 1.0
+		_pull(target, zeal * acceleration * drive_factor * start_factor * lerpf(1.0, Balance.LOAD_START, heavy) * lerpf(0.35, 1.25, left), delta, feel.starts)
 
 	var limit := minf(max_steer, atan(grip * grip_factor * slick * lerpf(1.0, Balance.LOAD_GRIP, heavy) * wheelbase / maxf(speed * speed, 0.01)))
+	_turned = steer / maxf(limit, 0.01)
 	var rate := steer_speed * (Balance.STEER_BACK if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
 	# Bei Tasten steckt die Ruhe schon im Lenkwunsch, das Rad folgt ihm dicht.
 	_turn_wheel(turn * limit, maxf(rate, deg_to_rad(feel.wheel)) if _fine and not Pad.active else rate, delta)
@@ -467,7 +469,8 @@ func _roll(yaw_step: float, throttle: float, turn: float, brake: bool, old_speed
 			remove_collision_exception_with(pushed)
 		rest_on_ground()
 		if get_slide_collision_count() > 0:
-			var real := get_real_velocity().dot(-global_basis.z)
+			# Beim Anfahren liegt der Weg eines Schritts unter dem Tempo an seinem Ende. Das ist kein Aufprall.
+			var real := get_real_velocity().dot(-global_basis.z) - _lead
 			if absf(real) < absf(speed):
 				# Aufprall: Tempo ist weg, der Aufbau nickt.
 				_tilt_velocity.x += (speed - real) * 0.25

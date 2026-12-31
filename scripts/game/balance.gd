@@ -491,11 +491,12 @@ const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.4
 const HAND_RUN := 1.2
 ## Wie Tasten bei Geräten mit Gabel wirken; jedes Gerät kann mit „feel“ einzelne Werte ändern. Gamepad-Sticks gelten direkt.
 ## turn und gas: x Wege von der Mitte zum Anschlag je Sekunde beim Antippen, y beim Halten nach z Sekunden. turn_fast: So viel
-## davon bleibt bei Höchsttempo. turn_back, turn_over: Wege je Sekunde zurück beim Loslassen und beim Gegenlenken. wheel: So
-## schnell folgt das Rad (Grad/s). starts, brakes: So lange (s) braucht Anfahren und Bremsen bis zur vollen Kraft.
+## flotter bei Höchsttempo, dort schlägt das Rad weniger weit ein. turn_back, turn_over: Wege je Sekunde zurück beim Loslassen und beim Gegenlenken. wheel: So
+## schnell folgt das Rad (Grad/s). starts, brakes: So lange (s) braucht Anfahren und Bremsen bis zur vollen Kraft. zeal: So viel
+## kräftiger zieht es an, damit der weiche Beginn auf langen Wegen nichts kostet.
 ## fork_first: So schnell (m/s) läuft die Gabel an, voll nach fork_ramp s; fork_soft und fork_stop: Anlauf und Auslauf (s).
-const FEEL := {"turn": Vector3(0.15, 5.6, 1.0), "turn_fast": 0.9, "turn_back": 2.0, "turn_over": 8.0, "wheel": 480.0,
-	"gas": Vector3(0.3, 7.0, 0.4), "starts": 0.14, "brakes": 0.05,
+const FEEL := {"turn": Vector3(0.15, 5.6, 1.0), "turn_fast": 1.8, "turn_back": 2.0, "turn_over": 8.0, "wheel": 480.0,
+	"gas": Vector3(1.6, 3.0, 0.4), "starts": 0.14, "zeal": 1.2, "brakes": 0.05,
 	"fork_first": 0.05, "fork_ramp": 0.5, "fork_soft": 0.06, "fork_stop": 0.04}
 ## Kleinste Rechenschritte je Sekunde beim Fahren mit Gabel.
 const DRIVE_PARTS := 240.0
