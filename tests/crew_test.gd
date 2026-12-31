@@ -2014,6 +2014,40 @@ func test_hand_jack_never_swings_the_drawbar_through_a_mate() -> void:
 		mate.free()
 
 
+## Aus einem Lauf mit Saat 17: Er kam auf keiner Seite herum und drehte bis zum Feierabend hin und her. Weil jedes Stück
+## gelang, zählte niemand mit.
+func test_stower_does_not_swing_to_and_fro_forever() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	var truck := stower.truck
+	truck.position = FREE
+	truck.rotation.y = 0.0
+	# Links und rechts steht etwas, das Ziel liegt hinter ihm.
+	for side: float in [-1.0, 1.0]:
+		var parked := HandJack.new()
+		_game.add_child(parked)
+		parked.position = FREE + Vector3(side * 1.9, 0, 0.3)
+	await physics_frames(3)
+	stower._pause = 0.0
+	stower._blocked = 0.0
+	stower._steps = [[Stower.Step.DRIVE, FREE + Vector3(0, 0, 5)]] as Array[Array]
+	stower._way = PackedVector3Array([FREE + Vector3(0, 0, 5)])
+	var seconds := 0.0
+	for i in 60 * 60:
+		await _look(1)
+		seconds = i / 60.0
+		if truck.position.distance_to(FREE) > 1.0:
+			break
+	check(truck.position.distance_to(FREE) > 1.0, "Nach %.0f s steht er noch bei %s, gedreht %.1f" % [seconds, truck.position, truck.rotation.y])
+
+
 ## Er drehte Gabel und Ladung durch alles, was neben ihm stand. Jetzt dreht er andersherum und kommt trotzdem an.
 func test_stower_never_swings_his_load_through_something() -> void:
 	await _start(1, 4)

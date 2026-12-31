@@ -3,6 +3,9 @@ extends RefCounted
 ## Wie das Personal ein Fahrzeug bewegt: auf Wegen aus dem Wegenetz für Fahrzeuge, vorausschauend und nie durch jemanden
 ## hindurch. Aufnehmen und Absetzen laufen als kleine Schritte: ausrichten, heben, hinein, greifen, zurück.
 
+## So viele Formen meldet eine Probe höchstens.
+const MOST := 24
+
 enum Move {DRIVE, LIFT, SLIDE, GRAB, DROP, BACK}
 
 ## So weit vor einer Stellfläche (m) dreht der BT, sonst streift die Gabel die vordere Reihe.
@@ -457,7 +460,11 @@ func step(delta: float) -> void:
 		# Wer zieht, schwenkt nicht ins Regal: Dann bleibt er vor dem Gerät.
 		bend = 0.0
 	var steered := lerpf(vehicle.steer, bend, 1.0 - exp(-8.0 * delta))
+	var held := vehicle.steer
 	vehicle.steer = move_toward(vehicle.steer, steered, Balance.CREW_STEERS * delta) if led else steered
+	if led and vehicle.steer != held and not led._room_at(led._goal()) and led._room_at(led._goal(held)):
+		# Auch zurück zur Mitte schwenkt niemand in etwas hinein.
+		vehicle.steer = held
 	vehicle.wish = move_toward(vehicle.wish, clampf(vehicle.speed / maxf(_top(), 0.1), -1.0, 1.0), delta * 3.0)
 	vehicle.global_position.y = Hall.ground_at(vehicle.global_position)
 	vehicle._animate(delta)
@@ -1255,7 +1262,8 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 	var turned := Basis(Vector3.UP, yaw)
 	_query.transform = Transform3D(turned, at + turned * Vector3(0, LOOKS, (tip + nose) * 0.5))
 	var space := vehicle.get_world_3d().direct_space_state
-	var hits := space.intersect_shape(_query, 6) + _forks_at(_query.transform, _box.size)
+	# Genug für ein dichtes Feld: Fiele das letzte weg, wäre es für ihn nicht da.
+	var hits := space.intersect_shape(_query, MOST) + _forks_at(_query.transform, _box.size)
 	var inside: Array[Dictionary] = []
 	if vehicle is HandJack:
 		# Wer sie zieht, geht vor ihr und schwenkt mit. Findet sich so kein Weg, rückt man an der Ware vorbei, durch Geräte nie.
@@ -1268,17 +1276,17 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 		var reach := maxf(seat.length() - absf(nose), 0.0)
 		_box.size = Vector3(maxf(0.44 - slim, 0.05), 1.0, maxf(reach + 0.22 - slim, 0.05))
 		_query.transform = Transform3D(turned, at) * Transform3D(Basis(Vector3.UP, atan2(seat.x, seat.z)), Vector3.UP * LOOKS).translated_local(Vector3(0, 0, absf(nose) + (reach + 0.22) / 2.0))
-		var near := space.intersect_shape(_query, 4)
+		var near := space.intersect_shape(_query, MOST)
 		hits += near
 		if near and not slim:
 			# Streifen darf sie, was sie schon streift, aber nicht tiefer hinein.
 			_query.transform = Transform3D(turned, at + turned * (seat + Vector3.UP * LOOKS))
 			_box.size = Vector3(0.2, 1.0, 0.2)
-			inside = space.intersect_shape(_query, 4)
+			inside = space.intersect_shape(_query, MOST)
 			# An Stützen und Wänden höchstens mit der Schulter.
 			_box.size = Vector3(0.32, 1.0, 0.32)
 			_query.collision_mask = Layers.WORLD
-			inside += space.intersect_shape(_query, 2)
+			inside += space.intersect_shape(_query, MOST)
 	if slim:
 		# Jede Form für sich: Wer die Person vor einer Ameise streift, darf deshalb noch nicht in die Ameise.
 		return hits.map(func(hit: Dictionary) -> Array: return [hit.rid, hit.get("shape", -1)])

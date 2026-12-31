@@ -66,6 +66,8 @@ var _blocked := 0.0
 ## So lange (s) hält ihn schon etwas auf, das sein Umriss sonst träfe, und andersherum als auf dem kurzen Weg dreht er so.
 var _bumped := 0.0
 var _spin := 0.0
+## So oft stieß er beim Drehen schon an und versuchte es andersherum.
+var _swings := 0
 var _shunts_at := 0
 ## So lange (s) wartet er noch, bis ein BT vorbei ist.
 var _holds := 0.0
@@ -595,6 +597,7 @@ func _turn_to(yaw: float, delta: float) -> bool:
 	var left := angle_difference(truck.rotation.y, yaw)
 	if absf(left) < 0.005:
 		_spin = 0.0
+		_swings = 0
 		return true
 	if signf(left) == _spin:
 		_spin = 0.0
@@ -603,9 +606,56 @@ func _turn_to(yaw: float, delta: float) -> bool:
 		truck.rotation.y += turn
 	elif _spin == 0.0 and not _touches(truck.position, truck.rotation.y - turn):
 		_spin = -signf(left)
+		_swings += 1
+		if _swings > Balance.STOWER.swings:
+			_leaves_swinging(yaw)
 	elif _bumped > 1.0 and _steps[0][0] == Step.DRIVE:
 		_shunt(yaw)
 	return false
+
+
+## Er stieß auf beiden Seiten an und pendelte dazwischen, ohne je länger zu stehen: Kein anderer Zähler merkt das.
+func _leaves_swinging(yaw: float) -> void:
+	var steps := _steps.duplicate()
+	if _steps[0][0] == Step.DRIVE:
+		_turn_elsewhere(yaw)
+	if _steps == steps and _swings > Balance.STOWER.swings * 3:
+		_swings = 0
+		_back_out()
+		if _steps == steps:
+			_give_up()
+
+
+## Dreht sich dorthin zurück, wo es gerade hinausgeht, fährt ein Stück und dreht erst dort ganz herum. Wer zwischen zwei Sachen
+## steht, kommt nur so heraus.
+func _turn_elsewhere(yaw: float) -> void:
+	if Engine.get_physics_frames() < _shunts_at:
+		return
+	_shunts_at = Engine.get_physics_frames() + Engine.physics_ticks_per_second
+	var here := truck.rotation.y
+	for side: float in [0.0, 1.0, -1.0]:
+		for i in range(0 if side == 0.0 else 1, 1 if side == 0.0 else 8):
+			var faces := here + side * i * 0.4
+			if _touches(truck.position, faces):
+				break
+			for way: float in [1.0, -1.0]:
+				for far in range(1, 7):
+					var at := truck.position + Basis(Vector3.UP, faces).z * way * far * 0.5
+					if _touches(at, faces):
+						break
+					if far % 2 == 0 and _turns_free(at, faces, yaw):
+						_steps.push_front([Step.SLIDE, at])
+						_steps.push_front([Step.LIFT, truck.fork_height, faces])
+						_swings = 0
+						_spin = 0.0
+						return
+
+
+func _turns_free(at: Vector3, from: float, yaw: float) -> bool:
+	var short := angle_difference(from, yaw)
+	return [short, short - TAU * signf(short)].any(func(turn: float) -> bool:
+		var steps := ceili(absf(turn) / 0.25)
+		return not range(1, steps + 1).any(func(i: int) -> bool: return _touches(at, from + turn * i / steps)))
 
 
 ## Hier kommt er in keiner Richtung herum. Er rangiert: gerade vor oder zurück bis dorthin, wo er am weitesten weiterdrehen kann.
@@ -618,7 +668,7 @@ func _shunt(yaw: float) -> void:
 	best.x -= 0.2
 	var goal := Vector3.INF
 	for way: Vector3 in [truck.global_basis.z.normalized(), -truck.global_basis.z.normalized()]:
-		for i in range(1, 6):
+		for i in range(1, 9):
 			var at := truck.position + way * i * 0.4
 			if _touches(at, here):
 				break
@@ -629,6 +679,7 @@ func _shunt(yaw: float) -> void:
 	if goal.is_finite():
 		_steps.push_front([Step.SLIDE, goal])
 		_bumped = 0.0
+		_swings = 0
 		_spin = best.y
 
 
@@ -705,7 +756,7 @@ func _outline_hits(there: Transform3D, slim: float, mask: int) -> Array[Dictiona
 	for part: Array in [[Vector3(1.06, 1.0, 1.96), 0.2], [Vector3(0.84 if cargo() else 0.54, 1.0, 1.4), -1.45]]:
 		box.size = (part[0] - Vector3(slim, 0, slim)).maxf(0.04)
 		query.transform = there * Transform3D(Basis.IDENTITY, Vector3(0, StaffDrive.LOOKS, part[1]))
-		hits += get_world_3d().direct_space_state.intersect_shape(query, 8)
+		hits += get_world_3d().direct_space_state.intersect_shape(query, StaffDrive.MOST)
 		var room := StaffDrive._outline(query.transform, -box.size.x / 2.0, box.size.x / 2.0, -box.size.z / 2.0, box.size.z / 2.0)
 		for other in _game.crew.forks():
 			if is_instance_valid(other) and other != truck and other.global_position.distance_to(there.origin) < 7.0 \
@@ -838,6 +889,9 @@ func _waits_for_people(way: Vector3, turns: bool, delta: float) -> bool:
 ## Wer vor ihm steht, kommt nicht weg: Dann setzt er selbst gerade zurück, lässt ihn heraus und nimmt danach neu Anlauf.
 func _back_out() -> void:
 	var out := truck.global_basis.z.normalized()
+	if _is_taken(truck.position + out * 1.4, FRONT, Layers.PLAYER | Layers.VEHICLE):
+		# Dort hielte ihn _slide gleich wieder an.
+		return
 	# So weit, wie hinter ihm frei ist. Das Heck reicht einen guten halben Meter hinter seine Mitte.
 	var far := 0.0
 	for step: float in Balance.STOWER_BACKS.far:

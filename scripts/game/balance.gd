@@ -453,7 +453,8 @@ const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration"
 const STOWER_KEEPS := 0.7
 ## Kommt jemand vor ihm nicht weg, setzt er höchstens so weit (m) zurück und wartet so lange (s), bis er neu Anlauf nimmt.
 const STOWER_BACKS := {"far": [0.4, 0.8, 1.2, 1.6], "pause": 8.0}
-const STOWER := {"speed": 2.2, "turn": 100.0, "rest": 1.5, "patience": 4.0, "keep_off": 2.2, "around": 5.0}
+## swings = so oft stößt er beim Drehen an und versucht es andersherum, bevor er rangiert. Dreimal so oft: Er gibt den Weg auf.
+const STOWER := {"speed": 2.2, "turn": 100.0, "rest": 1.5, "patience": 4.0, "keep_off": 2.2, "around": 5.0, "swings": 2}
 ## Anteil vom Tempo mit ganz gehobener Gabel; was die Ladung ausmacht, steht unter LOAD_*.
 const RAISED_PACE := 0.45
 ## Die Handbremse greift so viel stärker, das Lenkrad geht so viel schneller zurück als hinein.
