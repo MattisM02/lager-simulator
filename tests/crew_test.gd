@@ -1754,6 +1754,44 @@ func test_nobody_drives_through_a_mate_however_long_it_takes() -> void:
 	check(_watch.counts.wagen_fest == before, "Er fährt durch den Kollegen: %s" % [_watch.events.slice(-2)])
 
 
+## Früher fuhr der Stapler nach 12 s mitten durch das Fahrzeug, das ihm im Weg stand. Jetzt setzt er zurück. Kommt er rückwärts
+## nicht heraus, wartet er, bis Platz ist.
+func test_stower_never_drives_through_a_parked_vehicle() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	var truck := stower.truck
+	var parked := HandJack.new()
+	_game.add_child(parked)
+	for way: float in [-1.0, 1.0]:
+		truck.position = FREE
+		truck.rotation.y = 0.0
+		stower._blocked = 0.0
+		parked.position = FREE + Vector3(0, 0, 2.2 * way)
+		parked.rotation.y = PI / 2
+		stower._steps.assign([[Stower.Step.SLIDE, FREE + Vector3(0, 0, 5.0 * way)]])
+		await physics_frames(3)
+		var near := INF
+		for i in 60 * 20:
+			if stower._steps.is_empty():
+				stower._pause = 5.0
+			await _look(1)
+			near = minf(near, truck.position.distance_to(parked.position))
+		check(near > 1.2, "Er fährt durch das Fahrzeug, bis auf %.1f m" % near)
+		if way > 0.0:
+			parked.position.x += 6.0
+			for i in 60 * 6:
+				await _look(1)
+			check(truck.position.z > FREE.z + 3.0, "Er wartet noch, obwohl Platz ist: %s" % truck.position)
+	parked.queue_free()
+
+
 ## Zwei BT: beladen vor leer, bei Gleichstand die niedrigere Nummer. Beide kommen an.
 func test_two_haulers_know_who_goes_first() -> void:
 	var both := await _two_haulers()

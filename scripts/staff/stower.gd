@@ -2,8 +2,8 @@ class_name Stower
 extends Node3D
 ## Der Einlagerer: fährt mit seinem Stapler Paletten aus dem Wareneingang in freie Fächer, erst auf den leeren Greifplatz
 ## unten, dann als Reserve darüber. Er stellt nach (Reserve herunter auf den leeren Greifplatz) und räumt leere Paletten ab.
-## Er ist so fest wie jedes Fahrzeug und hält vor Leuten, Fahrzeugen und Ware an. Steht ihm lange jemand im Weg oder
-## steckt jemand in ihm, gibt er nach und lässt sich durchgehen: Eingeklemmt wird niemand.
+## Er ist so fest wie jedes Fahrzeug und hält vor Leuten, Fahrzeugen und Ware an. Steht ihm lange jemand im
+## Weg, setzt er zurück. Nur wer schon in ihm steckt, kommt hindurch wieder heraus: Eingeklemmt wird niemand.
 ## Prämie gibt es nur fürs eigene Einlagern: Wer schneller ist als er, verdient daran.
 ## Alles, was ihn ausmacht, steht hier. Der Host rechnet, beim Gast ist remote wahr und follow() zeigt nur (siehe shared()).
 
@@ -68,8 +68,6 @@ var _holds := 0.0
 var _full := false
 ## Wo die Palette stand, als er losfuhr. Schiebt sie jemand weg, plant er neu.
 var _from: Vector3
-## Er hat lange genug gewartet und fährt durch, bis niemand mehr in ihm steht.
-var _yields := false
 ## Was dort stand, wo er zuletzt nachsah, und auf wen er deshalb wartet, zuletzt in diesem Bild.
 var _found: Variant = null
 var _waits_on: Variant = null
@@ -217,8 +215,7 @@ func _process(_delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if truck:
 		truck._animate(delta)
-		_yields = _yields and _is_taken(truck.position, BODY + Vector3.ONE * 0.3, Layers.PLAYER | Layers.VEHICLE)
-		truck.collision_layer = 0 if _yields or _is_taken(truck.position, BODY, Layers.PLAYER | Layers.VEHICLE) else Layers.VEHICLE
+		truck.collision_layer = 0 if _is_taken(truck.position, BODY, Layers.PLAYER | Layers.VEHICLE) else Layers.VEHICLE
 	if remote:
 		return
 	if not is_hired():
@@ -720,15 +717,19 @@ func _back_out() -> void:
 	_pause = Balance.STOWER_BACKS.pause
 
 
-## Beim Rangieren wartet er auf Leute und Fahrzeuge, aber nicht ewig: Sonst stünde er dort, bis man die Ameise wegfährt.
+## Beim Rangieren wartet er auf Leute und Fahrzeuge. Dauert es, setzt er zurück und nimmt neu Anlauf. Will er gerade rückwärts
+## heraus, bleibt ihm nur zu warten: Hindurch fährt er nie.
 func _waits(at: Vector3, room: Vector3, delta: float) -> bool:
 	if not _is_taken(at, room, Layers.PLAYER | Layers.VEHICLE):
 		_blocked = 0.0
 		return false
 	_notes(_found)
 	_blocked += delta
-	_yields = _yields or _blocked >= Balance.STOWER.patience * 3.0
-	return not _yields
+	if _blocked >= Balance.STOWER.patience * 3.0:
+		_blocked = 0.0
+		if (at - truck.position).dot(truck.global_basis.z) < 0.0:
+			_back_out()
+	return true
 
 
 func _is_taken(at: Vector3, room: Vector3, mask: int) -> bool:
