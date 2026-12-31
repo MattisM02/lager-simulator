@@ -84,6 +84,8 @@ var _leaving: Array[Array] = []
 var arrive_at := Vector3.INF
 
 @onready var _game: Game = get_parent()
+var _forks: Array[Vehicle] = []
+var _forks_at := -1
 
 
 func _ready() -> void:
@@ -449,6 +451,20 @@ func _let_haul(member: CrewMember, number: int, delta: float) -> void:
 
 
 ## Alle BT in der Halle, auch der des Spielers.
+## Alles mit einer Gabel, die gerade tief und leer herausragt, dazu jeder BT. Einmal je Bild zusammengesucht.
+func forks() -> Array[Vehicle]:
+	if _forks_at != Engine.get_physics_frames():
+		_forks_at = Engine.get_physics_frames()
+		_forks.assign(long_jacks())
+		var all: Array = get_tree().get_nodes_in_group("vehicles")
+		all.append_array(_members.map(func(member: CrewMember) -> Vehicle: return member.jack))
+		all.append_array(_game.stowers().map(func(stower: Stower) -> Vehicle: return stower.truck))
+		for vehicle: Vehicle in all:
+			if vehicle and vehicle.has_fork and vehicle.fork_height < 0.5 and vehicle not in _forks and vehicle.loads().is_empty():
+				_forks.append(vehicle)
+	return _forks
+
+
 func long_jacks() -> Array[LongJack]:
 	var result: Array[LongJack] = []
 	for member in _members:

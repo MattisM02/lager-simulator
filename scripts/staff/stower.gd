@@ -66,6 +66,7 @@ var _blocked := 0.0
 ## So lange (s) hält ihn schon etwas auf, das sein Umriss sonst träfe, und andersherum als auf dem kurzen Weg dreht er so.
 var _bumped := 0.0
 var _spin := 0.0
+var _shunts_at := 0
 ## So lange (s) wartet er noch, bis ein BT vorbei ist.
 var _holds := 0.0
 var _full := false
@@ -579,7 +580,7 @@ func _slide(goal: Vector3, delta: float) -> void:
 func _move(goal: Vector3, pace: float, delta: float) -> void:
 	var before := truck.position
 	var at := truck.position.move_toward(goal, pace * delta)
-	if _steps[0][0] == Step.SLIDE or not _bumps(at, truck.rotation.y, delta):
+	if at != before and (_steps[0][0] == Step.SLIDE or not _bumps(at, truck.rotation.y, delta)):
 		truck.position = at
 	truck.speed = (truck.position - before).dot(-truck.global_basis.z) / delta
 
@@ -601,7 +602,48 @@ func _turn_to(yaw: float, delta: float) -> bool:
 		truck.rotation.y += turn
 	elif _spin == 0.0 and not _touches(truck.position, truck.rotation.y - turn):
 		_spin = -signf(left)
+	elif _bumped > 1.0 and _steps[0][0] == Step.DRIVE:
+		_shunt(yaw)
 	return false
+
+
+## Hier kommt er in keiner Richtung herum. Er rangiert: gerade vor oder zurück bis dorthin, wo er am weitesten weiterdrehen kann.
+func _shunt(yaw: float) -> void:
+	if Engine.get_physics_frames() < _shunts_at:
+		return
+	_shunts_at = Engine.get_physics_frames() + Engine.physics_ticks_per_second
+	var here := truck.rotation.y
+	var best := _left_over(truck.position, yaw)
+	best.x -= 0.2
+	var goal := Vector3.INF
+	for way: Vector3 in [truck.global_basis.z.normalized(), -truck.global_basis.z.normalized()]:
+		for i in range(1, 6):
+			var at := truck.position + way * i * 0.4
+			if _touches(at, here):
+				break
+			var over := _left_over(at, yaw)
+			if over.x < best.x:
+				best = over
+				goal = at
+	if goal.is_finite():
+		_steps.push_front([Step.SLIDE, goal])
+		_bumped = 0.0
+		_spin = best.y
+
+
+## Wie viel Drehung dort fehlte, wenn er bis zum ersten Hindernis drehte (x), und ob andersherum (y wie _spin).
+func _left_over(at: Vector3, yaw: float) -> Vector2:
+	var short := angle_difference(truck.rotation.y, yaw)
+	var best := Vector2(INF, 0.0)
+	for turn: float in [short, short - TAU * signf(short)]:
+		var steps := ceili(absf(turn) / 0.25)
+		var done := 0
+		while done < steps and not _touches(at, truck.rotation.y + turn * (done + 1) / steps):
+			done += 1
+		var over := absf(turn) * (steps - done) / steps
+		if over < best.x:
+			best = Vector2(over, 0.0 if turn == short else -signf(short))
+	return best
 
 
 ## Hielte ihn dieser Schritt neu an etwas fest? Dann bleibt er, wo er ist. Dauert es, setzt er zurück oder lässt den Auftrag liegen.
@@ -620,25 +662,39 @@ func _bumps(at: Vector3, yaw: float, delta: float) -> bool:
 	return true
 
 
-## Woran Stapler und Gabel samt Ladung dort neu stoßen. Gerade in ein Fach hinein darf er, siehe _slide.
+## Woran Stapler und Gabel samt Ladung dort tiefer hineinkämen als jetzt. Gerade in ein Fach hinein darf er, siehe _slide. Auf Leute
+## achtet schon _waits_for_people.
 func _touches(at: Vector3, yaw: float) -> bool:
 	var there := Transform3D(Basis(Vector3.UP, yaw), at)
+	for slim in StaffDrive.SLIMS:
+		var hits := _outline_hits(there, slim)
+		if hits.is_empty():
+			return false
+		var known := _outline_hits(truck.transform, slim).map(func(hit: Dictionary) -> RID: return hit.rid)
+		for hit in hits:
+			if hit.rid not in known:
+				_found = hit.collider
+				return true
+	return false
+
+
+func _outline_hits(there: Transform3D, slim: float) -> Array[Dictionary]:
 	var box := BoxShape3D.new()
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = box
-	query.collision_mask = MASK
-	var known := [truck.get_rid()]
-	for now: Transform3D in [truck.transform, there]:
-		for part: Array in [[Vector3(1.0, 1.0, 1.9), 0.2], [Vector3(0.8 if cargo() else 0.5, 1.0, 1.3), -1.4]]:
-			box.size = part[0]
-			query.transform = now * Transform3D(Basis.IDENTITY, Vector3(0, StaffDrive.LOOKS, part[1]))
-			query.exclude = known as Array[RID] if now == there else [truck.get_rid()] as Array[RID]
-			for hit in get_world_3d().direct_space_state.intersect_shape(query, 8):
-				if now == there:
-					_found = hit.collider
-					return true
-				known.append(hit.rid)
-	return false
+	query.collision_mask = Layers.SOLID | Layers.LOOSE
+	query.exclude = [truck.get_rid()]
+	var hits: Array[Dictionary] = []
+	for part: Array in [[Vector3(1.06, 1.0, 1.96), 0.2], [Vector3(0.84 if cargo() else 0.54, 1.0, 1.4), -1.45]]:
+		box.size = part[0] - Vector3(slim, 0, slim)
+		query.transform = there * Transform3D(Basis.IDENTITY, Vector3(0, StaffDrive.LOOKS, part[1]))
+		hits += get_world_3d().direct_space_state.intersect_shape(query, 8)
+		var room := StaffDrive._outline(query.transform, -box.size.x / 2.0, box.size.x / 2.0, -box.size.z / 2.0, box.size.z / 2.0)
+		for other in _game.crew.forks():
+			if is_instance_valid(other) and other != truck and other.global_position.distance_to(there.origin) < 7.0 \
+					and Geometry2D.intersect_polygons(room, StaffDrive.fork_outline(other)):
+				hits.append({"rid": other.get_rid(), "collider": other})
+	return hits
 
 
 func _set_fork(height: float) -> void:

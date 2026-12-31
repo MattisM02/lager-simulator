@@ -1325,12 +1325,13 @@ func test_walker_and_stower_do_not_wait_for_each_other() -> void:
 	for side: Vector3 in [Vector3(1.3, 0, 0), Vector3(-1.3, 0, 0), Vector3(0, 0, -1.3)]:
 		_pallet(FREE + side, 30)
 	var stower := _game.stowers()[0]
-	stower.truck.position = FREE + Vector3(0, 0, 1.7)
+	# Das Heck versperrt die Ware, die Gabel zeigt ins Freie.
+	stower.truck.position = FREE + Vector3(0, 0, 1.9)
 	# Er muss erst drehen, dafür braucht er rundum Abstand.
-	stower.truck.rotation.y = 0.6
+	stower.truck.rotation.y = PI - 0.6
 	var away := FREE + Vector3(0, 0, 8)
-	stower._steps.assign([[Stower.Step.LIFT, 2.0, 0.0], [Stower.Step.LIFT, 0.15, 0.0], [Stower.Step.SLIDE, away]])
-	member.position = FREE + Vector3(1.6, 0, 2.6)
+	stower._steps.assign([[Stower.Step.LIFT, 2.0, PI], [Stower.Step.LIFT, 0.15, PI], [Stower.Step.SLIDE, away]])
+	member.position = FREE + Vector3(1.6, 0, 2.8)
 	member.gait.stop()
 	await _look(2)
 	_game.crew._around._age = 0
@@ -1854,38 +1855,45 @@ func test_hand_jack_keeps_off_the_posts() -> void:
 
 
 ## Der Blick voraus ist grob und bremst nur sanft: Fahrer rollten damit bis zu einem Meter in andere Geräte. Hier sieht er gar
-## nichts, und trotzdem hält ihn der eigene Umriss auf.
+## nichts, und trotzdem hält ihn der eigene Umriss auf: vor dem Rumpf, vor einer leeren Gabel und auch, wenn er es schon streift.
 func test_nobody_rolls_into_what_he_did_not_see() -> void:
 	await _with_hauler()
 	var hauler := _game.crew.haulers()[0]
 	hauler.drop_duty()
 	hauler.hauling._pause = INF
-	hauler.jack.position = Vector3(6, 0, 11)
-	hauler.jack.rotation.y = PI / 2
-	hauler.position = Vector3(7, 0, 12)
 	var parked := HandJack.new()
 	_game.add_child(parked)
 	parked.position = Vector3(-1, 0, 11)
-	parked.rotation.y = 0.0
-	await physics_frames(5)
-	hauler.give(Duty.new(&"probe").mount(hauler.jack).drive(Vector3(-12, 0, 11)))
-	var drive := hauler.errand.drive
-	for i in 60 * 10:
-		await _look(1)
-		if hauler.jack.speed > 0.1:
-			break
-	drive._way = PackedVector3Array([Vector3(-12, 0, 11)])
-	var near := INF
-	for i in 60 * 5:
-		drive._looks = 1000
-		drive._seen = null
-		await _look(1)
-		near = minf(near, hauler.jack.position.distance_to(parked.position))
-		if drive._retreat:
-			break
+	# Was, wie das Gerät steht, wo der BT anfängt, wie nah er höchstens kommen darf.
+	for case: Array in [["Rumpf", 0.0, 6.0, 1.8], ["Gabel", PI / 2, 6.0, 2.85], ["gestreift", 0.0, 0.8, 1.68]]:
+		hauler.drop_duty()
+		if hauler.errand.rides():
+			hauler.errand._get_off_now()
+		hauler.jack.position = Vector3(6, 0, 11)
+		hauler.jack.rotation.y = PI / 2
+		hauler.position = Vector3(7, 0, 12)
+		parked.rotation.y = case[1]
+		await physics_frames(5)
+		hauler.give(Duty.new(&"probe").mount(hauler.jack).drive(Vector3(-12, 0, 11)))
+		var drive := hauler.errand.drive
+		for i in 60 * 10:
+			await _look(1)
+			if hauler.jack.speed > 0.1:
+				break
+		hauler.jack.position = Vector3(case[2], 0, 11)
+		hauler.jack.rotation.y = PI / 2
+		drive._way = PackedVector3Array([Vector3(-12, 0, 11)])
+		var near := INF
+		for i in 60 * 5:
+			drive._looks = 1000
+			drive._seen = null
+			await _look(1)
+			near = minf(near, hauler.jack.position.distance_to(parked.position))
+			if drive._retreat:
+				break
+		check(near < 4.0, "%s: Er kommt gar nicht hin: %.1f m" % [case[0], near])
+		check(near > case[3], "%s: Er rollt hinein, bis auf %.2f m" % [case[0], near])
 	parked.queue_free()
-	check(near < 4.0, "Er kommt gar nicht hin: %.1f m" % near)
-	check(near > 0.25 - BtModel.FRONT, "Er rollt hinein, bis auf %.2f m" % near)
 
 
 ## Er drehte Gabel und Ladung durch alles, was neben ihm stand. Jetzt dreht er andersherum und kommt trotzdem an.
