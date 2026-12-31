@@ -364,6 +364,97 @@ func test_figure_keeps_its_hair_until_the_new_one_is_ready() -> void:
 		check((holder.get_node("Gear") as MeshInstance3D).mesh != null, "Die neue Frisur hat kein Netz")
 
 
+const BALD := {"look": {&"head": 1, &"hairdo": 1, &"jaw": 9, &"nose": 9}}
+const CREST := {"look": {&"head": 3, &"hairdo": 6, &"jaw": 1, &"ears": 9}}
+
+
+## Hat jedes Stück der Figur ein Netz? So sähe eine halbfertige nicht aus.
+func _is_whole(avatar: Avatar) -> bool:
+	var parts := avatar.find_children("*", "MeshInstance3D", true, false)
+	return parts.size() >= 3 and parts.all(func(part: MeshInstance3D) -> bool:
+		return part.mesh != null and part.mesh.get_surface_count() > 0)
+
+
+func test_a_bald_figure_is_never_seen_half_done() -> void:
+	await _start()
+	var avatar: Avatar = _game.player._avatar
+	avatar.wear({"look": {&"head": 4}})
+	avatar.keeps_hair = true
+	Avatar._formed.clear()
+	Avatar._held.clear()
+	Avatar._hair.clear()
+	for look: Dictionary in [BALD, CREST]:
+		var before := avatar.outfit
+		avatar.wear(look)
+		check(avatar.outfit == before, "Die Figur wechselt, bevor alles fertig ist")
+		for i in 900:
+			check(_is_whole(avatar), "Halbfertige Figur nach %d Bildern" % i)
+			if avatar.outfit != before:
+				break
+			OS.delay_msec(5)
+			await get_tree().process_frame
+		check(avatar.outfit == Looks.outfit(look.look), "Die neue Figur kommt nie")
+		check(not avatar._combing, "Der Aufbau gilt noch als offen")
+
+
+func test_a_figure_may_vanish_while_it_is_being_built() -> void:
+	await _start()
+	Avatar._formed.clear()
+	Avatar._held.clear()
+	Avatar._hair.clear()
+	for wait: int in [0, 1, 3, 8, 15]:
+		var avatar := Avatar.new()
+		_game.add_child(avatar)
+		avatar.keeps_hair = true
+		avatar.wear(CREST if wait % 2 else BALD)
+		for i in wait:
+			await get_tree().process_frame
+		avatar.free()
+	# Was noch rechnet, kommt an, ohne jemanden anzuziehen.
+	for i in 900:
+		if Avatar._formed.has(Avatar._head_key(Looks.outfit(CREST.look))) and Avatar._formed.has(Avatar._head_key(Looks.outfit(BALD.look))):
+			break
+		OS.delay_msec(5)
+		await get_tree().process_frame
+	check(Avatar._formed.has(Avatar._head_key(Looks.outfit(CREST.look))), "Der Kopf wird nie fertig")
+	for i in 30:
+		OS.delay_msec(5)
+		await get_tree().process_frame
+
+
+## Vom selben Kopf verschieden geformt: Der eine darf den anderen nicht verbiegen.
+func test_faces_do_not_bend_each_other() -> void:
+	var one := Looks.outfit(BALD.look)
+	var other := Looks.outfit({&"head": 1, &"hairdo": 1, &"jaw": 0, &"ears": 9})
+	Avatar._formed.clear()
+	var before: PackedVector3Array = (Avatar._shaped(one)[0] as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	Avatar._shaped(other)
+	Avatar._formed.clear()
+	var after: PackedVector3Array = (Avatar._shaped(one)[0] as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check(before == after, "Derselbe Kopf sieht beim zweiten Mal anders aus")
+
+
+## Eingestellt, im selben Augenblick gespeichert und gleich wieder entlassen.
+func test_hiring_saving_and_dismissing_at_once() -> void:
+	await _start()
+	for i in 200:
+		if _game.crew.grid().is_usable():
+			break
+		await physics_frames(1)
+	for wait: int in [0, 1, 2]:
+		var people := _game.crew.members().size()
+		_game.progress.owned[&"personal"] = _game.progress.count(&"personal") + 1
+		for i in wait:
+			await get_tree().process_frame
+		var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
+		check(data.progress.owned[&"personal"] == _game.progress.count(&"personal"), "Wer gerade anfängt, fehlt im Spielstand")
+		for member in _game.crew.members():
+			check(_is_whole(member._avatar), "Halbfertige Person")
+		_game.progress.owned[&"personal"] -= 1
+		await physics_frames(5)
+		check(_game.crew.members().size() <= people, "Wer entlassen ist, bleibt")
+
+
 func test_locker_edits_face_by_key() -> void:
 	await _start()
 	var view: WardrobeView = (_game.get_node("Hud") as Hud)._wardrobe

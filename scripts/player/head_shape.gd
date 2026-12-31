@@ -4,11 +4,13 @@ class_name HeadShape
 
 ## Geglättete Schädel: je Kopf die Punkte und Normalen über der Stirn. Das Glätten dauert, darum nur einmal je Kopf.
 static var _domes := {}
+## Köpfe entstehen auch in Hintergrund-Threads.
+static var _lock := Mutex.new()
 
 
 ## Glättet den Schädel dieses Kopfs schon beim Laden.
-static func round_ahead(source: Mesh) -> void:
-	var arrays := source.surface_get_arrays(0)
+static func round_ahead(source: Array) -> void:
+	var arrays := own(source)
 	_dome(arrays, _tip(arrays[Mesh.ARRAY_VERTEX]))
 
 
@@ -17,18 +19,34 @@ static func apply(source: ArrayMesh, shape: Dictionary) -> ArrayMesh:
 	var result := ArrayMesh.new()
 	for surface in source.get_surface_count():
 		var arrays := source.surface_get_arrays(surface)
-		var tip := _tip(arrays[Mesh.ARRAY_VERTEX])
-		# Vor allem Persönlichen, damit jeder Kopf mit seinem fertigen Schädel auskommt.
-		if shape.has(&"dome"):
-			_dome(arrays, tip)
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		for i in points.size():
-			points[i] += _push(points[i], tip, shape)
-		_turn_normals(arrays, points)
-		arrays[Mesh.ARRAY_VERTEX] = points
-		var format := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], source.get_meta("lods", {}), format)
+		form(arrays, shape)
+		add_to(result, arrays, source.get_meta("lods", {}))
 	return result
+
+
+## Eine Kopie, die form() ändern darf: Punktlisten sind sonst nur Verweise, und jeder Kopf verböge die gemeinsame Vorlage.
+static func own(arrays: Array) -> Array:
+	var copy := arrays.duplicate()
+	for kind: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL]:
+		copy[kind] = (arrays[kind] as PackedVector3Array).duplicate()
+	return copy
+
+
+## Der Rechenteil von apply(), auch für Hintergrund-Threads: Er ändert nur diese Liste.
+static func form(arrays: Array, shape: Dictionary) -> void:
+	var tip := _tip(arrays[Mesh.ARRAY_VERTEX])
+	# Vor allem Persönlichen, damit jeder Kopf mit seinem fertigen Schädel auskommt.
+	if shape.has(&"dome"):
+		_dome(arrays, tip)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in points.size():
+		points[i] += _push(points[i], tip, shape)
+	_turn_normals(arrays, points)
+	arrays[Mesh.ARRAY_VERTEX] = points
+
+
+static func add_to(result: ArrayMesh, arrays: Array, lods: Dictionary) -> void:
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 
 
 static func _tip(points: PackedVector3Array) -> Vector3:
@@ -52,7 +70,10 @@ static func _dome(arrays: Array, tip: Vector3) -> void:
 			upper.append(i)
 			skull.append(points[i])
 	var key := hash(skull)
-	if not _domes.has(key):
+	_lock.lock()
+	var ready: Array = _domes.get(key, [])
+	_lock.unlock()
+	if ready.is_empty():
 		_round_off(arrays, tip)
 		var round_points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var round_normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
@@ -60,9 +81,10 @@ static func _dome(arrays: Array, tip: Vector3) -> void:
 		for k in upper.size():
 			skull[k] = round_points[upper[k]]
 			turned.append(round_normals[upper[k]])
+		_lock.lock()
 		_domes[key] = [skull, turned]
+		_lock.unlock()
 		return
-	var ready: Array = _domes[key]
 	for k in upper.size():
 		points[upper[k]] = ready[0][k]
 		normals[upper[k]] = ready[1][k]

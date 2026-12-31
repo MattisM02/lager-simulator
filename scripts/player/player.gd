@@ -674,6 +674,8 @@ func gear() -> Array:
 ## Was am Spind gewählt ist, siehe Wardrobe.shown().
 func wear(look: Dictionary) -> void:
 	_avatar.wear(look)
+	# Beim Laden sofort, danach nebenher: Bis alles fertig ist, bleibt die Figur, wie sie ist.
+	_avatar.keeps_hair = Avatar.thrifty
 
 
 ## Arbeitskleidung an oder noch in eigenen Sachen.
