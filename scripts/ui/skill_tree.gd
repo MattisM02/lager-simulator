@@ -46,6 +46,8 @@ class Knot extends Control:
 	## Abgeblendet beim Suchen.
 	var dim := false
 	var best := false
+	## Seit dem letzten Feierabend dazugekommen und noch nicht angesehen.
+	var fresh := false
 	## So groß ist das Zeichen, 1 = aus der Nähe.
 	var bulk := 1.0
 	var _near := true
@@ -144,6 +146,9 @@ class Knot extends Control:
 		elif best:
 			draw_circle(at + Vector2(22, -22), 8.0, Color(0.085, 0.1, 0.13), true, -1.0, true)
 			draw_circle(at + Vector2(22, -22), 5.5, Ui.MONEY, true, -1.0, true)
+		if fresh:
+			# Links oben, wo sonst nichts sitzt.
+			Ui.spark(self, at + Vector2(-22, -22))
 
 
 ## Alles hinter den Knoten: Stamm, Äste und die Zeichen der Bereiche.
@@ -231,7 +236,14 @@ func _arrange() -> void:
 			_knots[id].position = Vector2(FIRST + spots[id].x * CELL.x, spots[id].y * CELL.y + Knot.middle().y) - Knot.middle()
 		_bands[area] = {"hub": Vector2(HUB, (rows[0] - 1) * CELL.y / 2 + Knot.middle().y),
 				"rect": Rect2(0, 0, FIRST + (deep + 0.5) * CELL.x, rows[0] * CELL.y)}
+	# Der höchste Bereich steht links über beide Reihen, sonst machte er seine Reihe für alle so hoch.
 	var order := areas.keys()
+	var tallest: StringName = order[0]
+	for area: StringName in order:
+		if _bands[area].rect.size.y > _bands[tallest].rect.size.y:
+			tallest = area
+	order.erase(tallest)
+	var start: float = _bands[tallest].rect.size.x + BESIDE
 	var split := 1
 	for i in range(1, order.size()):
 		if maxf(_length(order.slice(0, i)), _length(order.slice(i))) < maxf(_length(order.slice(0, split)), _length(order.slice(split))):
@@ -243,11 +255,12 @@ func _arrange() -> void:
 		# Die kürzere Reihe wird auf dieselbe Breite gezogen.
 		var gap := BESIDE + (most - _length(line)) / maxf(line.size() - 1, 1)
 		var high: float = line.map(func(area: StringName) -> float: return _bands[area].rect.size.y).max()
-		var left := 0.0
+		var left := start
 		for area: StringName in line:
 			_seat_area(area, Vector2(left, top))
 			left += _bands[area].rect.size.x + gap
 		top += high + BETWEEN
+	_seat_area(tallest, Vector2.ZERO)
 
 
 func _length(line: Array) -> float:
@@ -293,6 +306,7 @@ func refresh(progress: Progress, money: int, best := &"") -> void:
 		knot.most = nodes[id].max
 		knot.below.text = ""
 		knot.best = id == best
+		knot.fresh = progress.news.has(id)
 		_widest = maxf(_widest, Ui.width(tr(nodes[id].name), Ui.SMALL, Ui.font(Ui.BOLD)))
 		if progress.is_maxed(id):
 			knot.state = Knot.State.MAXED
@@ -301,7 +315,7 @@ func refresh(progress: Progress, money: int, best := &"") -> void:
 		elif not progress.is_unlocked(id):
 			knot.state = Knot.State.LOCKED
 			if progress.level < progress.needed(id):
-				knot.below.text = tr("Stufe %d") % progress.needed(id)
+				knot.below.text = Ui.from_level(tr("Stufe %d", &"Lager"), progress.needed(id))
 		else:
 			knot.state = Knot.State.OPEN if money >= progress.price(id) else Knot.State.DEAR
 			knot.below.text = Ui.euro(progress.price(id))
@@ -322,6 +336,8 @@ func choose(id: StringName, go := true) -> void:
 		_knots[picked].dress()
 	picked = id
 	_knots[id].picked = true
+	if go and _progress and _progress.news.erase(id):
+		_knots[id].fresh = false
 	_knots[id].dress()
 	if go and not _whole:
 		_go_to(id)

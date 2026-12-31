@@ -10,12 +10,14 @@ signal desk_used
 signal called
 
 const WALK_SPEED := Balance.WALK_SPEED
-const ACCELERATION := 35.0
-const AIR_ACCELERATION := 8.0
 const JUMP_VELOCITY := Balance.JUMP_VELOCITY
 const MOUSE_SENSITIVITY := 0.0022
 const MAX_PITCH := CameraRig.MAX_PITCH
 const BACK_REACH := 0.4
+## So weit bleibt das Auge am Steuer vor dem eigenen Hals: geradeaus, beim Umsehen und senkrecht nach unten.
+const NECK_GAP := Vector3(0.07, 0.14, 0.34)
+## So weit hebt man auf dem Rad beim Umsehen den Kopf.
+const OVER_BARS := 0.16
 const EYE_HEIGHT := 1.65
 const HANDS_HEIGHT := 0.95
 const HANDS_LOWEST := 0.3
@@ -83,6 +85,8 @@ var breath_time := Balance.BREATH
 ## So viel schneller geht man mit Ware in der Hand, und so viele Meter weiter reicht der Arm (Tragegurt, Flinke Hände).
 var laden_factor := 1.0
 var longer_arm := 0.0
+## So viele Obstkisten nimmt ein Griff (Vierergriff).
+var fruit_grip := 1
 ## Solange ein Menü offen ist, steuert die Tastatur die Figur nicht und die Maus ist frei.
 var in_menu := false:
 	set(value):
@@ -101,6 +105,8 @@ var _climbed := 1.0
 ## Fahrtrichtung, zu der der Blick zuletzt gegangen ist.
 var _travel := 0.0
 var _reach := 0.0
+## Wie weit der Kopf beim Umsehen aus seiner Lage gereckt ist, im Raum des Sitzes.
+var _craned := Vector3.ZERO
 var _stride := 0.0
 var _carry_nodes: Array[MeshInstance3D] = []
 ## Wo jede davon in den Händen sitzt.
@@ -121,6 +127,8 @@ var _put := 1.0
 ## E bei voller Fahrt: Das Fahrzeug bremst, und sobald es langsam genug ist, steigt man ab.
 var getting_off := false
 var _runs := false
+## Will rennen und hat Luft, auch im Ducken und Rutschen.
+var wants_run := false
 ## Eben vom Steuer aus aufgeladen: So lange steigt E nicht ab, sonst sitzt man nach dem letzten Teil plötzlich nicht mehr.
 var _loaded := 0.0
 ## Zu früh gedrückt: So lange zählt E noch.
@@ -136,6 +144,8 @@ var _grip_half := 0.29
 ## Haltung aus Balance.HOLDS und ihre Höhe, die weich nachläuft.
 var _pose := HoldPose.of([])
 var _high := HANDS_HEIGHT
+## Soll die Ware in der Hand auf die angesehene Palette?
+var _places := false
 ## So weit ist jede Packung noch von ihrem neuen Platz im Arm weg, wenn sich die Haltung ändert.
 var _settles: Array[Vector3] = []
 ## Bückt sich (0 bis 1), und wie tief es zum Griff hinuntergeht.
@@ -214,7 +224,7 @@ func eye_height() -> float:
 
 
 func _process(delta: float) -> void:
-	_eye = lerpf(_eye, eye_height(), 1.0 - exp((-9.0 if vehicle else -14.0) * delta))
+	_eye = lerpf(_eye, eye_height(), 1.0 - exp((-9.0 if vehicle else -Balance.EYE_EASE.y if Assist.calm() else -Balance.EYE_EASE.x) * delta))
 	var reach := vehicle.eye_reach if vehicle else 0.0
 	if (vehicle is PalletJack or vehicle is Forklift) and not vehicle.walks and rig.is_first_person():
 		# Wer steil nach unten schaut, beugt sich vor, sonst sieht er in den eigenen Kragen.
@@ -225,7 +235,7 @@ func _process(delta: float) -> void:
 	if vehicle:
 		exclude.append(vehicle.get_rid())
 	var here := get_global_transform_interpolated()
-	if vehicle and Assist.calm():
+	if vehicle and Assist.calm() and not vehicle.walks:
 		# Ohne das Wiegen des Aufbaus.
 		here = vehicle.get_global_transform_interpolated() * Transform3D(Basis.IDENTITY, vehicle.seat)
 	var ahead := -here.basis.z
@@ -233,7 +243,30 @@ func _process(delta: float) -> void:
 		# Quer sitzend beugt man sich dorthin, wohin man schaut.
 		ahead = ahead.rotated(Vector3.UP, rig.yaw)
 	_turn_view()
-	rig.follow(_climb(here.origin + Vector3.UP * (_eye - _give()) + ahead * _reach + _over_shoulder(here.basis) + _past_load(here, delta), delta), vehicle, exclude, delta)
+	var eye := here.origin + Vector3.UP * (_eye - _give()) + ahead * _reach
+	var over := _over_shoulder(here.basis)
+	# Im Raum des Sitzes geglättet, damit das Auge nicht ruckt, wenn die Maus stehen bleibt.
+	_craned = _craned.lerp(here.basis.inverse() * (over + _past_neck(eye + over, here.basis)), 1.0 - exp(-12.0 * delta))
+	rig.follow(_climb(eye + here.basis * _craned + _past_load(here, delta), delta), null if vehicle and vehicle.walks else vehicle, exclude, delta)
+
+
+## Wer sich am Steuer umsieht oder mit einer Kiste vor dem Bauch nach unten schaut, beugt den Kopf vor: Sonst blickt er in den eigenen Kragen.
+## Quer sitzend weicht stattdessen der Körper aus, siehe Avatar.
+func _past_neck(eye: Vector3, basis_now: Basis) -> Vector3:
+	var push := Vector3.ZERO
+	var holds := vehicle == null and carried and not Goods.is_pack(carried[0])
+	if (holds or vehicle and vehicle.seat_turn == 0.0) and rig.is_first_person():
+		var gaze := -Vector3.BACK.rotated(Vector3.UP, rig.yaw)
+		# Wer eine Hand-Ameise zieht, geht frei: Da zählt der Winkel zum eigenen Körper.
+		var aside := absf(wrapf(rig.yaw - (_avatar.rotation.y if vehicle.walks else 0.0), -PI, PI)) if vehicle else 0.0
+		var gap := lerpf(NECK_GAP.x, NECK_GAP.y, maxf(smoothstep(0.1, 0.35, aside), smoothstep(0.3, 0.8, -rig.pitch)))
+		# Senkrecht nach unten reicht der Blick weiter zurück als bis zu den Füßen.
+		gap = lerpf(gap, NECK_GAP.z, smoothstep(0.5, 1.4, -rig.pitch))
+		push = gaze * clampf(gap - (eye - _avatar.neck()).dot(basis_now * gaze), 0.0, NECK_GAP.z)
+		if vehicle is Bicycle:
+			# Auf dem Rad halten die Hände den Körper weit vorn: Da reckt man sich zusätzlich über die eigene Schulter.
+			push.y = OVER_BARS * smoothstep(0.1, 0.8, aside)
+	return basis_now * push
 
 
 ## Über die Trittstufen auf den Sitz.
@@ -307,7 +340,7 @@ func _give() -> float:
 ## Hohe Last im Blick: Man lehnt sich zur Seite und schaut an ihr vorbei, statt nur auf Kartons.
 func _past_load(here: Transform3D, delta: float) -> Vector3:
 	var wanted := 0.0
-	if vehicle and vehicle.load_pallet and rig.is_first_person():
+	if vehicle and vehicle.load_pallet and not vehicle.walks and rig.is_first_person():
 		var top := vehicle.fork_height + vehicle.load_pallet.height()
 		var bottom := vehicle.fork_height
 		var eye := vehicle.seat.y + vehicle.eye_height
@@ -332,33 +365,40 @@ func _physics_process(delta: float) -> void:
 	_go_on(delta)
 	_show_mark()
 	if vehicle:
+		if vehicle.walks:
+			_go_along(delta)
+			return
 		_breathe(delta, false)
 		global_transform = vehicle.body.global_transform * Transform3D(Basis.IDENTITY, vehicle.seat)
-		var turn := vehicle.seat_turn + vehicle.walker_turn
+		var turn := vehicle.seat_turn
 		_avatar.rotation = Vector3(0, turn, 0)
-		_avatar.update(vehicle, 0.0, false, rig.yaw - turn, rig.is_first_person())
+		_avatar.update(vehicle, 0.0, false, rig.yaw - turn, rig.is_first_person(),
+				rig.pitch if vehicle.seat_turn != 0.0 and rig.is_first_person() else 0.0)
 		return
 
 	if not is_on_floor():
 		velocity += get_gravity() * delta
-	elif has_control() and Input.is_action_just_pressed("jump") and crouching.state == Crouching.STANDS:
+	if crouching.jumps(has_control() and Input.is_action_just_pressed("jump"), delta):
 		velocity.y = JUMP_VELOCITY * (1.0 - minf(carried.size() * Balance.JUMP_PER_CRATE, Balance.JUMP_LOADED))
 		Noises.play(self, &"jump", global_position)
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if can_move() else Vector2.ZERO
 	if input != Vector2.ZERO:
 		rig.hurry()
-	crouching.update(has_control() and Input.is_action_pressed("crouch"), Vector3(velocity.x, 0, velocity.z), delta)
 	_breathe(delta, input != Vector2.ZERO)
+	var wish := (Basis(Vector3.UP, rig.walk_yaw()) * Vector3(input.x, 0.0, input.y)).normalized()
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	crouching.update(has_control() and Input.is_action_pressed("crouch"), wish, flat, delta)
 	var target := Basis(Vector3.UP, rig.walk_yaw()) * Vector3(input.x, 0.0, input.y) * WALK_SPEED * walk_factor * (laden_factor if carried else 1.0) * crouching.pace() * (sprint_factor if sprinting else 1.0)
-	var acceleration := ACCELERATION if is_on_floor() else AIR_ACCELERATION
-	var walk := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)
+	var walk := crouching.stride(flat, target, delta)
 	if crouching.state == Crouching.SLIDES:
 		walk = crouching.way
 	velocity = Vector3(walk.x, velocity.y, walk.z)
 	var from := global_position
 	_turn_hand(delta)
-	load_room.before_move(delta, _lowered())
+	load_room.before_move(delta, _lowered(), _aside())
 	var fall := velocity.y
+	# Treppab bleibt man auch im schnellsten Lauf auf den Stufen. Wer rutscht, darf über die Kante hinaus.
+	floor_snap_length = Balance.STEP_DOWN.y if crouching.state == Crouching.SLIDES else Balance.STEP_DOWN.x
 	move_and_slide()
 	_leap(fall, delta)
 	_push_pallets(walk, delta)
@@ -403,8 +443,9 @@ func _physics_process(delta: float) -> void:
 		_carry_nodes[i].transform = Transform3D(Basis(Vector3.UP, _avatar.rotation.y), Vector3.UP * carry_height()).translated_local(_heft + load_room.offset(i) + (_settles[i] if i < _settles.size() else Vector3.ZERO)) * _carry_places[i]
 	_see_through(delta)
 	if not _carry_nodes.is_empty():
-		# Zum Wurf ausgeholt: die oberste kommt hoch und zurück.
-		_carry_nodes[-1].position += throwing.lift().rotated(Vector3.UP, _avatar.rotation.y) * (1.0 - load_room.pull)
+		# Zum Wurf ausgeholt: Die Last kommt hoch und zurück.
+		for node in _carry_nodes:
+			node.position += throwing.lift().rotated(Vector3.UP, _avatar.rotation.y) * (1.0 - load_room.pull)
 	# So weit ist die unterste noch von ihrem Platz in den Armen weg.
 	var lag := Vector3.ZERO
 	for i in _settles.size():
@@ -462,14 +503,23 @@ func _lowered() -> float:
 	return clampf(_held_top() - Balance.SET_VIEW, 0.0, Balance.SET_LOWEST)
 
 
-## Zielt man gerade aus den eigenen Augen mit Regalware auf eine Palette?
+## So weit (m) nimmt man einen breiten Griff dabei nach rechts.
+func _aside() -> float:
+	if not _sets():
+		return 0.0
+	return Balance.SET_ASIDE * smoothstep(Balance.SET_WIDE.x, Balance.SET_WIDE.y, load_room.bounds().size.x)
+
+
+## Zielt man gerade aus den eigenen Augen mit Ware auf eine Palette, auf die sie soll?
 func _sets() -> bool:
-	return stacker.visible and carried and Goods.is_pack(carried[0]) and rig.is_first_person()
+	if carried.is_empty() or vehicle or not rig.is_first_person():
+		return false
+	return stacker.visible or _places and (Goods.is_pack(carried[0]) or carried.size() >= Balance.SET_CRATES)
 
 
-## Ein großer Griff wird beim Zielen durchsichtig, sonst verdeckt er die Palette.
+## Ein großer Griff Regalware wird beim Zielen durchsichtig, sonst verdeckt er die Palette.
 func _see_through(delta: float) -> void:
-	var goal := Balance.SET_THROUGH if _sets() and _held_top() - HANDS_HEIGHT > Balance.SET_BULKY else 0.0
+	var goal := Balance.SET_THROUGH if _sets() and Goods.is_pack(carried[0]) and _held_top() - HANDS_HEIGHT > Balance.SET_BULKY else 0.0
 	if is_equal_approx(goal, _through):
 		return
 	_through = move_toward(_through, goal, delta * 4.0)
@@ -516,6 +566,11 @@ func _fill_hands(good: StringName, many: int) -> void:
 		carried.append(good)
 
 
+## Tempo beim Rennen mit leeren Händen (m/s).
+func run_pace() -> float:
+	return WALK_SPEED * walk_factor * sprint_factor
+
+
 ## Umschalt halten: rennen, bis die Puste ausgeht. Mit Kisten auf dem Arm geht sie doppelt so schnell aus.
 func _breathe(delta: float, moving: bool) -> void:
 	_winded = breath <= 0.0 or _winded and breath < SECOND_WIND
@@ -523,9 +578,11 @@ func _breathe(delta: float, moving: bool) -> void:
 		_runs = moving and _runs != Input.is_action_just_pressed("sprint")
 	else:
 		_runs = Input.is_action_pressed("sprint")
-	sprinting = moving and not _winded and _runs and crouching.state == Crouching.STANDS
-	breath = clampf(breath + (-delta / breath_time * (2.0 if carried else 1.0) if sprinting else delta / RECOVER), 0.0, 1.0)
-	rig.sprint = move_toward(rig.sprint, 1.0 if sprinting else 0.0, delta * 4.0)
+	wants_run = moving and not _winded and _runs
+	sprinting = wants_run and crouching.state == Crouching.STANDS
+	var hurries := sprinting or wants_run and crouching.state == Crouching.SLIDES
+	breath = clampf(breath + (-delta / breath_time * (2.0 if carried else 1.0) if hurries else delta / RECOVER), 0.0, 1.0)
+	rig.sprint = move_toward(rig.sprint, 1.0 if hurries else 0.0, delta * 4.0)
 
 
 ## Steuert die Figur gerade (und nicht die Planung)?
@@ -573,7 +630,29 @@ func enter(target: Vehicle) -> void:
 	getting_off = false
 	velocity = Vector3.ZERO
 	_shape.set_deferred("disabled", true)
-	rig.set_vehicle(vehicle)
+	if not vehicle.walks:
+		rig.set_vehicle(vehicle)
+
+
+## Geht an der Deichsel wie sonst auch: Kamera und Laufrichtung gehören der Person, nicht dem Gerät.
+func _go_along(delta: float) -> void:
+	_breathe(delta, walk_wish() != Vector3.ZERO)
+	if walk_wish() != Vector3.ZERO:
+		rig.hurry()
+	global_transform = Transform3D(Basis.IDENTITY, vehicle.to_global(vehicle.seat))
+	_avatar.rotation = Vector3(0, vehicle.global_rotation.y + vehicle.walker_turn, 0)
+	_avatar.update(vehicle, 0.0, false, rig.yaw - _avatar.rotation.y, rig.is_first_person(), rig.pitch)
+
+
+## Wohin man gerade laufen will, im Raum der Halle; Länge bis 1.
+func walk_wish() -> Vector3:
+	if not can_move():
+		return Vector3.ZERO
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if has_control():
+		# Gas und Bremse am Gamepad gehen auch hier.
+		input = (input - Vector2(0.0, Pad.triggers())).limit_length()
+	return Basis(Vector3.UP, rig.walk_yaw()) * Vector3(input.x, 0.0, input.y)
 
 
 ## Steigt links, rechts oder hinter dem Fahrzeug aus, wo Platz ist.
@@ -595,7 +674,7 @@ func leave() -> void:
 		var spot := vehicle.to_global(offset + Vector3(0, 0, vehicle.seat.z))
 		if not (vehicle.walks and offset == usual[0]) and not _is_free(spot) or offset not in usual and _wall_between(spot):
 			continue
-		var facing := vehicle.global_rotation.y + rig.yaw
+		var facing := rig.yaw if vehicle.walks else vehicle.global_rotation.y + rig.yaw
 		vehicle.driver = null
 		velocity = -vehicle.global_basis.z * signf(moving) * minf(absf(moving) * Balance.HOP_PACE, Balance.HOP_MOST)
 		if vehicle.leave_speed > Assist.STEP_OFF:
@@ -631,6 +710,9 @@ func _wall_between(spot: Vector3) -> bool:
 ## Weiter, wo man aufgehört hat. Steht dort inzwischen etwas, bleibt es beim gewohnten Anfang.
 func resume(at: Vector3, yaw: float, pitch: float, seat: Vehicle) -> void:
 	if seat:
+		if seat.walks:
+			# An der Deichsel geht man selbst. Sonst liefe man erst vom Hallentor zum Gerät.
+			global_position = at
 		enter(seat)
 		_eye = seat.eye_height
 		_climbed = 1.0
@@ -724,7 +806,7 @@ func interact() -> void:
 
 ## Nimmt das eine angesehene Teil vom Boden, je Druck eines: zu Fuß in die Hände, am Steuer gleich auf die eigene Palette.
 func _pick_up(thing: Node3D) -> void:
-	if thing is Fallen and not Tidy.is_broken(thing):
+	if thing is Fallen and Goods.is_pack(thing.good) and not Tidy.is_broken(thing):
 		_pick_up_heap(thing)
 		return
 	Pad.rumble(0.35, 0.09)
@@ -734,6 +816,7 @@ func _pick_up(thing: Node3D) -> void:
 	if broken:
 		tidy.toss_in(thing)
 		return
+	var things := gather(thing)
 	var many: int = thing.count if thing is LooseCrate else 1
 	var good: StringName = thing.take()
 	if vehicle:
@@ -746,8 +829,27 @@ func _pick_up(thing: Node3D) -> void:
 	_grab_from.clear()
 	_grab = 0.0
 	_grab_from.append(from)
-	_fill_hands(good, many)
+	for other: Node3D in things.slice(1):
+		_grab_from.append(other.frame().orthonormalized())
+		other.take()
+	_fill_hands(good, many + things.size() - 1)
 	_show_carried()
+
+
+## Was ein Griff nach thing vom Boden mitnimmt: Heile Obstkisten derselben Sorte daneben kommen mit, thing zuerst. Am Steuer nur thing.
+func gather(thing: Node3D) -> Array[Node3D]:
+	var result: Array[Node3D] = [thing]
+	if vehicle or Goods.is_pack(thing.good) or Tidy.is_broken(thing):
+		return result
+	var left: int = good_hint.call(thing.good).get("left", fruit_grip)
+	var near := get_tree().get_nodes_in_group("lying").filter(func(other: Node3D) -> bool:
+		return other != thing and other.good == thing.good and not Tidy.is_broken(other) and not (other is LooseCrate and other.flying) \
+				and other.global_position.distance_to(thing.global_position) < Balance.GATHER)
+	near.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+		return a.global_position.distance_squared_to(thing.global_position) < b.global_position.distance_squared_to(thing.global_position))
+	for other: Node3D in near.slice(0, maxi(mini(fruit_grip, left) - 1, 0)):
+		result.append(other)
+	return result
 
 
 ## Stellt die Einheit aus den Händen vor die Füße, egal wo man steht.
@@ -768,11 +870,11 @@ func throw_crate(swing: float) -> void:
 		return
 	Pad.rumble(lerpf(0.25, 0.7, swing), lerpf(0.07, 0.14, swing))
 	var push := throwing.push(swing, Goods.unit_kilo(carried.back(), carried.size()))
-	var crate := _let_go(Vector3.ZERO)
-	crate.linear_velocity = Vector3.ZERO
-	crate.launch(push, Basis(Vector3.UP, rig.yaw).x * -Assist.THROW_SPIN * swing * randf_range(0.3, 1.0))
+	for crate in _let_go(Vector3.ZERO):
+		crate.linear_velocity = Vector3.ZERO
+		crate.launch(push, Basis(Vector3.UP, rig.yaw).x * -Assist.THROW_SPIN * swing * randf_range(0.3, 1.0))
 	throwing.kick(swing)
-	Noises.play(get_parent(), &"crate", crate.global_position, -10.0, 1.2)
+	Noises.play(get_parent(), &"crate", global_position + Vector3.UP, -10.0, 1.2)
 
 
 ## Mitte der obersten Kiste in den Händen.
@@ -780,18 +882,26 @@ func top_crate() -> Vector3:
 	return _carry_nodes[-1].global_position + Vector3.UP * 0.12 if _carry_nodes else eye()
 
 
-func _let_go(push: Vector3) -> LooseCrate:
-	var at := _carry_nodes[-1].global_transform.orthonormalized()
-	if not _has_room(at):
+## Ein Umkarton bleibt ganz, Obstkisten fallen einzeln.
+func _let_go(push: Vector3) -> Array[LooseCrate]:
+	var places: Array[Transform3D] = []
+	var middle := Vector3.ZERO
+	for node in _carry_nodes:
+		places.append(node.global_transform.orthonormalized())
+		middle += node.global_position / _carry_nodes.size()
+	if not places.all(_has_room):
 		# Vor der Wand oder einem Regal: genau dort, wo man selbst steht.
-		at.origin = Vector3(global_position.x, maxf(at.origin.y, global_position.y + 0.1), global_position.z)
-	var good: StringName = carried.back()
-	var many := carried.size()
+		for i in places.size():
+			var at := places[i].origin + global_position - middle
+			places[i].origin = Vector3(at.x, maxf(places[i].origin.y, global_position.y + 0.1), at.z)
+	var units := Goods.units(carried)
 	_empty_hands()
-	var crate := LooseCrate.drop(get_parent(), good, at, Vector3(velocity.x, 0, velocity.z) * 0.5 + push, many)
+	var result: Array[LooseCrate] = []
+	for i in units.size():
+		result.append(LooseCrate.drop(get_parent(), units[i][0], places[i], Vector3(velocity.x, 0, velocity.z) * 0.5 + push, units[i][1]))
 	_grab = 1.0
 	_show_carried()
-	return crate
+	return result
 
 
 ## Regalware kommt ordentlich auf den Boden.
@@ -836,7 +946,12 @@ func _look_width() -> float:
 	return Assist.LOOK_WIDTH if Assist.aims() else Assist.LOOK_WIDTH_EXACT
 
 
-## Man trägt immer genau eine Einheit: Karton, Tray, Kiste oder Kasten.
+## So viele Packungen oder Kisten nimmt ein Griff höchstens.
+func unit_of(good: StringName) -> int:
+	return Goods.unit(good) if Goods.is_pack(good) else fruit_grip
+
+
+## Man trägt immer genau eine Einheit: Karton, Tray, Kiste oder Kasten, mit dem Vierergriff bis zu vier Obstkisten.
 func has_free_hands() -> bool:
 	return carried.is_empty()
 
@@ -969,9 +1084,16 @@ func _take_crate(pallet: Pallet) -> void:
 	var i := _crate_seen(pallet)
 	Pad.rumble(0.35, 0.09)
 	Noises.play(get_parent(), &"crate", pallet.global_position + Vector3.UP * 0.6)
-	_grab_from = [pallet.global_transform * pallet._place_of(i)] as Array[Transform3D]
+	var left: int = crate_hint.call(pallet, false, pallet.crates[i]).get("left", 0)
+	# Mehrere kommen von oben, eine einzelne genau dort heraus, wohin man schaut.
+	_take_fruit(pallet, pallet.crates[i], left, i if take_count(pallet, pallet.crates[i], left) == 1 else -1)
+
+
+func _take_fruit(pallet: Pallet, good: StringName, left: int, seen := -1) -> void:
+	var many := take_count(pallet, good, left)
+	_grab_from = pallet.take_crates(good, many, seen)
 	_grab = 0.0
-	carried.append(pallet.take_seen(i))
+	_fill_hands(good, many)
 	_show_carried()
 
 
@@ -996,10 +1118,17 @@ func _receive(good: StringName, many: int, broken: int, from: Transform3D) -> vo
 	_show_carried()
 
 
-## So viel nimmt ein Griff von dieser Vorratspalette: einen vollen Umkarton. Fehlt dem Auftrag weniger (left), einen kleineren.
-static func take_count(pallet: Pallet, good: StringName, left := 0) -> int:
-	var many := mini(Goods.unit(good), pallet.crates.count(good))
+## So viel nimmt ein Griff von dieser Palette: einen vollen Umkarton oder so viele Obstkisten, wie man tragen kann.
+## Fehlt dem Auftrag weniger (left), weniger.
+func take_count(pallet: Pallet, good: StringName, left := 0) -> int:
+	var many := mini(unit_of(good), pallet.crates.count(good))
 	return mini(many, left) if left > 0 else many
+
+
+## So viel aus der Hand stellt ein Druck auf diese Palette. Obst macht nur die angefangene Lage voll, der Rest bleibt in der Hand.
+func put_count(pallet: Pallet) -> int:
+	var many := mini(carried.size(), pallet.capacity() - pallet.crates.size())
+	return many if Goods.is_pack(carried.back()) else mini(many, Pallet.LAYER - pallet.crates.size() % Pallet.LAYER)
 
 
 func _move_crate(pallet: Pallet, puts: bool) -> void:
@@ -1012,28 +1141,27 @@ func _move_crate(pallet: Pallet, puts: bool) -> void:
 		Noises.play(get_parent(), &"crate" if not puts else &"crate_wood" if pallet.crates.is_empty() else &"crate_put",
 				pallet.global_position + Vector3.UP * 0.6)
 	if puts:
-		var from: Array[Transform3D] = [_carry_nodes[-1].global_transform]
-		# Ist fast kein Platz mehr, bleibt der Rest in der Hand.
-		var many := mini(carried.size(), pallet.capacity() - pallet.crates.size())
+		var many := put_count(pallet)
+		var from: Array[Transform3D] = []
+		for node in _carry_nodes.slice(-1 if Goods.is_pack(good) else -many):
+			from.append(node.global_transform)
 		if pallet.add_crates(good, many):
 			carried.resize(carried.size() - many)
 			# Eingedrücktes tauscht man am Lagerplatz gegen heile Ware.
 			hurt.clear()
 			pallet.fly_in(from)
-			_put_from = from[0].origin
+			_put_from = from[-1].origin
 			_put_to = pallet.top_place().origin
 			_put = 0.0
 			packed.emit(pallet)
 	else:
-		_grab_from.clear()
-		_grab = 0.0
+		# Falsches kommt heraus, wo auch immer es steckt.
 		var wrong: StringName = hint.get("good", &"")
-		if wrong:
-			# Falsches kommt heraus, wo auch immer es steckt; was darüber steht, rutscht nach.
-			_grab_from.append(pallet.place_of(wrong))
-			pallet.remove_crate(wrong)
-			carried.append(wrong)
+		if wrong or not Goods.is_pack(good):
+			_take_fruit(pallet, wrong if wrong else good, hint.get("left", 0))
 		else:
+			_grab_from.clear()
+			_grab = 0.0
 			_grab_from.append(pallet.global_transform * pallet._place_of(pallet.crates.size() - 1))
 			var many := take_count(pallet, good, hint.get("left", 0))
 			_fill_hands(good, many)
@@ -1133,23 +1261,30 @@ func prompt(task := {}) -> String:
 			var there: Dictionary = crate_hint.call(pallet, true)
 			unwanted = there.tone < 0
 			if _is_home(pallet, carried.back()):
-				return tr("E  %s zurücklegen") % Goods.title(carried.back())
-			return tr("E  %s abstellen   ·   %s") % [Goods.title(carried.back()), tr(there.text)]
+				return tr("E  %s zurücklegen") % _named(carried.back(), put_count(pallet))
+			return tr("E  %s abstellen   ·   %s") % [_named(carried.back(), put_count(pallet)), tr(there.text)]
 		var seen := _crate_seen(pallet)
 		var hint: Dictionary = crate_hint.call(pallet, false, pallet.crates[seen]) if seen >= 0 else crate_hint.call(pallet, false)
 		unwanted = hint.tone < 0
 		if seen >= 0:
-			return tr("E  %s zurücknehmen   ·   %s") % [Goods.title(pallet.crates[seen]), tr(hint.text)]
-		var name := Goods.title(hint.get("good", pallet.crates.back()))
+			return tr("E  %s zurücknehmen   ·   %s") % [_named(pallet.crates[seen], take_count(pallet, pallet.crates[seen], hint.get("left", 0))), tr(hint.text)]
+		var good: StringName = hint.get("good", pallet.crates.back())
+		var name := _named(good, take_count(pallet, good, hint.get("left", 0)))
 		return tr("E  %s zurücknehmen   ·   %s" if hint.back else "E  %s nehmen   ·   %s") % [name, tr(hint.text)]
 	if target:
 		return _lying_prompt(target, "E  %s nehmen")
 	if wrong_pallet():
 		unwanted = true
 		return tr("Falsche Ware: %s gehört nicht hierher") % Goods.title(carried.back())
-	if _hands_block():
+	# Auch wo nichts sie nimmt, etwa vor der vollen Palette: Sonst weiß niemand, wie man sie loswird.
+	if _hands_block() or carried and _look(_gaze(), REACH + longer_arm):
 		return tr("put_down  %s abstellen") % Goods.title(carried.back())
 	return ""
+
+
+## „4× Äpfel“, wenn ein Druck mehrere Obstkisten bewegt.
+func _named(good: StringName, many: int) -> String:
+	return Goods.title(good) if many < 2 or Goods.is_pack(good) else "%d× %s" % [many, Goods.title(good)]
 
 
 func _lying_prompt(thing: Node3D, verb: String) -> String:
@@ -1157,7 +1292,7 @@ func _lying_prompt(thing: Node3D, verb: String) -> String:
 		return tr("E  %s einsammeln   ·   kaputt") % Goods.title(thing.good)
 	var hint: Dictionary = good_hint.call(thing.good)
 	unwanted = hint.tone < 0
-	return tr(verb) % Goods.title(thing.good) + ("   ·   " + tr(hint.text) if hint.text else "")
+	return tr(verb) % _named(thing.good, gather(thing).size()) + ("   ·   " + tr(hint.text) if hint.text else "")
 
 
 ## Steht man mit vollen Händen vor einem Fahrzeug, auf das man so nicht kann?
@@ -1197,6 +1332,7 @@ func helper_in_reach() -> CrewMember:
 
 ## Rahmt die Kisten ein, um die es bei E gerade geht.
 func _show_mark() -> void:
+	_places = false
 	var pallet: Pallet = null
 	var target: Node3D = null
 	if not (in_menu or rig.is_plan() or aimed_upgrade() != &"" or helper_in_reach()):
@@ -1228,9 +1364,15 @@ func _show_mark() -> void:
 		mark.fade()
 		return
 	var puts := _should_put(pallet)
+	_places = puts
 	var seen := -1 if puts else _crate_seen(pallet)
 	if seen >= 0:
-		var wrong: bool = crate_hint.call(pallet, false, pallet.crates[seen]).tone > 0
+		var there: Dictionary = crate_hint.call(pallet, false, pallet.crates[seen])
+		var wrong: bool = there.tone > 0
+		var taken := take_count(pallet, pallet.crates[seen], there.get("left", 0))
+		if taken > 1 and pallet.crates.slice(-taken).count(pallet.crates[seen]) == taken:
+			mark.show_at(pallet.grip_frame(taken, false), -1 if wrong else 0)
+			return
 		mark.show_at((pallet.global_transform * pallet._place_of(seen)).translated_local(Vector3.UP * Goods.CRATE_SIZE.y / 2), -1 if wrong else 0)
 		return
 	var hint: Dictionary = crate_hint.call(pallet, puts)
@@ -1242,8 +1384,8 @@ func _show_mark() -> void:
 		mark.show_at(pallet.place_of(hint.good).translated_local(Vector3.UP * Goods.CRATE_SIZE.y / 2), -1)
 		return
 	var many := 1
-	if pallet.is_sorted():
-		many = mini(carried.size(), pallet.capacity() - pallet.crates.size()) if puts else take_count(pallet, pallet.crates[0], hint.get("left", 0))
+	if pallet.stack == null:
+		many = put_count(pallet) if puts else take_count(pallet, pallet.crates[-1], hint.get("left", 0))
 	mark.show_at(pallet.grip_frame(maxi(many, 1), puts), hint.tone)
 
 

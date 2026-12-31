@@ -226,9 +226,6 @@ msgstr "Rare customers"
 msgid "Tagesrekorde"
 msgstr "Day records"
 
-msgid "Tagesrekord: %d %s"
-msgstr "Day record: %d %s"
-
 msgid "Sammlung"
 msgstr "Collection"
 
@@ -240,9 +237,6 @@ msgstr "Double days"
 
 msgid "%d Marken aus %d Paaren"
 msgstr "%d medals from %d pairs"
-
-msgid "Doppeltag: %d von %d Marken"
-msgstr "Double day: %d of %d medals"
 
 msgid "Geschafft"
 msgstr "Mastered"
@@ -273,6 +267,15 @@ msgstr "Fast forklift"
 
 msgid "Schnelles Rad"
 msgstr "Fast bike"
+
+msgid "Vierergriff"
+msgstr "Four-crate grip"
+
+msgid "bis zu %d Obstkisten je Griff"
+msgstr "up to %d fruit crates at once"
+
+msgid "eine Obstkiste je Griff"
+msgstr "one fruit crate at a time"
 
 msgid "Flinke Hände"
 msgstr "Quick hands"

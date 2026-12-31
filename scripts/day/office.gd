@@ -141,13 +141,13 @@ func _window(geo: Geo, frame: Material, pane: Material, turned: bool, hole: Arra
 		geo.box(mat, Vector3(size.z, size.y, size.x) if turned else size, Vector3(along, y, across) if turned else Vector3(across, y, along))
 	var middle: float = (hole[0] + hole[1]) / 2
 	var height: float = (hole[2] + hole[3]) / 2
-	put.call(pane, Vector3(0.012, tall, length), middle, height)
+	put.call(pane, Vector3(0.012, tall - 0.02, length - 0.02), middle, height)
 	var parts := maxi(roundi(length / 1.8), 1)
 	for i in parts + 1:
 		put.call(frame, Vector3(0.18, tall, 0.06), hole[0] + 0.03 + i * (length - 0.06) / parts, height)
 	for y: float in [hole[2] + 0.03, hole[3] - 0.03]:
 		put.call(frame, Vector3(0.18, 0.06, length), middle, y)
-	put.call(_wood, Vector3(0.3, 0.035, length), middle, hole[2] - 0.005)
+	put.call(_wood, Vector3(0.3, 0.035, length + 0.06), middle, hole[2] - 0.005)
 
 
 ## Das Erdgeschoss: feste Wände bis zum Boden, nach Norden das breite Tor der Werkstatt. Ost und Süd sind Hallenwand.
@@ -209,7 +209,7 @@ func _stairs() -> void:
 		var at := Vector3(STAIR_MIDDLE, rise * (i + 1), STAIR_FOOT + (i + 0.5) * run)
 		for bar in 5:
 			geo.box(grate, Vector3(wide, 0.03, 0.03), at + Vector3(0, -0.015, (bar - 2) * run * 0.21))
-		geo.box(yellow, Vector3(wide, 0.032, 0.035), at + Vector3(0, -0.015, -run / 2 + 0.01))
+		geo.box(yellow, Vector3(wide + 0.004, 0.032, 0.035), at + Vector3(0, -0.015, -run / 2 + 0.01))
 	var foot := Vector3(STAIR_MIDDLE, 0, STAIR_FOOT)
 	var top := Vector3(STAIR_MIDDLE, FLOOR, STAIR_TOP)
 	var slope := rad_to_deg(atan2(FLOOR, STAIR_TOP - STAIR_FOOT))

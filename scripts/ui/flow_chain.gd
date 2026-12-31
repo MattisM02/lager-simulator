@@ -28,8 +28,10 @@ class Link extends Button:
 	var stops := false
 	var first := false
 	var _sign: Glyph
+	var _id: StringName
 
 	func _init(id: StringName) -> void:
+		_id = id
 		focus_mode = FOCUS_NONE
 		custom_minimum_size = Vector2(WIDE, TALL)
 		mouse_default_cursor_shape = CURSOR_POINTING_HAND
@@ -46,6 +48,9 @@ class Link extends Button:
 		station = to.duplicate()
 		stops = stuck
 		first = leads
+		var jammed: bool = stops and station.get("why", &"") == &"versperrt"
+		_sign.id = &"versperrt" if jammed else SIGNS.get(_id, _id)
+		tooltip_text = "Weg versperrt" if jammed else NAMES.get(_id, "")
 		_dress()
 		queue_redraw()
 

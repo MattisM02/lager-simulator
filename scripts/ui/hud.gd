@@ -179,12 +179,18 @@ func _ready() -> void:
 				_sounds.coin(_game.tour, true))
 	_ring = GripRing.new(_game)
 	_root.add_child(_ring)
-	_game.progress.leveled.connect(func(level: int) -> void: _notices.show_level(level, _game.progress))
+	_game.progress.leveled.connect(func(level: int) -> void:
+		if not _game.progress.at_evening:
+			_notices.show_level(level, _game.progress))
+	_day.missed.connect(_notices.show_feast)
 	_game.progress.goal_reached.connect(_notices.show_goal)
 	_game.progress.milestone_reached.connect(_notices.show_milestone)
 	add_child(_sounds)
 	_status.stepped.connect(func() -> void: _sounds.play(&"grip"))
-	_game.progress.leveled.connect(func(_level: int) -> void: _sounds.play(&"level"))
+	_game.progress.leveled.connect(func(_level: int) -> void:
+		if not _game.progress.at_evening:
+			_sounds.play(&"level"))
+	_day.rang.connect(_sounds.play)
 	_game.progress.goal_reached.connect(func(_goal: Dictionary) -> void: _sounds.play(&"goal"))
 	_game.progress.milestone_reached.connect(func(_id: StringName, _tier: int) -> void: _sounds.play(&"goal"))
 	_game.demanded.connect(_notices.show_demand)
@@ -223,7 +229,7 @@ func _hear_day(what: StringName) -> void:
 func toggle_shop() -> void:
 	if _shop.is_open:
 		_shop.close()
-	# Über Ansage, Bilanz oder Fahrt geht er nicht auf.
+	# Über Ansage und Feierabend geht er nicht auf.
 	elif not _game.player.in_menu:
 		_shop.open()
 		_update_menu()
@@ -264,9 +270,6 @@ func _input(event: InputEvent) -> void:
 	elif _day.is_open:
 		if event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
 			_day.proceed()
-			get_viewport().set_input_as_handled()
-		elif event.is_action_pressed("ui_up") or event.is_action_pressed("move_forward") and event is not InputEventJoypadMotion:
-			_day.switch_ride()
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_shop"):
 			get_viewport().set_input_as_handled()
@@ -315,7 +318,7 @@ func _process(delta: float) -> void:
 		_start()
 	var player := _game.player
 	var planning := player.rig.is_plan()
-	var menu := _shop.is_open or _sheet.is_open or _day.is_open or _day.drive != null or _meeting.is_open
+	var menu := _shop.is_open or _sheet.is_open or _day.is_open or _meeting.is_open
 	# Vor einem Fenster in der Bildmitte tritt alles andere zurück, auch Feiern warten.
 	_notices.hold = menu
 	# Über dem Ausbaufenster stehen Meldungen unter dessen Reitern.
@@ -343,7 +346,7 @@ func _process(delta: float) -> void:
 		prompt = Player.IDLE_DROP
 		task = {}
 	# Unterwegs ist Absetzen immer möglich, aber nie dran: Es steht nur da, wenn man hält und keine andere Taste dran ist.
-	if prompt == Player.IDLE_DROP and (absf(player.vehicle.speed) > STANDING or _waypoint.step().has("key")):
+	if prompt == Player.IDLE_DROP and (player.vehicle and absf(player.vehicle.speed) > STANDING or _waypoint.step().has("key")):
 		prompt = ""
 	var aim := {} if prompt == "" or _help_full else ForkAim.read(player, task)
 	_show_prompt(prompt, aim)
@@ -367,7 +370,7 @@ func _process(delta: float) -> void:
 	var arriving := player.rig.is_arriving()
 	_status.visible = not menu
 	_orders.visible = not menu and _game.day.is_working()
-	_day.tick(delta, _shop.is_open or _sheet.is_open)
+	_day.tick(_shop.is_open or _sheet.is_open)
 	_meeting.tick(delta)
 	if not menu:
 		_tell_of_sprint(delta)
@@ -408,7 +411,8 @@ func _start() -> void:
 ## part: nur ein Drittel davon, -1 = alles.
 func _refresh(part := -1) -> void:
 	if part <= 0:
-		_waypoint.show_step(Guide.next_step(_game) if _game.guide_on else {}, _help_full)
+		var step := Guide.next_step(_game) if _game.guide_on else {}
+		_waypoint.show_step(CoolRoom.through_door(step, _game.player.global_position) if _game.hall.cool_room else step, _help_full)
 	if part == 1 or part < 0:
 		_status.refresh(_offers())
 	if part == 2 or part < 0:
@@ -488,7 +492,7 @@ func _back_from_pause() -> void:
 
 
 func _update_menu() -> void:
-	_game.player.in_menu = _shop.is_open or _sheet.is_open or _pause.is_open or _day.is_open or _day.drive != null or _meeting.is_open
+	_game.player.in_menu = _shop.is_open or _sheet.is_open or _pause.is_open or _day.is_open or _meeting.is_open
 
 
 func _on_paid(amount: int, at: Vector3, by_hand: bool) -> void:

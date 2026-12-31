@@ -156,6 +156,8 @@ func _pass_day(span: float) -> void:
 		for at in range(score.medals - score.fresh, score.medals):
 			_note("rekord %s %d" % [score.day, at], &"stempel")
 	_morning = now
+	while progress.at_evening and progress.raise_level():
+		pass
 	variety.next_day(_choose_day())
 
 
@@ -566,7 +568,8 @@ static func wants_to_move(progress: Progress) -> bool:
 
 
 func _maybe_move() -> void:
-	if not wants_to_move(progress):
+	# Wer umzieht, bringt den angefangenen Auftrag erst zu Ende.
+	if _job_left > 0 or not wants_to_move(progress):
 		return
 	var had := Progress.luggage(progress.stars)
 	progress.move()

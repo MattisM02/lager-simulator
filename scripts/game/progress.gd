@@ -72,7 +72,7 @@ const TASK_ORDER := Balance.TASK_ORDER
 const FRESH: Array[Dictionary] = [
 	{"text": "Verlade 5 Aufträge", "stat": &"shipped", "target": 5, "worth": 2.0},
 	{"text": "Kaufe 5 Ausbauten", "stat": &"bought", "target": 5, "worth": 3.0},
-	{"text": "Erreiche Lagerstufe 5", "stat": &"level", "target": 5, "worth": 3.0},
+	{"text": "Erreiche Lagerstufe 8", "stat": &"level", "target": 8, "worth": 3.0},
 	{"text": "Stelle 2 Leute ein", "stat": &"staff", "target": 2, "worth": 4.0},
 	{"text": "Erreiche Lagerstufe 10", "stat": &"level", "target": 10, "worth": 6.0},
 	{"text": "Erreiche Lagerstufe 15", "stat": &"level", "target": 15, "worth": 10.0},
@@ -107,9 +107,23 @@ const LUGGAGE: Array[Dictionary] = [
 const MOST_TIERS := 18
 
 var variety := Variety.new()
-var level := 1
+## Was über gate.x liegt, aber nicht über gate.y, ist schon verdient und gilt ab morgen. Für die Aufschriften, siehe Ui.from_level().
+static var gate := Vector2i.ONE
+
+## Die geltende Stufe. Verdientes darüber hinaus steckt noch in xp und wird erst mit raise_level() gutgeschrieben.
+var level := 1:
+	set(value):
+		level = value
+		_set_gate()
 ## Erfahrung seit der letzten Stufe.
-var xp := 0
+var xp := 0:
+	set(value):
+		xp = value
+		_set_gate()
+## Siehe Balance.LEVELS_AT_EVENING.
+var at_evening := Balance.LEVELS_AT_EVENING
+## Was seit dem letzten Feierabend neu im Ausbau ist und noch nicht angesehen wurde: {Ausbau: true}.
+var news := {}
 var owned := {}
 var rivals := Balance.RIVALS
 ## Steht eine Ameise zum Mitfahren in der Halle? Vorher gibt es ihre Ausbauten nicht zu sehen. Das setzt Game.
@@ -122,7 +136,10 @@ var stats := {&"shipped": 0, &"stacked": 0, &"crates": 0, &"earned": 0, &"best_s
 		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0,
 		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0, &"swift": 0, &"clean": 0, &"stowed": 0}
 ## Wie oft man schon umgezogen ist, die dabei gesammelten Sterne und der Umsatz am jetzigen Ort.
-var site := 0
+var site := 0:
+	set(value):
+		site = value
+		_set_gate()
 var stars := 0
 var site_earned := 0
 ## Umsatz aller verlassenen Standorte, soweit er für Sterne zählt.
@@ -135,6 +152,8 @@ var sold := {}
 var practice := {}
 ## Bestes eigenes Tempo in Sekunden je Kiste, 0 = noch keine Zeit gemessen. Gilt bis zum Umzug.
 var pace := 0.0
+## Dasselbe für Regalware: Der Vierergriff macht nur Obst schneller und darf ihr den Zuschlag nicht nehmen.
+var shelf_pace := 0.0
 ## So viele Sekunden braucht der Spieler zuletzt für eine eigene Palette. 0 = noch keine gepackt.
 var pallet_time := 0.0
 var streak := 0
@@ -304,6 +323,7 @@ func effect(id: StringName, at: int) -> String:
 		&"sprint": return tr("+%d %% beim Rennen") % _percent(Balance.SPRINT_STEP * at)
 		&"ausdauer": return tr("%d s rennen") % roundi(Balance.BREATH * (1.0 + Balance.BREATH_STEP * at))
 		&"rutschen": return tr("+%d %% Rutschweite") % _percent(Balance.SLIDE_STEP * at)
+		&"vierergriff": return tr("bis zu %d Obstkisten je Griff") % _crates(at) if at else tr("eine Obstkiste je Griff")
 		&"griff": return tr("+%s m Reichweite") % Words.decimal(Balance.ARM_STEP * at)
 		&"ansporn": return tr("Ansporn hält %d s") % roundi(Balance.BOOST + Balance.BOOST_STEP * at)
 		&"serie": return tr("Serie hält %d s") % roundi(Balance.STREAK_TIME + Balance.STREAK_LONGER * at)
@@ -375,6 +395,15 @@ func slide_factor() -> float:
 ## So viel schneller folgen die Griffe aufeinander.
 func laden_factor() -> float:
 	return 1.0 + Balance.LADEN_STEP * count(&"tragen")
+
+
+## So viele Obstkisten nimmt man auf einmal.
+func fruit_grip() -> int:
+	return _crates(count(&"vierergriff"))
+
+
+func _crates(at: int) -> int:
+	return Balance.UPGRADES[&"vierergriff"].crates if at else 1
 
 
 func longer_arm() -> float:
@@ -505,7 +534,7 @@ func earn(amount: int) -> void:
 
 
 func xp_needed(at := level) -> int:
-	return roundi(Balance.XP_FIRST * pow(Balance.XP_GROWTH, at - 1) / 10.0) * 10
+	return roundi(Balance.XP_FIRST * (1.0 + Balance.XP_SITE * site) * pow(Balance.XP_GROWTH, at - 1) / 10.0) * 10
 
 
 ## Ein Auftrag ging hinaus. Von Hand Verladenes zählt für die Serie.
@@ -521,16 +550,16 @@ func ship(crates: int, earned: int, by_hand: bool) -> void:
 
 
 ## So lange darf ein Auftrag dieser Größe dauern, um so weit an der Bestzeit zu bleiben.
-func time_for(crates: int, within := 1.0) -> float:
-	return pace * (crates + WAY_CRATES) * within
+func time_for(crates: int, within := 1.0, shelf := false) -> float:
+	return (shelf_pace if shelf else pace) * (crates + WAY_CRATES) * within
 
 
 ## Welchen Zuschlag es nach dieser Zeit noch gibt, oder leer.
-func haste(crates: int, seconds: float) -> Dictionary:
+func haste(crates: int, seconds: float, shelf := false) -> Dictionary:
 	if seconds < 0.0:
 		return {}
 	for step in HASTE:
-		if seconds < time_for(crates, step.within):
+		if seconds < time_for(crates, step.within, shelf):
 			return step
 	return {}
 
@@ -632,10 +661,14 @@ func train(index: int, amount: int) -> bool:
 
 
 ## Merkt sich die Zeit, wenn sie die beste ist.
-func note_time(crates: int, seconds: float) -> void:
+func note_time(crates: int, seconds: float, shelf := false) -> void:
 	var now := seconds / (crates + WAY_CRATES)
-	if seconds >= 0.0 and (pace == 0.0 or now < pace):
-		pace = now
+	var best := shelf_pace if shelf else pace
+	if seconds >= 0.0 and (best == 0.0 or now < best):
+		if shelf:
+			shelf_pace = now
+		else:
+			pace = now
 	if seconds > 0.0:
 		pallet_time = lerpf(pallet_time, seconds, Balance.PALLET_TIME_LEARNS) if pallet_time > 0.0 else seconds
 
@@ -660,11 +693,58 @@ func tick(delta: float) -> void:
 
 func add_xp(amount: int) -> void:
 	xp += amount
-	while xp >= xp_needed():
-		xp -= xp_needed()
-		level += 1
-		leveled.emit(level)
+	if not at_evening:
+		while raise_level():
+			pass
 	changed.emit()
+
+
+## Schreibt eine verdiente Stufe gut. false: keine mehr offen.
+func raise_level() -> bool:
+	if xp < xp_needed():
+		return false
+	xp -= xp_needed()
+	level += 1
+	leveled.emit(level)
+	return true
+
+
+## Schon verdiente, aber noch nicht gutgeschriebene Stufen.
+func due_levels() -> int:
+	return reached_level() - level
+
+
+func reached_level() -> int:
+	return level + int(_climb().x)
+
+
+## Wie weit es zur nächsten noch nicht verdienten Stufe ist, 0 bis 1.
+func xp_part() -> float:
+	return _climb().y
+
+
+## [verdiente Stufen, Anteil der nächsten]
+func _climb() -> Vector2:
+	var left := xp
+	var at := level
+	while left >= xp_needed(at):
+		left -= xp_needed(at)
+		at += 1
+	return Vector2(at - level, float(left) / xp_needed(at))
+
+
+func _set_gate() -> void:
+	gate = Vector2i(level, reached_level())
+
+
+## Was genau auf dieser Lagerstufe dazukommt: Ausbauten, Bereiche und Personal.
+func freed_at(at: int) -> Array[StringName]:
+	var result: Array[StringName] = []
+	for id: StringName in UPGRADES.keys() + Balance.ZONES.keys() + Balance.ROLES.keys():
+		# Mitgebrachtes ist nicht neu, Nachfolger zählen erst, wenn ihr Platz im Laden frei ist.
+		if id not in result and needed(id) == at and is_unlocked(id) and (count(id) == 0 or entry(id).has("levels") and not is_maxed(id)):
+			result.append(id)
+	return result
 
 
 ## Sterne, die ein Umzug jetzt brächte. Je mehr man schon hat, desto teurer wird der nächste:
@@ -694,7 +774,8 @@ func _star_cost(more: int) -> float:
 
 
 func can_move() -> bool:
-	return level >= MOVE_LEVEL and stars_ahead() > 0
+	# Wer die Stufe heute verdient hat, muss mit dem Umzug nicht bis morgen warten.
+	return reached_level() >= MOVE_LEVEL and stars_ahead() > 0
 
 
 ## Neuer Standort: Stufe und Ausbauten beginnen von vorn, Sterne, Ziele und Bilanz bleiben.
@@ -703,10 +784,12 @@ func move() -> void:
 	site += 1
 	star_earned += site_earned
 	site_earned = 0
-	level = 1
+	level = Balance.MOVE_START_LEVEL
 	xp = 0
+	news.clear()
 	# Ohne die Ausbauten wäre die alte Bestzeit nicht zu schlagen.
 	pace = 0.0
+	shelf_pace = 0.0
 	pallet_time = 0.0
 	owned.clear()
 	for item in luggage(stars):
@@ -745,6 +828,7 @@ static func next_luggage(with_stars: int) -> String:
 
 func add(id: StringName) -> void:
 	owned[id] = count(id) + 1
+	news.erase(id)
 	stats[&"bought"] += 1
 	changed.emit()
 
@@ -887,13 +971,14 @@ func _is_tier_due(id: StringName) -> bool:
 
 
 func to_save() -> Dictionary:
-	return {"pack": Repack.NOW, "zones": true, "level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
-		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "pallet_time": pallet_time, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "star_earned": star_earned, "learned": learned.duplicate(), "variety": variety.to_save()}
+	return {"pack": Repack.NOW, "zones": true, "level": level, "xp": xp, "news": news.duplicate(), "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
+		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "shelf_pace": shelf_pace, "pallet_time": pallet_time, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "star_earned": star_earned, "learned": learned.duplicate(), "variety": variety.to_save()}
 
 
 func from_save(data: Dictionary) -> void:
 	level = maxi(data.get("level", 1), 1)
 	xp = data.get("xp", 0)
+	news = data.get("news", {}).duplicate()
 	goal = data.get("goal", 0)
 	_postponed.assign(data.get("postponed", []))
 	_task = data.get("task", -1)
@@ -904,6 +989,8 @@ func from_save(data: Dictionary) -> void:
 	site = data.get("site", 0)
 	stars = data.get("stars", 0)
 	pace = data.get("pace", 0.0)
+	# Ältere Stände kannten nur eine Bestzeit für beides.
+	shelf_pace = data.get("shelf_pace", pace)
 	pallet_time = data.get("pallet_time", 0.0)
 	skill.assign(data.get("skill", []))
 	sold = data.get("sold", {}).duplicate()
@@ -947,6 +1034,7 @@ func _repack() -> void:
 	for good: StringName in sold:
 		sold[good] *= Repack.MORE
 	pace /= Repack.MORE
+	shelf_pace /= Repack.MORE
 	if goal >= GOALS.size() and TASKS[(goal - GOALS.size()) % TASKS.size()].stat in [&"crates", &"gripped"]:
 		_task_from *= Repack.MORE
 

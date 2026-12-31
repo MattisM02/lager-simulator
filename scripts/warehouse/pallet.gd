@@ -8,6 +8,8 @@ extends StaticBody3D
 signal collapsed(pieces: Array[Stack.Piece])
 
 const SIZE := Vector3(0.8, 0.144, 1.2)
+## Gruppe der Paletten, die geschoben oder bepackt wurden und noch nicht wieder ruhen, siehe Jobs.
+const RESTLESS := &"restless"
 ## Obstkisten je Lage.
 const LAYER := 4
 const MAX_CRATES := Balance.PALLET_LAYERS * LAYER
@@ -63,7 +65,17 @@ static var bonus := ""
 ## Dasselbe für eine Punktlandung.
 static var precise_bonus := ""
 ## Bereitgestellt für diesen Auftrag; sie steht in der Bahn, bis er vollständig ist. Sonst null.
-var staged: Order
+var staged: Order:
+	set(value):
+		staged = value
+		show_waiting()
+## Stand für diesen Auftrag bereit und wurde aus der Bahn geschoben: Zurückgeschoben zählt sie wieder. Sonst null.
+var slipped: Order
+## In welchem Physikbild sie zuletzt geschoben wurde, sonst -1. Ruht sie danach in einer Ladebahn, zählt sie, siehe Jobs.
+var pushed := -1
+## In welchem Physikbild sich zuletzt geändert hat, was auf ihr liegt, sonst -1: In der Bahn fertig gepackt zählt sie auch.
+var packed := -1
+var _packed_state := -1
 ## Wie weit die Palette selbst beim letzten Einlagern neben der Fachmitte stand (m) und wie schief (rad), siehe Store.miss().
 var missed := INF
 var askew := 0.0
@@ -82,6 +94,8 @@ var _far_crates: MeshInstance3D
 var _shadow: MeshInstance3D
 var _shape: CollisionShape3D
 var _film: MeshInstance3D
+## Alles Sichtbare, was zur Ladung gehört. In der Kurve neigt sich dieser eine Knoten, neue Teile also hier hinein.
+var _cargo: Node3D
 var _slip: MeshInstance3D
 var _variant := 0
 
@@ -91,11 +105,11 @@ var _packs: PackView
 var _wobble: Wobble
 ## Was die Fahrt mit der Ladung macht, sobald sie jemand gefahren hat.
 var ride_load: RideLoad
-var _tilts := {}
 var _wrapped := false
 ## So hoch ist die letzte volle, ebene Lage, für die es schon etwas gab.
 var evened := 0.0
 var _bonus_tag: Label3D
+var _wait_tag: Label3D
 var _counted := {}
 var _counted_state := [].hash()
 var _far_wood: MeshInstance3D
@@ -282,33 +296,35 @@ func _ready() -> void:
 		_limit(wood, far)
 		add_child(wood)
 		_far_wood = wood
+	_cargo = Node3D.new()
+	add_child(_cargo)
 	_far_crates = MeshInstance3D.new()
 	_far_crates.layers = Layers.INDOOR
 	_far_crates.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_limit(_far_crates, true)
-	add_child(_far_crates)
+	_cargo.add_child(_far_crates)
 	_near_crates = MeshInstance3D.new()
 	_near_crates.layers = Layers.INDOOR
 	_near_crates.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_limit(_near_crates, false)
-	add_child(_near_crates)
+	_cargo.add_child(_near_crates)
 	_shadow = MeshInstance3D.new()
 	_shadow.layers = Layers.INDOOR
 	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	add_child(_shadow)
+	_cargo.add_child(_shadow)
 	_shape = Geo.collider(self, SIZE, Vector3.ZERO)
 	_film = MeshInstance3D.new()
 	_film.mesh = film_mesh()
 	_film.layers = Layers.INDOOR
 	_film.position.y = SIZE.y + _film_mesh.size.y / 2.0 - 0.02
 	_film.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_film)
+	_cargo.add_child(_film)
 	_slip = MeshInstance3D.new()
 	_slip.layers = Layers.INDOOR
 	_slip.position.y = TALL * 0.64
 	_slip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_slip.visibility_range_end = SLIP_RANGE
-	add_child(_slip)
+	_cargo.add_child(_slip)
 	_refresh()
 
 
@@ -329,6 +345,8 @@ func fill(data: Array) -> void:
 	else:
 		crates.assign(data)
 	_refresh()
+	# Aus dem Spielstand: Das hat niemand gerade gepackt.
+	packed = -1
 
 
 ## Regalware, sortenrein im Raster.
@@ -478,16 +496,28 @@ func crate_seen(from: Vector3, gaze: Vector3, reach: float) -> int:
 	return best
 
 
+## Nimmt many Obstkisten derselben Ware und nennt, wo sie standen: zuerst die an Stelle seen, sonst von oben. Was darüber
+## steht, rutscht nach.
+func take_crates(good: StringName, many: int, seen := -1) -> Array[Transform3D]:
+	var from: Array[Transform3D] = []
+	for n in many:
+		var i := seen if n == 0 and seen >= 0 else crates.rfind(good)
+		from.append(global_transform * _place_of(i))
+		if n == 0 and seen >= 0:
+			_lift(i)
+		else:
+			crates.remove_at(i)
+	_refresh()
+	return from
+
+
 ## Nimmt genau diese Obstkiste heraus. Was in ihrer Säule darüber stand, rutscht nach; die letzte Kiste füllt die Lücke oben.
-func take_seen(i: int) -> StringName:
-	var good := crates[i]
+func _lift(i: int) -> void:
 	while i + LAYER < crates.size():
 		crates[i] = crates[i + LAYER]
 		i += LAYER
 	crates[i] = crates[-1]
 	crates.pop_back()
-	_refresh()
-	return good
 
 
 ## worst null: Alles kippt. Sonst: Gibt der Block nach, fällt er mit allem, was auf ihm steht. Ist er nur überladen, bleibt er selbst eingedrückt stehen.
@@ -504,7 +534,6 @@ func collapse(worst: Stack.Piece) -> void:
 
 ## Diese Blöcke fallen herunter. way: wohin, im Raum der Palette; ohne Angabe zu der Seite, auf der sie standen.
 func _let_go(falling: Array[Stack.Piece], way := Vector3.ZERO) -> void:
-	_tilts = {}
 	for piece in falling:
 		stack.pieces.erase(piece)
 	stack.settle()
@@ -529,24 +558,14 @@ func is_warning() -> bool:
 
 ## Zeigt den Stapel mit geneigten Blöcken, siehe Wobble.
 func bend(tilts: Dictionary) -> void:
-	_tilts = tilts
-	show_lean()
+	if stack:
+		_packs.show_stack(stack, tilts)
 
 
-## Zeigt die Ladung so schief, wie sie in der Kurve gerade steht.
+## Zeigt die Ladung so schief, wie sie in der Kurve gerade steht. Nur das Aussehen: Gegriffen und gestoßen wird am geraden Stapel.
 func show_lean() -> void:
 	var lean := ride_load.lean if ride_load else Transform3D.IDENTITY
-	if stack:
-		var tilts := _tilts
-		if lean != Transform3D.IDENTITY:
-			tilts = {}
-			for piece in stack.pieces:
-				tilts[piece] = lean * (_tilts.get(piece, Transform3D.IDENTITY) as Transform3D)
-		_packs.show_stack(stack, tilts)
-	elif _packs:
-		_packs.transform = Transform3D(Basis.IDENTITY, Vector3.UP * SIZE.y) * lean
-	for node: Node3D in [_far_crates, _near_crates, _shadow]:
-		node.transform = Transform3D(Basis.IDENTITY, Vector3.UP * SIZE.y) * lean * Transform3D(Basis.IDENTITY, Vector3.DOWN * SIZE.y)
+	_cargo.transform = Transform3D(Basis.IDENTITY, Vector3.UP * SIZE.y) * lean * Transform3D(Basis.IDENTITY, Vector3.DOWN * SIZE.y)
 
 
 func is_wrapped() -> bool:
@@ -672,7 +691,7 @@ func fly_in(from: Array[Transform3D]) -> void:
 			var node := MeshInstance3D.new()
 			node.layers = Layers.INDOOR
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(node)
+			_cargo.add_child(node)
 			_flying.append(node)
 		var crate := _flying[i]
 		crate.mesh = Goods.unit_mesh(crates[first + i], many)
@@ -696,12 +715,7 @@ func fly_in(from: Array[Transform3D]) -> void:
 		_flight.chain().tween_callback(_show_packs)
 		return
 	# So lange fehlen sie im Stapel.
-	_near_crates.visible = first > 0
-	if first > 0:
-		_near_crates.mesh = stack_mesh(_variant, first, false)
-	var open := maxi(crates.size() - 4, 0)
-	for i in range(maxi(first, open), crates.size()):
-		_near_loads[i - open].hide()
+	_show_first(first)
 	_flight.chain().tween_callback(_show_near)
 
 
@@ -764,7 +778,13 @@ func set_carried(carried: bool) -> void:
 		rack.slots[rack_slot] = null
 		rack = null
 		rack_slot = -1
+	if carried:
+		# Auf der Gabel entscheidet das Absetzen neu.
+		slipped = null
+		pushed = -1
+		packed = -1
 	show_bonus()
+	show_waiting()
 
 
 ## Kippelt kurz auf einer Gabel, die nicht weit genug darunter ist. way: Seite der eigenen Länge, die sich hebt.
@@ -804,6 +824,27 @@ func show_bonus() -> void:
 	_bonus_tag.position.y = height() + 0.3
 
 
+## Über einer bereitgestellten Palette steht, die wievielte ihres Auftrags sie ist: Sie zählt und wartet auf den Rest.
+func show_waiting() -> void:
+	var job: Job = staged.job if staged else null
+	var wanted := job != null and collision_layer != 0
+	if _wait_tag == null:
+		if not wanted:
+			return
+		_wait_tag = Geo.sign_text(self, "", Vector3.ZERO, Lettering.GATE, Color(0.55, 0.95, 0.6))
+		_wait_tag.name = "Waiting"
+		_wait_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_wait_tag.outline_size = 26
+		_wait_tag.outline_modulate = Color(0.04, 0.05, 0.08)
+		_wait_tag.visibility_range_end = Balance.STAGED_TAG_SEEN
+		_wait_tag.visibility_range_end_margin = 1.5
+		_wait_tag.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	_wait_tag.visible = wanted
+	if wanted:
+		_wait_tag.text = "%d/%d" % [job.place_of(staged), job.size]
+		_wait_tag.position.y = height() + 0.35
+
+
 func _refresh() -> void:
 	if not is_node_ready() and _shape == null:
 		return
@@ -811,6 +852,14 @@ func _refresh() -> void:
 		_flight.kill()
 	_sync_stack()
 	show_bonus()
+	show_waiting()
+	var state := crates.hash()
+	if state != _packed_state:
+		# Der erste Stand ist der, mit dem sie kam; danach hat jemand an ihr gepackt.
+		if _packed_state != -1 and rack == null and collision_layer != 0 and is_inside_tree():
+			packed = Engine.get_physics_frames()
+			add_to_group(RESTLESS)
+		_packed_state = state
 	if stack or is_sorted():
 		if stack:
 			for piece in stack.pieces:
@@ -849,11 +898,9 @@ func _refresh() -> void:
 	for i: int in _far_loads:
 		_far_loads[i].visible = i < shown
 	_far_crates.visible = not crates.is_empty()
-	_shadow.visible = not crates.is_empty()
 	_far_wood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if crates.size() >= 4 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if not crates.is_empty():
 		_far_crates.mesh = far_stack_mesh(_variant, crates.size())
-		_shadow.mesh = shadow_mesh(crates.size())
 	_fit()
 
 
@@ -892,7 +939,7 @@ func _show_packs() -> void:
 	if _packs == null:
 		_packs = PackView.new()
 		_packs.position.y = SIZE.y
-		add_child(_packs)
+		_cargo.add_child(_packs)
 	_packs.show()
 	if stack:
 		_packs.show_stack(stack)
@@ -925,24 +972,31 @@ func _fit() -> void:
 func _show_near() -> void:
 	for node in _flying:
 		node.hide()
-	_near_crates.visible = not crates.is_empty()
-	if not crates.is_empty():
-		_near_crates.mesh = stack_mesh(_variant, crates.size(), false)
-	var open := maxi(crates.size() - 4, 0)
-	for i in range(open, crates.size()):
+	_show_first(crates.size())
+
+
+## Aus der Nähe nur die ersten count Kisten, die obersten vier davon mit Ware.
+func _show_first(count: int) -> void:
+	_near_crates.visible = count > 0
+	_shadow.visible = count > 0
+	if count > 0:
+		_near_crates.mesh = stack_mesh(_variant, count, false)
+		_shadow.mesh = shadow_mesh(count)
+	var open := maxi(count - 4, 0)
+	for i in range(open, count):
 		if _near_loads.size() <= i - open:
 			var node := MeshInstance3D.new()
 			node.layers = Layers.INDOOR
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_limit(node, false)
-			add_child(node)
+			_cargo.add_child(node)
 			_near_loads.append(node)
 		var node := _near_loads[i - open]
 		node.mesh = Goods.load_mesh(crates[i])
 		node.transform = crate_place(_variant, i)[0]
 		node.reset_physics_interpolation()
 	for i in _near_loads.size():
-		_near_loads[i].visible = i < crates.size() - open
+		_near_loads[i].visible = i < count - open
 
 
 ## Knoten für diese Ware mit einem gemeinsamen Netz.
@@ -951,7 +1005,7 @@ func _share(nodes: Dictionary, good: Variant, mesh: Mesh) -> MeshInstance3D:
 		var node := MeshInstance3D.new()
 		node.layers = Layers.INDOOR
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(node)
+		_cargo.add_child(node)
 		nodes[good] = node
 	nodes[good].mesh = mesh
 	return nodes[good]

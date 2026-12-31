@@ -104,6 +104,7 @@ func test_whole_player_wears_the_upgrades() -> void:
 	check(said.size() == 7 and said.all(func(text: String) -> bool: return text.begins_with("Du trägst")), "Meldungen: %s" % [said])
 	var helmet := func() -> Color: return avatar._helmet_look.get_shader_parameter("vest")
 	check(helmet.call().a == 0.0, "Helm schon golden")
+	_game.progress.at_evening = false
 	_game.progress.add_xp(_game.progress.xp_needed())
 	check(helmet.call().a == 1.0 and "goldenen Helm" in said[-1], "Kein goldener Helm auf Stufe %d" % _game.progress.level)
 
@@ -629,7 +630,7 @@ func test_whole_packing_marks_the_crate_that_counts() -> void:
 	await _frames(40)
 	check(not _player.mark.visible, "Rahmen um eine Kiste, die richtig steht")
 	own.add_crate(&"aepfel")
-	check(_game.crate_hint(own, false) == {"text": "zu viel", "tone": 1, "back": true, "own": true}, "Zu viel: %s" % _game.crate_hint(own, false))
+	check(_game.crate_hint(own, false) == {"text": "zu viel", "tone": 1, "back": true, "own": true, "left": 1}, "Zu viel: %s" % _game.crate_hint(own, false))
 	await physics_frames(3)
 	_player.rig.toggle_plan()
 	await _frames(60)
@@ -842,6 +843,7 @@ func test_building_upgrades_cost_more_each_time() -> void:
 	check(_player.walk_factor > 1.0, "Schuhe wirken nicht")
 	_game.money = 100000
 	check(not _game.buy_upgrade(&"personal"), "gesperrter Ausbau gekauft")
+	progress.at_evening = false
 	progress.add_xp(progress.xp_needed())
 	check(progress.level == 2 and progress.xp == 0, "keine Stufe 2")
 	check(_game.buy_upgrade(&"tragen") and is_equal_approx(_player.laden_factor, 1.0 + Balance.LADEN_STEP), "Tragegurt wirkt nicht")
@@ -984,7 +986,9 @@ func test_building_a_second_site_keeps_the_stars() -> void:
 	progress.goal = 4
 	check(_game.move_on(), "Umzug nicht möglich")
 	check(progress.stars == 2 and progress.site == 1, "Sterne %d, Standort %d" % [progress.stars, progress.site])
-	check(progress.level == 1 and progress.count(&"schuhe") == 0 and progress.goal == 4, "Neuanfang falsch")
+	check(progress.level == Balance.MOVE_START_LEVEL and progress.count(&"schuhe") == 0 and progress.goal == 4, "Neuanfang falsch")
+	# Der Rest gilt ohne das, was die Startstufe schon bringt.
+	progress.level = 1
 	check(is_equal_approx(progress.income_factor(), 1.5), "Sterne erhöhen den Erlös nicht")
 	# Mit zwei Sternen kommen eine Arbeitskraft und das Tor mit, der Einkäufer erst mit dreien.
 	check(progress.owned == {&"personal": 1, &"tor": 1}, "Gepäck: %s" % progress.owned)
@@ -3278,11 +3282,6 @@ func test_vehicle_bike_shows_the_way() -> void:
 		check(absf(angle_difference(bike._arrow.rotation.z, way[1])) < 0.2, "Pfeil zu %s steht auf %.2f" % [way[0], bike._arrow.rotation.z])
 	bike.show_way({})
 	check(not bike._arrow.visible, "Pfeil ohne Ziel")
-	var look := _player._avatar._body_look
-	check(look.get_shader_parameter("hollow") == true, "Rücken steht auf dem Rad vor der Kamera")
-	_player.rig.zoom_target = CameraRig.THIRD
-	await physics_frames(60)
-	check(look.get_shader_parameter("hollow") == false, "Rumpf fehlt in der dritten Person")
 
 
 func test_vehicle_wheel_is_in_the_drivers_view() -> void:
@@ -3675,6 +3674,47 @@ func test_way_from_the_entrance_is_bright_on_the_first_day() -> void:
 	for walk in Hall.WALKS:
 		var over := _game.hall._lamps.filter(func(lamp: Light3D) -> bool: return (lamp.get_meta("area") as Rect2).intersects(walk))
 		check(not over.is_empty() and over.any(func(lamp: Light3D) -> bool: return per_row.call(lamp) > brightest * 0.7), "Weg vom Eingang ist gedimmt")
+
+
+## Ist die Halle voll, findet das Regal aus dem Wendeplatz keinen Platz: Es wird mit seiner Ware erstattet, statt in einem
+## anderen zu stehen. Eine gemischte Palette darin bleibt.
+func test_old_saves_pay_for_racks_without_a_place() -> void:
+	await _start(true)
+	var save := _game.to_save()
+	save.layout = 3
+	var planner: Planner = _game.get_node("Planner")
+	var room := Hall.room_rect()
+	for x in range(ceili(room.position.x), floori(room.end.x) + 1):
+		for z in range(ceili(room.position.y), floori(room.end.y) + 1):
+			for yaw: float in [0.0, PI / 2]:
+				if planner.problem(&"regal", Vector3(x, 0, z), yaw) == "":
+					var store: Store = _game.add_store(&"regal", Vector3(x, 0, z), yaw)
+					var empty := []
+					empty.resize(store.slots.size())
+					save.racks.append([store.global_transform, empty])
+	var racks: int = save.racks.size()
+	var pallets: int = save.pallets.size()
+	var slots := []
+	slots.resize(save.racks[-1][1].size())
+	slots[0] = [&"mehl", &"mehl"] as Array[StringName]
+	slots[1] = [&"mehl", &"zucker"] as Array[StringName]
+	save.racks.append([Transform3D(Basis.IDENTITY, Vector3(8.45, 0, 1)), slots])
+	var money: int = save.money
+	for turn in ["alt", "neu"]:
+		_game.free()
+		_game = load("res://scenes/main.tscn").instantiate()
+		_game._saved = save
+		var told: Array[String] = []
+		_game.message.connect(func(text: String) -> void: told.append(text))
+		add_child(_game)
+		await physics_frames(5)
+		check(_game.may_save, "%s: Lässt sich nicht sichern" % turn)
+		var back := roundi(Planner.ITEMS[&"regal"].price + Goods.buy(&"mehl") * 2)
+		check(_game.money == money + back, "%s: %d € statt %d €" % [turn, _game.money, money + back])
+		check(told.any(func(text: String) -> bool: return "erstattet" in text) == (turn == "alt"), "%s: Meldungen %s" % [turn, told])
+		save = _game.to_save()
+		check(save.racks.size() == racks, "%s: %d statt %d Regale" % [turn, save.racks.size(), racks])
+		check(save.pallets.size() == pallets + 1, "%s: %d statt %d Paletten" % [turn, save.pallets.size(), pallets + 1])
 
 
 ## Wo jetzt der BT wendet, standen Regale und Paletten. Beim Laden ziehen sie um, und nichts geht verloren.
@@ -4504,6 +4544,7 @@ func test_whole_level_up_is_celebrated() -> void:
 	var before := lamps.map(func(lamp: Light3D) -> float: return lamp.light_energy)
 	_player.global_position = Vector3(0, 0, 0)
 	await physics_frames(3)
+	_game.progress.at_evening = false
 	_game.progress.add_xp(_game.progress.xp_needed() + _game.progress.xp_needed(2))
 	check(_game.progress.level == 3, "Stufe %d" % _game.progress.level)
 	await physics_frames(12)
@@ -7630,6 +7671,7 @@ func test_hud_level_comes_before_what_it_brings() -> void:
 	await _start()
 	var notices: Notices = _game.get_node("Hud")._notices
 	_game.progress.level = 3
+	_game.progress.at_evening = false
 	_game.progress.add_xp(_game.progress.xp_needed() + _game.progress.xp_needed(4))
 	await _frames(20)
 	var text := texts_of(notices.banner())
@@ -7659,6 +7701,8 @@ func test_hud_celebrates_level_and_goal() -> void:
 	var hud: Hud = _game.get_node("Hud")
 	var screen := hud._notices.get_viewport_rect()
 	_game.progress.owned[&"vertraege"] = 1
+	_game.progress.level = 2
+	_game.progress.at_evening = false
 	_game.progress.add_xp(_game.progress.xp_needed())
 	await _frames(30)
 	var banner := hud._notices.banner()
@@ -7667,7 +7711,7 @@ func test_hud_celebrates_level_and_goal() -> void:
 		return
 	var text := texts_of(banner)
 	check("+5 % Erlös" in text, "Banner nennt den Bonus nicht: %s" % text)
-	check("Lagerstufe 2" in text and "NEU IM LADEN" in text and &"tragen" in _glyphs(banner) and &"auftraege" in _glyphs(banner), "Banner zeigt das Neue nicht: %s %s" % [text, _glyphs(banner)])
+	check("Lagerstufe 3" in text and "NEU IM LADEN" in text and &"personal" in _glyphs(banner) and &"einkauf" in _glyphs(banner), "Banner zeigt das Neue nicht: %s %s" % [text, _glyphs(banner)])
 	check_fits(banner)
 	# Oben, nicht mitten im Bild, wo man beim Fahren hinsieht.
 	check(banner.get_global_rect().end.y < screen.size.y * 0.25, "Banner verdeckt die Bildmitte: %s" % banner.get_global_rect())

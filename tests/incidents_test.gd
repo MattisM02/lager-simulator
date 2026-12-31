@@ -97,17 +97,12 @@ func test_the_day_and_its_choices_survive_a_save() -> void:
 	await _start()
 	await _begin(&"kaffee")
 	_incidents.advance()
-	_day.rides = false
-	_day.gifts.assign([&"eis"])
 	var data: Dictionary = bytes_to_var(var_to_bytes(_day.to_save()))
-	_day.rides = true
-	_day.gifts.clear()
 	_incidents.from_save({})
 	_day.from_save(data)
 	check(_incidents.today == &"kaffee" and _incidents.step == 1, "Der angefangene Vorfall ist weg")
-	check(not _day.rides and _day.gifts == ([&"eis"] as Array[StringName]), "Fahrt oder Mitbringsel vergessen")
 	_day.from_save({"number": 4})
-	check(_day.rides and _day.gifts.is_empty() and not _incidents.is_open(), "Ein älterer Stand lädt nicht sauber")
+	check(not _incidents.is_open(), "Ein älterer Stand lädt nicht sauber")
 
 
 func test_incidents_guests_have_a_body_and_look_different() -> void:

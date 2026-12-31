@@ -15,14 +15,19 @@ const LONG := 0.96
 ## Neigung aus der Senkrechten (rad): losgelassen, in beiden Händen und hinter sich hergezogen.
 const UPRIGHT := deg_to_rad(7.0)
 const HELD := deg_to_rad(61.0)
-const PULLED := deg_to_rad(71.0)
+const PULLED := deg_to_rad(76.0)
 ## Griffstange eines Bügels: Halbmesser und Mitte neben der Deichsel.
+const LOOSE := 0.25
 const TUBE := 0.0155
 const GRIP := 0.118
 
 ## [bei −x, bei +x]
 var grips: Array[HandGrip] = []
+var _rests: Array[Basis] = []
 var fork := Node3D.new()
+## Lacke für die Schwingen der Lastrollen
+var metal: Material
+var plate: Material
 ## Das Vorderteil
 var _head := Node3D.new()
 var _lean := Node3D.new()
@@ -40,6 +45,15 @@ func point(swing: float, tilt: float, wish := 0.0) -> void:
 	_head.rotation.y = swing
 	_lean.rotation.x = -tilt
 	_switch.rotation.x = wish * Balance.THUMB_TURN
+
+
+## Beim Ziehen liegt der Bügel locker und schräg in der Hand: Sie dreht sich mit dem Körper und nach außen, statt das
+## Handgelenk zu knicken. pulls 0 bis 1, turn: So weit ist der Körper aus der Deichsel gedreht.
+func loosen(pulls: float, turn: float) -> void:
+	var up := _lean.basis.inverse() * Vector3.UP
+	for i in grips.size():
+		grips[i].basis = Basis(up, pulls * (turn + LOOSE * (1 - i * 2))) * _rests[i]
+		grips[i].slant = lerpf(0.3, -0.45, pulls)
 
 
 ## Wo die Mitte zwischen den Griffen dabei liegt, im Raum des Modells.
@@ -63,7 +77,6 @@ func _build(number: String) -> void:
 	var dark := Wear.plastic(Color(0.13, 0.15, 0.18), 0.6, {"reach": 0.5, "salt": salt})
 	var steel := Wear.lacquer(Color(0.7, 0.71, 0.73), 0.85, {"reach": 0.4, "coat": 0.0})
 	var rubber := Wear.plastic(Color(0.04, 0.04, 0.045), 0.9, {"reach": 0.4, "soil": 2.0})
-	var roller := Geo.material(Color(0.82, 0.74, 0.55), 0.5)
 	var seam := Geo.material(Color(0.03, 0.03, 0.03), 0.9)
 	var hull := Geo.new()
 	# Akkukasten auf dem Gabelteil
@@ -75,13 +88,11 @@ func _build(number: String) -> void:
 	hull.hose(rubber, 0.01, [Vector3(-0.09, 0.75, 0.05), Vector3(-0.07, 0.785, 0.05), Vector3(0.07, 0.785, 0.05), Vector3(0.09, 0.75, 0.05)])
 	for i in 4:
 		hull.box(Geo.material(Color(0.2, 0.9, 0.35), 0.4, 0.0, 1.0), Vector3(0.018, 0.004, 0.02), Vector3(0.13 + i * 0.014 * 1.4, 0.755, 0.05))
-	for side: float in [-1.0, 1.0]:
-		for z: float in [1.02, 1.1]:
-			hull.cylinder(roller, 0.035, 0.1, Vector3(side * 0.19, 0.035, z), Vector3(0, 0, 90), -1.0, 20)
-			hull.cylinder(steel, 0.012, 0.13, Vector3(side * 0.19, 0.035, z), Vector3(0, 0, 90))
 	VehiclePrint.put(hull, "nordhub_hell", 0.09, Vector3(0, 0.45, 0.152))
 	hull.cylinder(steel, 0.05, 0.06, PIVOT + Vector3(0, -0.02, 0), Vector3.ZERO, -1.0, 24)
 	hull.instance(self)
+	metal = steel
+	plate = dark
 
 	# Zwei Laschen vom Gabelrücken greifen über und unter die Haube und halten den Drehbolzen.
 	var yoke := Geo.new()
@@ -162,3 +173,4 @@ func _build_tiller(yellow: Material, dark: Material, steel: Material) -> void:
 		_switch.add_child(thumb)
 		# In der Hand liegt die Deichsel flach: Ihr +z zeigt dann nach oben.
 		grips.append(HandGrip.create(_lean, Vector3(side * GRIP, LONG, 0), Vector3(-side, 0, 0), Vector3(0, 0.55, 0.85), TUBE, thumb))
+		_rests.append(grips[-1].basis)

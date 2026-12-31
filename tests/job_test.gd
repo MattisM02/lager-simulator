@@ -117,6 +117,43 @@ func test_job_pays_at_once_when_the_last_pallet_stands() -> void:
 	check(truck.state != Truck.State.DOCKED and truck.freight().size() == 3, "Der Lkw fährt nicht mit allen dreien ab")
 
 
+## Die erste von mehreren bleibt stehen, bis die übrigen da sind: Das sagt das Spiel, auf Deutsch und Englisch.
+func test_job_says_that_a_pallet_waits_for_the_rest() -> void:
+	for language: String in ["de", "en"]:
+		await _start()
+		TranslationServer.set_locale(language)
+		var said: Array[String] = []
+		_game.message.connect(func(text: String) -> void: said.append(text))
+		var job := _job(2)
+		for i in 2:
+			var order := _game.orders[0]
+			order.quirks.clear()
+			order.rare = &""
+			said.clear()
+			var pallet := _drop(order.lines, i)
+			var waits := "Palette 1 von 2 steht bereit" if language == "de" else "Pallet 1 of 2 is ready"
+			var last := "Palette 2 von 2 steht bereit" if language == "de" else "Pallet 2 of 2 is ready"
+			if i == 0:
+				check(said == [waits], "%s, erste von zwei: %s" % [language, said])
+				# Wird nur neu gezählt, was schon dasteht, kommt die Meldung nicht noch einmal.
+				pallet.crates.append(&"aepfel")
+				await physics_frames(40)
+				check(pallet.staged == order and said == [waits], "%s, nachgelegt: %s" % [language, said])
+				pallet.crates.pop_back()
+				await physics_frames(40)
+			else:
+				check(job not in _game.jobs.list and not said.has(last), "%s, letzte: %s" % [language, said])
+		TranslationServer.set_locale("de")
+		await clean_up()
+	# Ein Auftrag aus einer einzigen Palette geht sofort weg und meldet nichts davon.
+	await _start()
+	var alone: Array[String] = []
+	_game.message.connect(func(text: String) -> void: alone.append(text))
+	var single := _order(902)
+	_drop(single.lines)
+	check(not alone.any(func(text: String) -> bool: return "steht bereit" in text), "Einzelne Palette meldet: %s" % [alone])
+
+
 func test_job_pallet_can_be_taken_back() -> void:
 	await _start()
 	var job := _job(2)

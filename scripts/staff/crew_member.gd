@@ -446,7 +446,8 @@ func show_tag(amount: float) -> void:
 	if tag.visible:
 		tag.transparency = 1.0 - amount
 		# Wie weit die Arbeit ist, zeigt der Balken der Karte.
-		tag.text = nickname if order else tr("%s: Pause") % nickname
+		# Ein BT-Fahrer hat keinen Auftrag, sondern Fahrten.
+		tag.text = nickname if order or (hauling and hauling.task() != &"") else tr("%s: Pause") % nickname
 		if boost > 0.0:
 			tag.text += "  ×2"
 		elif pointed and can_be_cheered():

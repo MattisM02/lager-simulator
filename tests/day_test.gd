@@ -202,7 +202,7 @@ func test_every_room_can_be_entered() -> void:
 func test_the_guide_never_leads_into_a_door_frame() -> void:
 	await _start()
 	_day.changed = true
-	for from: Vector3 in [Vector3(25.0, 0.02, 21.6), Vector3(28.8, 0.02, 27.6), Vector3(19.6, 0.02, 0.2), Vector3(23.4, 0.02, 34.0), Office.LANDING, Entrance.CAR_SPOT]:
+	for from: Vector3 in [Vector3(25.0, 0.02, 21.6), Vector3(Entrance.HALLWAY_EAST - 0.6, 0.02, 27.6), Vector3(19.6, 0.02, 0.2), Vector3(23.4, 0.02, 34.0), Office.LANDING, Entrance.CAR_SPOT]:
 		await _stand(from)
 		await _walk_to(Entrance.CLOCK, 0.7)
 		check(_player.global_position.distance_to(Entrance.CLOCK) < 1.0, "Von %s nicht zur Uhr, steht bei %s" % [from, _player.global_position])
@@ -339,20 +339,19 @@ func test_the_day_ends_with_a_balance_and_the_next_morning() -> void:
 	await physics_frames(3)
 	check(_day.phase == Day.Phase.EVENING, "Nicht ausgestempelt")
 	await _stand(Entrance.CAR_SPOT)
-	check(_day.offer() == "E  Nach Hause fahren", "Am Auto: %s" % _day.offer())
+	check(_day.offer() == "E  Feierabend machen", "Am Auto: %s" % _day.offer())
 	_tap(KEY_E)
 	await physics_frames(3)
-	check(_view.drive != null and _player.in_menu, "Keine Heimfahrt")
-	# Die Strecke selbst prüft drive_test.gd, hier geht es kurz vor der Haustür weiter.
-	_view.drive._drive.at = _view.drive._drive.length - 0.1
-	_view.drive.pedals = Vector2(0.0, 1.0)
-	await physics_frames(150)
-	check(_view.is_open and _player.in_menu, "Keine Tagesbilanz")
-	# 640 verdient und 2 % für die ruhige Fahrt
-	check("653" in _view._earned.text and _view._facts[0].text == "3", "Bilanz stimmt nicht: %s, %s" % [_view._earned.text, _view._facts[0].text])
+	check(_view.is_open and _player.in_menu, "Kein Feierabend am Auto")
+	await physics_frames(30)
+	_tap(KEY_E)
+	await physics_frames(3)
+	check(_view.evening.is_done and _view.evening._sum.text == "+" + Ui.euro(640) and _view.evening._facts[0].text == "3", "Summe stimmt nicht: %s, %s" % [_view.evening._sum.text, _view.evening._facts[0].text])
+	await physics_frames(600)
+	check(_view.is_open, "Der Feierabend springt von selbst weiter")
 	_tap(KEY_E)
 	await physics_frames(110)
-	check(not _view.is_open and not _player.in_menu, "Bilanz bleibt stehen")
+	check(not _view.is_open and not _player.in_menu, "Der Feierabend bleibt stehen")
 	check(_day.number == 2 and _day.phase == Day.Phase.MORNING and not _day.changed, "Kein neuer Morgen")
 	check(not _view._veil.visible, "Es bleibt dunkel")
 
@@ -413,33 +412,19 @@ func test_holding_enter_skips_the_way() -> void:
 	_key(KEY_ENTER, true)
 	await physics_frames(roundi(Balance.DAY_SKIP * 60) + 10)
 	_key(KEY_ENTER, false)
-	check(_day.phase == Day.Phase.HOME and _view.drive != null, "Enter führt nicht ins Auto")
-	_key(KEY_ENTER, true)
-	await physics_frames(roundi(Balance.DAY_SKIP * 60) + 60)
-	_key(KEY_ENTER, false)
-	check(_view.is_open, "Die Fahrt lässt sich nicht überspringen")
-	# Das gilt auch für die nächsten Abende, bis man es in der Bilanz zurücknimmt.
-	check(not _day.rides and _view._again.visible, "Das Überspringen wird nicht gemerkt")
-	_view.is_open = false
-	_view._shade.hide()
-	_view.toggled.emit()
-	_day.phase = Day.Phase.EVENING
-	await physics_frames(5)
-	_key(KEY_ENTER, true)
-	await physics_frames(roundi(Balance.DAY_SKIP * 60) + 10)
-	_key(KEY_ENTER, false)
-	check(_day.phase == Day.Phase.HOME and _view.is_open and _view.drive == null, "Am nächsten Abend steht man wieder im Auto")
-	_tap(KEY_W)
-	await physics_frames(3)
-	check(_day.rides, "In der Bilanz lässt sich die Fahrt nicht zurückholen")
+	check(_day.phase == Day.Phase.HOME and _view.is_open, "Enter führt nicht zum Auto")
+	check(_player.global_position.distance_to(Entrance.CAR_SPOT) < 0.3, "Steht nach dem Abkürzen nicht am Auto")
+	check(not _view.evening.is_done, "Der gehaltene Druck überspringt auch gleich den Feierabend")
 
 
 func test_from_the_card_to_work_in_ten_seconds() -> void:
 	await _start()
 	_day.number = 2
-	_day._go_home(false)
+	_day._go_home()
 	await physics_frames(30)
-	var frames := 0
+	var frames := 30
+	_view.proceed()
+	await physics_frames(25)
 	_view.proceed()
 	_key(KEY_ENTER, true)
 	while _day.phase != Day.Phase.MEETING and frames < 900:
@@ -565,15 +550,16 @@ func test_the_goal_of_the_day_pays_in_the_evening() -> void:
 	_game.progress.stats[&"clean"] = _game.progress.stat(&"clean") + 7
 	var money := _game.money
 	_day._stamp_out()
-	_day._go_home(false)
+	_day._go_home()
 	check(_game.money == money + 100, "Zuschlag %d statt 100" % (_game.money - money))
-	check(_view._goal.visible and "7 von 4" in _view._goal_text.text and "100" in _view._goal_pay.text, "Ziel steht nicht in der Bilanz: %s" % _view._goal_text.text)
+	check("+" + Ui.euro(100) in texts_of(_view.evening._parts), "Das Ziel steht nicht unter der Summe: %s" % [texts_of(_view.evening._parts)])
+	_view.evening.free()
 	_day.go_on()
 	_begin()
 	check(_day.goal == ceili(7 * Balance.DAY_GOAL_SHARE), "Das Ziel wächst nicht mit dem Vortag: %d" % _day.goal)
 	_day._stamp_out()
-	_day._go_home(false)
-	check(_view._goal_pay.text == "verfehlt", "Verfehlt steht nicht da")
+	_day._go_home()
+	check("verfehlt" in texts_of(_view.evening._parts), "Verfehlt steht nicht da")
 
 
 func test_the_team_stands_in_a_circle_and_goes_to_work() -> void:
@@ -855,6 +841,47 @@ func _key(key: Key, pressed: bool) -> void:
 	Input.flush_buffered_events()
 
 
+## Von einem Zimmer ins andere: Der Pfeil führt durch die Flurmitte, nicht gegen die Möbel an der Wand.
+func test_the_guide_leads_from_room_to_room() -> void:
+	await _start()
+	_day.changed = true
+	var doors := [Entrance.MEN_DOOR, Entrance.WOMEN_DOOR, Entrance.TOILET_DOOR, Entrance.LARDER_DOOR, Entrance.KITCHEN_DOOR, Entrance.CANTEEN_DOOR]
+	for way: Array in [[0, 4], [1, 3], [2, 0], [2, 5], [3, 4], [4, 0], [5, 1]]:
+		var to := Vector3(30.7, 0, doors[way[1]])
+		await _stand(Vector3(30.7, 0.02, doors[way[0]]))
+		await _walk_to(to, 0.7)
+		check(_player.global_position.distance_to(to) < 1.0, "Von Tür %d zu Tür %d hängen geblieben bei %s" % [way[0], way[1], _player.global_position])
+
+
+## In die Kühle und hinaus zeigt der Pfeil durchs Rolltor, auch wenn das Ziel hinter der Wand liegt.
+func test_the_guide_leads_through_the_shutter() -> void:
+	var half := Areas.COOL_DOOR_WIDTH / 2
+	for case: Array in [[Vector3(0, 0, -10), Vector3(-10, 0, -30)], [Vector3(-10, 0, -30), Vector3(0, 0, -10)]]:
+		var at: Vector3 = case[0]
+		for i in 800:
+			var before := at
+			at = at.move_toward(CoolRoom.through_door({"at": case[1]}, at).at, 0.1)
+			if (before.z < CoolRoom.DOOR.z) != (at.z < CoolRoom.DOOR.z):
+				check(absf(at.x - CoolRoom.DOOR.x) < half - 0.5, "Von %s durch die Wand bei %s" % [case[0], at])
+		check(at.distance_to(case[1]) < 0.2, "Von %s nicht angekommen: %s" % [case[0], at])
+	var near := {"at": Vector3(5, 0, 5)}
+	check(CoolRoom.through_door(near, Vector3.ZERO) == near and CoolRoom.through_door({}, Vector3.ZERO) == {}, "Umweg ohne Wand dazwischen")
+
+
+## Wer abends stur dem Wegweiser folgt, bleibt an keiner Ecke hängen.
+func test_the_way_home_leads_from_the_hall_to_the_car() -> void:
+	await _start()
+	_day.arrive()
+	_begin()
+	_day.changed = true
+	await _stand(Entrance.HALL_SPOT)
+	_day.minutes = Balance.DAY_END
+	_day.phase = Day.Phase.EVENING
+	for i in 2:
+		await _follow(func() -> bool: return "Feierabend" in _day.offer())
+	check("Feierabend" in _day.offer(), "Kein Feierabend am Auto, steht bei %s" % _player.global_position)
+
+
 func test_the_radio_changes_the_focus_once_and_counts_from_there() -> void:
 	await _start()
 	_day.arrive()
@@ -934,15 +961,11 @@ func test_the_clock_makes_room_for_the_balance() -> void:
 	await _start()
 	_day.arrive()
 	_begin()
-	_view.tick(0.1, false)
+	_view.tick(false)
 	check(_view.clock.visible, "Während der Schicht fehlt die Uhr")
 	_view.is_open = true
-	_view.tick(0.1, false)
+	_view.tick(false)
 	check(not _view.clock.visible, "Die Uhr steht hinter der Bilanz")
-	_view._show_goal({"focus": &"sorgfalt", "done": 1, "target": 4, "bonus": 0})
-	var missed := (_view._goal_sign.get_child(-1) as Glyph).modulate
-	_view._show_goal({"focus": &"sorgfalt", "done": 4, "target": 4, "bonus": 50})
-	check(missed.a < 0.8 and (_view._goal_sign.get_child(-1) as Glyph).modulate == Color.WHITE, "Verfehlt sieht aus wie geschafft")
 	_view.is_open = false
 
 
@@ -954,22 +977,18 @@ func test_every_day_card_says_what_it_does() -> void:
 	check(Ui.times(Balance.DEMAND_FACTOR) in Briefing.lines({&"demand": 2.5}, 0)[0][0], "Am Markttag fehlt, was gefragte Ware bringt")
 
 
-## Auf den breitesten Karten und in der Bilanzzeile bleibt alles im Rahmen, auch groß geschrieben.
-func test_cards_and_ride_choice_hold_their_text() -> void:
+## Auf den breitesten Karten bleibt alles im Rahmen, auch groß geschrieben.
+func test_cards_hold_their_text() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
 	var view := hud._meeting
 	view.open()
-	hud._day._shade.show()
-	hud._day._again.show()
 	view.ids.assign([&"gast_hafen", &"gast_bahnhof", &"kunststueck"])
 	view._fill()
 	await physics_frames(3)
 	for card: Button in view._cards.get_children():
 		var needs := (card.get_child(0) as Control).get_combined_minimum_size()
 		check(card.size.x >= needs.x and card.size.y >= needs.y, "Karte %s zu klein für %s" % [card.size, needs])
-	var again := hud._day._again
-	check(again.custom_minimum_size.x >= (again.get_child(0) as Control).get_combined_minimum_size().x + 19, "Die Zeile zur Heimfahrt ist zu schmal: %s für %s" % [again.custom_minimum_size, (again.get_child(0) as Control).get_combined_minimum_size()])
 
 
 ## Wette an der Pinnwand: freiwillig, vor dem Stempeln, abgerechnet am Abend, und sie bringt niemanden ins Minus.
@@ -1000,15 +1019,17 @@ func test_bet_is_free_and_never_blocks() -> void:
 	var results: Array[Dictionary] = []
 	_day.ended.connect(func(result: Dictionary) -> void: results.append(result))
 	var before := _game.money
-	_day.come_home()
+	_day._go_home()
 	check(results[-1].bet.won and _game.money == before + roundi(1000 * Balance.BET_WIN), "Gewonnen: %s" % results[-1].bet)
+	# Dieselbe Schicht noch einmal, diesmal platzt die Wette.
+	_day.phase = Day.Phase.WORK
 	_day.bet.taken = true
 	_day.upset(&"heil")
 	check(not _day.bet.broken, "Umkippen zählt nicht bei dieser Wette")
 	_day.upset(&"sanft")
 	_game.money = 7
 	_day._before[&"earned"] = _game.progress.stat(&"earned") - 1000
-	_day.come_home()
+	_day._go_home()
 	check(not results[-1].bet.won and results[-1].bet.pay == -7 and _game.money == 0, "Verloren: %s, Geld %d" % [results[-1].bet, _game.money])
 
 
@@ -1027,3 +1048,16 @@ func test_first_week_brings_something_new_each_day() -> void:
 		var days := Briefing.days(variety, number)
 		check(not variety.seen.has(days[0]), "Tag %d bringt nichts Neues: %s" % [number, days])
 		variety.begin_day(number, days[0])
+
+
+func test_a_guest_follows_the_day_of_the_host() -> void:
+	await _start()
+	_day.go_on()
+	_day.changed = true
+	_day.open_shift(&"", &"tempo")
+	_day.minutes = 600.0
+	var state := bytes_to_var(var_to_bytes(_day.shared())) as Dictionary
+	_day.from_save({"number": 1, "phase": Day.Phase.MORNING, "minutes": 360.0, "changed": false})
+	_day.follow(state)
+	check(_day.number == state.number, "Tag %d statt %d" % [_day.number, state.number])
+	check(_day.is_working() and _day.minutes == 600.0 and _day.focus == state.focus, "Gast steht bei %s" % [_day.shared()])

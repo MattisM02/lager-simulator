@@ -118,7 +118,7 @@ var weather := Weather.new(self)
 var curtained := false
 var parcels: Parcels
 var crew: Crew
-## Eingang mit Räumen und Parkbuchten, und der Tageslauf vom Auto bis zur Heimfahrt.
+## Eingang mit Räumen und Parkbuchten, und der Tageslauf vom Auto bis zum Feierabend.
 var entrance := Entrance.new(self)
 var day := Day.new(self)
 var quirk_watch: QuirkWatch
@@ -172,6 +172,8 @@ var _staff_time := 0.0
 var _saved := {}
 ## Erst wenn der Stand ganz geladen ist, darf ein neuer an seine Stelle.
 var may_save := false
+## Beim Laden erstattet, siehe _give_back(): Lagerplätze und Paletten. Sie fehlen zu Recht.
+var _given_back := Vector2i.ZERO
 ## Der letzte Versuch zu schreiben schlug fehl, zum Beispiel weil die Platte voll ist.
 static var write_failed := false
 var _backed_up := true
@@ -208,11 +210,16 @@ var _worth_seeing := 0.0
 ## Richtige Griffe in Folge und die Zeit, die der nächste noch hat.
 var grips := 0
 var grip_left := 0.0
+## So viel Zeit gab der letzte Druck.
+var grip_span := GRIP_TIME
 ## So viele Paletten sind in dieser Tour schon eingelagert.
 var tour := 0
 var tour_left := 0.0
 ## Gerade umgezogen, am neuen Standort ist noch nichts passiert.
 var arrived := false
+## Was der Feierabend gebracht hat und der Morgen meldet.
+var _new_goods: Array[StringName] = []
+var _new_helmet := false
 @onready var _environment: Environment = ($WorldEnvironment as WorldEnvironment).environment
 @onready var _fog_begin := _environment.fog_depth_begin
 
@@ -266,6 +273,7 @@ func _ready() -> void:
 	add_child(_wing)
 	marks = PlanMarks.new(self)
 	add_child(marks)
+	add_child(JamMark.new(self))
 	add_child(_rush_sign)
 	add_child(SkidMarks.new())
 	var traffic := Traffic.new()
@@ -325,6 +333,11 @@ func _ready() -> void:
 	add_child(screens)
 	progress.leveled.connect(_grow_listing)
 	progress.leveled.connect(_celebrate)
+	day.began.connect(func(_number: int) -> void:
+		tell_new_goods()
+		if _new_helmet:
+			_new_helmet = false
+			message.emit("Du trägst jetzt einen goldenen Helm."))
 	# An der Ostwand, gleich links vom Eingang
 	var wall := UpgradeWall.new(self)
 	wall.position = Vector3(Hall.EAST - 0.01, 0, 33.8)
@@ -346,7 +359,7 @@ func _ready() -> void:
 	Confetti.rain(self, Vector3(0, -30, 0), 1.0, 4).name = "WarmUp"
 	# Bricht hier oben etwas ab, bleibt es dabei: Gesichert wird nur, was ganz geladen ist.
 	OS.remove_logger(guard)
-	may_save = _backed_up and (fresh_start or not guard.has_slipped() and SaveGuard.missing(before, to_save()) == &"")
+	may_save = _backed_up and (fresh_start or not guard.has_slipped() and SaveGuard.missing(before, to_save(), _given_back) == &"")
 	if not may_save:
 		_save_timer = 0.0
 
@@ -420,9 +433,7 @@ func _process(delta: float) -> void:
 		_run_shift(delta)
 	report.tick(delta, maxi(staff.pickers() - Report.packing(self), 0))
 	_run_wing(delta)
-	grip_left = maxf(grip_left - delta, 0.0)
-	if grip_left == 0.0:
-		grips = 0
+	_fade_grips(delta)
 	if tour > 0:
 		tour_left = maxf(tour_left - delta, 0.0)
 		if tour_left == 0.0:
@@ -811,7 +822,8 @@ func order_goods(good: StringName, by_hand := true) -> bool:
 		message.emit(tr("%s gibt es ab Gang 1") % Goods.title(good))
 		return false
 	if good in Goods.locked():
-		message.emit(tr("%s gibt es ab Lagerstufe %d") % [Goods.title(good), Goods.level_of(good)])
+		message.emit(tr("%s gibt es ab morgen") % Goods.title(good) if Ui.is_due(Goods.level_of(good)) \
+				else tr("%s gibt es ab Lagerstufe %d") % [Goods.title(good), Goods.level_of(good)])
 		return false
 	if _free_inbound_slot() < 0:
 		message.emit("Wareneingang voll: einlagern")
@@ -1086,6 +1098,7 @@ func _apply_upgrades() -> void:
 	player.slide_factor = progress.slide_factor()
 	player.laden_factor = progress.laden_factor()
 	player.longer_arm = progress.longer_arm()
+	player.fruit_grip = progress.fruit_grip()
 	player.equip(progress.count(&"schuhe"), progress.count(&"tragen"), progress.level)
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		_tune(vehicle)
@@ -1476,9 +1489,9 @@ func count_by_hand(order: Order, pallet: Pallet) -> void:
 	if order.counted or order.flaws.has("missing") or order.flaws.has("wrong"):
 		return
 	_count_streak(order)
-	var record: bool = progress.haste(order.effort(), order.seconds) == Progress.HASTE[0]
+	var record: bool = progress.haste(order.effort(), order.seconds, order.is_stacked()) == Progress.HASTE[0]
 	quirk_watch.settle(order, pallet)
-	progress.note_time(order.effort(), order.seconds)
+	progress.note_time(order.effort(), order.seconds, order.is_stacked())
 	if record:
 		Confetti.rain(self, pallet.global_position + Vector3.UP * 4.5, 6.0, 140)
 		message.emit(tr("Neue Bestzeit: %s") % Order.clock(order.seconds))
@@ -1537,7 +1550,7 @@ func receipt_steps(order: Order, amount: int) -> Array[String]:
 	if order.rush > 0.0:
 		steps.append(tr("Eilauftrag  %s") % Ui.times(RUSH_FACTOR))
 	if order.haste > 1.0:
-		steps.append("%s  %s" % [tr(progress.haste(order.effort(), order.seconds).get("name", "")), Ui.times(order.haste)])
+		steps.append("%s  %s" % [tr(progress.haste(order.effort(), order.seconds, order.is_stacked()).get("name", "")), Ui.times(order.haste)])
 	if order.clean > 1.0:
 		steps.append(tr("Saubere Fahrt  %s") % Ui.times(order.clean))
 	if order.neat > 1.0:
@@ -2036,6 +2049,12 @@ func _tip(base: float) -> int:
 	return amount
 
 
+func _fade_grips(delta: float) -> void:
+	grip_left = maxf(grip_left - delta, 0.0)
+	if grip_left == 0.0:
+		grips = 0
+
+
 func tip_amount(base: float) -> int:
 	return maxi(roundi(base * progress.income_factor()), 1)
 
@@ -2110,7 +2129,8 @@ func _reward_storing(pallet: Pallet) -> void:
 	storing_paid.emit("%s  +%s" % [title, Ui.euro(amount)])
 
 
-## Zahlt für eine neue richtige Kiste, mit jedem Griff in Folge mehr. 0, wenn sie schon zählte.
+## Zahlt für neue richtige Ware, mit jedem Griff in Folge mehr. 0, wenn sie schon zählte. Jede Obstkiste zählt als Griff,
+## auch wenn vier auf einmal kommen: Sonst kostete der Vierergriff Geld.
 func _reward_grip(order: Order, pallet: Pallet) -> int:
 	var right := 0
 	var there := pallet.contents()
@@ -2118,12 +2138,17 @@ func _reward_grip(order: Order, pallet: Pallet) -> int:
 		right += mini(order.lines[good], there.get(good, 0))
 	if right <= order.gripped:
 		return 0
+	var steps := 1 if Goods.is_pack(pallet.crates.back()) else right - order.gripped
 	progress.stats[&"gripped"] += right - order.gripped
 	order.gripped = right
-	grips = mini(grips + 1, MAX_GRIPS)
-	grip_left = GRIP_TIME
+	var pay := 0
+	for i in steps:
+		grips = mini(grips + 1, MAX_GRIPS)
+		pay += _tip(GRIP_PAY * grips)
+	grip_span = GRIP_TIME * steps
+	grip_left = grip_span
 	gripped.emit(grips)
-	return _tip(GRIP_PAY * grips)
+	return pay
 
 
 ## Zählt die Meter jeder Palette auf der Gabel. Wer weit genug kam, ohne anzustoßen, sieht den Zuschlag.
@@ -2183,10 +2208,12 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 		_reward_storing(pallet)
 	if flow.take_back(pallet):
 		return
-	# Während die Gabel sinkt, rollt man oft noch ein Stück: Was eben noch als „Verladen“ dastand, zählt trotzdem.
-	var lane := lane_at(pallet.global_position, LANE_SLACK)
+	# Der Hinweis „Verladen“ steht überall, wo sie zählt. Während die Gabel sinkt, rollt man oft noch ein Stück:
+	# Stand er eben noch da, gibt es dafür etwas Spielraum dazu.
+	var promised := pallet.promised >= 0.0 and _clock - pallet.promised < PROMISE
+	var lane := lane_at(pallet.global_position, LANE_SLACK + (Balance.LANE_ROLL if promised else 0.0))
 	if lane < 0:
-		if pallet.promised >= 0.0 and _clock - pallet.promised < PROMISE:
+		if promised:
 			message.emit("Zu weit gerollt: Palette auf die Ladebahn stellen")
 		return
 	var packed := flow.packed_order(pallet)
@@ -2203,21 +2230,26 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 		message.emit(tr("Auftrag #%d: %s") % [here[0].number, here[0].difference(pallet)])
 
 
-## So weit (m) neben der Bahn abgesetzt gilt noch als abgegeben, wie auf den anderen Flächen, siehe Flow.station_at().
-const LANE_SLACK := 0.4
-## Was schon bereitsteht, darf die Gabel beim Wegfahren so weit (m) mitnehmen. Zwischen den Bahnen sind 3 m frei.
-const STAGED_SLACK := 1.2
-## So lange (s) nach dem Hinweis „Verladen“ wird gemeldet, dass die Palette daneben steht.
-const PROMISE := 3.0
+## Die Werte stehen in Balance, Abschnitt Ladebahn.
+const LANE_SLACK := Balance.LANE_SLACK
+const STAGED_SLACK := Balance.STAGED_SLACK
+const PROMISE := Balance.LANE_PROMISE
 
 
 ## Ladebahn, auf der dieser Punkt liegt, oder -1.
-## slack: so weit (m) darf er daneben liegen.
+## slack: so weit (m) darf er daneben liegen. Kommen so zwei Bahnen in Frage, zählt keine.
 static func lane_at(at: Vector3, slack := 0.0) -> int:
+	var point := Vector2(at.x, at.z)
+	var near := -1
+	var many := false
 	for lane in Hall.outbound_gates().size():
-		if Hall.outbound_lane(lane).grow(slack).has_point(Vector2(at.x, at.z)):
+		var area := Hall.outbound_lane(lane)
+		if area.has_point(point):
 			return lane
-	return -1
+		if slack > 0.0 and area.grow(slack).has_point(point):
+			many = many or near >= 0
+			near = lane
+	return -1 if many else near
 
 
 ## Offene Aufträge für dieses Tor, eilige zuerst.
@@ -2256,7 +2288,8 @@ func drop_hint(vehicle: Vehicle) -> String:
 	var what := tr("Alle %d Paletten absetzen") % loads.size() if many else Player.DROP
 	var done: Array[Order] = []
 	for pallet: Pallet in loads:
-		var lane := lane_at(pallet.global_position)
+		# Dieselbe Grenze wie beim Absetzen: Was hier steht, gilt dann auch.
+		var lane := lane_at(pallet.global_position, LANE_SLACK)
 		if lane < 0:
 			continue
 		var here: Array[Order] = _orders_at(lane).filter(func(order: Order) -> bool: return order not in done)
@@ -2290,12 +2323,12 @@ func drop_hint(vehicle: Vehicle) -> String:
 func _ship(order: Order, pallet: Pallet) -> void:
 	appraise(order, pallet)
 	var again := order.counted
-	var first := progress.pace == 0.0 and order.seconds >= 0.0
-	var record: bool = progress.haste(order.effort(), order.seconds) == Progress.HASTE[0]
+	var first := (progress.shelf_pace if order.is_stacked() else progress.pace) == 0.0 and order.seconds >= 0.0
+	var record: bool = progress.haste(order.effort(), order.seconds, order.is_stacked()) == Progress.HASTE[0]
 	_settle_order(order, pallet.global_position, true)
 	if not again:
 		quirk_watch.settle(order, pallet)
-		progress.note_time(order.effort(), order.seconds)
+		progress.note_time(order.effort(), order.seconds, order.is_stacked())
 	if record:
 		Confetti.rain(self, pallet.global_position + Vector3.UP * 4.5, 6.0, 140)
 		message.emit(tr("Neue Bestzeit: %s") % Order.clock(order.seconds))
@@ -2315,7 +2348,7 @@ func appraise(order: Order, pallet: Pallet) -> void:
 ## Die Uhr des Auftrags läuft seit der ersten Kiste, die man selbst auf die Palette gestellt hat.
 func _time(order: Order, pallet: Pallet) -> void:
 	order.seconds = _clock - pallet.begun if pallet.begun >= 0.0 else -1.0
-	order.haste = progress.haste(order.effort(), order.seconds).get("factor", 1.0)
+	order.haste = progress.haste(order.effort(), order.seconds, order.is_stacked()).get("factor", 1.0)
 	if order.haste > 1.0:
 		order.haste *= progress.variety.effect(&"haste")
 	order.clean = Progress.CLEAN_FACTOR * progress.variety.effect(&"clean") if pallet.rides_clean() else 1.0
@@ -2477,8 +2510,17 @@ func _grow_listing(level: int) -> void:
 	Goods.cool = progress.count(&"kuehle")
 	var fresh := Goods.listed().filter(func(good: StringName) -> bool: return good not in before)
 	if fresh:
-		message.emit(tr("Neu im Sortiment: %s") % ", ".join(fresh.map(_with_trait)))
+		# Am Feierabend liest das niemand: Dann steht es am Morgen da.
+		_new_goods.append_array(fresh)
+		if not progress.at_evening:
+			tell_new_goods()
 	Packs.fetch(fresh.filter(Goods.is_pack))
+
+
+func tell_new_goods() -> void:
+	if _new_goods:
+		message.emit(tr("Neu im Sortiment: %s") % ", ".join(_new_goods.map(_with_trait)))
+	_new_goods.clear()
 
 
 ## „Rotwein (zerbrechlich)“
@@ -2632,6 +2674,10 @@ func _free_floor(pallet: Pallet, angle: float, i: int) -> Vector3:
 
 ## Neue Lagerstufe: Konfetti, eine Lichtwelle vom Spieler aus durch die Halle, und die Tafel blinkt.
 func _celebrate(level: int) -> void:
+	if progress.at_evening:
+		# Gefeiert wird am Auto, siehe EveningView.
+		_new_helmet = _new_helmet or level == Avatar.GOLD_HELMET
+		return
 	if level == Avatar.GOLD_HELMET:
 		message.emit("Du trägst jetzt einen goldenen Helm.")
 	# Mehrere Stufen auf einmal feiert man einmal.
@@ -2665,7 +2711,7 @@ func _celebrate(level: int) -> void:
 
 
 ## Was die nächste Kiste für den eigenen Auftrag bedeutet: {text, tone, back}.
-## tone: 1 gebraucht, 0 egal, -1 falsch. left: so viele fehlen noch. back: Man nähme sie von der eigenen Palette zurück.
+## tone: 1 gebraucht, 0 egal, -1 falsch. left: so viele fehlen noch oder sind zu viel. back: Man nähme sie von der eigenen Palette zurück.
 ## seen: die angesehene Ware, wenn man genau die nähme.
 func crate_hint(pallet: Pallet, puts: bool, seen := &"") -> Dictionary:
 	var work := Guide.own_work(self)
@@ -2684,9 +2730,9 @@ func crate_hint(pallet: Pallet, puts: bool, seen := &"") -> Dictionary:
 			for wrong: StringName in contents:
 				var extra: int = contents[wrong] - order.lines.get(wrong, 0)
 				if extra > 0 and wrong != good:
-					return {"text": "zu viel" if order.lines.has(wrong) else "nicht bestellt", "tone": 1, "back": true, "good": wrong}
-		# Ein Umkarton bringt mehrere Packungen auf einmal.
-		var then := there + (player.carried.size() if puts else 0)
+					return {"text": "zu viel" if order.lines.has(wrong) else "nicht bestellt", "tone": 1, "back": true, "good": wrong, "left": extra}
+		# Ein Griff bringt oft mehrere auf einmal.
+		var then := there + (player.put_count(pallet) if puts else 0)
 		var over := then > wanted
 		var text := Goods.share_text(good, then, wanted)
 		if puts and wanted > 0 and not over and _comes_early(work, good):
@@ -2698,6 +2744,8 @@ func crate_hint(pallet: Pallet, puts: bool, seen := &"") -> Dictionary:
 		var hint_here := {"text": text, "tone": (-1 if puts else 1) if over else int(puts), "back": not puts, "own": true}
 		if order.is_stacked():
 			hint_here["lines"] = order.lines
+		elif over and not puts:
+			hint_here["left"] = then - wanted
 		return hint_here
 	if puts:
 		# Fremde Ware auf einer Vorratspalette wäre ein Durcheinander.
@@ -2748,13 +2796,14 @@ func is_spare(good: StringName) -> bool:
 	return work.have.get(good, 0) > (work.order as Order).lines.get(good, 0)
 
 
-## In älteren Ständen hatte man mehr in der Hand. Ein Umkarton oder eine Kiste bleibt, der Rest kommt zurück zu seiner
+## In älteren Ständen hatte man mehr in der Hand. Ein Umkarton oder ein Griff Kisten bleibt, der Rest kommt zurück zu seiner
 ## Ware; wo kein Platz ist, steht er neben einem am Boden.
 func _carry_one(crates: Array, hurt: Dictionary) -> void:
 	var rest: Array[StringName] = []
 	rest.assign(crates)
+	player.fruit_grip = progress.fruit_grip()
 	var kept: Array[StringName] = []
-	while rest and (kept.is_empty() or rest[-1] == kept[0] and kept.size() < Goods.unit(kept[0])):
+	while rest and (kept.is_empty() or rest[-1] == kept[0] and kept.size() < player.unit_of(kept[0])):
 		kept.append(rest.pop_back())
 	player.carry(kept)
 	if kept and hurt.get(kept[0], 0) > 0:
@@ -2943,9 +2992,16 @@ func from_save(data: Dictionary) -> void:
 	for place: Transform3D in (data.pallets as Array).map(func(entry: Array) -> Transform3D: return entry[0]) + data.get("vehicles", []).map(func(entry: Array) -> Transform3D: return entry[1]):
 		taken.append(Vector2(place.origin.x, place.origin.z))
 	var moved := false
+	var back := 0
+	# Der geladene Stand bleibt, wie er war: Daran prüft SaveGuard, ob etwas fehlt.
+	data = data.duplicate()
+	data.pallets = data.pallets.duplicate()
 	for entry: Array in in_the_way:
 		var from: Vector3 = entry[1].origin
 		var spot := ($Planner as Planner).nearest_free(entry[0], from, entry[1].basis.get_euler().y, taken)
+		if spot == from and ($Planner as Planner).problem(entry[0], from, entry[1].basis.get_euler().y) != "":
+			back += _give_back(entry, data.pallets, taken)
+			continue
 		_load_store(entry, spot)
 		if data.get("layout", 1) < Hall.LAYOUT and spot != from and Areas.TURNING.grow(0.6).has_point(Vector2(from.x, from.z)):
 			moved = true
@@ -2954,6 +3010,9 @@ func from_save(data: Dictionary) -> void:
 	_make_room(data)
 	if _clear_turning(data) or moved:
 		_tell_moved.call_deferred()
+	if back > 0:
+		money += back
+		_tell_given_back.call_deferred(back)
 	var placed: Array[Pallet] = []
 	for entry: Array in data.pallets:
 		# Draußen liegt der Boden tiefer als in älteren Spielständen.
@@ -3079,6 +3138,31 @@ func _clear_turning(data: Dictionary) -> bool:
 		entry[0].origin = spots[0] if spots else ($Planner as Planner).clear_spot(entry[0].origin, taken)
 		taken.append(spot_of.call(entry))
 	return not inside.is_empty()
+
+
+## Für diesen Lagerplatz ist nirgends mehr Platz: Er und seine Ware werden zum vollen Preis erstattet, sonst stünde er in
+## einem anderen. Gemischte Paletten gehören vielleicht zu einem Auftrag und kommen auf freien Boden (pallets). Gibt den Betrag zurück.
+func _give_back(entry: Array, pallets: Array, taken: Array[Vector2]) -> int:
+	var sum: float = Planner.ITEMS[entry[0]].price
+	_given_back.x += 1
+	for crates: Variant in entry[2]:
+		if crates == null:
+			continue
+		if crates.is_empty():
+			_given_back.y += 1
+			continue
+		if crates.any(func(good: StringName) -> bool: return good != crates[0]):
+			var spot := ($Planner as Planner).clear_spot(entry[1].origin, taken)
+			taken.append(Vector2(spot.x, spot.z))
+			pallets.append([Transform3D(Basis.IDENTITY, spot), crates])
+		else:
+			sum += Goods.buy(crates[0]) * crates.size()
+			_given_back.y += 1
+	return roundi(sum)
+
+
+func _tell_given_back(sum: int) -> void:
+	message.emit(tr("Für einige Regale war kein Platz mehr. Regale und Ware sind erstattet: +%s") % Ui.euro(sum))
 
 
 func _tell_moved() -> void:

@@ -689,6 +689,23 @@ func test_handling_empty_pallets_wait_beside_the_gates() -> void:
 	check(planner.problem(&"regal", Hall.EMPTY_ASIDE + Vector3(3, 0, 0), 0.0) != "", "Regal vor dem Stapel erlaubt")
 
 
+## Vor der vollen Palette, dem Boden oder einem Fach sagt der Hinweis, wie man die Ware loswird. Beim Gehen schweigt er.
+func test_handling_full_hands_can_always_put_down() -> void:
+	await _start()
+	await _stand(FREE)
+	_player.carry([&"aepfel"])
+	_player.rig.pitch = deg_to_rad(-60)
+	await physics_frames(3)
+	check(_player.prompt() == "put_down  Äpfel abstellen", "Blick auf den Boden: %s" % _player.prompt())
+	_player.rig.pitch = 0.0
+	await physics_frames(3)
+	check(_player.prompt() == "", "Blick geradeaus: %s" % _player.prompt())
+	_player.carry([])
+	_player.rig.pitch = deg_to_rad(-60)
+	await physics_frames(3)
+	check(_player.prompt() == "", "leere Hände: %s" % _player.prompt())
+
+
 ## Wer dort schon ein Regal stehen hat, behält es; der Stapel weicht.
 func test_handling_old_racks_keep_their_place_beside_the_gates() -> void:
 	await _start()
@@ -2014,7 +2031,9 @@ func test_handling_sliding() -> void:
 	await physics_frames(3)
 	_send(KEY_C, true)
 	await physics_frames(3)
-	check(_player.crouching.state != Crouching.SLIDES, "keine Pause")
+	check(_player.crouching.state == Crouching.SLIDES, "gleich noch einmal geht nicht")
+	await physics_frames(8)
+	check(_player.velocity.length() < Balance.WALK_SPEED * Balance.SPRINT + 0.05, "der zweite Schubs kommt zu früh")
 	_send(KEY_C, false)
 	_send(KEY_SHIFT, false)
 	_send(KEY_W, false)

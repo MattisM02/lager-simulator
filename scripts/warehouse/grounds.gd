@@ -42,7 +42,7 @@ const PIPE_STEP := 12.0
 ## Nachbarhallen: Mitte (x/z), Größe, Drehung in Grad (0 = Tore nach Süden), Farbe, Schriftzug.
 const NEIGHBOURS := [
 	[Vector2(-36, -122), Vector3(58, 10, 26), 0.0, Color(0.13, 0.3, 0.5), "KÜHLHAUS WEST"],
-	[Vector2(34, -125), Vector3(46, 8.5, 24), 0.0, Color(0.55, 0.16, 0.08), "MÖBEL-DEPOT"],
+	[Vector2(34, -125), Vector3(46, 8.5, 24), 0.0, Color(0.55, 0.16, 0.08), "MÖBELLAGER"],
 	[Vector2(108, 14), Vector3(64, 11, 30), -90.0, Color(0.12, 0.36, 0.24), "PAKETZENTRUM"],
 	[Vector2(-52, 122), Vector3(52, 9, 26), 180.0, Color(0.5, 0.33, 0.06), "BAUSTOFFE"],
 	[Vector2(44, 124), Vector3(60, 10, 28), 180.0, Color(0.2, 0.24, 0.3), "GETRÄNKELOGISTIK"],
@@ -199,7 +199,7 @@ func _build_south_yard(geo: Geo) -> void:
 	Geo.collider(slope, Vector3(long + 0.3, 0.3, ramp.size.y), Vector3.ZERO)
 	# Stützmauern beiderseits des Gefälles, wo es tief genug ist mit Geländer
 	for side: float in [-1.0, 1.0]:
-		var z := ramp.position.y - 0.15 if side < 0.0 else ramp.end.y + 0.15
+		var z := ramp.position.y - 0.145 if side < 0.0 else ramp.end.y + 0.145
 		geo.box(concrete, Vector3(ramp.size.x, 0.12 - drop, 0.3), Vector3(middle.x, (0.12 + drop) / 2, z))
 		var from := Vector3(ramp.position.x + 1.0, 0.1, z)
 		var to := Vector3(ramp.end.x, 0.1, z)
@@ -711,7 +711,7 @@ static func _neighbour(size: Vector3, color: Color) -> Geo:
 		for side: float in [-1.0, 1.0]:
 			geo.box(dark, Vector3(0.26, 0.5, 0.24), Vector3(x + side * 1.35, 0.72, front + 0.16), Vector3.ZERO, 0.03)
 		geo.box(stripe, Vector3(0.8, 0.8, 0.08), Vector3(x, 4.85, front + 0.05))
-		geo.box(steel, Vector3(0.5, 0.1, 0.3), Vector3(x + 1.5, 4.7, front + 0.2))
+		geo.box(steel, Vector3(0.5, 0.1, 0.3), Vector3(x + 1.5, 4.7, front + 0.14))
 		if Site.value("night"):
 			geo.box(glow, Vector3(1.5, 0.12, 0.3), Vector3(x, 5.6, front + 0.25))
 	var office := size.x * 0.32

@@ -72,6 +72,8 @@ var raise := 0.0
 var elbow := Vector3.INF
 # Von Anfang an, sonst blickt die Ich-Ansicht im ersten Bild in den eigenen Kopf.
 var hide_head := true
+## Der Hals im Raum des Skeletts. Von außen ist die angepasste Haltung nicht zu lesen.
+var neck := Vector3.ZERO
 
 ## Haltung im Stehen und Leben im Gesicht; null bei der Spielfigur.
 var stance: WorkerStance
@@ -83,8 +85,17 @@ var at_ease := false
 ## So viel kleiner ist das Skelett (Frauen).
 var smaller := 0.0
 
+const ARM: Array[StringName] = [&"UpperArm", &"Forearm", &"Hand"]
+
 ## Wie fest jede Hand zufasst, [links, rechts].
 var _weights: Array[float] = [0.0, 0.0]
+## Wie Ellbogen, Unterarm und Handgelenk im vorigen und in diesem Bild standen: Von dort drehen sie sich höchstens mit
+## Balance.ARM_TURNS weiter. Fehlt ein Eintrag, war die Hand frei.
+var _arms_before := {}
+var _arms_now := {}
+var _arm_step := 0.0
+## Lage von Ober-, Unterarm und Hand im vorigen Bild, [links, rechts].
+var _arm_was: Array[Array] = [[], []]
 ## [Handflächenrichtung, Fingerrichtung, Krümmung] je Hand im Raum des Skeletts; leer = wie es der Arm vorgibt.
 var _rests: Array[Array] = [[], []]
 var _look := 0.0
@@ -97,6 +108,13 @@ var _nod := 0.0
 var _calm_time := randf() * 100.0
 ## Je Hand die Fingerknochen und die Achse, um die sie sich krümmen.
 var _curls := {}
+## Kontaktschatten (m): Kantenlänge, Abstand zur Fläche, Suche nach ihr von so weit über bis so weit unter den Füßen,
+## und je Meter Höhe um diesen Anteil größer.
+const SHADE_SIZE := 3.2
+const SHADE_ABOVE := 0.012
+const SHADE_FROM := 0.3
+const SHADE_REACH := 6.0
+const SHADE_GROWS := 0.6
 var _shade: ShaderMaterial
 var _shade_plane: MeshInstance3D
 var _hand_points: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -110,10 +128,12 @@ func _ready() -> void:
 	_shade_plane = MeshInstance3D.new()
 	_shade_plane.name = "FootShade"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(2.4, 2.4)
+	plane.size = Vector2.ONE * SHADE_SIZE
 	_shade_plane.mesh = plane
 	_shade_plane.material_override = _shade
-	_shade_plane.position.y = 0.012
+	# Ihre Lage kommt je Bild neu, passend zur gezeigten Figur.
+	_shade_plane.top_level = true
+	_shade_plane.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_shade_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	get_parent().add_child.call_deferred(_shade_plane)
 
@@ -133,6 +153,33 @@ func _shade_feet(skeleton: Skeleton3D) -> void:
 				Vector4(middle.x, middle.z, atan2(toe.x - ankle.x, toe.z - ankle.z), 1.0 - smoothstep(0.02, 0.2, lift)))
 
 
+## Je Bild und nicht im Takt der Haltung: Die Spielfigur rechnet ihre im Takt der Physik, gezeigt wird sie dazwischen.
+func _process(_delta: float) -> void:
+	if on_floor and is_visible_in_tree():
+		_ground_shade(get_skeleton())
+
+
+## Der Kontaktschatten liegt immer auf der Fläche unter der Figur, auch wenn sie springt oder auf einer Rampe steht.
+## Je höher sie ist, desto größer und blasser wird er; ganz ohne Boden darunter gibt es keinen.
+func _ground_shade(skeleton: Skeleton3D) -> void:
+	var here := skeleton.get_global_transform_interpolated()
+	var from := here.origin + Vector3.UP * SHADE_FROM
+	var query := PhysicsRayQueryParameters3D.create(from, here.origin + Vector3.DOWN * SHADE_REACH, Layers.SOLID | Layers.SLOPE)
+	var hit := skeleton.get_world_3d().direct_space_state.intersect_ray(query)
+	# In einer eigenen kleinen Bühne (Vorschau) gibt es keine Körper: Dort bleibt er unter den Füßen.
+	_shade_plane.visible = not hit.is_empty() or skeleton.get_world_3d() != get_tree().root.world_3d
+	if not _shade_plane.visible:
+		return
+	var up: Vector3 = hit.normal if hit and hit.normal.y > 0.7 else Vector3.UP
+	var ground: Vector3 = hit.position if hit else here.origin
+	var height := maxf(here.origin.y - ground.y, 0.0)
+	var turned := Basis(Quaternion(Vector3.UP, up)) * here.basis
+	_shade_plane.global_transform = Transform3D(turned.scaled_local(Vector3.ONE * (1.0 + height * SHADE_GROWS)), ground + up * SHADE_ABOVE)
+	var hips := skeleton.get_bone_global_pose(0).origin
+	_shade.set_shader_parameter("hips", Vector2(hips.x, hips.z))
+	_shade.set_shader_parameter("height", height)
+
+
 func _process_modification_with_delta(delta: float) -> void:
 	var skeleton := get_skeleton()
 	var to_skeleton := skeleton.get_global_transform_interpolated().affine_inverse()
@@ -142,6 +189,8 @@ func _process_modification_with_delta(delta: float) -> void:
 		_turn(skeleton, "Bip01 Spine", Basis(Vector3.RIGHT, lean * 0.6))
 		_turn(skeleton, "Bip01 Spine1", Basis(Vector3.RIGHT, lean * 0.4))
 		_turn(skeleton, "Bip01 Neck", Basis(Vector3.RIGHT, -lean * 0.8))
+	var collar := skeleton.find_bone("Bip01 Neck")
+	var upright := skeleton.get_bone_global_pose(collar).origin
 	_turn_to_grips(skeleton, to_skeleton, delta)
 	if stance:
 		stance.update(delta, at_ease and hands.is_empty())
@@ -167,11 +216,19 @@ func _process_modification_with_delta(delta: float) -> void:
 		_calm_time += delta
 		calm = Vector3(0.022 * sin(_calm_time * 0.43) + 0.012 * sin(_calm_time * 1.07), 0.05 * sin(_calm_time * 0.29) * sin(_calm_time * 0.17 + 1.0), 0.026 * sin(_calm_time * 0.23 + 2.0))
 	_turn(skeleton, HEAD, Basis(Vector3.UP, _look * 0.6 + calm.y) * Basis.from_euler(Vector3(_nod + calm.x, 0, calm.z)))
+	if hide_head and hands.size() == 2 and hands[0] is HandGrip and hands[1] is HandGrip:
+		# Am Steuer dreht und neigt er sich innen um den Hals: Rückte der vor das Auge, sähe man durch den eigenen Kragen.
+		var off := skeleton.get_bone_global_pose(collar).origin - upright
+		skeleton.set_bone_pose_position(0, skeleton.get_bone_pose_position(0) - Vector3(off.x, 0.0, off.z))
+	neck = skeleton.get_bone_global_pose(collar).origin
 
+	_arms_before = _arms_now
+	_arms_now = {}
+	_arm_step = delta
 	for i in 2:
 		var side := "L" if i == 0 else "R"
 		var busy := hands.size() == 2 and hands[i] != null
-		_weights[i] = move_toward(_weights[i], 1.0 if busy else 0.0, delta * 9.0)
+		_weights[i] = move_toward(_weights[i], 1.0 if busy else 0.0, delta * Balance.HAND_REACHES)
 		var weight := _weights[i]
 		if busy:
 			var there := to_skeleton * hands[i].get_global_transform_interpolated()
@@ -185,6 +242,9 @@ func _process_modification_with_delta(delta: float) -> void:
 			_grasp(skeleton, side, _tubes[i], smoothstep(0.0, 1.0, weight))
 		elif weight > 0.0:
 			_grab(skeleton, side, _hand_points[i], smoothstep(0.0, 1.0, weight), _rests[i])
+		elif absf(_arms_before.get(side + "spin", 0.0)) > 0.01:
+			# Losgelassen, aber der Unterarm ist noch verdreht: Er dreht sich in Ruhe zurück.
+			_place_hand(skeleton, side, Basis.IDENTITY, 0.0)
 		if weight < 1.0:
 			_loosen(skeleton, side, 0.45 * (1.0 - weight))
 		if stance and stance.share(i) > 0.0 and weight < 1.0:
@@ -195,6 +255,10 @@ func _process_modification_with_delta(delta: float) -> void:
 			_prop(skeleton, side)
 		if i == 1 and raise > 0.0 and hands.is_empty():
 			_rest_hand(skeleton, side, GREETING, smoothstep(0.0, 1.0, raise))
+		if weight > 0.0 or side + "spin" in _arms_now:
+			_calm_arm(skeleton, side)
+		else:
+			_arm_was[i] = []
 		if feet.size() == 2:
 			var foot := skeleton.find_bone("Bip01 %s Foot" % side)
 			var at := to_skeleton * feet[i].get_global_transform_interpolated().origin
@@ -387,8 +451,9 @@ func _grab(skeleton: Skeleton3D, side: String, point: Vector3, weight: float, re
 	var pose := skeleton.get_bone_global_pose(hand)
 	_stretch(skeleton, side, wrist, weight)
 	pose = skeleton.get_bone_global_pose(hand)
-	_reach(skeleton, "Bip01 %s UpperArm" % side, "Bip01 %s Forearm" % side, hand, pose.origin.lerp(wrist, weight),
-			_elbow_way(skeleton, side, wrist, fingers))
+	var target := _on_the_way(skeleton, side, pose.origin, wrist, weight)
+	_reach(skeleton, "Bip01 %s UpperArm" % side, "Bip01 %s Forearm" % side, hand, target,
+			_elbow_way(skeleton, side, target, fingers, weight))
 
 	_aim_hand(skeleton, side, fingers, palm, weight)
 	var curl := Basis(fingers.cross(palm).normalized(), bend * weight)
@@ -422,7 +487,10 @@ func _stretch(skeleton: Skeleton3D, side: String, wrist: Vector3, weight: float)
 	var arm := skeleton.get_bone_global_pose(upper)
 	var elbow := skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Forearm" % side)).origin
 	var hand := skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Hand" % side)).origin
-	var short_by := arm.origin.distance_to(wrist) - arm.origin.distance_to(elbow) - elbow.distance_to(hand) + 0.01
+	# Ganz gestreckt wird der Arm nie, und sie rückt sanft nach: Fast gestreckt klappte der Ellbogen sonst bei jedem Schritt auf und zu.
+	var spare := arm.origin.distance_to(elbow) + elbow.distance_to(hand) - Balance.ARM_SLACK - arm.origin.distance_to(wrist)
+	var soft := Balance.SHOULDER_SOFT
+	var short_by := -spare if spare < -soft else pow(minf(spare - soft, 0.0), 2.0) / (4.0 * soft)
 	if short_by > 0.0:
 		arm.origin += arm.origin.direction_to(wrist) * minf(short_by, SHOULDER_GIVES) * weight
 		skeleton.set_bone_global_pose(upper, arm)
@@ -446,22 +514,27 @@ func _grasp(skeleton: Skeleton3D, side: String, tube: Dictionary, weight: float)
 	var knuckle := frame.origin - palm * (thick + PALM_THICK) + around * KNUCKLE_AHEAD
 	var wrist := knuckle - turned * (rest.basis.inverse() * (knuckles - rest.origin))
 	_stretch(skeleton, side, wrist, weight)
+	var arm := ARM.map(func(part: StringName) -> int: return skeleton.find_bone("Bip01 %s %s" % [side, part]))
+	var hung := arm.map(func(bone: int) -> Quaternion: return skeleton.get_bone_pose_rotation(bone))
 	var pose := skeleton.get_bone_global_pose(hand)
-	_reach(skeleton, "Bip01 %s UpperArm" % side, "Bip01 %s Forearm" % side, hand, pose.origin.lerp(wrist, weight),
-			_elbow_way(skeleton, side, wrist, fingers))
+	var target := _on_the_way(skeleton, side, pose.origin, wrist, weight)
+	_reach(skeleton, "Bip01 %s UpperArm" % side, "Bip01 %s Forearm" % side, hand, target,
+			_elbow_way(skeleton, side, target, fingers, weight))
 	pose = skeleton.get_bone_global_pose(hand)
 	if not tube.has("eased"):
 		# Knickt das Handgelenk zu weit, rollt die Hand am Rohr nach und liegt schräger darauf. Dann noch einmal von vorn.
 		var fore := (pose.origin - skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Forearm" % side)).origin).normalized()
 		var bent := around.signed_angle_to(fore.slide(axis), axis)
 		var aside := asin(clampf(fore.dot(axis), -1.0, 1.0)) - float(tube.slant)
-		var roll := signf(bent) * clampf(absf(bent) - Balance.WRIST_FREE.x, 0.0, Balance.WRIST_ROLL.x)
-		var skew := signf(aside) * clampf(absf(aside) - Balance.WRIST_FREE.y, 0.0, Balance.WRIST_ROLL.y)
+		var roll := _ease_angle(side + "roll", signf(bent) * clampf(absf(bent) - Balance.WRIST_FREE.x, 0.0, Balance.WRIST_ROLL.x))
+		var skew := _ease_angle(side + "skew", signf(aside) * clampf(absf(aside) - Balance.WRIST_FREE.y, 0.0, Balance.WRIST_ROLL.y))
 		if roll != 0.0 or skew != 0.0:
 			var again := tube.duplicate()
 			again.eased = true
 			again.frame = Transform3D(Basis(axis, roll) * frame.basis, frame.origin)
 			again.slant = tube.slant + skew
+			for part in 3:
+				skeleton.set_bone_pose_rotation(arm[part], hung[part])
 			_grasp(skeleton, side, again, weight)
 			return
 	_place_hand(skeleton, side, turned, weight)
@@ -545,7 +618,7 @@ func _aim_hand(skeleton: Skeleton3D, side: String, fingers: Vector3, palm: Vecto
 
 
 ## Der Ellbogen geht dorthin, wo der Unterarm am ehesten in Verlängerung der Hand liegt, sonst nach unten außen.
-func _elbow_way(skeleton: Skeleton3D, side: String, wrist: Vector3, fingers: Vector3) -> Vector3:
+func _elbow_way(skeleton: Skeleton3D, side: String, wrist: Vector3, fingers: Vector3, weight: float) -> Vector3:
 	var shoulder := skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s UpperArm" % side)).origin
 	var fore := skeleton.get_bone_global_rest(skeleton.find_bone("Bip01 %s Forearm" % side)).origin.distance_to(
 			skeleton.get_bone_global_rest(skeleton.find_bone("Bip01 %s Hand" % side)).origin)
@@ -554,6 +627,11 @@ func _elbow_way(skeleton: Skeleton3D, side: String, wrist: Vector3, fingers: Vec
 	straight.y = minf(straight.y, 0.0)
 	var outward := Vector3.RIGHT if side == "L" else Vector3.LEFT
 	var pole := straight + (outward * 0.55 + Vector3(0, -1.0, -0.35)).slide(forward).normalized() * Balance.ELBOW_OUT
+	# Hinter dem Körper ist „nach unten" fast die Richtung des Arms selbst. Der Ellbogen kippte dort bei jedem Schritt um.
+	var behind := smoothstep(Balance.ELBOW_BACK.x, Balance.ELBOW_BACK.y, -forward.z)
+	if behind > 0.0:
+		var back := (Balance.ELBOW_BEHIND * Vector3(outward.x, 1, 1)).slide(forward).normalized() * maxf(pole.length(), Balance.ELBOW_OUT)
+		pole = pole.lerp(back, behind)
 	# Läge er im eigenen Oberkörper, geht er nach außen, so weit es braucht.
 	var long := shoulder.distance_to(skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Forearm" % side)).origin)
 	var distance := clampf(shoulder.distance_to(wrist), absf(long - fore) + 0.02, long + fore - 0.005)
@@ -565,7 +643,66 @@ func _elbow_way(skeleton: Skeleton3D, side: String, wrist: Vector3, fingers: Vec
 		if room >= Balance.ELBOW_ROOM:
 			break
 		pole = pole.normalized() + outward * (Balance.ELBOW_ROOM - room) * 1.5
-	return pole
+	# Greift die Hand erst zu, wandert der Ellbogen aus der Haltung heraus, in der er gerade hing.
+	var hung := (skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Forearm" % side)).origin - shoulder).slide(forward).normalized()
+	pole = pole.slide(forward).normalized()
+	if hung and weight < 1.0:
+		pole = hung.rotated(forward, hung.signed_angle_to(pole, forward) * weight)
+	return _ease_way(side + "elbow", pole, forward)
+
+
+## Wo die Hand auf dem Weg von from nach to ist: im Bogen um die Schulter, nicht mitten durch den Körper.
+func _on_the_way(skeleton: Skeleton3D, side: String, from: Vector3, to: Vector3, share: float) -> Vector3:
+	var shoulder := skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s UpperArm" % side)).origin
+	var first := from - shoulder
+	var last := to - shoulder
+	# Liegen sich beide gegenüber, geht es außen herum.
+	var out := (Vector3.RIGHT if side == "L" else Vector3.LEFT) * first.length() * sin(PI * share) * maxf(0.0, -first.normalized().dot(last.normalized()))
+	var way := first.normalized().slerp(last.normalized(), share) if absf(first.normalized().dot(last.normalized())) < 0.999 else first.lerp(last, share).normalized()
+	return shoulder + (way * lerpf(first.length(), last.length(), share) + out).limit_length(maxf(first.length(), last.length()))
+
+
+## Solange eine Hand greift oder loslässt, dreht sich kein Glied des Arms schneller als Balance.ARM_SWEEPS.
+func _calm_arm(skeleton: Skeleton3D, side: String) -> void:
+	var i := 0 if side == "L" else 1
+	var before := _arm_was[i]
+	var now: Array[Quaternion] = []
+	for part in ARM:
+		var bone := skeleton.find_bone("Bip01 %s %s" % [side, part])
+		now.append(skeleton.get_bone_global_pose(bone).basis.get_rotation_quaternion())
+	for k in now.size():
+		if before:
+			var left: float = before[k].angle_to(now[k])
+			if left > Balance.ARM_SWEEPS * _arm_step:
+				now[k] = before[k].slerp(now[k], Balance.ARM_SWEEPS * _arm_step / left)
+		var bone := skeleton.find_bone("Bip01 %s %s" % [side, ARM[k]])
+		var pose := skeleton.get_bone_global_pose(bone)
+		skeleton.set_bone_global_pose(bone, Transform3D(Basis(now[k]).scaled(pose.basis.get_scale()), pose.origin))
+	_arm_was[i] = now
+
+
+## Führt einen Winkel vom vorigen Bild her nach, statt ihn springen zu lassen. around: Er läuft im Kreis und nimmt den kurzen Weg.
+func _ease_angle(what: String, to: float, around := false) -> float:
+	if what in _arms_before:
+		var was: float = _arms_before[what]
+		if around:
+			var near := was + wrapf(to - was, -PI, PI)
+			# Weiter als einmal herum verdreht sich kein Arm.
+			to = near if absf(near) < Balance.ARM_TWISTS else to
+		to = move_toward(was, to, Balance.ARM_TURNS * _arm_step)
+	_arms_now[what] = to
+	return to
+
+
+## Dasselbe für eine Richtung quer zu axis.
+func _ease_way(what: String, to: Vector3, axis: Vector3) -> Vector3:
+	if what in _arms_before and to:
+		var was := (_arms_before[what] as Vector3).slide(axis).normalized()
+		if was:
+			var left := was.signed_angle_to(to, axis)
+			to = was.rotated(axis, clampf(left, -Balance.ARM_TURNS * _arm_step, Balance.ARM_TURNS * _arm_step))
+	_arms_now[what] = to
+	return to
 
 
 ## Wie weit ein Punkt (Raum des Skeletts) vom Oberkörper weg ist: unter 1 liegt er darin.
@@ -609,8 +746,15 @@ func _place_hand(skeleton: Skeleton3D, side: String, goal: Basis, weight: float)
 	var aside := swing.dot(palm) * toward
 	var i := 0 if side == "L" else 1
 	strain[i] = Vector3(bend, aside, spin)
-	bend = clampf(bend, -Balance.WRIST_BEND, Balance.WRIST_BEND)
-	aside = clampf(aside, -Balance.WRIST_THUMB, Balance.WRIST_LITTLE)
+	bend = _ease_angle(side + "bend", clampf(bend, -Balance.WRIST_BEND, Balance.WRIST_BEND))
+	aside = _ease_angle(side + "aside", clampf(aside, -Balance.WRIST_THUMB, Balance.WRIST_LITTLE))
+	# Der Knick gilt quer zum Unterarm, wie er gleich liegt.
+	var spun := _ease_angle(side + "spin", spin, true)
+	var late := Basis(way, spun - spin)
+	straight = late * straight
+	spread = late * spread
+	palm = late * palm
+	spin = spun
 	swing = spread * bend + palm * aside * toward
 	var turned := Basis(swing.normalized(), swing.length()) * straight if swing.length() > 0.0001 else straight
 	arm.basis = Basis(arm.origin.direction_to(fore.origin), spin * Balance.ARM_SHARE) * arm.basis

@@ -10,10 +10,10 @@ const VIEWS := {
 	"aussen": [Vector3(10.0, 1.6, 78.0), -4.0, -14.0, 70.0, false],
 	"auto": [Entrance.CAR_SPOT + Vector3(0, 1.65, 0), 7.0, 17.0, 75.0, false],
 	"treppe": [Vector3(10.6, -1.35, 55.6), 10.0, -72.0, 75.0, false],
-	"flur": [Vector3(26.9, 1.65, 52.5), -3.0, 0.0, 75.0, false],
-	"flur_sued": [Vector3(26.9, 1.65, 18.6), -3.0, 180.0, 75.0, false],
-	"flur_halle": [Vector3(28.6, 1.65, 28.2), -2.0, 48.0, 78.0, false],
-	"halle_nah": [Vector3(26.4, 1.65, 24.9), 1.0, 78.0, 80.0, false],
+	"flur": [Vector3(Entrance.HALLWAY, 1.65, 52.5), -3.0, 0.0, 75.0, false],
+	"flur_sued": [Vector3(Entrance.HALLWAY, 1.65, 18.6), -3.0, 180.0, 75.0, false],
+	"flur_halle": [Vector3(Entrance.HALLWAY_EAST - 0.8, 1.65, 28.2), -2.0, 48.0, 78.0, false],
+	"halle_nah": [Vector3(Entrance.HALLWAY - 0.5, 1.65, 24.9), 1.0, 78.0, 80.0, false],
 	"herren": [Vector3(30.2, 1.65, 24.6), -8.0, -55.0, 80.0, false],
 	"spind": [Vector3(33.0, 1.65, 25.3), -12.0, 180.0, 75.0, false],
 	"damen": [Vector3(30.2, 1.65, 30.5), -8.0, -80.0, 80.0, false],
@@ -25,10 +25,10 @@ const VIEWS := {
 	"stempeluhr": [Vector3(20.6, 1.65, 26.4), -4.0, -90.0, 75.0, false],
 	"lagerraum": [Vector3(23.4, 1.65, 50.9), -8.0, 25.0, 80.0, false],
 	"vorraum": [Vector3(20.0, 1.65, 54.2), -4.0, -70.0, 80.0, false],
-	"buerotrakt": [Vector3(26.9, 1.65, 52.8), -4.0, 180.0, 75.0, false],
+	"buerotrakt": [Vector3(Entrance.HALLWAY, 1.65, 52.8), -4.0, 180.0, 75.0, false],
 	"ausgabe": [Vector3(37.6, 1.65, 50.4), -6.0, 0.0, 85.0, false],
-	"pinnwand": [Vector3(26.6, 1.55, 48.3), 0.0, -70.0, 80.0, false],
-	"pinnwand_nah": [Vector3(28.0, 1.6, 47.2), 0.0, -90.0, 65.0, false],
+	"pinnwand": [Vector3(Entrance.HALLWAY - 0.3, 1.55, 48.3), 0.0, -70.0, 80.0, false],
+	"pinnwand_nah": [Vector3(Entrance.HALLWAY_EAST - 1.4, 1.6, 47.2), 0.0, -90.0, 65.0, false],
 	"parkplatz": [Vector3(10.5, -1.35, 66.0), 5.0, -35.0, 75.0, false],
 	"luft": [Vector3(-22, 40, 108), -30.0, -33.0, 60.0, false],
 	"buero": [Vector3(16.8, 5.6, 51.0), -7.0, 25.0, 80.0, false],
@@ -44,7 +44,6 @@ const VIEWS := {
 	"darunter": [Vector3(17.0, 1.65, 38.0), 2.0, 155.0, 80.0, false],
 	"funk": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"vorfaelle": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
-	"fahrt": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"karten": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"planung": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"bilanz": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
@@ -57,71 +56,6 @@ const VIEWS := {
 
 func _initialize() -> void:
 	_run()
-
-
-## Die Heimfahrt mit einem ruhigen Fuß, alle fünf Sekunden ein Bild. tag=8 wählt den Tag, spaet fährt um 17:30, regen im Schauer,
-## ja nimmt jede Gelegenheit wahr, von=20 bis=40 macht in diesen Sekunden jede Sekunde ein Bild.
-func _ride(game: Game, args: PackedStringArray) -> void:
-	for arg in args:
-		if arg.begins_with("tag="):
-			game.day.number = int(arg.get_slice("=", 1))
-	game.day.running = true
-	game.day.minutes = 17 * 60 + 30 if "spaet" in args else Balance.DAY_END + 10
-	if "regen" in args:
-		game.weather.pour()
-		game.weather.rain = 1.0
-		game.weather.wet = 1.0
-	game.get_node("Hud").show()
-	game.day.phase = Day.Phase.EVENING
-	game.day._go_home()
-	var view := (game.get_node("Hud") as Hud)._day
-	var dense := Vector2.ZERO
-	for arg in args:
-		if arg.begins_with("von="):
-			dense.x = float(arg.get_slice("=", 1))
-		elif arg.begins_with("bis="):
-			dense.y = float(arg.get_slice("=", 1))
-	var since := -1.0
-	var next := 0.5
-	var shot := 0
-	var worst := 0.0
-	# Die Zeit der Grafikkarte zählt auch dann, wenn auf dem Rechner nebenbei viel läuft.
-	var card := 0.0
-	var screens: Array[RID] = []
-	for screen: SubViewport in view.drive.find_children("*", "SubViewport", true, false):
-		screens.append(screen.get_viewport_rid())
-		RenderingServer.viewport_set_measure_render_time(screens[-1], true)
-	var sum := 0.0
-	var frames := 0
-	while view.drive:
-		var route := view.drive._drive
-		var need := route.need()
-		view.drive.pedals = Vector2(1.0, clampf(need / 5.0, 0.0, 1.0) if need > 1.0 else 0.0)
-		if route.offered() == null:
-			since = -1.0
-		elif since < 0.0:
-			since = route.seconds
-		if since >= 0.0 and route.seconds > since + 1.2 and "ja" in args:
-			view.drive.decide()
-		var start := Time.get_ticks_usec()
-		await process_frame
-		var spent := (Time.get_ticks_usec() - start) / 1000.0
-		frames += 1
-		if frames > 60 and view.drive:
-			sum += spent
-			for screen in screens:
-				card += RenderingServer.viewport_get_measured_render_time_gpu(screen)
-			worst = maxf(worst, spent)
-		if view.drive and route.seconds >= next:
-			next += 1.0 if route.seconds >= dense.x and route.seconds < dense.y else 5.0
-			await RenderingServer.frame_post_draw
-			root.get_texture().get_image().save_png(args[0].path_join("fahrt_%02d.png" % shot))
-			shot += 1
-	print("Fahrt %s: %.1f ms im Schnitt, davon Grafikkarte %.1f ms, schlimmstes Bild %.0f ms" % [game.day.number, sum / maxf(frames - 60, 1), card / maxf(frames - 60, 1), worst])
-	for i in 60:
-		await process_frame
-	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(args[0].path_join("fahrt_bilanz.png"))
 
 
 ## Vom Stempeln bis zur Ansage, mit sieben Leuten: der Kreis, beide Wahlen und die Antworten.
@@ -173,10 +107,6 @@ func _run() -> void:
 		var view: Array = VIEWS[name]
 		if name == "besprechung":
 			await _meet(game, args[0])
-			continue
-		if name == "fahrt":
-			await _ride(game, args)
-			camera.make_current()
 			continue
 		if name in ["karten", "planung", "bilanz", "wette", "umziehen"]:
 			await _show(game, args[0], name)
@@ -237,7 +167,7 @@ func _run() -> void:
 
 
 ## karten: alle Tage zum Lesen, je drei. planung: ein Regal vor dem nächsten, zu eng für den Stapler.
-## bilanz: ohne eigene Heimfahrt, mit Haken für morgen und verlorener Wette. wette: vor der Pinnwand am Morgen.
+## bilanz: der Feierabend am Auto mit verlorener Wette. wette: vor der Pinnwand am Morgen.
 func _show(game: Game, folder: String, name: String) -> void:
 	game.player.rig.camera.make_current()
 	var hud: Hud = game.get_node("Hud")
@@ -288,12 +218,11 @@ func _show(game: Game, folder: String, name: String) -> void:
 		game.day.bet.broken = true
 		game.day._before[&"earned"] = game.progress.stat(&"earned") - 840
 		game.day.running = true
-		game.day.rides = false
 		game.day.phase = Day.Phase.EVENING
 		game.day._go_home()
 		for i in 90:
 			await process_frame
-		hud._day.switch_ride()
+		hud._day.proceed()
 		for i in 20:
 			await process_frame
 		await RenderingServer.frame_post_draw

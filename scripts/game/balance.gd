@@ -81,8 +81,13 @@ const MOST_GRIPS := 16
 ## Eine volle, ebene Lage bringt sofort so viel Trinkgeld (€, wächst mit dem Lohn).
 const LAYER_PAY := 4.0
 ## Beim Setzen hält man den Griff so, dass er nur bis hier reicht (m), aber höchstens so viel tiefer als sonst.
-const SET_VIEW := 1.0
-const SET_LOWEST := 0.38
+const SET_VIEW := 0.85
+const SET_LOWEST := 0.45
+## Dazu nimmt man ihn so weit (m) zur Seite. Breites ab x (m) weicht aus, ab y ganz.
+const SET_ASIDE := 0.26
+const SET_WIDE := Vector2(0.35, 0.7)
+## Obstkisten erst ab so vielen, über eine einzelne sieht man hinweg.
+const SET_CRATES := 2
 ## Beim Zielen auf die Palette ist der Griff in den Händen so durchsichtig, wenn er groß ist (über so vielen Metern).
 const SET_THROUGH := 0.36
 const SET_BULKY := 0.3
@@ -157,26 +162,8 @@ const RIDE_TOPS := 0.3
 const RIDE_AFTER := 0.4
 const ROUGH_BUMP := 0.35
 
-# --- Ducken, Rutschen und Abspringen (Crouching, Vehicle.roll_out) ---
+# --- Abspringen (Vehicle.roll_out); Ducken und Rutschen stehen bei „Zu Fuß“ ---
 
-## Höhe der Kapsel (m), Augen so viel tiefer im Ducken und im Rutschen, Anteil am Gehtempo, Dauer hinunter und hinauf (s).
-const CROUCH_HEIGHT := 1.15
-const CROUCH_EYE := 0.7
-const SLIDE_EYE := 0.95
-const CROUCH_PACE := 0.5
-const CROUCH_TIME := 0.18
-## Rutschen ab diesem Tempo (m/s), so schnell geht es los, so stark bremst der Boden (m/s²); darunter ist Schluss.
-## Rund 3,5 m in 0,9 s: ein Schwung, aber nicht schneller als weiterrennen.
-const SLIDE_FROM := 5.2
-const SLIDE_PACE := 6.9
-const SLIDE_DRAG := 5.5
-const SLIDE_END := 2.0
-## In einer Lache bremst er nur so viel davon, höchstens so lange (s). Danach so lange kein neues Rutschen (s).
-const SLIDE_WET := 0.3
-const SLIDE_LONGEST := 2.5
-const SLIDE_PAUSE := 0.9
-## So stark lenkt man dabei nach (1/s).
-const SLIDE_STEER := 0.5
 ## Abspringen in Fahrt: So weit (m) rollt die Ameise bei vollem Tempo höchstens noch, langsamer im Quadrat weniger.
 const ROLL_MOST := 2.0
 ## Der eigene Schwung dabei: Anteil vom Tempo, höchstens so viel (m/s).
@@ -240,6 +227,24 @@ const JOB_BONUS: Array[float] = [0.0, 0.0, 0.1, 0.15, 0.2, 0.25, 0.3]
 const LANE_ROOM := 8
 ## Sind alle Paletten da, aber nicht alle einwandfrei, kann man so viele Sekunden noch eine zurückholen.
 const JOB_GRACE := 6.0
+
+# --- Ladebahn: was als abgegeben zählt ---
+## So weit (m) darf die Mitte einer Palette neben der Bahn liegen: Was sichtbar hineinragt, zählt. Sie ist 1,2 m lang.
+const LANE_SLACK := 0.6
+## Was schon bereitsteht, darf die Gabel beim Wegfahren so weit (m) mitnehmen. Zwischen den Bahnen sind 3 m frei.
+const STAGED_SLACK := 1.2
+## Bis so weit (m) neben der Bahn zeigt der Wegweiser, dass die fertige Palette knapp daneben steht.
+const LANE_NEAR := 1.5
+## So lange (s) muss eine geschobene Palette stillstehen, bevor sie in der Bahn zählt: Vorbeischieben zählt nicht.
+const LANE_REST := 0.8
+## So lange (s) muss eine Palette unberührt stehen, auf der in der Bahn gepackt wurde, bevor sie von selbst zählt.
+const LANE_PACKED_REST := 2.0
+## Stand am Bildrand eben noch „Verladen“, darf sie beim Absenken so weit (m) weiterrollen und zählt trotzdem.
+const LANE_ROLL := 0.15
+## So lange (s) nach dem Hinweis „Verladen“ wird gemeldet, dass die Palette daneben steht.
+const LANE_PROMISE := 3.0
+## Bis so weit (m) sieht man an einer bereitgestellten Palette, die wievielte ihres Auftrags sie ist.
+const STAGED_TAG_SEEN := 16.0
 ## Der kleinere Auftrag zur Auswahl soll in so vielen Sekunden zu schaffen sein: etwas weniger als ein Arbeitstag.
 const SMALL_JOB_TIME := 480.0
 ## So stark zählt die neueste Palette für das gemerkte Tempo.
@@ -356,6 +361,7 @@ const INBOUND_SPARE := 2
 # --- Selbst packen und fahren ---
 
 ## So lange zählt der nächste Griff noch zur Folge; je Griff gibt es so viele Euro mehr.
+## Bringt ein Druck vier Obstkisten, sind das vier Griffe mit viermal so viel Zeit.
 const GRIP_TIME := 9.0
 const MAX_GRIPS := 10
 const GRIP_PAY := 1.0
@@ -375,7 +381,18 @@ const CLEAN_FACTOR := 1.2
 # --- Zu Fuß ---
 
 const WALK_SPEED := 4.5
+## Anlaufen und Bremsen am Boden (m/s²). In der Luft lenkt man mit AIR_CONTROL, ohne Taste bremst AIR_STOP; Schwung bleibt.
+const WALK_ACCELERATION := 60.0
+## So weit (m) nach unten folgt man dem Boden, statt abzuheben: im Gehen und Rennen, im Rutschen.
+const STEP_DOWN := Vector2(0.35, 0.1)
+const AIR_CONTROL := 18.0
+const AIR_STOP := 6.0
+## Mit Ware in der Hand läuft man träger an: am Boden, in der Luft (m/s²).
+const LADEN_ACCELERATION := Vector2(35.0, 8.0)
 const JUMP_VELOCITY := 4.2
+## So lange (s) springt man noch, nachdem der Boden weg ist, und so früh vor dem Landen zählt die Taste schon.
+const JUMP_LATE := 0.12
+const JUMP_EARLY := 0.15
 ## Mit Ware springt man flacher: so viel weniger je Kiste, höchstens JUMP_LOADED.
 const JUMP_PER_CRATE := 0.05
 const JUMP_LOADED := 0.25
@@ -385,15 +402,15 @@ const JUMP_LOADED := 0.25
 const LEAP := {"dip": 0.13, "push": 0.2, "tuck": 0.27, "tuck_run": 0.2, "split": 0.75, "reach": 0.24, "toes": 0.55,
 	"arms_back": 0.7, "arms_up": 1.7, "follow": 13.0, "sprint": 4.5,
 	"soft_from": 1.4, "depth": 0.05, "deepest": 0.36, "give": 0.1, "rise": 0.22, "camera": 0.35}
-## Man trägt immer genau eine Verpackungseinheit. Mit jeder Stufe Tragegurt geht man mit ihr in der Hand so viel schneller.
+## Man trägt immer genau eine Verpackungseinheit, mit dem Vierergriff bis zu vier Obstkisten (UPGRADES.vierergriff). Mit jeder Stufe Tragegurt geht man mit ihr in der Hand so viel schneller.
 const LADEN_STEP := 0.15
 ## Haltungen beim Tragen (siehe HoldPose), die erste passende gilt. Passt, wenn die Form stimmt ([] = jede), höchstens most
 ## Packungen mit zusammen höchstens kg und wide m Breite je Packung.
 ## height: Höhe des Bodens der Ware, gap: Abstand vor der Körpermitte, side: Versatz nach rechts (m). left, right: wo die Hand
-## liegt (griff, seite, kante, unten, mitte, oben; &"" = frei). lean: Oberkörper zurück (rad), sway: Nachschwanken, bob: Wippen je Schritt.
+## liegt (griff, seite, kante, ecke, unten, mitte, oben; &"" = frei). lean: Oberkörper zurück (rad), sway: Nachschwanken, bob: Wippen je Schritt.
 const HOLDS: Array[Dictionary] = [
 	{"id": &"kiste", "forms": ["obst"], "most": 2, "kg": 40.0, "wide": 1.0, "height": 0.95, "gap": 0.325, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.0, "sway": 1.0, "bob": 1.0},
-	{"id": &"kisten", "forms": ["obst"], "most": 99, "kg": 999.0, "wide": 1.0, "height": 0.95, "gap": 0.325, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.1, "sway": 1.6, "bob": 1.5},
+	{"id": &"kisten", "forms": ["obst"], "most": 4, "kg": 999.0, "wide": 1.0, "height": 0.78, "gap": 0.2, "side": 0.0, "left": &"ecke", "right": &"ecke", "lean": 0.1, "sway": 1.6, "bob": 1.5},
 	{"id": &"kasten", "forms": ["kasten"], "most": 2, "kg": 45.0, "wide": 1.0, "height": 0.9, "gap": 0.24, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.05, "sway": 1.0, "bob": 1.2},
 	{"id": &"unterarme", "forms": ["sack"], "most": 2, "kg": 60.0, "wide": 1.0, "height": 1.04, "gap": 0.2, "side": 0.0, "left": &"unten", "right": &"unten", "lean": 0.08, "sway": 0.8, "bob": 1.4},
 	{"id": &"locker", "forms": [], "most": 1, "kg": 7.0, "wide": 0.42, "height": 1.04, "gap": 0.32, "side": 0.12, "left": &"", "right": &"mitte", "lean": 0.0, "sway": 0.6, "bob": 0.7},
@@ -401,12 +418,12 @@ const HOLDS: Array[Dictionary] = [
 	{"id": &"gestapelt", "forms": [], "most": 1, "kg": 21.0, "wide": 1.0, "height": 0.94, "gap": 0.22, "side": 0.0, "left": &"kante", "right": &"seite", "lean": 0.04, "sway": 1.0, "bob": 1.1},
 	{"id": &"brust", "forms": [], "most": 999, "kg": 9999.0, "wide": 9.0, "height": 0.9, "gap": 0.19, "side": 0.0, "left": &"kante", "right": &"kante", "lean": 0.11, "sway": 1.8, "bob": 1.7},
 ]
-## Höher (m über dem Boden) ragt die Ware nicht: Obstkisten hängen dafür tiefer, höchstens bis HOLD_LOWEST, und man greift eine
-## höhere Lage. Regalware wird kleiner gezeigt (HoldPose.MOST_HIGH).
+## Höher (m über dem Boden) ragt die Ware nicht: Obstkisten hängen dafür tiefer. Regalware wird kleiner gezeigt (HoldPose.MOST_HIGH).
 const HOLD_TOP := 1.5
-const HOLD_LOWEST := 0.5
 ## Darf es eng werden, rückt die Haltung so schnell nach (1/s), etwa wenn eine Packung dazukommt.
 const HOLD_EASE := 9.0
+## Vom Boden kommt mit dem Vierergriff mit, was so nah (m) bei der angesehenen Kiste liegt.
+const GATHER := 1.2
 ## Bücken: Unter dieser Höhe (m) geht man in die Knie, so weit bei Dingen am Boden und so schnell wieder hoch (1/s).
 const STOOP_FROM := 0.75
 const STOOP_MOST := 0.75
@@ -415,6 +432,32 @@ const STOOP_EASE := 7.0
 const SPRINT := 1.4
 const BREATH := 6.0
 const RECOVER := 5.0
+## Ducken: Höhe der Kapsel (m), Augen so viel tiefer im Ducken und im Rutschen, Anteil am Gehtempo, Dauer hinunter und hinauf (s).
+const CROUCH_HEIGHT := 1.15
+const CROUCH_EYE := 0.7
+const SLIDE_EYE := 0.95
+const CROUCH_PACE := 0.5
+const CROUCH_TIME := 0.18
+## So schnell folgen die Augen (1/s): sonst, und mit ruhigem Bild.
+const EYE_EASE := Vector2(14.0, 8.0)
+## Rutschen: Wer rennt und duckt, kommt mit SLIDE_RISE (m/s²) auf sein Renntempo mal SLIDE_PUSH, aber nie über SLIDE_MOST (m/s),
+## das Höchsttempo des Fahrrads mit allen Ausbauten. Rennt man selbst schneller, bleibt es beim Renntempo.
+## Den Schubs gibt es erst nach so viel Zeit am Boden wieder (SLIDE_FRESH, s). Davor rutscht man auch, nur ohne Gewinn.
+const SLIDE_PUSH := 1.1
+const SLIDE_RISE := 60.0
+const SLIDE_MOST := 8.7
+const SLIDE_FRESH := 1.5
+## So stark bremst der Boden (m/s²), darunter (m/s) ist Schluss. Rund 4 m in 0,9 s.
+const SLIDE_DRAG := 5.5
+const SLIDE_END := 2.0
+## In einer Lache bremst er nur so viel davon, höchstens so lange (s).
+const SLIDE_WET := 0.3
+const SLIDE_LONGEST := 2.5
+## So stark lenkt man dabei (rad/s), und so lange dauert der Wechsel in die Haltung (s).
+const SLIDE_STEER := 1.4
+const SLIDE_TIME := 0.15
+## So lange (s) gilt ein Druck auf Ducken noch, wenn man erst danach losrennt.
+const SLIDE_EARLY := 0.3
 
 # --- Fahrzeuge: Preis, Höchsttempo vor und zurück, Beschleunigung, Bremse; dazu wie stark sie ohne Gas
 # ausrollen (coasting, klein = weit), wie weit und wie schnell sie einschlagen (Grad, Grad je Sekunde)
@@ -428,13 +471,23 @@ const CURVE_TIME := 0.5
 const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
 	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
 const HAND_JACK := {"price": 500, "forward": 1.6, "reverse": 1.1, "acceleration": 2.6, "braking": 5.0,
-	"coasting": 2.6, "steer": 72.0, "steer_speed": 70.0, "grip": 3.4, "curve": 1.0}
+	"coasting": 2.6, "steer": 84.0, "steer_speed": 70.0, "grip": 3.4, "curve": 1.0}
 ## Gehen an der Hand-Ameise. push und pull: Stand neben den Griffen, wenn man zur Gabel schaut und beide Hände nimmt oder mit
 ## einer Hand hinter sich zieht. pace: So schnell (m/s) holt man die Deichsel ein, ab close Meter greift man zu, tilt neigt sie
 ## (rad/s). look: Ab diesem Kosinus des Blicks dreht sich der Körper um, mit turn rad/s. body: Platz, den man dabei braucht.
+## reach: kürzester und längster Abstand der Person vom Gelenk (m); dazwischen bewegt sie sich frei, darüber zieht sie, darunter
+## schiebt sie. nimble: So viel flotter als das Gerät setzt sie an. guide: Wie kräftig die Gabel beim Schieben dorthin lenkt, wohin
+## man geht, swaps: Ab diesem Winkel zur Deichsel zieht die andere Hand (rad), twists: So weit dreht sich der Körper höchstens aus
+## ihr heraus, hip: So viel weiter
+## neben ihr geht man dicht am Gerät (m), low: Steiler steht sie beim Ziehen nie (rad). beside: So dicht kommt man mit steiler Deichsel vor dem Gerät vorbei (m), gives_up: Kommt man so lange
+## nicht herum (s), schiebt man. grazes: So tief darf der Rollkopf
+## beim Schwenken etwas berühren (m). sideways: Hängt das Gerät
+## und will man wenigstens so weit zur Seite (0 bis 1), geht man um den Griff herum statt gegen den Zug an. begins und stays: ab welchem Kosinus zur Deichsel man schiebt und bis zu welchem zur Gabel es dabei bleibt. round: wie schnell man dafür um die Deichsel herumgeht, straight: Bis zu diesem Winkel (Bogenmaß) hilft das Andocken.
 ## figure: So viel Platz braucht die Figur ringsum (Halbmesser, m); aside: höchstens so weit rückt sie dafür zur Seite (m).
-const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.36), "pace": 2.8, "near_time": 1.5, "near_steer": 0.5, "near_room": 0.7, "grab": 0.3, "near_tilt": 0.8, "figure": 0.35, "aside": 0.45, "close": 0.45, "tilt": 3.5, "look": 0.25,
-	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36)}
+const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.46), "pace": 2.8, "near_time": 1.5, "near_steer": 0.5, "near_room": 0.7, "grab": 0.3, "near_tilt": 0.8, "figure": 0.35, "aside": 0.45, "close": 0.45, "tilt": 3.5, "look": 0.25,
+	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36), "reach": Vector2(1.18, 1.58), "nimble": 2.4, "guide": 1.8, "round": 1.1, "straight": 0.35, "swaps": 0.3, "twists": 0.4, "hip": 0.08, "low": 1.31, "beside": 0.8, "gives_up": 0.4, "grazes": 0.02, "sideways": 0.25, "begins": 0.6, "stays": 0.1}
+## Rennen mit der Hand-Ameise: so viel schneller als Gehen.
+const HAND_RUN := 1.2
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
 	"coasting": 2.1, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
 ## Lange Ameise: trägt zwei Paletten und liegt in allem zwischen Ameise und BT. Die Schere hebt bis TWIN_LIFT Meter.
@@ -494,10 +547,24 @@ const WRIST_LITTLE := deg_to_rad(30.0)
 ## Ab hier weicht die Hand schon am Griff aus: rollt um das Rohr und liegt schräger darauf, höchstens so weit.
 const WRIST_FREE := Vector2(0.35, 0.15)
 const WRIST_ROLL := Vector2(1.3, 0.5)
+## So schnell (Bogenmaß je Sekunde) drehen sich Ellbogen, Unterarm und Handgelenk höchstens, und so weit ein Unterarm insgesamt.
+const ARM_TURNS := 6.0
+const ARM_TWISTS := 3.6
+## So schnell greift eine Hand zu und lässt los (Anteil je Sekunde).
+const HAND_REACHES := 4.0
+## So schnell drehen sich Oberarm, Unterarm und Hand dabei höchstens (Bogenmaß je s).
+const ARM_SWEEPS := 12.0
 ## So stark (m) zieht es den Ellbogen nach unten außen, weg vom Körper, statt in Verlängerung der Hand.
 const ELBOW_OUT := 0.1
 ## So viel Abstand hält er vom Oberkörper: 1 = berührt ihn.
 const ELBOW_ROOM := 1.35
+## So viel (m) fehlt einem Arm am Griff immer bis ganz gestreckt; so weit davor beginnt die Schulter nachzugeben.
+const ARM_SLACK := 0.015
+const SHOULDER_SOFT := 0.04
+## Hängt der Arm nach hinten, etwa beim Ziehen, zeigt der Ellbogen immer hierhin: x nach außen, z nach hinten. Ganz gilt das,
+## wenn die Hand so weit (Anteil des Wegs von der Schulter) hinter der Schulter ist wie y, ab x beginnt es.
+const ELBOW_BEHIND := Vector3(0.8, 0.0, -0.6)
+const ELBOW_BACK := Vector2(-0.25, 0.1)
 ## Anteil der Drehung des Unterarms, den der Oberarm übernimmt, damit der Ärmel sich nicht einschnürt.
 const ARM_SHARE := 0.4
 ## Scheuersaugmaschine: schwerfällig. Wendekreis über den Einschlag (Grad), Saugbreite und Tank in m und l.
@@ -628,6 +695,9 @@ const PHASES := [
 const FLOW_WAIT := 20.0
 ## So lange muss ein neuer Engpass bestehen, bevor er gemeldet wird (s). Ein gelöster verschwindet doppelt so träge.
 const FLOW_SETTLE := 4.0
+## Findet ein BT-Fahrer so lange (s) keinen Weg oder Platz und kommt dabei nicht weiter als so viele Meter, ist der Weg versperrt.
+const FLOW_JAM := 30.0
+const FLOW_JAM_NEAR := 10.0
 ## Fahrer, die noch niemand mit Körper fährt: Zeit fürs Aufnehmen und Absetzen je Palette (s) ...
 const FLOW_HANDLING := {&"annahme": 8.0, &"einlagern": 14.0, &"nachstellen": 12.0, &"verladen": 8.0}
 ## ... und ihr Tempo auf dem Weg hin und zurück (m/s). Der BT nimmt drei Paletten je Fahrt, siehe ROLES.
@@ -656,7 +726,7 @@ const UPGRADES := {
 	# Geschäft
 	&"vertraege": {"name": "Bessere Verträge", "area": &"geschaeft", "base": 220, "growth": 1.45, "max": 30, "level": 1,
 			"words": "erlös geld preis contracts money pay"},
-	&"auftraege": {"name": "Mehr Kunden", "area": &"geschaeft", "base": 300, "growth": 1.55, "max": 10, "level": 2, "needs": {&"vertraege": 1},
+	&"auftraege": {"name": "Mehr Kunden", "area": &"geschaeft", "base": 300, "growth": 1.55, "max": 10, "level": 1, "needs": {&"vertraege": 1},
 			"words": "aufträge bestellungen orders customers"},
 	&"einkauf": {"name": "Mengenrabatt", "area": &"geschaeft", "base": 500, "growth": 1.6, "max": 10, "level": 3, "needs": {&"vertraege": 1},
 			"words": "einkauf billiger ware sparen discount cheaper goods buy"},
@@ -674,7 +744,7 @@ const UPGRADES := {
 	# Mobilität
 	&"schuhe": {"name": "Leichte Schuhe", "area": &"mobil", "base": 180, "growth": 1.55, "max": 8, "level": 1,
 			"words": "gehen laufen tempo schneller shoes walk speed faster"},
-	&"tragen": {"name": "Tragegurt", "area": &"mobil", "base": 400, "growth": 2.6, "max": 3, "level": 2,
+	&"tragen": {"name": "Tragegurt", "area": &"mobil", "base": 400, "growth": 2.6, "max": 3, "level": 1,
 			"words": "kisten gehen schneller last carry crates walk faster load"},
 	&"sprint": {"name": "Sprinter", "area": &"mobil", "base": 500, "growth": 2.5, "max": 2, "level": 7, "needs": {&"schuhe": 2}, "rival": &"ausdauer",
 			"words": "rennen schneller tempo run sprint fast"},
@@ -686,6 +756,9 @@ const UPGRADES := {
 			"words": "rutschen ducken gleiten slide crouch glide"},
 	&"griff": {"name": "Flinke Hände", "area": &"mobil", "base": 400, "growth": 2.0, "max": 3, "level": 6, "needs": {&"tragen": 1},
 			"words": "packen greifen reichweite weiter kisten hands grab pack reach"},
+	# crates: so viele Obstkisten nimmt man damit auf einmal. Das Personal nimmt weiter eine.
+	&"vierergriff": {"name": "Vierergriff", "area": &"mobil", "base": 900, "growth": 1.0, "max": 1, "level": 4, "needs": {&"tragen": 1}, "crates": 4,
+			"words": "obst kisten vier tragen packen fruit crates four carry stack"},
 	# Ameise
 	&"ameise_tempo": {"name": "Flotte Ameise", "area": &"ameise", "base": 600, "growth": 2.0, "max": 3, "level": 4,
 			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},
@@ -891,8 +964,10 @@ const BOOST_PACE := 2.0
 # --- Stufen und dauerhafte Boni ---
 
 ## Erfahrung für die zweite Lagerstufe; jede weitere braucht so viel mal mehr.
-const XP_FIRST := 200.0
-const XP_GROWTH := 1.6
+const XP_FIRST := 120.0
+const XP_GROWTH := 1.66
+## Stufen erst am Feierabend, beim Gang zum Auto; was sie freischalten, kauft man am nächsten Tag. false: sofort wie früher.
+const LEVELS_AT_EVENING := true
 ## Aufschlag auf alle Erlöse je Lagerstufe, je Meilensteinstufe und je Stern.
 const LEVEL_BONUS := 0.05
 const TIER_BONUS := 0.02
@@ -904,6 +979,11 @@ const STAR_POWER := 3.0
 const OLD_STAR_PRICE := 120000.0
 ## Ab welcher Lagerstufe man umziehen kann.
 const MOVE_LEVEL := 15
+## Lagerstufe, mit der man an einem neuen Standort anfängt. So lässt sich schon am ersten Tag einiges kaufen.
+const MOVE_START_LEVEL := 5
+## Jeder weitere Standort braucht für eine Stufe mehr Erfahrung: ×1, ×4, ×7, ×10 und so fort. Dort verdient man schneller,
+## sonst kämen am ersten Abend zehn Stufen auf einmal.
+const XP_SITE := 3.0
 ## Warenkunde: ab so vielen verkauften Kisten steigt eine Sorte auf. Jede Stufe hebt ihren Preis.
 const GOOD_STEPS: Array[int] = [80, 240, 560, 1200, 2400, 4800, 9600, 19200, 38400]
 const GOOD_BONUS := 0.1
@@ -984,42 +1064,6 @@ const DEADLINE_EASY := 1.25
 const DEADLINE_HARD := 0.25
 ## Nach so vielen Sekunden kommt der Abholer.
 const WINDOW_WAIT := Vector2(100.0, 170.0)
-## Heimfahrt, siehe Drive. Geschwindigkeiten in m/s: Ort, Landstraße, Baustelle, Einfahrt, Trecker, Stau.
-const DRIVE_TOWN := 13.9
-const DRIVE_LAND := 22.0
-const DRIVE_WORKS := 8.5
-const DRIVE_YARD := 3.5
-const DRIVE_TRACTOR := 9.0
-const DRIVE_JAM := 4.5
-## Meter im Gewerbegebiet, über Land und im Ort.
-const DRIVE_LENGTHS := Vector3(120.0, 300.0, 150.0)
-## m/s²: Gas, volle Bremse, Ausrollen ohne Gas, Ausrollen vor einem Schild.
-const DRIVE_GAS := 2.8
-const DRIVE_BRAKE := 6.5
-const DRIVE_ROLL := 1.1
-const DRIVE_COAST := 1.8
-## So schnell geht das Bremspedal durch, in ganzen Wegen je Sekunde. Antippen bremst also sanft.
-const DRIVE_PEDAL := 0.5
-## Bis zu dieser Verzögerung bleibt die Fahrt ruhig; darüber kostet jedes m/s² je Sekunde DRIVE_JOLT.
-const DRIVE_COMFORT := 2.6
-const DRIVE_JOLT := 0.09
-## Ab hier bremst das Auto selbst, höchstens so stark.
-const DRIVE_HELP := 3.6
-const DRIVE_HELP_MOST := 9.0
-## Sekunden Gelb, Rot (von, bis) und geschlossene Schranke.
-const DRIVE_YELLOW := 2.0
-const DRIVE_RED := Vector2(3.5, 6.0)
-const DRIVE_TRAIN := 9.0
-## Ab dieser Ruhe gibt es einen Zuschlag auf die Einnahmen des Tages, mindestens so viel Euro.
-const DRIVE_CALM := 0.7
-const DRIVE_BONUS := 0.02
-const DRIVE_BONUS_LEAST := 10
-## Unterwegs entschieden: Tempo auf dem Feldweg, Halt am Stand, so lange fährt ein Vorgelassener heraus,
-## und so viel vom Tagesverdienst bringt eine nette Geste.
-const DRIVE_TRACK := 11.0
-const DRIVE_STAND := 3.5
-const DRIVE_LET := 2.0
-const DRIVE_KIND := 0.01
 ## So lange vorher schlägt der Wegweiser den Auftrag vor: etwa so lange, wie man zum Packen braucht.
 const WINDOW_LEAD := 60.0
 
@@ -1051,6 +1095,23 @@ const DAY_MORNING := 45.0
 const DAY_FIRST_ORDER := 4.0
 ## Taste so lange halten, um den Weg am Morgen oder zum Auto zu überspringen.
 const DAY_SKIP := 0.7
+
+# --- Feierabend am Auto (scripts/ui/evening_view.gd) ---
+
+## Unschärfe hinter der Anzeige in Bildpunkten bei 720 Zeilen, und wie viel dunkler es wird (0 bis 1).
+const EVENING_SOFT := 14.0
+const EVENING_DARK := 0.4
+## Was man am Auto hört und wann. Mit dem Motor beginnt die Unschärfe.
+const EVENING_SOUNDS := {&"keys": 0.0, &"car_door": 0.35, &"car_start": 0.75}
+## Sekunden: bis alles weich ist, Pause danach, das Geld zählt hoch, Pause bis zur Stufe, der Balken läuft aus.
+const EVENING_FADE := 0.9
+const EVENING_WAIT := 0.1
+const EVENING_COUNT := 1.4
+const EVENING_BETWEEN := 0.35
+const EVENING_REST := 0.7
+## So lange dauert eine Stufe mindestens und höchstens, und so lange alle zusammen.
+const EVENING_LEVEL := Vector2(0.4, 1.6)
+const EVENING_LEVELS := 5.0
 
 # --- Rundgang mit Matze (scripts/day/tutorial.gd) ---
 

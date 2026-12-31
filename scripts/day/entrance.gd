@@ -17,7 +17,7 @@ const ROOF := 3.4
 const CUT := Hall.CUT
 ## Wandachsen von West nach Ost. Der Flur liegt direkt an der Hallenwand, rechts davon liegen die Räume.
 const WEST := 24.42
-const HALLWAY_WIDTH := 5.0
+const HALLWAY_WIDTH := 4.25
 const HALLWAY_WEST := WEST
 const HALLWAY_EAST := HALLWAY_WEST + HALLWAY_WIDTH
 const EAST := 42.0
@@ -25,6 +25,8 @@ const NORTH := 16.9
 const SOUTH := 54.9
 ## Mitte des Flurs, dort läuft man.
 const HALLWAY := (HALLWAY_WEST + HALLWAY_EAST) / 2
+## Halbe Breite des Fensters an der Stirnseite des Flurs; daneben bleibt Platz für das Schild.
+const HALLWAY_WINDOW := HALLWAY_WIDTH * 0.26
 ## Räume von Nord nach Süd: Umkleide Herren, Umkleide Damen, Toilette, Vorrat, Küche mit Ausgabe, Kantine.
 const MEN_SOUTH := 27.2
 const WOMEN_SOUTH := 34.8
@@ -109,11 +111,11 @@ const TABLES_Z: Array[float] = [49.3, 51.4, 53.5]
 const CANTEEN_TABLES: Array[Vector3] = [Vector3(TABLES_X[0], FLOOR, TABLES_Z[1]), Vector3(TABLES_X[1], FLOOR, TABLES_Z[1]), Vector3(TABLES_X[0], FLOOR, TABLES_Z[2]),
 		Vector3(TABLES_X[1], FLOOR, TABLES_Z[0])]
 ## Weg des Personals von dort ins Lager.
-const CREW_WAY: Array[Vector3] = [Vector3(34.45, FLOOR, 50.35), Vector3(30.4, FLOOR, 50.5), Vector3(HALLWAY + 0.4, FLOOR, 50.2), Vector3(HALLWAY, FLOOR, HALL_DOOR + 0.8),
+const CREW_WAY: Array[Vector3] = [Vector3(34.45, FLOOR, 50.35), Vector3(HALLWAY_EAST + 1.0, FLOOR, 50.5), Vector3(HALLWAY + 0.4, FLOOR, 50.2), Vector3(HALLWAY, FLOOR, HALL_DOOR + 0.8),
 		Vector3(WEST + 0.8, FLOOR, HALL_DOOR), HALL_SPOT]
 
 ## Wo das Team am Morgen losläuft: verteilt im Flur, der Letzte steht noch an der Pinnwand.
-const CREW_START: Array[Vector3] = [Vector3(26.6, FLOOR, 28.5), Vector3(27.4, FLOOR, 33.5), Vector3(26.9, FLOOR, 39.5), Vector3(28.2, FLOOR, 45.8)]
+const CREW_START: Array[Vector3] = [Vector3(HALLWAY - 0.3, FLOOR, 28.5), Vector3(HALLWAY + 0.5, FLOOR, 33.5), Vector3(HALLWAY, FLOOR, 39.5), Vector3(HALLWAY_EAST - 1.2, FLOOR, 45.8)]
 
 static var _glass: StandardMaterial3D
 
@@ -247,6 +249,9 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 			return to
 		var before := _threshold(here, 0.7)
 		return before if absf(from.z - before.z) > 0.3 else _threshold(here, -0.7)
+	# Aus der Halle erst ganz durch die Öffnung, sonst zeigt der Pfeil gegen ihre Ecke.
+	if from.x < WEST + 0.6 and absf(from.z - HALL_DOOR) < Hall.EAST_OPENING.x / 2 and there not in [&"lager", &"buero"]:
+		return Vector3(WEST + 0.9, FLOOR, HALL_DOOR)
 	# Der Vorraum gehört zum Flur, liegt aber um die Ecke.
 	var corner := Vector3(HALLWAY_WEST + 1.2, FLOOR, FRONT_DOOR)
 	# Auch die Schwelle zum Lager liegt noch westlich von WEST, dort geht es normal weiter.
@@ -263,7 +268,12 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 		door = _threshold(there, 0.7)
 	# Erst im Flur bis vor die Tür, sonst zeigt der Pfeil schräg durch die Wand.
 	if absf(from.z - door.z) > 0.7:
-		return Vector3(clampf(door.x, HALLWAY_WEST + 0.8, HALLWAY_EAST - 0.8), FLOOR, door.z)
+		# An der Ostwand stehen Möbel: Wer aus einem Zimmer kommt, geht erst gerade bis in die Mitte.
+		for room: StringName in [&"herren", &"damen", &"wc", &"vorrat", &"kueche", &"kantine"]:
+			var out := _threshold(room, 0.0)
+			if from.x > HALLWAY + 0.8 and absf(from.z - out.z) < 0.8:
+				return Vector3(HALLWAY, FLOOR, out.z)
+		return Vector3(HALLWAY, FLOOR, door.z)
 	return door
 
 
@@ -301,6 +311,9 @@ static func _threshold(room: StringName, inward: float) -> Vector3:
 static func _zone(at: Vector3) -> StringName:
 	if Office.covers(at):
 		return &"buero"
+	# Mitten in der Öffnung zum Lagerraum steht man in der Wandstärke, die zu keinem Raum zählt.
+	if at.x > Hall.EAST and at.x < WEST + 0.05 and absf(at.z - STORE_DOOR) < DOOR_WIDTH / 2:
+		return &"lagerraum"
 	if not covers(at):
 		return &"lager" if at.x < WEST and at.x > Hall.WEST and at.z > Hall.NORTH and at.z < Hall.MAX_SOUTH + 0.2 and at.y > FLOOR - 0.5 else &"draussen"
 	if at.x < Hall.EAST + 0.1 and at.z < Hall.MAX_SOUTH + 0.2:
@@ -404,7 +417,7 @@ func _build_ground() -> void:
 	# Stützmauern: x/z von, Größe, Oberkante. Zum Haus hin tragen sie die Räume, sonst halten sie das Gelände.
 	var rim := Hall.YARD_Y + 0.12
 	for wall: Array in [
-		[Rect2(PIT.position.x - 0.5, PIT.position.y, 0.5, RAMP.position.y - PIT.position.y), Hall.YARD_Y - 0.05],
+		[Rect2(PIT.position.x - 0.5, PIT.position.y, 0.51, RAMP.position.y - PIT.position.y), Hall.YARD_Y - 0.05],
 		[Rect2(PIT.position.x - 0.5, PIT.position.y - 0.3, PIT.size.x + 0.5, 0.32), Hall.YARD_Y],
 		[Rect2(PIT.end.x, PIT.position.y - 0.4, 0.4, HOUSE.end.y - PIT.position.y + 0.4), FLOOR - 0.2],
 		[Rect2(PIT.end.x, HOUSE.end.y, 0.3, PIT.end.y - HOUSE.end.y + 0.3), rim], [Rect2(PIT.position.x, PIT.end.y, PIT.size.x, 0.3), rim],
@@ -558,7 +571,7 @@ func _build_shell() -> void:
 	var windows_east := [[18.4, 20.6, high, lintel], [22.4, 24.6, high, lintel], [29.4, 31.6, high, lintel], [35.9, 37.1, high, lintel],
 			[43.7, 45.7, sill, lintel], [48.0, 50.4, sill, lintel], [51.6, 54.0, sill, lintel]]
 	# Das Nordende des Flurs hat ein Fenster, davor steht eine Bank.
-	var windows_north := [[HALLWAY - 1.3, HALLWAY + 1.3, sill, lintel + 0.2]]
+	var windows_north := [[HALLWAY - HALLWAY_WINDOW, HALLWAY + HALLWAY_WINDOW, sill, lintel + 0.2]]
 	var opening := [HALL_DOOR - Hall.EAST_OPENING.x / 2, HALL_DOOR + Hall.EAST_OPENING.x / 2, 0.0, Hall.EAST_OPENING.y]
 	var hallway_west := [opening, _door_hole(STORE_DOOR), [PORCH.position.y + 0.3, SOUTH - 0.1, FLOOR, FLOOR + 2.5]]
 	var hallway_east := [_door_hole(MEN_DOOR), _door_hole(WOMEN_DOOR), _door_hole(TOILET_DOOR), _door_hole(LARDER_DOOR), _door_hole(KITCHEN_DOOR),
@@ -569,8 +582,9 @@ func _build_shell() -> void:
 	inner.add(painted, false, Vector2(NORTH, SOUTH), HALLWAY_EAST, 0.14, FLOOR, hallway_east)
 	for z: float in [MEN_SOUTH, WOMEN_SOUTH, TOILET_SOUTH, LARDER_SOUTH]:
 		inner.add(tiled if z in [TOILET_SOUTH, WOMEN_SOUTH] else painted, true, Vector2(HALLWAY_EAST, EAST), z, 0.12, FLOOR)
-	# Zwischen Küche und Kantine: links Platz für die Automaten, eine Tür, rechts die Ausgabe über der Theke
-	inner.add(painted, true, Vector2(HALLWAY_EAST, EAST), COUNTER, 0.12, FLOOR, [_door_hole(SERVING_DOOR, 0.9), [SERVING.x, SERVING.y, FLOOR + 1.0, FLOOR + 2.1]])
+	# Zwischen Küche und Kantine: links Platz für die Automaten, eine Tür, rechts die Ausgabe. Die Wand endet knapp unter
+	# der Thekenplatte.
+	inner.add(painted, true, Vector2(HALLWAY_EAST, EAST), COUNTER, 0.12, FLOOR, [_door_hole(SERVING_DOOR, 0.9), [SERVING.x, SERVING.y, FLOOR + 0.985, FLOOR + 2.1]])
 	# Innenschale der Außenwände, dazu Vorraum und Lagerraum
 	inner.add(painted, true, Vector2(WEST, EAST), NORTH + 0.05, 0.1, 0.0, windows_north)
 	inner.add(painted, false, Vector2(NORTH, SOUTH), EAST - 0.05, 0.1, FLOOR, windows_east)
@@ -603,7 +617,7 @@ func _build_shell() -> void:
 	# Rückwand der Werkstatt unter dem Chefbüro, dahinter der Lagerraum mit Deckel
 	var shed := Wall.new()
 	var panel := [[0.12, Geo.textured("concrete", Color(0.45, 0.47, 0.49), 0.35, 1.0, 0.0, true)], [Office.FLOOR - 0.25, Geo.textured("panel", Color(0.8, 0.82, 0.83), 0.4, 0.9, 0.0, true)]]
-	shed.add(panel, true, Vector2(STORE.position.x, STORE.end.x), STORE.position.y + 0.04, 0.08, 0.0)
+	shed.add(panel, true, Vector2(STORE.position.x, STORE.end.x), STORE.position.y + 0.035, 0.09, 0.0)
 	shed.high.box(Geo.material(Color(0.62, 0.64, 0.66), 0.5, 0.4), Vector3(STORE.size.x, 0.06, STORE.size.y), Vector3(STORE.get_center().x, ROOF, STORE.get_center().y))
 	shed.low.instance(self, "StoreLow", true)
 	_fade(shed.high.instance(self, "StoreHigh"), 1)
@@ -648,7 +662,7 @@ func _window(outer: Wall, frame: Material, bright: Material, hole: Array, turned
 	if out == 0.0:
 		out = -1.0 if across < 0.0 else 1.0
 	# In Umkleiden und WC (hohe Unterkante) schaut niemand hinein.
-	outer.high.box(RoomDetails.frosted() if hole[2] > FLOOR + 1.5 else clear_glass(), size.call(wide, tall, 0.012), put.call(middle, y))
+	outer.high.box(RoomDetails.frosted() if hole[2] > FLOOR + 1.5 else clear_glass(), size.call(wide - 0.02, tall - 0.02, 0.012), put.call(middle, y))
 	for edge: float in [hole[0] + 0.03, middle, hole[1] - 0.03]:
 		outer.high.box(frame, size.call(0.06, tall, 0.07), put.call(edge, y))
 	for edge: float in [hole[2] + 0.03, hole[3] - 0.03]:
@@ -677,7 +691,7 @@ func _build_floors() -> void:
 		_solid(size, at)
 	# Laufspur: In der Mitte ist der Belag stumpf und dunkel getreten.
 	var worn := Rooms.stain(Color(0.1, 0.09, 0.08), 0.5)
-	for spot: Array in [[HALLWAY, 51.0, 2.0, 6.5], [HALLWAY, 43.0, 1.9, 11.0], [HALLWAY, 33.0, 1.9, 11.0], [HALLWAY - 0.6, 25.5, 2.2, 6.0], [25.4, HALL_DOOR, 2.2, 2.6],
+	for spot: Array in [[HALLWAY, 51.0, 2.0, 6.5], [HALLWAY, 43.0, 1.9, 11.0], [HALLWAY, 33.0, 1.9, 11.0], [HALLWAY - 0.6, 25.5, 2.2, 6.0], [WEST + 1.0, HALL_DOOR, 2.2, 2.6],
 			[HALLWAY_EAST, CANTEEN_DOOR, 4.0, 1.7], [HALLWAY_EAST, MEN_DOOR, 3.4, 1.3], [23.4, FRONT_DOOR, 5.0, 1.5]]:
 		geo.sheet(worn, Vector2(spot[2], spot[3]), Vector3(spot[0], FLOOR + 0.004, spot[1]), Vector3(-90, 0, 0))
 	geo.box(Geo.material(Color(0.6, 0.62, 0.64), 0.35, 0.8), Vector3(0.16, 0.008, 2.0), Vector3(HALLWAY_EAST, FLOOR + 0.002, CANTEEN_DOOR))
@@ -801,20 +815,24 @@ func _build_doors() -> void:
 		var leaf := _door(Vector3(OFFICE_DOOR + side * 0.375, FLOOR, SOUTH), 180.0 if side > 0.0 else 0.0, 0.75, SwingDoor.Kind.GLASS)
 		leaf.locked = true
 	var frames := Geo.new()
-	var dark := Geo.material(Color(0.3, 0.32, 0.34), 0.45, 0.5)
+	# Lackiert, nicht metallisch: Sonst springt die Farbe, sobald die Spiegelung des Raums wechselt.
+	var dark := Geo.material(Color(0.13, 0.14, 0.15), 0.6)
 	for door in _doors:
-		var basis := door.basis
+		if door.locked:
+			continue
+		# Der Rahmen steht auf beiden Seiten vor der Wand. Endet er auf ihrer Ebene, flackern beide Flächen.
+		var front_side := 0.085
+		var back_side := -0.085
+		# Zum Lagerraum geht er in einem Stück durch die dicke Hallenwand.
+		if absf(door.position.x - WEST) < 0.01 and absf(door.position.z - STORE_DOOR) < 0.01:
+			back_side = STORE.end.x - 0.1 - 0.015 - WEST
+		# Pfosten und Sturz reichen bis ans Türblatt, sonst blitzt dort ein Lichtspalt.
+		var deep := front_side - back_side
+		var turn := Vector3(0, door.rotation_degrees.y, 0)
+		var middle := door.position + door.basis * Vector3(0, 0, (front_side + back_side) / 2)
 		for side: float in [-1.0, 1.0]:
-			if door.locked:
-				continue
-			frames.box(dark, Vector3(0.05, DOOR_HEIGHT, 0.17), door.position + basis * Vector3(side * (door.width / 2 + 0.02), DOOR_HEIGHT / 2, 0),
-					Vector3(0, door.rotation_degrees.y, 0))
-		if not door.locked:
-			frames.box(dark, Vector3(door.width + 0.09, 0.05, 0.17), door.position + Vector3.UP * (DOOR_HEIGHT + 0.02), Vector3(0, door.rotation_degrees.y, 0))
-	# Laibung der Tür zum Lagerraum durch die dicke Hallenwand
-	for side: float in [-1.0, 1.0]:
-		frames.box(dark, Vector3(WEST - Hall.EAST + 0.1, DOOR_HEIGHT, 0.04), Vector3((WEST + Hall.EAST) / 2 - 0.05, FLOOR + DOOR_HEIGHT / 2, STORE_DOOR + side * (DOOR_WIDTH / 2 + 0.02)))
-	frames.box(dark, Vector3(WEST - Hall.EAST + 0.1, 0.04, DOOR_WIDTH + 0.08), Vector3((WEST + Hall.EAST) / 2 - 0.05, FLOOR + DOOR_HEIGHT + 0.02, STORE_DOOR))
+			frames.box(dark, Vector3(0.07, DOOR_HEIGHT - 0.011, deep), middle + door.basis * Vector3(side * (door.width / 2 + 0.024), (DOOR_HEIGHT - 0.011) / 2, 0), turn)
+		frames.box(dark, Vector3(door.width + 0.118, 0.07, deep), middle + Vector3.UP * (DOOR_HEIGHT + 0.024), turn)
 	var node := frames.instance(self, "DoorFrames")
 	node.layers = Layers.INDOOR | Layers.OUTDOOR
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -102,7 +102,7 @@ static func _next_step(game: Game) -> Dictionary:
 	var player := game.player
 	if player.vehicle is Bicycle and game.parcels and game.parcels.is_running():
 		return game.parcels.way()
-	# Morgens und abends führt der Tag: Umziehen, Stempeln, nach Hause.
+	# Morgens und abends führt der Tag: Umziehen, Stempeln, zum Auto.
 	var today := game.day.way()
 	if today or not game.day.is_working():
 		return today
@@ -134,6 +134,10 @@ static func _next_step(game: Game) -> Dictionary:
 	if lowered:
 		return lowered
 	if carrier == null:
+		# Fertig gepackt, aber so zählt es nicht: Das geht vor, sonst wartet man vergeblich auf den Lkw.
+		var stranded := _stranded(game)
+		if stranded:
+			return stranded
 		# Auf dem Stapler liegt Einlagern näher als Packen. Nach ein paar Paletten am Stück geht der eigene Auftrag vor.
 		if _stores_first(game):
 			var storing := _store(game)
@@ -183,7 +187,7 @@ static func _next_step(game: Game) -> Dictionary:
 		if player.vehicle == carrier:
 			var lane := Hall.outbound_lane(order.lane).get_center()
 			var way := _step(Words.of("Auftrag #%d zu WA %d") % [order.number, order.lane + 1], Vector3(lane.x, 0, lane.y), 1.5, &"", &"verladen", "WA %d" % (order.lane + 1))
-			way["ready"] = Game.lane_at(carrier.load_point()) == order.lane
+			way["ready"] = Game.lane_at(carrier.load_point(), Balance.LANE_SLACK) == order.lane
 			if way.ready:
 				way.text = "Hier absetzen"
 			return way
@@ -408,7 +412,7 @@ static func _too_far(game: Game, carrier: Vehicle, where: Pallet, order: Order) 
 	for good: StringName in order.lines:
 		var source := _on_way(player, game.sources_of(good), where)
 		if source and order.lines[good] > there.get(good, 0):
-			var trips := ceili(float(order.lines[good] - there.get(good, 0)) / Goods.unit(good))
+			var trips := ceili(float(order.lines[good] - there.get(good, 0)) / player.unit_of(good))
 			saved += trips * (pallet.global_position.distance_to(source.global_position) - where.global_position.distance_to(source.global_position))
 	return saved > Balance.RIDE_WORTH
 
@@ -616,6 +620,31 @@ static func _put_there(text: String, spot: Vector3, good: StringName, vehicle: V
 static func _started(player: Player, open: Array[Order]) -> Pallet:
 	return _nearest(player, player.get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool:
 			return pallet.rack == null and pallet.collision_layer != 0 and pallet.staged == null and not _blocks_inbound(pallet) and _is_packed(pallet) and _is_begun(pallet, open))) as Pallet
+
+
+## Eine fertige eigene Palette, die so nicht zählt: knapp neben ihrer Ladebahn abgestellt, oder am Versandstellplatz,
+## solange dort niemand abholt.
+static func _stranded(game: Game) -> Dictionary:
+	var field: Rect2 = Flow.areas.get(Flow.VERSAND, Rect2())
+	var collected := Flow.dispatch and game.flow.hands(Flow.VERLADEN) > 0
+	for pallet: Pallet in game.get_tree().get_nodes_in_group("pallets"):
+		if pallet.rack or pallet.collision_layer == 0 or pallet.staged or pallet.crates.is_empty() or pallet.fresh or pallet.by_crew:
+			continue
+		var at := Vector2(pallet.global_position.x, pallet.global_position.z)
+		var waits := not collected and field.has_area() and field.grow(0.4).has_point(at)
+		if not waits and not range(Hall.outbound_gates().size()).any(func(lane: int) -> bool:
+				return Hall.outbound_lane(lane).grow(Balance.LANE_NEAR).has_point(at)):
+			continue
+		var order := game.finished_order(pallet)
+		if order == null:
+			continue
+		if waits:
+			return _step(Words.of("Hier holt niemand ab: selbst zu WA %d bringen") % (order.lane + 1), pallet.global_position, 1.0, &"", &"verladen",
+					"WA %d" % (order.lane + 1))
+		var lane := Hall.outbound_lane(clampi(order.lane, 0, Hall.outbound_gates().size() - 1))
+		if lane.grow(Balance.LANE_NEAR).has_point(at) and Game.lane_at(pallet.global_position, Balance.LANE_SLACK) != order.lane:
+			return _step(Words.of("Knapp neben WA %d: auf die Bahn stellen") % (order.lane + 1), pallet.global_position, 1.0, &"", &"verladen", "daneben")
+	return {}
 
 
 ## Keine Lagerware? Sortenreine Ware, die nur geschoben oder vom Stapler abgestellt wurde, hat niemand angefangen.

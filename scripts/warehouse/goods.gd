@@ -279,7 +279,7 @@ static func unit_size(good: StringName, count: int) -> Vector3:
 
 ## Was eine Einheit in der Hand wiegt. Auf der Palette zählt weiter kilo() je Packung.
 static func unit_kilo(good: StringName, count: int) -> float:
-	return Packs.case_kilo(good, count) if is_pack(good) else Balance.LOAD_CRATE
+	return Packs.case_kilo(good, count) if is_pack(good) else Balance.LOAD_CRATE * count
 
 
 ## In Kisten einer Obstpalette umgerechnet: Damit zählen Erfahrung, Warenkunde und Bestzeit für beides gleich.
