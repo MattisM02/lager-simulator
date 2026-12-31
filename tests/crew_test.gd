@@ -1358,6 +1358,67 @@ func test_turning_hauler_and_who_comes_out_do_not_creep_into_each_other() -> voi
 	check(deepest < 0.045, "Er steht %.1f cm in den Beinen" % (deepest * 100.0))
 
 
+## Aus einem Lauf mit Saat 19, Lage und Winkel von dort: Einer rückte an der Deichsel noch nach, während sein Kollege auf ihn
+## zurollte. Jeder prüfte nur sich, am Ende standen beide eine Sekunde lang 8 cm ineinander.
+func test_two_at_the_drawbar_do_not_step_into_each_other() -> void:
+	await _start(2)
+	_send_player_away()
+	_game.orders.clear()
+	var jacks: Array[HandJack] = []
+	var drives: Array[StaffDrive] = []
+	var places: Array[Vector3] = [FREE + Vector3(-1.96, 0, -0.74), FREE + Vector3(1.61, 0, 0.84)]
+	for i in 2:
+		var member := _game.crew.members()[i]
+		member.drop_duty()
+		var jack := HandJack.new()
+		_game.add_child(jack)
+		jack.position = places[i]
+		jack.rotation.y = [-1.46, 1.05][i]
+		member.position = jack.to_global(Vector3(0.9, 0, -1.6))
+		member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+		jacks.append(jack)
+		drives.append(member.errand.drive)
+	for i in 60 * 10:
+		await _look(1)
+		if drives.all(func(drive: StaffDrive) -> bool: return drive.vehicle != null) and jacks.all(func(jack: HandJack) -> bool: return jack._led):
+			break
+	await _look(60)
+	var deepest := 0.0
+	# Mehrmals leicht verschoben: Es hängt an wenigen Zentimetern, wer zuerst rückt.
+	for shift: float in [0.0, 0.1, 0.2, 0.3]:
+		for i in 2:
+			jacks[i].position = places[i] - Vector3(0.77, 0, 0.64) * shift * i
+			jacks[i].rotation.y = [-1.46, 1.05][i]
+			jacks[i].steer = 0.0
+		jacks[0]._spot = Vector3(0.84, 0, -1.27)
+		jacks[1]._spot = jacks[1].stand()
+		drives[1]._moves = [[StaffDrive.Move.DRIVE, FREE + Vector3(1.23, 0, 0.4)]]
+		drives[1]._way.clear()
+		for i in 60 * 4:
+			await _look(1)
+			var gap := jacks[0].to_global(jacks[0]._spot) - jacks[1].to_global(jacks[1]._spot)
+			deepest = maxf(deepest, 0.36 - Vector2(gap.x, gap.z).length())
+	check(deepest < 0.05, "Sie stehen %.1f cm ineinander" % (deepest * 100.0))
+
+
+## Aus einem Lauf mit Saat 3: Der BT hatte abgesetzt, ließ auf den letzten 30 cm jemanden vorbei und wollte danach zurück in die
+## Lücke. Dort kam er nicht mehr herum und drehte 20 Sekunden lang hin und her.
+func test_who_only_wanted_out_does_not_come_back() -> void:
+	var member := await _hauler()
+	var drive := member.errand.drive
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	var here := member.jack.position
+	drive._moves = [[StaffDrive.Move.SLIDE, here + Vector3(0, 0, 0.3)]]
+	drive.pull_over(here + Vector3(2, 0, 0), 1.0)
+	check(drive._moves.all(func(move: Array) -> bool: return move.size() > 2 and move[-1] == &"vorfahrt"), "Er will zurück: %s" % [drive._moves])
+	drive._moves = [[StaffDrive.Move.SLIDE, here + Vector3(0, 0, 1.6)]]
+	drive.pull_over(here + Vector3(2, 0, 0), 1.0)
+	check(drive._moves.any(func(move: Array) -> bool: return move[0] == StaffDrive.Move.SLIDE), "Er lässt die Gabel unter der Palette")
+
+
 ## Voller Versandplatz, und jemand steht in der freien Spur: Der BT-Fahrer fährt um ihn herum, statt ewig vor ihm zu rangieren.
 func test_hauler_drives_around_someone_in_his_lane() -> void:
 	var member := await _hauler()

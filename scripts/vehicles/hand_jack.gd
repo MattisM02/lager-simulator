@@ -163,8 +163,25 @@ func _goes_into(from: Vector3, to: Vector3) -> bool:
 			return false
 		if not _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, _middle(from))):
 			return true
+		if slim == 0.0 and _depth(to) > _depth(from) + 0.0001:
+			# Die Stufen allein reichen nicht: Rücken zwei abwechselnd nach, stehen sie am Ende doch ineinander.
+			return true
 	# Schon tief darin: Hinaus darf sie, weiter hinein nicht. Heraus kommt sie mit dem Gerät.
 	return true
+
+
+## Wie tief (m) die Person dort in etwas steckt.
+func _depth(place: Vector3) -> float:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _walker.shape
+	query.transform = global_transform * Transform3D(Basis.IDENTITY, _middle(place))
+	query.collision_mask = Layers.SOLID | Layers.WALKERS_ONLY
+	query.exclude = [get_rid()]
+	var pairs := get_world_3d().direct_space_state.collide_shape(query)
+	var most := 0.0
+	for i in range(0, pairs.size() - 1, 2):
+		most = maxf(most, ((pairs[i] - pairs[i + 1]) * Vector3(1, 0, 1)).length())
+	return most
 
 
 func _middle(place: Vector3) -> Vector3:

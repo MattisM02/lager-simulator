@@ -885,8 +885,10 @@ func _depths(yaw: float, at: Vector3, mask: int) -> Array[float]:
 	if vehicle is HandJack:
 		_box.size = Vector3(0.44, TALL, 0.44)
 		_query.collision_mask &= ~Layers.GOODS
-		_query.transform = Transform3D(turned, at + turned * ((vehicle as HandJack).stand() + Vector3.UP * LOOKS_TALL))
-		result.append(_deepest())
+		# Rückt er noch nach, ist er an zwei Stellen: wo er gerade steht und wohin er geht.
+		for seat: Vector3 in [(vehicle as HandJack).stand(), vehicle.seat]:
+			_query.transform = Transform3D(turned, at + turned * (seat * Vector3(1, 0, 1) + Vector3.UP * LOOKS_TALL))
+			result.append(_deepest())
 	return result
 
 
@@ -1126,7 +1128,14 @@ func has_room_at(at: Vector3, yaw: float) -> bool:
 ## Fährt aus der Spur eines BT und danach weiter, wohin er wollte.
 func pull_over(at: Vector3, yaw: float, back := false) -> void:
 	_cleared = vehicle.position
-	if _moves and _moves[0][0] == Move.SLIDE:
+	if _is_nearly_out():
+		# Abgesetzt ist abgesetzt: Wer nur noch heraus wollte, kommt dafür nicht zurück. Dreht er sich dort wieder in die Lücke,
+		# steht womöglich längst etwas im Weg.
+		_moves = _moves.filter(func(move: Array) -> bool: return move[0] == Move.LIFT)
+		for move in _moves:
+			move[2] = yaw
+		_slid_from = Vector3.INF
+	elif _moves and _moves[0][0] == Move.SLIDE:
 		# Danach setzt er genau hier wieder an, sonst schöbe er schräg hinein.
 		_moves.push_front([Move.LIFT, vehicle.fork_height, vehicle.rotation.y])
 		_moves.push_front([Move.DRIVE, vehicle.position])
@@ -1183,6 +1192,12 @@ func cleared() -> Vector3:
 ## Dieselbe Stelle, auch wenn er schon in der Lücke steht und nur noch wartet: Ist der BT dort vorbei, soll er gleich weiter.
 func left_for() -> Vector3:
 	return _cleared if _holds > 0.0 else cleared()
+
+
+## Steht er schon fast ganz draußen und hat dort nichts mehr zu tun?
+func _is_nearly_out() -> bool:
+	return _moves and _moves[0][0] == Move.SLIDE and vehicle.position.distance_to(_moves[0][1]) < Balance.CREW_DRIVE.nearly_out \
+			and _moves.all(func(move: Array) -> bool: return move[0] in [Move.SLIDE, Move.LIFT])
 
 
 ## Lässt er gerade jemanden vorbei, im Stehen oder zur Seite?
