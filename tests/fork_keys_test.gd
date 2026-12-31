@@ -265,6 +265,7 @@ func _drive_in(truck: Vehicle, pallet: Pallet, turns: Array) -> int:
 
 
 func _start() -> void:
+	_rate = 60
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_game._saved = {}
 	_player = _game.get_node("Player")
