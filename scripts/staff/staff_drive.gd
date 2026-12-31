@@ -1363,7 +1363,7 @@ func _forks_at(there: Transform3D, room: Vector3, only_ridden := false) -> Array
 ## Die Gabeln in der Nähe, ein paarmal je Sekunde zusammengesucht: Danach gefragt wird viele Male je Bild. Für weiter weg alle.
 func _forks_near(at: Vector3, wide: float) -> Array[Vehicle]:
 	var all := (who.get_parent() as Crew).forks()
-	if at.distance_to(vehicle.position) + wide > NEARBY - 1.0:
+	if vehicle == null or at.distance_to(vehicle.position) + wide > NEARBY - 1.0:
 		return all.filter(func(other: Vehicle) -> bool: return other != vehicle)
 	if Engine.get_physics_frames() >= _nears_at:
 		_nears_at = Engine.get_physics_frames() + NEARS_EVERY
