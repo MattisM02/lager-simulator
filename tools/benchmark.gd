@@ -26,6 +26,8 @@ extends SceneTree
 
 const GOAL := 1000.0 / 60.0
 const SECONDS := 12.0
+## Ab hier ist ein einzelnes Bild ein Hänger (ms).
+const HITCH := 50.0
 ## Raum -> so viele Zeichenaufrufe je Bild im Schnitt darf er kosten. Sie hängen nicht vom Rechner ab: Wer Deko, Ware oder
 ## Kleidung dazutut und darüber liegt, fasst Teile zusammen, statt die Grenze anzuheben.
 const LIMITS := {"gasse": 1500, "obst": 1700, "tore": 1700, "chefbuero": 2500, "luftbild": 2000}
@@ -167,6 +169,8 @@ func _run() -> void:
 				own.tear_down()
 		_print_load()
 	if _limits:
+		print("Dabei: %d Leute an Hand-Geräten, davon %d BT-Fahrer, dazu %d Staplerfahrer" % [get_nodes_in_group("crew").size(),
+				_game.crew.haulers().size(), _game.stowers().size()])
 		print("GRENZEN: %s" % ("alle Räume eingehalten" if _over == 0 else "%d Räume darüber" % _over))
 	quit(mini(_over, 1))
 
@@ -418,6 +422,16 @@ func _judge(title: String, passes: Array[Array]) -> void:
 	_over += 1 if faults else 0
 	print("%-10s %4.0f fps, langsamstes 1 %% %4.0f fps, %4d Zeichenaufrufe | Skript %.1f, Physik %.1f, Zeichnen %.1f, GPU %.1f ms | %s" % [
 			title, 1000.0 / mean, 1000.0 / last, draws, own[0], own[1], own[2], own[3], ", ".join(faults) if faults else "gut"])
+	# Dasselbe ungefiltert: Ein einmaliger Hänger fiele oben heraus, weil derselbe Durchlauf sonst schneller war.
+	var all: Array[float] = []
+	for frames in passes:
+		for frame: PackedFloat32Array in frames:
+			all.append(frame[0])
+	all.sort()
+	var tail := all.slice(-maxi(all.size() / 100, 1))
+	print("           alle Bilder: %4.0f fps, langsamstes 1 %% %4.0f fps, längstes %.0f ms, %d von %d über %d ms" % [
+			1000.0 * all.size() / sum.call(all), 1000.0 * tail.size() / sum.call(tail), all[-1],
+			all.filter(func(time: float) -> bool: return time > HITCH).size(), all.size(), HITCH])
 	# Die fünf längsten: Wer macht den Ruckler?
 	rows.sort_custom(func(one: PackedFloat32Array, other: PackedFloat32Array) -> bool: return one[0] > other[0])
 	print("           längste: %s" % "; ".join(rows.slice(0, 5).map(func(row: PackedFloat32Array) -> String:
