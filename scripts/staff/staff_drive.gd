@@ -1031,7 +1031,7 @@ func _in_sight() -> Node3D:
 
 func _hit(at: Vector3, yaw: float, room: Vector3) -> Node3D:
 	_box.size = room
-	_query.collision_mask = MASK if vehicle is LongJack else MASK & ~Layers.WORLD
+	_query.collision_mask = MASK
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
 	_query.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * LOOKS)
 	var hits := vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 4) + _forks_at(_query.transform, room)
@@ -1157,7 +1157,7 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position) -> Array:
 	var tip := BtModel.FORK_TIP + 0.1 if vehicle is LongJack else deep + signf(deep) * (0.7 if cargo() else 0.3)
 	var nose := BtModel.FRONT if vehicle is LongJack else -signf(deep) * 0.3
 	_box.size = Vector3(BtModel.HALF * 2.0 if vehicle is LongJack else 0.84, 1.0, absf(tip - nose))
-	_query.collision_mask = MASK if vehicle is LongJack else MASK & ~Layers.WORLD
+	_query.collision_mask = MASK
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
 	var turned := Basis(Vector3.UP, yaw)
 	_query.transform = Transform3D(turned, at + turned * Vector3(0, LOOKS, (tip + nose) * 0.5))
@@ -1175,6 +1175,10 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position) -> Array:
 			# Streifen darf sie, was sie schon streift, aber nicht tiefer hinein.
 			_box.size = Vector3(0.2, 1.0, 0.2)
 			inside = space.intersect_shape(_query, 4)
+			# An Stützen und Wänden höchstens mit der Schulter.
+			_box.size = Vector3(0.32, 1.0, 0.32)
+			_query.collision_mask = Layers.WORLD
+			inside += space.intersect_shape(_query, 2)
 	var found := hits.map(func(hit: Dictionary) -> Variant: return hit.rid)
 	found += inside.map(func(hit: Dictionary) -> Variant: return [hit.rid])
 	return found.filter(func(what: Variant) -> bool: return what not in known)

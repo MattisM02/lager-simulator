@@ -1785,6 +1785,74 @@ func test_everyone_sees_what_a_mate_has_on_the_fork() -> void:
 		vehicle.free()
 
 
+## Hand-Ameisen prüften beim Drehen und Fahren keine Stützen und Wände, und wer sie zog, durfte 9 cm hinein. Weder er noch die Ladung
+## darf in die Stütze, wenn er sich dorthin dreht. Danach geht es weiter: Er kommt an.
+func test_hand_jack_keeps_off_the_posts() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	for i in 2:
+		both[i].drop_duty()
+		both[i].picking._pause = INF
+	var post := Hall.columns()[0]
+	for each in Hall.columns():
+		if each.distance_to(Vector2(-16, -9)) < post.distance_to(Vector2(-16, -9)):
+			post = each
+	for pallet: Node3D in _game.get_tree().get_nodes_in_group("pallets"):
+		if Vector2(pallet.global_position.x, pallet.global_position.z).distance_to(post) < 6.0:
+			pallet.queue_free()
+	var member := both[0]
+	var jack := member.jack
+	jack.position = Vector3(post.x + 0.06, 0, post.y + 2.05)
+	jack.rotation.y = PI / 2
+	member.position = jack.position + Vector3(-1.8, 0, 0)
+	await physics_frames(5)
+	member.give(Duty.new(&"probe").mount(jack).wait(200.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	check(member.errand.rides(), "Er steigt nicht auf")
+	var drive := member.errand.drive
+	var deepest := {"Wer zieht": 0.0, "Ladung": 0.0}
+	for loaded: bool in [false, true]:
+		if loaded:
+			var pallet := _pallet(FREE, 24)
+			await physics_frames(2)
+			jack.grab(pallet)
+			# So dicht, dass die Ladung beim Drehen hineinschwenken würde.
+			jack.position = Vector3(post.x + 0.06, 0, post.y + 1.4)
+			jack.rotation.y = PI / 2
+			await physics_frames(5)
+		for yaw: float in [PI] if loaded else [0.0]:
+			drive._begin()
+			drive._moves = [[StaffDrive.Move.LIFT, 0.0 if not loaded else 0.12, yaw]] as Array[Array]
+			for i in 60 * 12:
+				await _look(1)
+				for form in jack._shapes:
+					if form.disabled or not form.shape is BoxShape3D:
+						continue
+					var tight := BoxShape3D.new()
+					tight.size = ((form.shape as BoxShape3D).size - Vector3.ONE * 0.1).maxf(0.02)
+					var query := PhysicsShapeQueryParameters3D.new()
+					query.shape = tight
+					query.transform = form.global_transform
+					query.collision_mask = Layers.WORLD
+					if jack.get_world_3d().direct_space_state.intersect_shape(query, 1):
+						deepest["Ladung" if form == jack._load_shape else "Wer zieht"] += 1.0 / 60.0
+				if drive._moves.is_empty():
+					break
+	for part: String in deepest:
+		check(deepest[part] == 0.0, "%s steckt %.1f s in der Stütze" % [part, deepest[part]])
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.DRIVE, Vector3(post.x + 1.0, 0, post.y + 7.0)]] as Array[Array]
+	for i in 60 * 25:
+		await _look(1)
+		if drive._moves.is_empty():
+			break
+	check(jack.position.distance_to(Vector3(post.x + 1.0, 0, post.y + 7.0)) < 1.0, "Er kommt nicht weg: %s %s" % [jack.position, drive.result])
+
+
 ## Früher fuhr der Stapler nach 12 s mitten durch das Fahrzeug, das ihm im Weg stand. Jetzt setzt er zurück. Kommt er rückwärts
 ## nicht heraus, wartet er, bis Platz ist.
 func test_stower_never_drives_through_a_parked_vehicle() -> void:
