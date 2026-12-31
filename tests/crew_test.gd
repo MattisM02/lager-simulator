@@ -1978,6 +1978,37 @@ func test_two_pickers_fetch_empty_pallets_at_once() -> void:
 	check(maxf(needs[0], needs[1]) < 30.0, "Es dauert %s s" % [needs])
 
 
+## Aus einem Lauf mit Saat 3: Der Halteplatz liegt am Regalende auf der anderen Seite. Um die Ecke kommt er verkehrt herum an,
+## und am Regal schwenkt die Last hinein. Er drehte dort 21 s und gab auf.
+func test_picker_turns_before_the_stop_when_he_comes_around_the_rack() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.orders.clear()
+	var member := _game.crew.members()[0]
+	for i in 60 * 10:
+		await _look(1)
+		if member.order == null and member.duty == null:
+			break
+	member.drop_duty()
+	var jack := _game.crew._jack_of(member)
+	jack.position = Vector3(20.8, 0, 2.95)
+	jack.rotation.y = PI / 2
+	member.position = Vector3(19.2, 0, 3.4)
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, jack.load_z), 6))
+	var to := Vector3(17.87, 0, -2.95)
+	var drives := Duty.new(&"probe").mount(jack).drive(to, to - Vector3.RIGHT)
+	member.give(drives)
+	var seconds := 0.0
+	for i in 60 * 45:
+		await _look(1)
+		seconds = i / 60.0
+		if drives.is_over():
+			break
+	check(drives.reason == Duty.DONE, "Nach %.0f s: %s bei %s" % [seconds, drives.reason, jack.position])
+	check(seconds < 28.0, "Es dauert %.0f s" % seconds)
+
+
 ## Einer holt sich vom anderen Ende der Halle aus eine Leerpalette. Wer am Stapel steht, ist längst weg, bis er kommt.
 func test_who_is_far_away_does_not_keep_the_stack() -> void:
 	var both := await _two_pickers()

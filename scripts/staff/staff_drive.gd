@@ -148,11 +148,21 @@ func drive(to: Vector3, look := Vector3.INF) -> void:
 		_moves.append([Move.SLIDE, to])
 
 
+## In welcher Richtung er dort ankommt. Um ein Regal herum ist das eine ganz andere als die Luftlinie.
+func _comes_along(to: Vector3, straight: Vector3) -> Vector3:
+	var path := grid.path(vehicle.position, to)
+	for i in range(path.size() - 2, -1, -1):
+		var leg := (to - path[i]) * Vector3(1, 0, 1)
+		if leg.length() > 1.0:
+			return leg.normalized()
+	return straight.normalized()
+
+
 ## Kommt er von der falschen Seite und dort nicht herum, etwa am Gangende, dreht er weiter vorn und schiebt rückwärts hinein.
 func _turns_before(to: Vector3, yaw: float) -> Vector3:
 	var out := Vector3(-sin(yaw), 0, -cos(yaw))
 	var way := (to - vehicle.position) * Vector3(1, 0, 1)
-	if not vehicle is HandJack or way.normalized().dot(out) > 0.3 or absf(angle_difference(vehicle.rotation.y, yaw)) < 0.3 and way.length() < 1.0:
+	if not vehicle is HandJack or _comes_along(to, way).dot(out) > 0.3 or absf(angle_difference(vehicle.rotation.y, yaw)) < 0.3 and way.length() < 1.0:
 		return to
 	# Gedreht wird mit steiler Deichsel, dicht am Gerät.
 	var seat := vehicle.seat
