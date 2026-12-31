@@ -1659,6 +1659,40 @@ func test_queueing_for_the_turning_place_does_not_block_who_is_in_it() -> void:
 	check(inside.errand.drive.result == Duty.DONE, "Nach %.0f s: %s bei %s" % [seconds, inside.errand.drive.result, inside.jack.position])
 
 
+## Derselbe Lauf: Auf dem Wendeplatz stieß er beim Drehen auf der einen Seite an eine Palette, auf der anderen an den BT, der
+## davor wartete. Er drehte 20 s hin und her, ohne dass der andere wegfuhr.
+func test_who_waits_for_the_turning_place_leaves_room_to_turn() -> void:
+	var both := await _two_haulers()
+	var inside := both[0]
+	var queues := both[1]
+	inside.jack.position = Vector3(9.6, 0, 0.7)
+	inside.jack.rotation.y = 1.2
+	inside.position = Vector3(11.0, 0, 1.6)
+	queues.jack.position = Vector3(8.89, 0, -3.55)
+	queues.jack.rotation.y = 0.75
+	queues.position = Vector3(10.4, 0, -4.0)
+	_pallet(Vector3(9.6, 0, 5), 6)
+	_pallet(Vector3(8, 0, 5), 6)
+	await physics_frames(5)
+	for member in both:
+		member.give(Duty.new(&"probe").mount(member.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if inside.errand.rides() and queues.errand.rides():
+			break
+	inside.errand.drive._begin()
+	inside.errand.drive._moves = [[StaffDrive.Move.LIFT, 0.08, -PI]] as Array[Array]
+	queues.errand.drive._begin()
+	queues.errand.drive._moves = [[StaffDrive.Move.DRIVE, Vector3(8, 0, -0.75)]] as Array[Array]
+	var seconds := 0.0
+	for i in 60 * 40:
+		await _look(1)
+		seconds = i / 60.0
+		if inside.errand.drive.result != &"":
+			break
+	check(inside.errand.drive.result == Duty.DONE and seconds < 15.0, "Nach %.0f s: %s bei %.1f" % [seconds, inside.errand.drive.result, inside.jack.rotation.y])
+
+
 ## Derselbe Lauf: Er wollte Platz machen, die freie Stelle lag aber am Rand des Wendeplatzes. Da stellte er sich fürs Ausweichen
 ## wieder an und blieb stehen.
 func test_making_room_does_not_queue_for_the_turning_place() -> void:

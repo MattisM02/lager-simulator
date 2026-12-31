@@ -28,6 +28,8 @@ const WIDE := 1.4
 const TRAVEL_HEIGHT := 0.12
 ## Näher (m) kommt niemand an den Wendeplatz heran, solange ein anderer darauf ist.
 const QUEUES_OFF := 2.5
+## So lange (s) dreht er ungefähr andersherum, bis er weiß, ob es dort geht.
+const TURNS_BACK := 2.0
 ## So hoch über das Fach, bevor er hineinfährt.
 const CLEARANCE := 0.08
 
@@ -910,6 +912,15 @@ func _notes(thing: Variant) -> void:
 	_waited_at = Engine.get_physics_frames()
 
 
+## Steht beim Drehen ein besetztes Gerät im Weg, wartet er auf das. Er dreht danach erst einmal andersherum, so lange gilt es.
+func _notes_mate(hits: Array) -> void:
+	for mate in (who.get_parent() as Crew).members():
+		if mate != who and mate.jack and mate.errand.rides() and mate.jack.get_rid() in hits:
+			_notes(mate.jack)
+			_waited_at += int(TURNS_BACK * Engine.physics_ticks_per_second)
+			return
+
+
 ## Worauf er gerade wartet, sonst null, siehe Standoff.
 func waiting_on() -> Node3D:
 	return _waits_on if is_instance_valid(_waits_on) and Engine.get_physics_frames() - _waited_at < 20 else null
@@ -1122,6 +1133,7 @@ func _turn_to(yaw: float, delta: float) -> bool:
 	var left := angle_difference(vehicle.rotation.y, yaw)
 	if absf(left) < 0.005:
 		_other_way = false
+		_waits_on = null
 		return true
 	var turn := minf(_turning() * delta, absf(left)) * signf(left)
 	if not _other_way:
@@ -1133,7 +1145,9 @@ func _turn_to(yaw: float, delta: float) -> bool:
 		if signf(left) == _spin:
 			# Über die Hälfte hinweg: Ab hier ist es die kurze Seite.
 			_other_way = false
-	if _touches(vehicle.rotation.y + turn, _touches(vehicle.rotation.y)):
+	var hits := _touches(vehicle.rotation.y + turn, _touches(vehicle.rotation.y))
+	if hits:
+		_notes_mate(hits)
 		_stopped += delta
 		if _stopped > Balance.CREW_DRIVE.wedged:
 			_stopped = 0.0
