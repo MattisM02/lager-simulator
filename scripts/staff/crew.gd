@@ -403,7 +403,8 @@ func _watch_jams(delta: float) -> void:
 	var waits := _members.filter(func(member: CrewMember) -> bool: return member.errand.circles() or maxf(member.errand.stalled(), member.picking.waits if member.picking else 0.0) > Balance.CREW_JAM.after)
 	waits = waits.filter(func(member: CrewMember) -> bool:
 		return waits.any(func(other: CrewMember) -> bool: return other != member and other.position.distance_to(member.position) < Balance.CREW_JAM.near))
-	waits = waits.filter(func(member: CrewMember) -> bool: return member.picking != null and not member.grip.goods and not member.errand.drive.is_committed())
+	waits = waits.filter(func(member: CrewMember) -> bool: return member.picking != null and not member.grip.goods and not member.errand.drive.is_committed() \
+			and not _right_of_way.standoff.is_clearing(member))
 	if waits.is_empty():
 		return
 	var riding := waits.filter(func(member: CrewMember) -> bool: return member.errand.rides())

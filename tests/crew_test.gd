@@ -1385,6 +1385,35 @@ func test_picker_turns_beside_the_rack_when_he_arrives_the_wrong_way_round() -> 
 	check(jack.position.distance_to(Vector3(20.36, 0, -2.98)) < 0.1 and absf(angle_difference(jack.rotation.y, -PI / 2)) < 0.05, "Er steht bei %s, %.1f" % [jack.position, jack.rotation.y])
 
 
+## Aus einem Lauf mit Saat 13: Zwei standen in der Nähe voneinander und ließen einen BT vorbei. Nach 6 s galt das als Stau, der
+## eine musste seine Arbeit abbrechen und weit wegfahren. Zur ersten Kiste kam er so 45 s später.
+func test_who_waits_a_moment_for_a_hauler_keeps_his_work() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var duties: Array[Duty] = []
+	for i in 2:
+		var member := both[i]
+		member.drop_duty()
+		member.picking._pause = INF
+		member.jack.position = FREE + Vector3(4.0 * i, 0, 0)
+		member.jack.rotation.y = 0.0
+		member.position = member.jack.position + Vector3(1.0, 0, -1.0)
+		await _look(2)
+		duties.append(Duty.new(&"probe").mount(member.jack).drive(member.jack.position + Vector3(0, 0, -6)))
+		member.give(duties[i])
+	for i in 60 * 15:
+		await _look(1)
+		if both.all(func(member: CrewMember) -> bool: return member.errand.rides()):
+			break
+	for i in 60 * 10:
+		for member in both:
+			member.errand.drive.hold(0.1)
+		await _look(1)
+	for i in 2:
+		check(both[i].duty == duties[i], "%s bricht nach dem Warten ab: %s" % [both[i].nickname, duties[i].reason])
+
+
 ## Ein beladener BT fährt nach Westen durch die Obstgasse bei z = 2,5 und hat dabei Gegenverkehr. So lange (s) steht er, wie nah es
 ## wurde, und wie weit neben seiner Spur der andere war, als er bis auf 4 m heran war.
 func _drives_against(other: Node3D, begins: Callable) -> Array[float]:
