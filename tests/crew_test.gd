@@ -1316,6 +1316,46 @@ func test_picker_keeps_off_while_a_hauler_turns() -> void:
 	check(duty.reason == Duty.DONE, "Danach kommt er nicht an: %s bei %s" % [duty.reason, picker.jack.position])
 
 
+## Aus einem Lauf mit Saat 19, Lage und Winkel von dort: Beim Drehen lief jemand an der Deichsel durch die leere Gabel des Staplers,
+## der daneben stand und gleich weiterfahren wollte.
+func test_nobody_swings_over_the_fork_of_a_manned_forklift() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var truck := _game.stowers()[0].truck
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	jack.rotation.y = -1.57
+	member.position = FREE + Vector3(1.6, 0, 0.9)
+	truck.position = FREE + Vector3(2.73, 0, -0.08)
+	truck.rotation.y = 0.96
+	truck.set_fork(0.15)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		_game.stowers()[0]._steps.clear()
+		_game.stowers()[0]._pause = 1.0
+		await _look(1)
+		if member.errand.rides():
+			break
+	var drive := member.errand.drive
+	await physics_frames(3)
+	var over := []
+	for i in 12:
+		var yaw := -1.4 + i * 0.1
+		var at := jack.position + Basis(Vector3.UP, yaw) * (jack as HandJack).stand()
+		var spot := truck.to_local(at)
+		if absf(spot.x) < 0.3 and spot.z < -1.0 and spot.z > truck.fork_tip:
+			over.append(drive._touches(yaw).is_empty())
+	check(not over.is_empty() and not over.has(true), "Über der Gabel gilt die Stelle als frei: %s" % [over])
+
+
 ## Führte der Weg nicht ganz hin, vergaß er beim nächsten Ausweichen, wohin er wollte.
 func test_stepping_aside_keeps_the_goal() -> void:
 	await _start(1)

@@ -1351,7 +1351,7 @@ func _forks_at(there: Transform3D, room: Vector3, only_ridden := false) -> Array
 	for other in _forks_near(there.origin, wide):
 		if not is_instance_valid(other) or other.global_position.distance_to(there.origin) > _reach(other) + wide:
 			continue
-		if only_ridden and not (other is LongJack and _is_ridden(other)):
+		if only_ridden and not _is_ridden(other):
 			continue
 		if box.is_empty():
 			box = _outline(there, -room.x / 2.0, room.x / 2.0, -room.z / 2.0, room.z / 2.0)
@@ -1377,8 +1377,13 @@ static func _reach(of: Vehicle) -> float:
 	return (BtModel.FORK_TIP if of is LongJack else absf(of.fork_tip)) + 0.6
 
 
+## Sitzt oder steht dort jemand und fährt gleich weiter? Die kurze Gabel einer Hand-Ameise zählt nicht, über sie steigt man.
 func _is_ridden(what: Vehicle) -> bool:
-	return (who.get_parent() as Crew).members().any(func(mate: CrewMember) -> bool: return mate.jack == what and mate.errand.rides())
+	if what is HandJack:
+		return false
+	var crew := who.get_parent() as Crew
+	return crew.members().any(func(mate: CrewMember) -> bool: return mate.jack == what and mate.errand.rides()) \
+			or crew._game.stowers().any(func(stower: Stower) -> bool: return stower.truck == what)
 
 
 ## Umriss der Gabel, beim BT samt allem, was darauf steht.
