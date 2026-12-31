@@ -351,7 +351,7 @@ func _ready() -> void:
 	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
 	Rack.steps()
 	Pallet.warm_up()
-	Avatar.warm_up()
+	Avatar.warm_up(range(Crew.LOOKS.size()).map(Crew.outfit))
 	Dust.puff(self, Vector3(0, -30, 0), Vector2.ONE)
 	Confetti.rain(self, Vector3(0, -30, 0), 1.0, 4).name = "WarmUp"
 	# Bricht hier oben etwas ab, bleibt es dabei: Gesichert wird nur, was ganz geladen ist.

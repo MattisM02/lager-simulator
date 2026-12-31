@@ -101,7 +101,7 @@ func _apart(a: Color, b: Color) -> float:
 
 ## Fängt mitten im Spiel jemand mit Glatze an, ist sein Schädel schon beim Laden geglättet.
 func test_bald_heads_are_ready_after_loading() -> void:
-	Avatar.warm_up()
+	Avatar.warm_up(range(Crew.LOOKS.size()).map(Crew.outfit))
 	var ready := HeadShape._domes.size()
 	check(ready > 0, "Beim Laden wird kein Schädel geglättet")
 	for small: bool in Looks.HEADS:

@@ -389,11 +389,29 @@ func mesh() -> ArrayMesh:
 	return _shared("mesh", _mesh)
 
 
+## Wie mesh(), aber über mehrere Bilder verteilt: Eine Fläche einzusetzen dauert rund 1 ms. Mit await rufen.
+func mesh_bit_by_bit() -> ArrayMesh:
+	const PER_FRAME := 1500
+	var result := ArrayMesh.new()
+	var began := Time.get_ticks_usec()
+	for mat: Material in _surfaces:
+		if Time.get_ticks_usec() - began > PER_FRAME:
+			await (Engine.get_main_loop() as SceneTree).process_frame
+			began = Time.get_ticks_usec()
+		_add_surface(result, mat)
+	_remember(result, _surfaces.keys().map(_arrays))
+	return result
+
+
+func _add_surface(result: ArrayMesh, mat: Material) -> void:
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(mat), [], (_surfaces[mat] as Part).lods)
+	result.surface_set_material(result.get_surface_count() - 1, mat)
+
+
 func _mesh() -> ArrayMesh:
 	var result := ArrayMesh.new()
 	for mat: Material in _surfaces:
-		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(mat), [], (_surfaces[mat] as Part).lods)
-		result.surface_set_material(result.get_surface_count() - 1, mat)
+		_add_surface(result, mat)
 	_remember(result, _surfaces.keys().map(_arrays))
 	return result
 

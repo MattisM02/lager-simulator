@@ -437,7 +437,17 @@ func _add_gear(item: StringName, look := outfit) -> BoneAttachment3D:
 
 
 ## Wo im Bild des Kopfes die Stirn liegt.
+static var _foreheads := {}
+
+
 func _forehead() -> Vector2:
+	var key: String = outfit.head + outfit.body[0]
+	if not _foreheads.has(key):
+		_foreheads[key] = _find_forehead()
+	return _foreheads[key]
+
+
+func _find_forehead() -> Vector2:
 	var mesh := _part_mesh(outfit.head, "head")
 	var from := Vector3(0.02, -0.3, 1.722) + (Vector3(0, 0.064, -0.073) if outfit.body[0] == "f" else Vector3.ZERO)
 	var hit := mesh.generate_triangle_mesh().intersect_ray(from, Vector3(0, 1000, 0))
@@ -471,7 +481,7 @@ static var _comb := Mutex.new()
 var hair_at_once := not thrifty
 
 
-## An der Figur im Spiegel bleibt beim Wechsel alles, wie es ist, bis die neue Frisur fertig ist, siehe wear().
+## Beim Wechsel bleibt alles, wie es ist, bis Kopf und Frisur nebenher fertig sind, siehe wear().
 var keeps_hair := false
 var _awaited := {}
 var _combing := false
@@ -500,7 +510,7 @@ static func _make_hair(person: Dictionary, look: Dictionary, low: bool, at_once:
 	var build := _hair_job(geo, look.hairdo, look.hair, low, person.get("head", "m107"), _head_shape(person), _lower(person))
 	if at_once:
 		build.call()
-		_put_hair(geo, key)
+		_put_hair(geo.mesh(), key)
 		done.call()
 		return
 	var task := [0]
@@ -508,7 +518,7 @@ static func _make_hair(person: Dictionary, look: Dictionary, low: bool, at_once:
 		build.call()
 		(func() -> void:
 			WorkerThreadPool.wait_for_task_completion(task[0])
-			_put_hair(geo, key)
+			_put_hair(await geo.mesh_bit_by_bit(), key)
 			done.call()).call_deferred())
 
 
@@ -517,11 +527,48 @@ static func _hair_missing(fresh: Dictionary) -> bool:
 		return HairStyles.has_part(fresh.hairdo, low) and not _hair.has(_hair_key(fresh, fresh, low)))
 
 
+## Bereitet Kopf, Bilder und Frisur von fresh nebenher vor und zieht dann an, was inzwischen gewählt ist. Bis dahin bleibt
+## die Figur, wie sie ist. Im Thread wird nur gerechnet und geladen, Netze und Zwischenspeicher gehören dem Haupt-Thread.
+func _build_ahead(fresh: Dictionary) -> void:
+	if not _head_missing(fresh):
+		_comb_ahead(fresh)
+		return
+	var whom := get_instance_id()
+	var shape: Dictionary = fresh.shape.duplicate()
+	var key := _head_key(fresh)
+	var needed := files(fresh)
+	var shown: Array = HeadShape.own(_arrays_of(_posed_head(fresh))) if shape else []
+	var lods: Dictionary = _posed_head(fresh).get_meta("lods", {}) if shape else {}
+	var bare: Array = HeadShape.own(_arrays_of(_rest_head(fresh))) if shape else []
+	var done := {}
+	var task := [0]
+	task[0] = WorkerThreadPool.add_task(func() -> void:
+		done.files = needed.map(func(file: String) -> Resource: return load(file))
+		if shape:
+			HeadShape.form(shown, shape)
+			HeadShape.form(bare, shape)
+			done.skin = _solid(bare)
+		(func() -> void:
+			WorkerThreadPool.wait_for_task_completion(task[0])
+			_hold(fresh.head, done.files)
+			if shape:
+				var mesh := ArrayMesh.new()
+				HeadShape.add_to(mesh, shown, lods)
+				_keep_head(key, mesh, done.skin)
+			if is_instance_id_valid(whom):
+				(instance_from_id(whom) as Avatar)._comb_ahead(fresh)).call_deferred())
+
+
 ## Kämmt die fehlenden Hälften von fresh nebenher und zieht dann an, was inzwischen gewählt ist.
 func _comb_ahead(fresh: Dictionary) -> void:
 	var halves := [false, true].filter(func(low: bool) -> bool:
 		return HairStyles.has_part(fresh.hairdo, low) and not _hair.has(_hair_key(fresh, fresh, low)))
 	var left := [halves.size()]
+	if halves.is_empty():
+		_combing = false
+		if _awaited:
+			wear(_awaited)
+		return
 	var whom := get_instance_id()
 	for low: bool in halves:
 		_make_hair(fresh, fresh, low, false, func() -> void:
@@ -539,10 +586,10 @@ static func _lower(person: Dictionary) -> Vector3:
 	return Vector3(0, -0.073, -0.064) if (person.get("body", "m107") as String).begins_with("f") else Vector3.ZERO
 
 
-static func _put_hair(geo: Geo, key: Array) -> void:
+static func _put_hair(mesh: ArrayMesh, key: Array) -> void:
 	if _hair.size() >= MOST_HAIR:
 		_hair.clear()
-	_hair[key] = geo.mesh()
+	_hair[key] = mesh
 
 
 ## Ohne Bezug auf die Figur, denn sie kann verschwinden, bevor die Frisur fertig ist.
@@ -554,23 +601,116 @@ static func _hair_job(geo: Geo, style: StringName, tint: Color, low: bool, head:
 		_comb.unlock()
 
 
-## Beim Laden: Die Schädel zum Rasieren glätten, sonst stockt das Bild, wenn mitten im Spiel jemand mit Glatze anfängt.
-static func warm_up() -> void:
+## Beim Laden: alle Netze, aus denen diese Leute bestehen, und die Schädel zum Rasieren. Sonst stockt das Bild,
+## wenn mitten im Spiel jemand anfängt oder sich am Spind umzieht.
+static func warm_up(looks: Array) -> void:
+	for look: Dictionary in looks:
+		var person := Avatar.new()
+		person.outfit = look
+		person._posed_part(look.body, "body")
+		person._posed_part("f101" if look.body.begins_with("f") else "m107", "helmet")
+		person.free()
 	for small: bool in Looks.HEADS:
 		for head: String in Looks.HEADS[small]:
+			for cut: float in [0.0, Looks.TAILS.get(head, 0.0)]:
+				_arrays_of(_posed_head({"head": head, "cut": cut}))
+				_arrays_of(_rest_head({"head": head, "cut": cut}))
+			for body: String in ["f101"] if small else ["m107", "f101"]:
+				var person := Avatar.new()
+				person.outfit = {"head": head, "body": body}
+				person._forehead()
+				person.free()
 			if head not in Looks.FULL_HAIR:
-				HeadShape.round_ahead(_with_rest_pose(_part_mesh(head, "head"), AABB(), Looks.TAILS.get(head, 0.0)))
+				HeadShape.round_ahead(_arrays_of(_rest_head({"head": head, "cut": Looks.TAILS.get(head, 0.0)})))
 
 
 ## Der Kopf in der Ruhepose, um etwas genau auf die Haut zu setzen.
 static func _head_shape(person: Dictionary) -> TriangleMesh:
-	var mesh := _part_mesh(person.get("head", "m107"), "head")
-	var cut: float = person.get("cut", 0.0)
-	if cut > 0.0 or person.get("shape", {}):
-		mesh = _with_rest_pose(mesh, AABB(), cut)
 	if person.get("shape", {}):
-		mesh = HeadShape.apply(mesh, person.shape)
-	return mesh.generate_triangle_mesh()
+		return _shaped(person)[1]
+	if person.get("cut", 0.0) > 0.0:
+		return _rest_head(person).generate_triangle_mesh()
+	return _part_mesh(person.get("head", "m107"), "head").generate_triangle_mesh()
+
+
+## Köpfe mit eigener Form: [Netz zum Zeigen, Haut zum Aufsetzen]. Gleiche Köpfe teilen sich beides, denn Formen kostet 25 ms.
+const MOST_HEADS := 12
+static var _formed := {}
+## Rechenlisten der Netze in Ruhepose. Aus dem Netz selbst zu lesen hieße, auf die Grafikkarte zu warten.
+static var _lists := {}
+## Was ein Kopf an Dateien braucht, für die zuletzt gezeigten Köpfe. Sonst lüde jeder Wechsel die Bilder neu.
+const MOST_HELD := 3
+static var _held := {}
+
+
+static func _head_key(person: Dictionary) -> Array:
+	return [person.get("head", "m107"), person.get("cut", 0.0), (person.get("shape", {}) as Dictionary).duplicate()]
+
+
+static func _shaped(person: Dictionary) -> Array:
+	var key := _head_key(person)
+	if not _formed.has(key):
+		var skin := HeadShape.own(_arrays_of(_rest_head(person)))
+		HeadShape.form(skin, person.shape)
+		var shown := HeadShape.own(_arrays_of(_posed_head(person)))
+		HeadShape.form(shown, person.shape)
+		var mesh := ArrayMesh.new()
+		HeadShape.add_to(mesh, shown, _posed_head(person).get_meta("lods", {}))
+		_keep_head(key, mesh, _solid(skin))
+	return _formed[key]
+
+
+static func _keep_head(key: Array, mesh: ArrayMesh, skin: TriangleMesh) -> void:
+	if _formed.size() >= MOST_HEADS:
+		_formed.clear()
+	_formed[key] = [mesh, skin]
+
+
+static func _head_missing(fresh: Dictionary) -> bool:
+	return fresh.has("head") and (not _held.has(fresh.head) or fresh.shape and not _formed.has(_head_key(fresh)))
+
+
+static func _hold(head: String, resources: Array) -> void:
+	_held.erase(head)
+	_held[head] = resources
+	if _held.size() > MOST_HELD:
+		_held.erase(_held.keys()[0])
+
+
+static func _solid(arrays: Array) -> TriangleMesh:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var faces := PackedVector3Array()
+	for corner in (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array):
+		faces.append(points[corner])
+	var solid := TriangleMesh.new()
+	solid.create_from_faces(faces)
+	return solid
+
+
+static func _arrays_of(mesh: ArrayMesh) -> Array:
+	if not _lists.has(mesh):
+		_lists[mesh] = mesh.surface_get_arrays(0)
+	return _lists[mesh]
+
+
+## Das gezeigte Netz des Kopfs vor der eigenen Form.
+static func _posed_head(person: Dictionary) -> ArrayMesh:
+	var head: String = person.get("head", "m107")
+	var cut: float = person.get("cut", 0.0)
+	var key := head + "head" + ("cut" if cut > 0.0 else "")
+	if not _posed.has(key):
+		_posed[key] = _with_rest_pose(_part_mesh(head, "head"), AABB(), cut, _raise(head))
+	return _posed[key]
+
+
+## Derselbe Kopf ohne den Latz am Hals.
+static func _rest_head(person: Dictionary) -> ArrayMesh:
+	var head: String = person.get("head", "m107")
+	var cut: float = person.get("cut", 0.0)
+	var key := head + "rest" + ("cut" if cut > 0.0 else "")
+	if not _posed.has(key):
+		_posed[key] = _with_rest_pose(_part_mesh(head, "head"), AABB(), cut)
+	return _posed[key]
 
 
 ## Wo ein Strahl von from aus die Haut trifft, in den Achsen von _add_gear.
@@ -613,12 +753,12 @@ var _hair_gear: Array[BoneAttachment3D] = []
 func wear(look: Dictionary) -> void:
 	var fresh := Looks.outfit(look.get("look", {}))
 	_awaited = {}
-	if keeps_hair and fresh != outfit and _hair_missing(fresh):
-		# Wer schnell weiterblättert, bekommt nur das Letzte: Es läuft immer nur eine Frisur.
+	if keeps_hair and fresh != outfit and (_head_missing(fresh) or _hair_missing(fresh)):
+		# Wer schnell weiterblättert, bekommt nur das Letzte: Es läuft immer nur ein Aufbau.
 		_awaited = look.duplicate(true)
 		if not _combing:
 			_combing = true
-			_comb_ahead(fresh)
+			_build_ahead(fresh)
 		return
 	_worn = look.get("worn", {})
 	for holder in _worn_gear:
@@ -990,6 +1130,12 @@ static func files(look: Dictionary) -> Array[String]:
 	for part: String in [look.body + "_body", look.head + "_head", "m107_helmet"]:
 		found.append(FOLDER + part + "_color.jpg")
 		found.append(FOLDER + part + "_normal.jpg")
+	# Rasiert, unter einer Mütze und als Glanz hat ein Kopf eigene Bilder.
+	if look.get("shape", {}) or look.has("hairdo"):
+		for kind: String in ["scalp", "bare", "gloss"]:
+			var file: String = FOLDER + look.head + "_head_%s.jpg" % kind
+			if ResourceLoader.exists(file):
+				found.append(file)
 	return found
 
 
@@ -999,18 +1145,24 @@ static func _raise(person: String) -> float:
 
 
 ## Alle Teile hängen am selben Skelett, darum passt jeder Kopf auf jeden Körper derselben Größe.
+## Körper oder Helm in Ruhepose, passend zu outfit.
+func _posed_part(person: String, part: String) -> ArrayMesh:
+	# Über einem Bauch stünden die Bändel der Weste in der Luft, am Hemd gibt es keine.
+	var loose: bool = part == "body" and person == "m107" and (outfit.get("girth", 0.0) > 0.05 or outfit.has("shirt"))
+	var fit := part == "body" and _fits(person)
+	var key := person + part + ("untied" if loose else "") + ("fit" if fit else "")
+	if not _posed.has(key):
+		_posed[key] = _with_rest_pose(_part_mesh(person, part), TIES if loose else AABB(), 0.0, INF, fit)
+	return _posed[key]
+
+
 func _wear(person: String, part: String, look: String) -> void:
 	var piece := MeshInstance3D.new()
 	var source := _part_mesh(person, part)
-	# Über einem Bauch stünden die Bändel der Weste in der Luft, am Hemd gibt es keine.
-	var loose: bool = part == "body" and person == "m107" and (outfit.get("girth", 0.0) > 0.05 or outfit.has("shirt"))
-	var cut: float = outfit.get("cut", 0.0) if part == "head" else 0.0
-	var key := person + part + ("untied" if loose else "") + ("cut" if cut > 0.0 else "") + ("fit" if part == "body" and _fits(person) else "")
-	if not _posed.has(key):
-		_posed[key] = _with_rest_pose(source, TIES if loose else AABB(), cut, (_raise(person)) if part == "head" else INF, part == "body" and _fits(person))
-	piece.mesh = _posed[key]
-	if part == "head" and outfit.get("shape", {}):
-		piece.mesh = HeadShape.apply(piece.mesh, outfit.shape)
+	if part == "head":
+		piece.mesh = _shaped(outfit)[0] if outfit.get("shape", {}) else _posed_head(outfit)
+	else:
+		piece.mesh = _posed_part(person, part)
 	piece.skin = source.get_meta("skin")
 	piece.extra_cull_margin = 1.0
 	var material := _material(look, part)
