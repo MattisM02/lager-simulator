@@ -118,6 +118,7 @@ func _build(number: String) -> void:
 			hull.box(steel, Vector3(0.014, 0.024, FORK_TIP - 0.42), Vector3(side + edge, 0.034, (FORK_TIP + 0.12) / 2.0))
 		for z: float in [AXLE_Z - 0.05, AXLE_Z + 0.05]:
 			hull.cylinder(roller, 0.035, 0.09, Vector3(side, 0.035, z), Vector3(0, 0, 90), -1.0, 20)
+			hull.cylinder(steel, 0.011, 0.134, Vector3(side, 0.035, z), Vector3(0, 0, 90))
 	hull.instance(self)
 
 	var wheel := Geo.new()

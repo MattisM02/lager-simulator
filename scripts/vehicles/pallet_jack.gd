@@ -107,6 +107,7 @@ func _build() -> void:
 	_stickers(hull)
 	Wear.dent(hull, DENTS)
 	hull.instance(body)
+	RollerArms.put(body, fork, 1.16 + reach, steel, dark)
 
 	_wheel = Node3D.new()
 	_wheel.position = Vector3(0, 1.15, -0.6)
@@ -147,7 +148,6 @@ func _stickers(hull: Geo) -> void:
 func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> void:
 	var seam := Geo.material(Color(0.03, 0.03, 0.03), 0.9)
 	var light := Geo.material(Color(1.0, 0.95, 0.85), 0.2, 0.0, 2.0)
-	var roller := Geo.material(Color(0.82, 0.74, 0.55), 0.5)
 	var warning := Geo.material(Color(1.0, 0.75, 0.05), 0.5)
 	# Haubenfugen, Lüftungsschlitze, Rammschutz, Scheinwerfer
 	for side: float in [-1.0, 1.0]:
@@ -155,12 +155,6 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 		for i in 6:
 			hull.box(seam, Vector3(0.006, 0.012, 0.2), Vector3(side * 0.379, 0.4 + i * 0.026, -0.82))
 		hull.cylinder(rubber, 0.06, 0.05, Vector3(side * 0.33, 0.06, -0.95), Vector3(0, 0, 90))
-		# Lastrollen unter den Gabeln: Sie bleiben am Boden, wenn die Gabel steigt.
-		for z: float in [1.12 + reach, 1.2 + reach]:
-			hull.cylinder(roller, 0.035, 0.1, Vector3(side * 0.19, 0.035, z), Vector3(0, 0, 90), -1.0, 20)
-			hull.cylinder(steel, 0.012, 0.13, Vector3(side * 0.19, 0.035, z), Vector3(0, 0, 90))
-		for x: float in [-0.058, 0.058]:
-			hull.box(dark, Vector3(0.01, 0.03, 0.12), Vector3(side * 0.19 + x, 0.035, 1.16 + reach))
 		# Warnstreifen an der Trittkante, Rücklichter
 		for i in 6:
 			hull.box(warning if i % 2 == 0 else seam, Vector3(0.006, 0.035, 0.077), Vector3(side * 0.381, 0.125, -0.41 + i * 0.077))

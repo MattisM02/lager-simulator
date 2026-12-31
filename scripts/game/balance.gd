@@ -445,13 +445,34 @@ const CURVE_TIME := 0.5
 const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
 	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
 const HAND_JACK := {"price": 500, "forward": 1.6, "reverse": 1.1, "acceleration": 2.6, "braking": 5.0,
-	"coasting": 2.6, "steer": 72.0, "steer_speed": 70.0, "grip": 3.4, "curve": 1.0}
+	"coasting": 2.6, "steer": 84.0, "steer_speed": 70.0, "grip": 3.4, "curve": 1.0}
 ## Gehen an der Hand-Ameise. push und pull: Stand neben den Griffen, wenn man zur Gabel schaut und beide Hände nimmt oder mit
 ## einer Hand hinter sich zieht. pace: So schnell (m/s) holt man die Deichsel ein, ab close Meter greift man zu, tilt neigt sie
 ## (rad/s). look: Ab diesem Kosinus des Blicks dreht sich der Körper um, mit turn rad/s. body: Platz, den man dabei braucht.
+## reach: kürzester und längster Abstand der Person vom Gelenk (m); dazwischen bewegt sie sich frei, darüber zieht sie, darunter
+## schiebt sie. nimble: So viel flotter als das Gerät setzt sie an. guide: Wie kräftig die Gabel beim Schieben dorthin lenkt, wohin
+## man geht, swaps: Ab diesem Winkel zur Deichsel zieht die andere Hand (rad), twists: So weit dreht sich der Körper höchstens aus
+## ihr heraus, low: Steiler steht sie beim Ziehen nie (rad). beside: So dicht kommt man mit steiler Deichsel vor dem Gerät vorbei (m), squeezes: und so dicht, wenn es sonst nicht weitergeht, gives_up: Kommt man so lange
+## nicht herum (s), schiebt man. grazes: So tief darf der Rollkopf
+## beim Schwenken etwas berühren (m). sideways: Hängt das Gerät
+## und will man wenigstens so weit zur Seite (0 bis 1), geht man um den Griff herum statt gegen den Zug an. begins und stays: ab welchem Kosinus zur Deichsel man schiebt und bis zu welchem zur Gabel es dabei bleibt. round: wie schnell man dafür um die Deichsel herumgeht, straight: Bis zu diesem Winkel (Bogenmaß) hilft das Andocken.
 ## figure: So viel Platz braucht die Figur ringsum (Halbmesser, m); aside: höchstens so weit rückt sie dafür zur Seite (m).
-const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.36), "pace": 2.8, "near_time": 1.5, "near_steer": 0.5, "near_room": 0.7, "grab": 0.3, "near_tilt": 0.8, "figure": 0.35, "aside": 0.45, "close": 0.45, "tilt": 3.5, "look": 0.25,
-	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36)}
+const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.32), "pace": 2.8, "near_time": 1.5, "near_steer": 0.5, "near_room": 0.7, "grab": 0.3, "near_tilt": 0.8, "figure": 0.35, "aside": 0.75, "close": 0.45, "tilt": 3.5, "look": 0.25,
+	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36), "reach": Vector2(1.18, 1.48), "nimble": 2.4, "guide": 1.8, "round": 1.1, "straight": 0.35, "swaps": 1.2, "twists": 0.4, "low": 1.24, "beside": 1.0, "squeezes": 0.72, "gives_up": 0.4, "grazes": 0.02, "sideways": 0.25, "begins": 0.6, "stays": 0.1}
+## Haltung an der Deichsel nach den Referenzvideos (echte Hand-Ameisen, abgelesen auf etwa 10° genau). beside: So weit neben der
+## Deichsel geht man beim Ziehen mit einer Hand (m), sidles: so schnell rückt man dorthin (m/s), hurries: so schnell höchstens das Personal (m/s), tight: so weit höchstens steht es beim Rangieren neben seinem Platz (m), gap: kleinster und größter Abstand der Körpermitte vom Griff, dann der größte mit beiden Händen vorn und hinter dem Rücken (m), lifts: So viel steiler (rad) hält man sie beim Handwechsel, lowest: Tiefer hält man sie nie (rad), outward: So stark führt es einen vom Griff weg nach außen (m), foresees: So weit schaut man voraus, ob neben der Deichsel Platz bleibt (m), raised: Steiler als das (rad) muss sie stehen, damit die zweite Hand dazukommt. backs: Erst geht man so weit
+## rückwärts, mit beiden Händen und Blick zum Gerät (m), höchstens mit back_pace (m/s), slow: und immer, solange man langsamer geht (m/s). arms: So weit steht man dabei vom Griff
+## entfernt (m). waits: So lange nach dem Anhalten (s) dreht man sich zum Gerät, steps_in: und geht so schnell (m/s) heran, bis man
+## stands Meter vom Gelenk entfernt steht; der Griff liegt dann knapp über der Taille. turns: so weich (rad/s²) dreht man sich um, turn: höchstens so schnell (rad/s), settles: und so schnell geht die Haltung über (Anteil je s).
+## tilt: So schnell heben und senken die Hände die Deichsel (rad/s). overlap: In der Mitte vor
+## dem Griff halten beide Hände, wenn man die Seite wechselt (m), nach puts_up
+## Sekunden mit dem Arm auf der falschen Seite. lowered: Erst wenn die Deichsel so weit gesunken ist (rad), dreht man sich um. joins: Ab diesem Winkel zum Griff greift die zweite Hand zu (rad). steep: Steiler wird die
+## Deichsel in den Händen nie (rad), sonst läge der Griff über den Schultern; näher als close (m) am Gelenk führt man sie so vor der Brust.
+## Abgeleitet, in den Videos nicht zu sehen: Rennen, schwere Last, Rampe, Fahrt unter die Palette, Zusammenstoß.
+const HAND_POSE := {"beside": 0.35, "sidles": 0.7, "hurries": 1.6, "tight": 0.12, "gap": Vector4(0.32, 0.48, 0.44, 0.34), "lifts": 0.12, "lowest": 1.25, "outward": 0.05, "foresees": 0.6, "raised": 1.15, "backs": 0.7, "back_pace": 1.1, "slow": 0.6, "arms": 0.52, "waits": 0.5, "steps_in": 0.5, "stands": 1.32,
+	"turns": 20.0, "turn": 3.4, "settles": 1.6, "tilt": 1.2, "overlap": 0.15, "joins": 0.8, "steep": 0.78, "lowered": 0.85, "close": 1.12, "puts_up": 0.3}
+## Rennen mit der Hand-Ameise: so viel schneller als Gehen.
+const HAND_RUN := 1.2
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
 	"coasting": 2.1, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
 ## Lange Ameise: trägt zwei Paletten und liegt in allem zwischen Ameise und BT. Die Schere hebt bis TWIN_LIFT Meter.
@@ -511,10 +532,28 @@ const WRIST_LITTLE := deg_to_rad(30.0)
 ## Ab hier weicht die Hand schon am Griff aus: rollt um das Rohr und liegt schräger darauf, höchstens so weit.
 const WRIST_FREE := Vector2(0.35, 0.15)
 const WRIST_ROLL := Vector2(1.3, 0.5)
+## So schnell (Bogenmaß je Sekunde) drehen sich Ellbogen, Unterarm und Handgelenk höchstens, und so weit ein Unterarm insgesamt.
+const ARM_TURNS := 6.0
+const ARM_TWISTS := 3.6
+## So schnell greift eine Hand zu und lässt los (Anteil je Sekunde).
+const HAND_REACHES := 3.0
+## So schnell drehen sich Oberarm, Unterarm und Hand dabei höchstens (Bogenmaß je s).
+const ARM_SWEEPS := 12.0
+## Hält die Hand schon fest, gilt so viel mal mehr, damit sie nicht vom Griff rutscht.
+const ARM_HOLDS := 2.5
 ## So stark (m) zieht es den Ellbogen nach unten außen, weg vom Körper, statt in Verlängerung der Hand.
 const ELBOW_OUT := 0.1
 ## So viel Abstand hält er vom Oberkörper: 1 = berührt ihn.
 const ELBOW_ROOM := 1.35
+## So viel (m) fehlt einem Arm am Griff immer bis ganz gestreckt; so weit davor beginnt die Schulter nachzugeben.
+const ARM_SLACK := 0.015
+const SHOULDER_SOFT := 0.04
+## Hängt der Arm nach hinten, etwa beim Ziehen, zeigt der Ellbogen immer hierhin: x nach außen, z nach hinten. Ganz gilt das,
+## wenn die Hand so weit (Anteil des Wegs von der Schulter) hinter der Schulter ist wie y, ab x beginnt es.
+const ELBOW_BEHIND := Vector3(0.8, 0.0, -0.6)
+const ELBOW_BACK := Vector2(-0.25, 0.1)
+## So weit zeigt der Ellbogen mindestens nach außen (Anteil seiner Richtung).
+const ELBOW_LEAST := 0.45
 ## Anteil der Drehung des Unterarms, den der Oberarm übernimmt, damit der Ärmel sich nicht einschnürt.
 const ARM_SHARE := 0.4
 ## Scheuersaugmaschine: schwerfällig. Wendekreis über den Einschlag (Grad), Saugbreite und Tank in m und l.
@@ -883,8 +922,8 @@ const CREW_JAM := {"after": 6.0, "near": 9.0, "rest": 10.0, "away": 6.0, "pause"
 const CREW_STAND_GAP := 1.7
 ## So schnell (m/s) schwenkt sie dort beim Drehen höchstens mit.
 const CREW_SWINGS := 2.4
-## Neigung der Deichsel, wenn es eng ist (Bogenmaß von der Senkrechten).
-const CREW_DRAWBAR_NEAR := 0.45
+## So viel (m) dichter geht das Personal an der steilen Deichsel, wenn es eng ist.
+const CREW_DRAWBAR_NEAR := 0.1
 ## So lange überlegt jemand, wenn es nicht weitergeht (s).
 const CREW_THINKS := 1.0
 ## Auf- und Absteigen (s).

@@ -356,7 +356,7 @@ func _process(delta: float) -> void:
 		prompt = Player.IDLE_DROP
 		task = {}
 	# Unterwegs ist Absetzen immer möglich, aber nie dran: Es steht nur da, wenn man hält und keine andere Taste dran ist.
-	if prompt == Player.IDLE_DROP and (absf(player.vehicle.speed) > STANDING or _waypoint.step().has("key")):
+	if prompt == Player.IDLE_DROP and (player.vehicle and absf(player.vehicle.speed) > STANDING or _waypoint.step().has("key")):
 		prompt = ""
 	var aim := {} if prompt == "" or _help_full else ForkAim.read(player, task)
 	_show_prompt(prompt, aim)

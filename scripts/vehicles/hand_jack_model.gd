@@ -15,14 +15,25 @@ const LONG := 0.96
 ## Neigung aus der Senkrechten (rad): losgelassen, in beiden Händen und hinter sich hergezogen.
 const UPRIGHT := deg_to_rad(7.0)
 const HELD := deg_to_rad(61.0)
-const PULLED := deg_to_rad(71.0)
+const PULLED := deg_to_rad(76.0)
 ## Griffstange eines Bügels: Halbmesser und Mitte neben der Deichsel.
 const TUBE := 0.0155
+## So weit rollt die ziehende Hand um das Rohr, und so schräg liegt sie darauf (rad).
+const ROLLED := 0.6
+const SLANTED := -0.3
 const GRIP := 0.118
 
 ## [bei −x, bei +x]
 var grips: Array[HandGrip] = []
+var _thumbs: Array[Node3D] = []
+var _rests: Array[Basis] = []
+var _stay := 0.0
+var _pressed := 0.0
+var _key := 1
 var fork := Node3D.new()
+## Lacke für die Schwingen der Lastrollen
+var metal: Material
+var plate: Material
 ## Das Vorderteil
 var _head := Node3D.new()
 var _lean := Node3D.new()
@@ -40,6 +51,28 @@ func point(swing: float, tilt: float, wish := 0.0) -> void:
 	_head.rotation.y = swing
 	_lean.rotation.x = -tilt
 	_switch.rotation.x = wish * Balance.THUMB_TURN
+
+
+## Beim Ziehen kommt der Unterarm von oben vorn statt von hinten: Die Hand rollt um das Rohr mit und liegt schräger darauf,
+## statt im Gelenk zu knicken. pulls 0 bis 1.
+func loosen(pulls: float) -> void:
+	for i in grips.size():
+		grips[i].basis = _rests[i] * Basis(Vector3.RIGHT, lerpf(0.0, ROLLED, pulls))
+		grips[i].slant = lerpf(0.3, SLANTED, pulls)
+
+
+## Der Daumen dieses Griffs geht vom Fahrschalter zur Taste auf dem Kopf, solange die Gabel hebt oder senkt.
+func press(which: int, lift: int, delta: float) -> void:
+	_stay = Balance.THUMB_STAY if lift else maxf(_stay - delta, 0.0)
+	if lift:
+		_key = lift
+	_pressed = move_toward(_pressed, 1.0 if _stay > 0.0 else 0.0, delta / Balance.THUMB_TIME)
+	for i in _thumbs.size():
+		var side := i * 2.0 - 1.0
+		# Heben oben, Senken unten. Auf dem Weg hebt der Daumen kurz ab.
+		var button := _switch.transform.affine_inverse() * Vector3(side * 0.03, LONG + (0.045 if _key > 0 else 0.02), 0.036)
+		var share := smoothstep(0.0, 1.0, _pressed) if i == 1 - which else 0.0
+		_thumbs[i].position = Vector3(side * 0.053, 0.022, 0.006).lerp(button, share) + Vector3(0, 0, 0.012 * sin(share * PI))
 
 
 ## Wo die Mitte zwischen den Griffen dabei liegt, im Raum des Modells.
@@ -63,7 +96,6 @@ func _build(number: String) -> void:
 	var dark := Wear.plastic(Color(0.13, 0.15, 0.18), 0.6, {"reach": 0.5, "salt": salt})
 	var steel := Wear.lacquer(Color(0.7, 0.71, 0.73), 0.85, {"reach": 0.4, "coat": 0.0})
 	var rubber := Wear.plastic(Color(0.04, 0.04, 0.045), 0.9, {"reach": 0.4, "soil": 2.0})
-	var roller := Geo.material(Color(0.82, 0.74, 0.55), 0.5)
 	var seam := Geo.material(Color(0.03, 0.03, 0.03), 0.9)
 	var hull := Geo.new()
 	# Akkukasten auf dem Gabelteil
@@ -75,13 +107,11 @@ func _build(number: String) -> void:
 	hull.hose(rubber, 0.01, [Vector3(-0.09, 0.75, 0.05), Vector3(-0.07, 0.785, 0.05), Vector3(0.07, 0.785, 0.05), Vector3(0.09, 0.75, 0.05)])
 	for i in 4:
 		hull.box(Geo.material(Color(0.2, 0.9, 0.35), 0.4, 0.0, 1.0), Vector3(0.018, 0.004, 0.02), Vector3(0.13 + i * 0.014 * 1.4, 0.755, 0.05))
-	for side: float in [-1.0, 1.0]:
-		for z: float in [1.02, 1.1]:
-			hull.cylinder(roller, 0.035, 0.1, Vector3(side * 0.19, 0.035, z), Vector3(0, 0, 90), -1.0, 20)
-			hull.cylinder(steel, 0.012, 0.13, Vector3(side * 0.19, 0.035, z), Vector3(0, 0, 90))
 	VehiclePrint.put(hull, "nordhub_hell", 0.09, Vector3(0, 0.45, 0.152))
 	hull.cylinder(steel, 0.05, 0.06, PIVOT + Vector3(0, -0.02, 0), Vector3.ZERO, -1.0, 24)
 	hull.instance(self)
+	metal = steel
+	plate = dark
 
 	# Zwei Laschen vom Gabelrücken greifen über und unter die Haube und halten den Drehbolzen.
 	var yoke := Geo.new()
@@ -162,3 +192,5 @@ func _build_tiller(yellow: Material, dark: Material, steel: Material) -> void:
 		_switch.add_child(thumb)
 		# In der Hand liegt die Deichsel flach: Ihr +z zeigt dann nach oben.
 		grips.append(HandGrip.create(_lean, Vector3(side * GRIP, LONG, 0), Vector3(-side, 0, 0), Vector3(0, 0.55, 0.85), TUBE, thumb))
+		_thumbs.append(thumb)
+		_rests.append(grips[-1].basis)

@@ -13,6 +13,11 @@ const STEP_TURN := 0.35
 ## Im Gehen: so weit darf ein Fuß im Stand vom Schritt der Aufnahme abweichen (m, rad). Im Schwung holt er das auf.
 const OFF_MOST := 0.14
 const TURN_MOST := 0.6
+## An der Deichsel dreht man sich im Gehen um: Da bleibt der Fuß stehen, bis der andere trägt.
+const LED_OFF := 0.24
+const LED_TURN := 1.0
+## So viel schneller geht der Schritt höchstens, wenn der tragende Fuß an seine Grenze kommt.
+const HURRY := 2.0
 ## Damit ein Fuß stehen bleiben kann, sinkt die Hüfte höchstens so weit (m), im Gehen und im Stehen.
 const DROP_WALK := 0.04
 const DROP_STAND := 0.03
@@ -28,6 +33,11 @@ const BONES := [["Bip01 L Thigh", "Bip01 L Calf", "Bip01 L Foot", "Bip01 L Toe0"
 var walks := false
 ## Geht an der Deichsel der Hand-Ameise
 var led := false
+## Die Schritte laufen rückwärts.
+var backs := false
+var _swung_back: Array[bool] = [false, false]
+## Ab welcher Stelle des Schwungs aufgeholt wird
+var _begun: Array[float] = [0.0, 0.0]
 ## Steht mit festen Füßen. Weder noch: Es gilt die Aufnahme allein.
 var plants := false
 ## Wo im Doppelschritt, 0 bis 1, und je Fuß, von wann bis wann er dabei steht.
@@ -98,6 +108,16 @@ func _still_down(foot: int) -> float:
 		return 1.0
 	var span: Vector2 = stands[foot]
 	return span.y - phase if phase >= span.x else span.y - 1.0 - phase
+
+
+## Dreht oder schiebt sich der Körper an der Deichsel schneller über den tragenden Fuß, als der Schritt lang ist, kommt der
+## nächste Schritt früher. Sonst schleift der Fuß an seiner Grenze mit.
+func hurry() -> float:
+	var strain := 0.0
+	for i in 2:
+		if walks and led and is_down(i):
+			strain = maxf(strain, maxf(_off[i].length() / LED_OFF, absf(_turn[i]) / LED_TURN))
+	return 1.0 + HURRY * smoothstep(0.8, 1.2, strain)
 
 
 func apply(skeleton: Skeleton3D, delta: float) -> void:
@@ -237,19 +257,28 @@ func _walk(i: int, home: Transform3D, ball: Vector3, delta: float) -> Transform3
 		_off[i] -= heel if heel.length_squared() < toes.length_squared() else toes
 		var soft := exp(-8.0 * delta)
 		var far := _off[i].length()
-		if far > OFF_MOST:
-			_off[i] *= lerpf(OFF_MOST, far, soft) / far
-		if absf(_turn[i]) > TURN_MOST:
-			_turn[i] = lerpf(signf(_turn[i]) * TURN_MOST, _turn[i], soft)
+		var off_most := LED_OFF if led else OFF_MOST
+		var turn_most := LED_TURN if led else TURN_MOST
+		if far > off_most:
+			_off[i] *= lerpf(off_most, far, soft) / far
+		if absf(_turn[i]) > turn_most:
+			_turn[i] = lerpf(signf(_turn[i]) * turn_most, _turn[i], soft)
 	else:
 		# Sanft los und sanft wieder an, bis zum Aufsetzen ist alles aufgeholt.
-		if _swing[i] < 0.0:
-			_swing[i] = 0.0
+		var span: Vector2 = stands[i]
+		var gone := fposmod(span.x - phase if backs else phase - span.y, 1.0) / maxf(1.0 - (span.y - span.x), 0.05)
+		if _swing[i] < 0.0 or _swung_back[i] != backs:
+			# Kehrt sich mitten im Schwung der Schritt um, liegt sein Ziel auf der anderen Seite: Ab hier zählt neu, was noch
+			# aufzuholen ist.
+			if _swing[i] >= 0.0:
+				_off[i] = _flat(_shown[i].origin - home.origin)
+			_begun[i] = 0.0 if _swing[i] < 0.0 else minf(gone, 0.7)
+			_swing[i] = _begun[i]
+			_swung_back[i] = backs
 			_off_from[i] = _off[i]
 			_turn_from[i] = _turn[i]
-		var span: Vector2 = stands[i]
-		_swing[i] = maxf(_swing[i], fposmod(phase - span.y, 1.0) / maxf(1.0 - (span.y - span.x), 0.05))
-		var left := 1.0 - smoothstep(0.0, 0.9, _swing[i])
+		_swing[i] = maxf(_swing[i], gone)
+		var left := 1.0 - smoothstep(_begun[i], 0.9, _swing[i])
 		_off[i] = _off_from[i] * left
 		home.origin.y += lift * sin(PI * _swing[i]) * _swing[i] * 1.6
 		_turn[i] = _turn_from[i] * left
