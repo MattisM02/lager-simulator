@@ -775,6 +775,20 @@ func _stand_back(yaw: float) -> void:
 			_way.clear()
 			_moves.push_front([Move.DRIVE, at])
 			return
+	# Dahinter steht etwas, und dafür drehen kann er hier auch nicht: gerade hinaus, wie er steht, und von dort wieder vor den Platz.
+	var goal: Vector3 = _moves[1][1]
+	var known := _touches(vehicle.rotation.y)
+	for far: float in [1.0, 1.8, 2.6]:
+		var at := vehicle.position - vehicle.basis.z * far
+		var before := goal + out * (at - goal).dot(out)
+		if [far - 0.5, far].any(func(on: float) -> bool: return not _touches(vehicle.rotation.y, known, vehicle.position - vehicle.basis.z * on).is_empty()):
+			return
+		if (before - goal).dot(out) > 0.3 and grid.is_free(at) and grid.is_free(before) and (_swings_free(at, yaw, false) or _swings_free(at, yaw, true)):
+			_other_way = false
+			_way.clear()
+			_moves.push_front([Move.DRIVE, before])
+			_moves.push_front([Move.SLIDE, at])
+			return
 
 
 ## Unterwegs ausgewichen und deshalb anders herum angekommen als geplant: Vor dem Regal kommt er so nicht herum. Er fährt

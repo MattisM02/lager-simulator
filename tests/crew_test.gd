@@ -1401,6 +1401,33 @@ func test_two_at_the_drawbar_do_not_step_into_each_other() -> void:
 	check(deepest < 0.05, "Sie stehen %.1f cm ineinander" % (deepest * 100.0))
 
 
+## Aus einem Lauf mit Saat 102, Lage und Winkel von dort: Um Leuten auszuweichen, war der BT bis dicht vor die Palette am Lagerplatz
+## zurückgefahren. Dort kam er mit der langen Gabel nicht herum und stand 14 Sekunden, bis er aufgab.
+func test_hauler_turns_nearer_when_there_is_no_room_behind() -> void:
+	var member := await _hauler()
+	_send_player_away()
+	for x: float in [6.4, 8.0, 9.6]:
+		_pallet(Vector3(x, 0, -7.5), 12)
+	member.drop_duty()
+	member.jack.position = Vector3(8.0, 0, -4.54)
+	member.jack.rotation.y = 2.76
+	member.position = Vector3(9.2, 0, -4.0)
+	member.give(Duty.new(&"probe").mount(member.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	member.errand.drive._moves = [[StaffDrive.Move.LIFT, 0.0, 0.0], [StaffDrive.Move.SLIDE, Vector3(8.0, 0, -0.5)]]
+	member.errand.drive.result = &""
+	var seconds := 0.0
+	for i in 60 * 40:
+		await _look(1)
+		seconds = i / 60.0
+		if member.jack.position.distance_to(Vector3(8.0, 0, -0.5)) < 0.05:
+			break
+	check(seconds < 25.0, "Nach %.0f s steht er bei %s, gedreht %.1f" % [seconds, member.jack.position, member.jack.rotation.y])
+
+
 ## Aus einem Lauf mit Saat 3: Der BT hatte abgesetzt, ließ auf den letzten 30 cm jemanden vorbei und wollte danach zurück in die
 ## Lücke. Dort kam er nicht mehr herum und drehte 20 Sekunden lang hin und her.
 func test_who_only_wanted_out_does_not_come_back() -> void:
