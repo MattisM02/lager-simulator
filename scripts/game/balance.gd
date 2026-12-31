@@ -909,10 +909,6 @@ const CREW_DRAWBAR_NEAR := 0.45
 const CREW_THINKS := 1.0
 ## Auf- und Absteigen (s).
 const CREW_CLIMB := 0.6
-## Rangieren mit Plan: after = nach so vielen vergeblichen Anläufen wird einer gesucht, plans = so oft je Fahrt, step und turn = Raster
-## (m, Bogenmaß), change = so viel (m) zählt jeder Wechsel der Richtung, far = so weit (m) über das Ziel hinaus höchstens, looks = Stellungen je
-## Bild, most = so viele insgesamt, ahead = so weit (m) auf dem Weg voraus liegt das Ziel, gives_up = so lange (s) hält ihn etwas auf.
-const CREW_SHUNTS := {"after": 3, "plans": 4, "step": 0.35, "turn": PI / 12.0, "change": 0.5, "far": 4.0, "looks": 3, "most": 1200, "ahead": 2.5, "gives_up": 1.5}
 ## Fahren: pace = Teil des Höchsttempos, turn = Grad/s, ahead = so weit voraus (m) zielt man in die Kurve, patience = Sekunden
 ## vor einem Hindernis bis zum nächsten Weg, tries = so viele Wege, bis man aufgibt,
 ## wedged = so lange probiert er zu drehen, bevor er sich Platz verschafft,

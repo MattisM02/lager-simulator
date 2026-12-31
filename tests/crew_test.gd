@@ -1470,63 +1470,6 @@ func test_two_at_the_drawbar_do_not_step_into_each_other() -> void:
 	check(deepest < 0.05, "Sie stehen %.1f cm ineinander" % (deepest * 100.0))
 
 
-## Eine Sackgasse, in der man weder drehen noch geradeaus heraus kann: Der Plan findet das Vor und Zurück dazwischen.
-func test_shunting_finds_the_way_out_of_a_pocket() -> void:
-	var free := func(at: Vector3, yaw: float) -> bool:
-		# Ein 2 m langes Gerät zwischen zwei Wänden mit 1,7 m Abstand; offen ist es nur nach vorn, bei z < -2.
-		var tip := Vector3(sin(yaw), 0, cos(yaw))
-		return [-1.0, -0.5, 0.0, 0.5, 1.0].all(func(part: float) -> bool:
-			var point := at + tip * part
-			return point.z < -2.0 or absf(point.x) < 0.85 and point.z < 1.2)
-	var plan := Shunting.new(Vector3.ZERO, 0.0, Vector3(0, 0, 0), PI, free)
-	for i in 2000:
-		plan.think()
-		if plan.is_done:
-			break
-	check(not plan.moves.is_empty(), "Kein Plan gefunden")
-	var at := Vector3.ZERO
-	var yaw := 0.0
-	for one in plan.moves:
-		check(free.call(one[1], one[2]), "Der Plan führt durch die Wand: %s" % [one])
-		at = one[1]
-		yaw = one[2]
-	check(at.length() < 0.5 and absf(angle_difference(yaw, PI)) < 0.2, "Er endet bei %s, gedreht %.1f" % [at, yaw])
-	check(plan.moves.size() < 9, "%d Züge sind zu viele" % plan.moves.size())
-	var shut := Shunting.new(Vector3.ZERO, 0.0, Vector3(0, 0, 0), PI, func(at: Vector3, _yaw: float) -> bool: return at.length() < 0.5)
-	shut._free = func(_at: Vector3, _yaw: float) -> bool: return false
-	for i in 2000:
-		shut.think()
-	check(shut.is_done and shut.moves.is_empty(), "Wo nichts geht, findet er etwas")
-
-
-## In einer schmalen Sackgasse, mit dem Gesicht zum geschlossenen Ende: Drehen geht dort nirgends, hinaus nur weit rückwärts.
-func test_hand_jack_gets_out_of_a_dead_end() -> void:
-	await _start(1)
-	_send_player_away()
-	var member := await _only_one(FREE)
-	var jack := HandJack.new()
-	_game.add_child(jack)
-	jack.position = FREE
-	member.position = FREE + Vector3(0.9, 0, -1.6)
-	var duty := Duty.new(&"probe").mount(jack).wait(2.0).drive(FREE + Vector3(0, 0, 8))
-	member.give(duty)
-	for i in 60 * 10:
-		await _look(1)
-		if member.errand.rides():
-			break
-	for i in 5:
-		for x: float in [-1.0, 1.0]:
-			_pallet(FREE + Vector3(x, 0, 3.4 - i * 1.25), 12)
-	_pallet(FREE + Vector3(0, 0, -2.8), 12)
-	var seconds := 0.0
-	for i in 60 * 80:
-		await _look(1)
-		seconds = i / 60.0
-		if duty.is_over():
-			break
-	check(duty.reason == Duty.DONE and seconds < 45.0, "%s nach %.0f s bei %s, gedreht %.1f" % [duty.reason, seconds, jack.position, jack.rotation.y])
-
-
 ## Aus einem Lauf mit Saat 17: Neben der eigenen Palette lag das letzte Feld der Karte halb in ihr. Dort wollte sie zuerst hin und
 ## stand mit der Ware in der Hand 20 Sekunden davor.
 func test_the_last_steps_lead_straight_to_the_spot() -> void:
