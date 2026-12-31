@@ -1211,6 +1211,57 @@ func test_the_last_centimetres_out_wait_for_nobody() -> void:
 	check(drive._moves.is_empty(), "Er wartet auf den letzten Zentimetern: %s" % jack.position)
 
 
+## Aus einem Lauf mit Saat 3: Emre machte dem Stapler zu Fuß Platz und wollte dafür mitten ins Regal. Davor blieb er stehen, genau
+## dort, wo der Stapler auf ihn wartete, zwölf Sekunden lang.
+func test_who_makes_room_for_a_stower_stays_out_of_the_rack() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.orders.clear()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	var member := _game.crew.members()[0]
+	for i in 60 * 40:
+		await _look(1)
+		if member.order == null and member.duty == null and not member.errand.rides() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	stower.truck.position = Vector3(18.65, 0, 3.95)
+	stower.truck.rotation.y = 0.0
+	stower._steps.assign([[Stower.Step.LIFT, 2.0, 0.0]])
+	# Daneben stehen sein eigenes Gerät und das von jemandem, der dort packt.
+	for place: Vector3 in [Vector3(21.34, 0, 3.2), Vector3(21.81, 0, 5.5)]:
+		var parked := HandJack.new()
+		_game.add_child(parked)
+		parked.position = place
+		parked.rotation.y = -PI / 2
+	await physics_frames(3)
+	_game.crew._around._age = 0
+	_game.crew._around.refresh(_game, _game.crew.members())
+	var grid := _game.crew._grid
+	var through := []
+	for i in 60:
+		member.position = Vector3(18.4 + i % 12 * 0.4, 0, 1.9 + i / 12 * 0.3)
+		member.gait.stop()
+		member._lets_pass = 0.0
+		await physics_frames(1)
+		if _game.crew._right_of_way.standoff._steps_aside(member, stower.truck):
+			var at := member.gait.way[-1]
+			if range(4, 10).any(func(part: int) -> bool: return not grid.is_free(member.position.lerp(at, part / 10.0))):
+				through.append([member.position, at])
+	check(through.is_empty(), "Er will durch etwas hindurch: %s" % [through.slice(0, 3)])
+
+
+## Führte der Weg nicht ganz hin, vergaß er beim nächsten Ausweichen, wohin er wollte.
+func test_stepping_aside_keeps_the_goal() -> void:
+	await _start(1)
+	var member := _game.crew.members()[0]
+	member.wants = FREE + Vector3(4, 0, 0)
+	member.position = FREE
+	member.take_way(PackedVector3Array([FREE, FREE + Vector3(1, 0, 0)]))
+	member.step_aside(FREE + Vector3(0, 0, 1))
+	check(member.wants.distance_to(FREE + Vector3(4, 0, 0)) < 0.01, "Er will jetzt nach %s" % member.wants)
+
+
 ## Voller Versandplatz, und jemand steht in der freien Spur: Der BT-Fahrer fährt um ihn herum, statt ewig vor ihm zu rangieren.
 func test_hauler_drives_around_someone_in_his_lane() -> void:
 	var member := await _hauler()

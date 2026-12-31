@@ -57,6 +57,8 @@ var lanes: WalkGrid
 var grip: Grip
 ## Wohin sie will und noch keinen Weg hat; unendlich heißt nichts. Crew sucht je Bild einen Weg.
 var wants := Vector3.INF
+## Wohin er mit seinem jetzigen Weg eigentlich will. Der Weg selbst endet manchmal vorher, wenn gerade alles zugestellt ist.
+var _bound := Vector3.INF
 var _walked := 0.0
 var _speed := 0.0
 ## Eigenes Tempo, damit niemand im Gleichschritt geht.
@@ -263,6 +265,7 @@ func is_resting() -> bool:
 
 ## Den Weg, den Crew gefunden hat. Führt keiner näher heran, bleibt man, wo man ist.
 func take_way(path: PackedVector3Array) -> void:
+	_bound = aim()
 	wants = Vector3.INF
 	if gait.wants_way:
 		gait.reroute(path)
@@ -302,7 +305,9 @@ func needs_way() -> bool:
 func aim() -> Vector3:
 	if wants.is_finite():
 		return wants
-	return gait.way[-1] if gait.way else position
+	if gait.way.is_empty():
+		return position
+	return _bound if _bound.is_finite() else gait.way[-1]
 
 
 func can_be_cheered() -> bool:

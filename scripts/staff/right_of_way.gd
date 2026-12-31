@@ -68,7 +68,7 @@ func _let_walk(member: CrewMember, lanes: Array[Array]) -> void:
 		member.hold(EVERY * 2.0)
 		return
 	var at := spot(member.position, lane[0], wide + 0.1, func(spot: Vector3) -> bool:
-		return _crew._grid.is_free(spot) and member.errand.fits(spot) and not _crew._grid.is_cut(PackedVector3Array([spot]), member.position))
+		return _crew._grid.is_straight(member.position, spot) and member.errand.fits(spot))
 	if at.is_finite():
 		member.step_aside(at)
 

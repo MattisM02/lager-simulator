@@ -191,7 +191,7 @@ func _steps_aside(member: CrewMember, other: Vehicle) -> bool:
 		return false
 	var lane := PackedVector3Array([other.position, other.position - other.global_basis.z])
 	var at := RightOfWay.spot(member.position, lane, 0.5, func(spot: Vector3) -> bool:
-		if spot.distance_to(other.position) < Balance.CREW_STANDOFF.apart or not _crew._grid.is_free(spot) or not member.errand.fits(spot):
+		if spot.distance_to(other.position) < Balance.CREW_STANDOFF.apart or not _crew._grid.is_straight(member.position, spot) or not member.errand.fits(spot):
 			return false
 		# Das erste Stück führt noch am Fahrzeug entlang.
 		var steps := ceili(member.position.distance_to(spot) / 0.3)

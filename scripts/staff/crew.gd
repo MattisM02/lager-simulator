@@ -373,8 +373,7 @@ func _spot_aside(member: CrewMember, other: CrewMember) -> Vector3:
 		for i in 16:
 			var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 16)
 			var at := member.position + out * far
-			if out.dot(towards) < 0.2 and _is_beside_way(at, other) and _grid.is_free(at) and member.errand.fits(at) \
-					and not _grid.is_cut(PackedVector3Array([at]), member.position):
+			if out.dot(towards) < 0.2 and _is_beside_way(at, other) and member.errand.fits(at) and _grid.is_straight(member.position, at):
 				return at
 	return Vector3.INF
 

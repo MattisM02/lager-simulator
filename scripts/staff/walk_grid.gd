@@ -209,6 +209,12 @@ func is_cut(way: PackedVector3Array, from: Vector3) -> bool:
 	return false
 
 
+## Kommt man geradeaus dorthin, ohne durch Regal, Wand oder Gerät zu müssen? Die ersten Schritte zählen nicht, man steht oft eng.
+func is_straight(from: Vector3, to: Vector3) -> bool:
+	var steps := ceili(from.distance_to(to) / (CELL / 2.0))
+	return is_free(to) and range(2, steps).all(func(i: int) -> bool: return is_free(from.lerp(to, i / float(steps)))) and not is_cut(PackedVector3Array([to]), from)
+
+
 ## Wegpunkte auf dem Boden, Start und Ziel eingeschlossen. Ohne Weg geht es geradeaus.
 func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var start := _free_cell(from)
