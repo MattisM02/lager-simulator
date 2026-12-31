@@ -929,6 +929,8 @@ static func _add_posed(result: ArrayMesh, source: Mesh, without: AABB, cut: floa
 	if fit:
 		arrays[Mesh.ARRAY_VERTEX] = source.get_meta("fit")
 		arrays[Mesh.ARRAY_NORMAL] = source.get_meta("fit_turn")
+		arrays[Mesh.ARRAY_BONES] = source.get_meta("fit_bones")
+		arrays[Mesh.ARRAY_WEIGHTS] = source.get_meta("fit_weights")
 	# Fernstufen aus tools/refine_people.gd
 	var lods: Dictionary = source.get_meta("lods", {}).duplicate()
 	if without.has_volume():
