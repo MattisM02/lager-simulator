@@ -10,6 +10,8 @@ const EVERY := 0.2
 const STRIDE := 0.3
 ## So weit (m) sucht ein Fahrzeug den Platz neben der Spur: lieber schräg voraus als quer.
 const BESIDE: Array[float] = [2.3, 3.0, 1.7, 4.0, 1.2]
+## Weiter weg (m) sucht nur, wer zurücksetzt oder einer schwenkenden oder einfahrenden Gabel ausweicht.
+const FAR: Array[float] = [5.0, 6.0, 7.0, 8.0]
 
 var _crew: Crew
 var _game: Game
@@ -87,9 +89,7 @@ func _let_drive(member: CrewMember, lanes: Array[Array]) -> void:
 		drive.hold(EVERY * 2.0, lane[2])
 		return
 	var yaw := _along_it(drive.vehicle.rotation.y, lane[0])
-	var at := spot(drive.vehicle.position, lane[0], wide + 0.05, func(spot: Vector3) -> bool: return drive.has_room_at(spot, yaw), BESIDE)
-	if at.is_finite():
-		drive.pull_over(at, yaw)
+	make_room(drive, lane[0], wide + 0.05, yaw, func(_at: Vector3) -> bool: return true, BESIDE)
 
 
 func _let_stower(stower: Stower, lanes: Array[Array]) -> void:
@@ -153,6 +153,25 @@ static func _along_it(yaw: float, lane: PackedVector3Array) -> float:
 	var way := lane[1] - lane[0]
 	var along := atan2(-way.x, -way.z)
 	return along if absf(angle_difference(yaw, along)) < PI / 2 else along + PI
+
+
+## Räumt die Spur. Zuerst sucht er eine Stelle, zu der er losfahren kann, ohne seine Gabel durch jemanden zu drehen. Gibt es die
+## nicht, setzt er gerade zurück. Erst danach nimmt er auch eine, für die er rangieren muss.
+static func make_room(drive: StaffDrive, lane: PackedVector3Array, wide: float, yaw: float, suits: Callable, tries: Array[float]) -> bool:
+	var mine := drive.vehicle
+	var fits := func(at: Vector3) -> bool: return suits.call(at) and drive.has_room_at(at, yaw)
+	var at := spot(mine.position, lane, wide, func(at: Vector3) -> bool: return fits.call(at) and drive.can_head_for(at), tries)
+	if not at.is_finite():
+		var out := mine.global_basis.z * signf(mine.fork_tip)
+		for far in BESIDE + FAR:
+			var back := mine.position + out * far
+			if not _is_on(back, lane, wide) and not _is_on(back - out * Standoff.BODY, lane, wide) and suits.call(back) and drive.can_back_to(back):
+				drive.pull_over(back, mine.rotation.y, true)
+				return true
+		at = spot(mine.position, lane, wide, fits, tries)
+	if at.is_finite():
+		drive.pull_over(at, yaw)
+	return at.is_finite()
 
 
 ## Der nächste Platz neben der Spur, nicht auf dem Wendeplatz und nicht am Versand.

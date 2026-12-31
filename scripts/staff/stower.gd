@@ -734,6 +734,11 @@ func has_room_at(at: Vector3) -> bool:
 	return range(2, steps + 1).all(func(i: int) -> bool: return _grid.is_free(truck.position.lerp(at, float(i) / steps))) and not _is_taken(at, ROOM + Vector3(0.4, 0, 0.4), MASK)
 
 
+## Wohin er gerade einschiebt oder herausfährt, sonst unendlich.
+func slides_to() -> Vector3:
+	return _steps[0][1] if _steps and _steps[0][0] == Step.SLIDE else Vector3.INF
+
+
 ## Dreht er sich gerade auf der Stelle, mit einem guten Stück vor sich?
 func swings() -> bool:
 	return _steps and _steps[0][0] == Step.LIFT and absf(angle_difference(truck.rotation.y, _steps[0][2])) > 0.2

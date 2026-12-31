@@ -3,7 +3,7 @@ extends RefCounted
 ## Wie das Personal ein Fahrzeug bewegt: auf Wegen aus dem Wegenetz für Fahrzeuge, vorausschauend und nie durch jemanden
 ## hindurch. Aufnehmen und Absetzen laufen als kleine Schritte: ausrichten, heben, hinein, greifen, zurück.
 
-enum Move {DRIVE, LIFT, SLIDE, GRAB, DROP}
+enum Move {DRIVE, LIFT, SLIDE, GRAB, DROP, BACK}
 
 ## So weit vor einer Stellfläche (m) dreht der BT, sonst streift die Gabel die vordere Reihe.
 const IN_FRONT := 3.2
@@ -481,6 +481,8 @@ func _do(move: Array, delta: float) -> void:
 				_moves.pop_front()
 		Move.SLIDE:
 			_slide(move[1], delta)
+		Move.BACK:
+			_reverse(move[1], delta)
 		Move.GRAB:
 			_grab(move[1], move[2], move[3] if move.size() > 3 else [])
 		Move.DROP:
@@ -969,7 +971,7 @@ func has_room_at(at: Vector3, yaw: float) -> bool:
 
 
 ## Fährt aus der Spur eines BT und danach weiter, wohin er wollte.
-func pull_over(at: Vector3, yaw: float) -> void:
+func pull_over(at: Vector3, yaw: float, back := false) -> void:
 	_cleared = vehicle.position
 	if _moves and _moves[0][0] == Move.SLIDE:
 		# Danach setzt er genau hier wieder an, sonst schöbe er schräg hinein.
@@ -977,11 +979,42 @@ func pull_over(at: Vector3, yaw: float) -> void:
 		_moves.push_front([Move.DRIVE, vehicle.position])
 		_slid_from = Vector3.INF
 	_moves.push_front([Move.LIFT, vehicle.fork_height, yaw, &"vorfahrt"])
-	_moves.push_front([Move.DRIVE, at, &"vorfahrt"])
+	_moves.push_front([Move.BACK if back else Move.DRIVE, at, &"vorfahrt"])
 	_way = PackedVector3Array([at])
 	_creep = Vector3.ZERO
 	_retreat = 0
 	_tries = 0
+
+
+## Kann er dorthin losfahren, ohne beim Drehen etwas mitzunehmen?
+func can_head_for(at: Vector3) -> bool:
+	var way := at - vehicle.position
+	var turn := angle_difference(vehicle.rotation.y, atan2(-way.x, -way.z))
+	var steps := maxi(ceili(absf(turn) / 0.3), 1)
+	return range(1, steps + 1).all(func(i: int) -> bool: return _deepens(vehicle.rotation.y + turn * i / steps, vehicle.position).is_empty())
+
+
+## Kann er gerade zurücksetzen, mit der Gabel voran?
+func can_back_to(at: Vector3) -> bool:
+	if not grid.is_free(at):
+		return false
+	var steps := ceili(vehicle.position.distance_to(at) / 0.5)
+	return range(1, steps + 1).all(func(i: int) -> bool: return _deepens(vehicle.rotation.y, vehicle.position.lerp(at, float(i) / steps)).is_empty())
+
+
+## Rückwärts und langsam, ohne zu drehen.
+func _reverse(goal: Vector3, delta: float) -> void:
+	var gap := (goal - vehicle.position) * Vector3(1, 0, 1)
+	if gap.length() < 0.05:
+		_moves.pop_front()
+		return
+	_speed = move_toward(_speed, minf(_top() * 0.4, sqrt(1.5 * gap.length())), vehicle.acceleration * delta)
+	_roll(gap.normalized() * minf(_speed * delta, gap.length()), MASK, delta)
+
+
+## Wohin er gerade einschiebt oder herausfährt, sonst unendlich.
+func slides_to() -> Vector3:
+	return _moves[0][1] if _moves and _moves[0][0] == Move.SLIDE else Vector3.INF
 
 
 ## Dreht er sich gerade auf der Stelle, mit einem guten Stück vor sich?
