@@ -13,7 +13,7 @@ const LOOKS := 0.6
 ## Halbe Breite (m) einer Gabel.
 const FORK := 0.27
 ## Um so viel (m) schmaler prüft er zusätzlich: Streifen ist erlaubt, tiefer hinein geht es auf keiner Stufe.
-const SLIMS: Array[float] = [0.08, 0.2, 0.4]
+const SLIMS: Array[float] = [0.08, 0.2, 0.4, 0.6, 0.8]
 ## So weit voraus schaut er auf seinem Weg (m).
 const SIGHT: Array[float] = [0.6, 1.3, 2.1]
 ## Wer die Hand-Ameise zieht, geht weit vor ihr: Er muss auch vor sich selbst rechtzeitig halten.
@@ -735,6 +735,9 @@ func _creep_on(delta: float) -> void:
 func _roll(step: Vector3, mask: int, delta: float) -> void:
 	var hits := _deepens(vehicle.rotation.y, vehicle.position + step, mask)
 	if hits.is_empty():
+		if step.length() > 0.001 * delta:
+			# Er kommt voran: Dass er sich dabei noch nicht eindrehen kann, ist kein Verkeilen.
+			_stopped = 0.0
 		vehicle.position += step
 		_bumped = maxf(_bumped - delta, 0.0)
 		return
@@ -756,13 +759,13 @@ func _roll(step: Vector3, mask: int, delta: float) -> void:
 func _deepens(yaw: float, at: Vector3, mask := MASK) -> Array:
 	for slim in SLIMS:
 		var hits := _touches(yaw, [], at, slim).filter(func(what: Variant) -> bool:
-			return PhysicsServer3D.body_get_collision_layer(what[0] if what is Array else what) & mask != 0)
+			return PhysicsServer3D.body_get_collision_layer(what[0]) & mask != 0)
 		if hits.is_empty():
 			return hits
 		var known := _touches(vehicle.rotation.y, [], vehicle.position, slim)
 		hits = hits.filter(func(what: Variant) -> bool: return what not in known)
 		if hits:
-			return hits
+			return hits.map(func(what: Array) -> RID: return what[0])
 	return []
 
 
@@ -979,6 +982,11 @@ func pull_over(at: Vector3, yaw: float) -> void:
 	_creep = Vector3.ZERO
 	_retreat = 0
 	_tries = 0
+
+
+## Dreht er sich gerade auf der Stelle, mit einem guten Stück vor sich?
+func swings() -> bool:
+	return _moves and _moves[0][0] == Move.LIFT and absf(angle_difference(vehicle.rotation.y, _moves[0][2])) > 0.2
 
 
 ## Die Stelle, die er gerade für einen BT räumt, sonst unendlich.
@@ -1208,7 +1216,7 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 	# Von der Stirn bis hinter die Last.
 	var tip := BtModel.FORK_TIP + 0.1 if vehicle is LongJack else deep + signf(deep) * (0.7 if cargo() else 0.3)
 	var nose := BtModel.FRONT if vehicle is LongJack else -signf(deep) * 0.3
-	_box.size = Vector3((BtModel.HALF * 2.0 if vehicle is LongJack else 0.84) - slim, 1.0, absf(tip - nose) - slim)
+	_box.size = Vector3((BtModel.HALF * 2.0 if vehicle is LongJack else 0.84) - slim, 1.0, maxf(absf(tip - nose) - slim, 0.04))
 	_query.collision_mask = MASK
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
 	var turned := Basis(Vector3.UP, yaw)
@@ -1234,6 +1242,9 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 			_box.size = Vector3(0.32, 1.0, 0.32)
 			_query.collision_mask = Layers.WORLD
 			inside += space.intersect_shape(_query, 2)
+	if slim:
+		# Jede Form für sich: Wer die Person vor einer Ameise streift, darf deshalb noch nicht in die Ameise.
+		return hits.map(func(hit: Dictionary) -> Array: return [hit.rid, hit.get("shape", -1)])
 	var found := hits.map(func(hit: Dictionary) -> Variant: return hit.rid)
 	found += inside.map(func(hit: Dictionary) -> Variant: return [hit.rid])
 	return found.filter(func(what: Variant) -> bool: return what not in known)

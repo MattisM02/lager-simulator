@@ -6,12 +6,16 @@ extends RefCounted
 
 ## So nah (m) steht ein Fahrzeug jemandem zu Fuß im Weg.
 const NEAR := 1.3
+## So weit (m) reicht ein Fahrzeug auf der Seite ohne Gabel.
+const BODY := 1.6
+## Weiter weg (m) sucht nur, wer einer schwenkenden Gabel ausweicht.
+const FAR: Array[float] = [5.0, 6.0, 7.0, 8.0]
 
 var _crew: Crew
 var _game: Game
 ## Wer wartet: so lange (s) steckt er schon in einem Kreis.
 var _stuck := {}
-## Wer gerade räumt: [für wen, von welcher Stelle, wie lange schon].
+## Wer gerade räumt: [für wen, von welcher Stelle, wie lange schon, ob für dessen Drehung].
 var _clears := {}
 
 
@@ -122,12 +126,27 @@ func _resolve(ring: Array[Node3D]) -> void:
 	ring.sort_custom(func(a: Node3D, b: Node3D) -> bool: return _rank(a) < _rank(b))
 	for who in ring:
 		var other: Node3D = ring[-1] if ring[-1] != who else ring[0]
-		if not is_clearing(who) and _clear(who, _vehicle(other)):
-			_clears[who] = [other, _place(who), 0.0]
+		if not is_clearing(who) and _clear(who, other):
+			_clears[who] = [other, _place(who), 0.0, _swings(other)]
 			return
 
 
-func _clear(who: Node3D, other: Vehicle) -> bool:
+## Dreht er gerade Gabel und Ladung herum?
+static func _swings(who: Node3D) -> bool:
+	if _walks(who):
+		return false
+	return (who as Stower).swings() if who is Stower else (who as CrewMember).errand.drive.swings()
+
+
+## Ragte er dort mit seiner Länge in den Kreis, den der andere mit der Gabel beschreibt?
+static func _in_swing(at: Vector3, mine: Vehicle, other: Vehicle) -> bool:
+	var long := mine.global_basis.z * mine.fork_tip
+	var nearest := Geometry3D.get_closest_point_to_segment(other.position, at - long.normalized() * BODY, at + long)
+	return nearest.distance_to(other.position) < absf(other.fork_tip) + Balance.CREW_STANDOFF.swing
+
+
+func _clear(who: Node3D, waits: Node3D) -> bool:
+	var other := _vehicle(waits)
 	if other == null:
 		return false
 	if _walks(who):
@@ -135,13 +154,14 @@ func _clear(who: Node3D, other: Vehicle) -> bool:
 	var mine := _vehicle(who)
 	var ahead := -other.global_basis.z * Balance.CREW_STANDOFF.apart
 	var lane := PackedVector3Array([other.position - ahead * 0.3, other.position + ahead])
+	var swings := _swings(waits)
 	var is_open := func(at: Vector3) -> bool:
-		if at.distance_to(other.position) < Balance.CREW_STANDOFF.apart:
+		if at.distance_to(other.position) < Balance.CREW_STANDOFF.apart or swings and _in_swing(at, mine, other):
 			return false
 		return (who as Stower).has_room_at(at) if who is Stower else (who as CrewMember).errand.drive.has_room_at(at, mine.rotation.y)
 	if who is Stower and not (who as Stower).can_clear() or who is CrewMember and not (who as CrewMember).errand.drive.can_clear():
 		return false
-	var at := RightOfWay.spot(mine.position, lane, BtModel.HALF + 0.6, is_open, RightOfWay.BESIDE)
+	var at := RightOfWay.spot(mine.position, lane, BtModel.HALF + 0.6, is_open, RightOfWay.BESIDE + FAR if swings else RightOfWay.BESIDE)
 	if not at.is_finite():
 		return false
 	if who is Stower:
@@ -174,7 +194,9 @@ func _end_clearing(delta: float) -> void:
 		if not is_instance_valid(who) or not is_instance_valid(clears[0]) or _vehicle(clears[0]) == null:
 			_clears.erase(who)
 			continue
-		var gone: bool = _vehicle(clears[0]).position.distance_to(clears[1]) > Balance.CREW_STANDOFF.apart + 0.5 or _is_done(clears[0])
+		# Wer für eine schwenkende Gabel wegfuhr, stand schon vorher weiter weg. Er wartet, bis die Drehung geschafft ist.
+		var gone: bool = _vehicle(clears[0]).position.distance_to(clears[1]) > Balance.CREW_STANDOFF.apart + 0.5
+		gone = (not _swings(clears[0]) if clears[3] else gone) or _is_done(clears[0])
 		if gone or clears[2] > Balance.CREW_STANDOFF.longest:
 			_clears.erase(who)
 			if _walks(who):

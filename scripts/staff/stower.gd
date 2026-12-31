@@ -670,9 +670,9 @@ func _touches(at: Vector3, yaw: float) -> bool:
 		var hits := _outline_hits(there, slim)
 		if hits.is_empty():
 			return false
-		var known := _outline_hits(truck.transform, slim).map(func(hit: Dictionary) -> RID: return hit.rid)
+		var known := _outline_hits(truck.transform, slim).map(func(hit: Dictionary) -> Array: return [hit.rid, hit.shape])
 		for hit in hits:
-			if hit.rid not in known:
+			if [hit.rid, hit.shape] not in known:
 				_found = hit.collider
 				return true
 	return false
@@ -693,7 +693,7 @@ func _outline_hits(there: Transform3D, slim: float) -> Array[Dictionary]:
 		for other in _game.crew.forks():
 			if is_instance_valid(other) and other != truck and other.global_position.distance_to(there.origin) < 7.0 \
 					and Geometry2D.intersect_polygons(room, StaffDrive.fork_outline(other)):
-				hits.append({"rid": other.get_rid(), "collider": other})
+				hits.append({"rid": other.get_rid(), "collider": other, "shape": -1})
 	return hits
 
 
@@ -732,6 +732,11 @@ func has_room_at(at: Vector3) -> bool:
 	var steps := ceili(truck.position.distance_to(at) / 0.4)
 	# Die erste Probe liegt noch bei ihm selbst.
 	return range(2, steps + 1).all(func(i: int) -> bool: return _grid.is_free(truck.position.lerp(at, float(i) / steps))) and not _is_taken(at, ROOM + Vector3(0.4, 0, 0.4), MASK)
+
+
+## Dreht er sich gerade auf der Stelle, mit einem guten Stück vor sich?
+func swings() -> bool:
+	return _steps and _steps[0][0] == Step.LIFT and absf(angle_difference(truck.rotation.y, _steps[0][2])) > 0.2
 
 
 ## Macht einem BT die Spur frei und überlegt danach neu, womit er weitermacht.

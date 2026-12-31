@@ -1896,6 +1896,57 @@ func test_nobody_rolls_into_what_he_did_not_see() -> void:
 	parked.queue_free()
 
 
+## Der BT streifte beim Drehen erst die Person vor einer Ameise. Damit galt die ganze Ameise als berührt, und er schwenkte die
+## Gabel mitten durch sie hindurch.
+func test_hauler_never_swings_his_fork_through_a_hand_jack() -> void:
+	await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.drop_duty()
+	hauler.hauling._pause = INF
+	var jack := hauler.jack
+	jack.position = FREE
+	jack.rotation.y = -1.1
+	hauler.position = FREE + Vector3(1.4, 0, 1.2)
+	var parked := HandJack.new()
+	_game.add_child(parked)
+	parked.position = FREE + Vector3(-1.7, 0, 2.48)
+	parked.rotation.y = 0.98
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, BtModel.LOADS[0]), 12))
+	hauler.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if hauler.errand.rides():
+			break
+	# Dort geht sonst, wer sie zieht. An dem streift der BT schon.
+	var part := CollisionShape3D.new()
+	part.shape = BoxShape3D.new()
+	(part.shape as BoxShape3D).size = Vector3(0.36, 1.0, 0.36)
+	parked.add_child(part)
+	part.position = Vector3(0, 0.86, -1.6)
+	await physics_frames(2)
+	var drive := hauler.errand.drive
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.LIFT, 0.08, 0.0]] as Array[Array]
+	drive._tries = -100
+	var through := 0
+	for i in 60 * 4:
+		await _look(1)
+		var query := PhysicsShapeQueryParameters3D.new()
+		var tight := BoxShape3D.new()
+		tight.size = Vector3(BtModel.HALF * 2.0 - 0.3, 0.4, BtModel.FORK_TIP - 0.3)
+		query.shape = tight
+		query.transform = jack.global_transform.translated_local(Vector3(0, 0.4, BtModel.FORK_TIP / 2.0))
+		query.collision_mask = Layers.VEHICLE
+		query.exclude = [jack.get_rid()]
+		for hit in jack.get_world_3d().direct_space_state.intersect_shape(query):
+			through += int(hit.collider == parked and parked.shape_owner_get_owner(parked.shape_find_owner(hit.shape)) != part)
+		if drive._moves.size() != 1 or drive._retreat:
+			break
+	parked.queue_free()
+	check(through == 0, "Er schwenkt die Gabel %.1f s durch die Ameise" % (through / 60.0))
+
+
 ## Er drehte Gabel und Ladung durch alles, was neben ihm stand. Jetzt dreht er andersherum und kommt trotzdem an.
 func test_stower_never_swings_his_load_through_something() -> void:
 	await _start(1, 4)
