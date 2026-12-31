@@ -529,9 +529,10 @@ func _work(delta: float) -> void:
 		Step.DRIVE:
 			_drive(step[1], delta)
 		Step.LIFT:
-			if _waits_for_people(Vector3.ZERO, absf(angle_difference(truck.rotation.y, step[2])) > 0.05, delta):
+			if _waits_for_people(Vector3.ZERO, _swing_left(step[2]), delta):
 				return
-			if _waits(truck.position, Vector3(1.6, 1.0, 1.6), delta) or not _turn_to(step[2], delta):
+			# Woran die Gabel wirklich stieße, weiß _turn_to und dreht dann andersherum oder rangiert.
+			if not _turn_to(step[2], delta):
 				return
 			_set_fork(move_toward(truck.fork_height, step[1], Vehicle.FORK_SPEED * _game.progress.fork_factor(&"stapler") * delta))
 			if is_equal_approx(truck.fork_height, step[1]):
@@ -579,7 +580,7 @@ func _drive(goal: Vector3, delta: float) -> void:
 
 func _slide(goal: Vector3, delta: float) -> void:
 	var gap := goal - truck.position
-	if _waits_for_people(gap, false, delta) or _waits(truck.position + gap.normalized() * 1.4, FRONT, delta):
+	if _waits_for_people(gap, 0.0, delta) or _waits(truck.position + gap.normalized() * 1.4, FRONT, delta):
 		return
 	_move(goal, _pace() * 0.4, delta)
 	if truck.position.distance_to(goal) < 0.01:
@@ -745,9 +746,9 @@ func _touches(at: Vector3, yaw: float, mask := Layers.SOLID | Layers.LOOSE) -> b
 		var hits := _outline_hits(there, slim, mask)
 		if hits.is_empty():
 			return false
-		var known := _outline_hits(truck.transform, slim, mask).map(func(hit: Dictionary) -> Array: return [hit.rid, hit.shape])
+		var known := _outline_hits(truck.transform, slim, mask).map(func(hit: Dictionary) -> Array: return [hit.rid, hit.shape, hit.part])
 		for hit in hits:
-			if [hit.rid, hit.shape] not in known:
+			if [hit.rid, hit.shape, hit.part] not in known:
 				_found = hit.collider
 				return true
 	return false
@@ -763,12 +764,14 @@ func _outline_hits(there: Transform3D, slim: float, mask: int) -> Array[Dictiona
 	for part: Array in [[Vector3(1.06, 1.0, 1.96), 0.2], [Vector3(0.84 if cargo() else 0.54, 1.0, 1.4), -1.45]]:
 		box.size = (part[0] - Vector3(slim, 0, slim)).maxf(0.04)
 		query.transform = there * Transform3D(Basis.IDENTITY, Vector3(0, StaffDrive.LOOKS, part[1]))
-		hits += get_world_3d().direct_space_state.intersect_shape(query, StaffDrive.MOST)
+		for hit in get_world_3d().direct_space_state.intersect_shape(query, StaffDrive.MOST):
+			hit.part = part[1]
+			hits.append(hit)
 		var room := StaffDrive._outline(query.transform, -box.size.x / 2.0, box.size.x / 2.0, -box.size.z / 2.0, box.size.z / 2.0)
 		for other in _game.crew.forks():
 			if is_instance_valid(other) and other != truck and other.global_position.distance_to(there.origin) < 7.0 \
 					and Geometry2D.intersect_polygons(room, StaffDrive.fork_outline(other)):
-				hits.append({"rid": other.get_rid(), "collider": other, "shape": -1})
+				hits.append({"rid": other.get_rid(), "collider": other, "shape": -1, "part": part[1]})
 	return hits
 
 
@@ -864,15 +867,24 @@ func _is_manned(goal: Vector3, at: Vector3) -> bool:
 
 
 ## Steht jemand zu nah, dort wohin er fährt, dreht oder hebt, wartet er. Durch Leute fährt er nie; dauert es, bittet er um Platz.
-func _waits_for_people(way: Vector3, turns: bool, delta: float) -> bool:
+## turn: So weit (Bogenmaß) dreht er dabei noch, mit Vorzeichen. Es zählt nur, wer dort steht, wo die Gabel vorbeikommt.
+func _waits_for_people(way: Vector3, turn: float, delta: float) -> bool:
 	var ahead := way.dot(-truck.global_basis.z) >= 0.0
 	var close := func(who: Vector3) -> bool:
 		var local := truck.to_local(who)
-		if turns:
-			return Vector2(local.x, local.z).length() < 2.1 + Balance.STOWER_KEEPS
+		if turn:
+			return _is_in_swing(local, turn)
 		if absf(local.x) > 0.6 + Balance.STOWER_KEEPS:
 			return false
 		return local.z < 0.0 and local.z > -2.1 - Balance.STOWER_KEEPS if ahead else local.z > 0.0 and local.z < 1.3 + Balance.STOWER_KEEPS
+	if turn and _spin == 0.0 and _people().any(close):
+		# Andersherum steht vielleicht niemand.
+		var other := turn - TAU * signf(turn)
+		if not _people().any(func(who: Vector3) -> bool: return _is_in_swing(truck.to_local(who), other)) and _swings <= Balance.STOWER.swings \
+				and not _touches(truck.position, truck.rotation.y + signf(other) * 0.05):
+			_spin = signf(other)
+			_swings += 1
+			return false
 	if not _people().any(close):
 		_asks = 0.0
 		_vain = 0
@@ -889,8 +901,33 @@ func _waits_for_people(way: Vector3, turns: bool, delta: float) -> bool:
 				member.picking.make_room()
 		_vain += 1
 		if _vain > 1 and ahead:
+			var steps := _steps
 			_back_out()
+			if turn and _steps == steps:
+				# Zurück geht es auch nicht. Stünde er weiter hier, versperrte er allen die Gasse.
+				_vain = 0
+				_give_up()
 	return true
+
+
+## Wie weit er noch dreht, bis er so steht, mit Vorzeichen; 0, wenn es kaum der Rede wert ist.
+func _swing_left(yaw: float) -> float:
+	var left := angle_difference(truck.rotation.y, yaw)
+	if absf(left) <= 0.05:
+		return 0.0
+	return left - TAU * signf(left) if _spin and signf(left) != _spin else left
+
+
+## Steht jemand (in seinem Raum) dort, wo Gabel oder Heck beim Drehen vorbeikommen, mit etwas Abstand?
+func _is_in_swing(local: Vector3, turn: float) -> bool:
+	var far := Vector2(local.x, local.z).length()
+	if far < 1.2 + Balance.STOWER_KEEPS:
+		return true
+	if far > 2.1 + Balance.STOWER_KEEPS:
+		return false
+	var at := atan2(-local.x, -local.z)
+	var room := (0.5 + Balance.STOWER_KEEPS) / far
+	return [at - TAU, at, at + TAU].any(func(one: float) -> bool: return one > minf(turn, 0.0) - room and one < maxf(turn, 0.0) + room)
 
 
 ## Wer vor ihm steht, kommt nicht weg: Dann setzt er selbst gerade zurück, lässt ihn heraus und nimmt danach neu Anlauf.

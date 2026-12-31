@@ -1264,6 +1264,7 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 	var space := vehicle.get_world_3d().direct_space_state
 	# Genug für ein dichtes Feld: Fiele das letzte weg, wäre es für ihn nicht da.
 	var hits := space.intersect_shape(_query, MOST) + _forks_at(_query.transform, _box.size)
+	var rump := hits.size()
 	var inside: Array[Dictionary] = []
 	if vehicle is HandJack:
 		# Wer sie zieht, geht vor ihr und schwenkt mit. Findet sich so kein Weg, rückt man an der Ware vorbei, durch Geräte nie.
@@ -1288,8 +1289,9 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 			_query.collision_mask = Layers.WORLD
 			inside += space.intersect_shape(_query, MOST)
 	if slim:
-		# Jede Form für sich: Wer die Person vor einer Ameise streift, darf deshalb noch nicht in die Ameise.
-		return hits.map(func(hit: Dictionary) -> Array: return [hit.rid, hit.get("shape", -1)])
+		# Jede Form für sich, auch die eigenen: Wer die Person vor einer Ameise streift, darf deshalb noch nicht in die Ameise.
+		# Und wessen Gerät etwas streift, der tritt nicht auch noch selbst hinein.
+		return range(hits.size()).map(func(i: int) -> Array: return [hits[i].rid, hits[i].get("shape", -1), i < rump])
 	var found := hits.map(func(hit: Dictionary) -> Variant: return hit.rid)
 	found += inside.map(func(hit: Dictionary) -> Variant: return [hit.rid])
 	return found.filter(func(what: Variant) -> bool: return what not in known)

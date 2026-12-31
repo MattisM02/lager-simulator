@@ -2108,6 +2108,76 @@ func test_hand_jack_looks_where_its_driver_will_stand() -> void:
 	check(not drive._touches(jack.rotation.y, [], jack.position + Vector3(0, 0, -0.3)).is_empty(), "Er sieht den Stapler nicht, vor den er gleich tritt")
 
 
+## Streifte schon das Gerät einen Stapler, galt der auch für die Person an der Deichsel als bekannt, und sie trat hinein.
+func test_a_grazing_jack_does_not_let_its_driver_through() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	await _look(60)
+	# Ein langer Klotz schräg neben ihm: hinten am Gerät, vorn knapp neben der Person.
+	var block := Vehicle.new()
+	var form := CollisionShape3D.new()
+	form.shape = BoxShape3D.new()
+	(form.shape as BoxShape3D).size = Vector3(0.4, 1.4, 4.0)
+	form.position.y = 0.7
+	block.collision_layer = Layers.VEHICLE
+	block.set_physics_process(false)
+	block.add_child(form)
+	_game.add_child(block)
+	block.position = FREE + Vector3(0.51, 0, 0.0)
+	await physics_frames(2)
+	var drive := member.errand.drive
+	check(not drive._touches(jack.rotation.y, [], jack.position, 0.08).is_empty(), "Das Gerät streift nicht")
+	var turned := 0.0
+	while turned < 0.6 and drive._deepens(jack.rotation.y - turned, jack.position).is_empty():
+		turned += 0.02
+	var person := jack.global_position + Basis(Vector3.UP, -turned) * (jack.stand())
+	check(person.x - FREE.x < 0.2, "Nach %.2f gedreht tritt sie %.2f m hinein" % [turned, person.x - FREE.x - 0.13])
+	block.free()
+
+
+## Aus einem Lauf mit Saat 3: Er wollte in der Gasse drehen, daneben stand eine abgestellte Ameise und jemand packte. Er
+## wartete ohne Ende, versperrte allen den Weg und hatte dabei auf der anderen Seite Platz.
+func test_stower_turns_the_free_way_round_past_a_picker() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	var truck := stower.truck
+	var parked := HandJack.new()
+	_game.add_child(parked)
+	parked.position = FREE + Vector3(-0.24, 0, -1.94)
+	var member := await _only_one(FREE + Vector3(-1.0, 0, -2.3))
+	truck.position = FREE
+	truck.rotation.y = -0.38
+	await physics_frames(3)
+	stower._pause = 0.0
+	stower._steps = [[Stower.Step.LIFT, 0.0, 1.05]] as Array[Array]
+	var steps: Array = stower._steps
+	var seconds := 0.0
+	for i in 60 * 40:
+		member.position = FREE + Vector3(-1.0, 0, -2.3)
+		await _look(1)
+		seconds = i / 60.0
+		if stower._steps != steps or stower._steps.is_empty():
+			break
+	check(seconds < 15.0 and absf(angle_difference(truck.rotation.y, 1.05)) < 0.1, "Nach %.0f s steht er bei %.2f" % [seconds, truck.rotation.y])
+
+
 ## Er drehte Gabel und Ladung durch alles, was neben ihm stand. Jetzt dreht er andersherum und kommt trotzdem an.
 func test_stower_never_swings_his_load_through_something() -> void:
 	await _start(1, 4)
