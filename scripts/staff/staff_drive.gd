@@ -13,10 +13,14 @@ const IN_FRONT := 3.2
 const MASK := Layers.SOLID | Layers.LOOSE | Layers.PLAYER | Layers.STAFF
 ## Mitte (m) aller Prüfkörper, die 1 m hoch sind: Sie beginnen 10 cm über dem Boden und sehen so auch eine leere Palette.
 const LOOKS := 0.6
+## Wer steht und was hoch geladen ist, stößt auch an, was über Kopfhöhe des Geräts hängt, etwa eine angehobene Ladung: Mitte und
+## Höhe (m) der Prüfform dafür.
+const LOOKS_TALL := 0.95
+const TALL := 1.6
 ## Halbe Breite (m) einer Gabel.
 const FORK := 0.27
 ## Um so viel (m) schmaler prüft er zusätzlich: Streifen ist erlaubt, tiefer hinein geht es auf keiner Stufe.
-const SLIMS: Array[float] = [0.08, 0.12, 0.16, 0.2, 0.4, 0.6, 0.8]
+const SLIMS: Array[float] = [0.08, 0.12, 0.16, 0.2, 0.26, 0.32, 0.4, 0.5, 0.6, 0.8]
 ## So weit voraus schaut er auf seinem Weg (m).
 const SIGHT: Array[float] = [0.6, 1.3, 2.1]
 ## Wer die Hand-Ameise zieht, geht weit vor ihr: Er muss auch vor sich selbst rechtzeitig halten.
@@ -608,12 +612,11 @@ func _drive(goal: Vector3, delta: float) -> void:
 		_closing = 0.0
 		_turn_to(yaw, delta)
 	elif turns:
-		# Kommt die Person nicht an die Deichsel heran, weil dort etwas steht, dreht er hier nicht: erst ein Stück zurück.
+		# Kommt die Person nicht an die Deichsel heran, weil dort etwas steht, dreht er hier nicht, sondern ein Stück weiter.
 		_closing += delta
 		if _closing > Balance.CREW_DRIVE.closes:
 			_closing = 0.0
-			_retreat = BACK
-			_way.clear()
+			_get_loose(yaw, true)
 			return
 	var off := absf(angle_difference(vehicle.rotation.y, yaw)) if turns else 0.0
 	var left := gap.length()
@@ -669,7 +672,7 @@ func is_queued() -> bool:
 
 
 ## Kein Platz zum Drehen: erst gerade ein Stück heraus, vorwärts oder rückwärts, sonst auf der eigenen Spur zurück.
-func _get_loose(yaw: float) -> void:
+func _get_loose(yaw: float, not_here := false) -> void:
 	_tugs += 1
 	if vehicle is LongJack and _tugs % 6 == 0 and not _trail.is_empty():
 		# So wird es nichts. Er setzt auf seiner Spur zurück, bis er wieder Platz zum Drehen hat.
@@ -694,7 +697,7 @@ func _get_loose(yaw: float) -> void:
 		for way: float in [-1.0, 1.0]:
 			var by := vehicle.basis.z * way * far
 			# Hier ging es schon mehrmals nicht: Die grobe Probe täuscht, er muss ein Stück weg.
-			if far == 0.0 and _tugs > 4:
+			if far == 0.0 and (not_here or _tugs > 4):
 				continue
 			if far > 0.0 and range(1, 5).any(func(i: int) -> bool: return not _touches(vehicle.rotation.y, known, vehicle.position + by * i / 4.0).is_empty()):
 				continue
@@ -1216,11 +1219,11 @@ func _hit(at: Vector3, yaw: float, room: Vector3) -> Node3D:
 
 ## Die leere Gabel eines anderen BT ragt weit heraus, hat aber keinen Körper: Sie soll ja unter Paletten passen.
 ## Im Weg ist sie trotzdem.
-func _forks_at(there: Transform3D, room: Vector3) -> Array[Dictionary]:
+func _forks_at(there: Transform3D, room: Vector3, only_long := false) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	var box := PackedVector2Array()
 	for other in (who.get_parent() as Crew).forks():
-		if not is_instance_valid(other) or other == vehicle or other.global_position.distance_to(there.origin) > BtModel.FORK_TIP + room.length():
+		if not is_instance_valid(other) or other == vehicle or only_long and not other is LongJack or other.global_position.distance_to(there.origin) > BtModel.FORK_TIP + room.length():
 			continue
 		if box.is_empty():
 			box = _outline(there, -room.x / 2.0, room.x / 2.0, -room.z / 2.0, room.z / 2.0)
@@ -1341,13 +1344,15 @@ func _turning() -> float:
 func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0) -> Array:
 	var deep := _deep()
 	# Von der Stirn bis hinter die Last.
+	var high := LOOKS_TALL if cargo() else LOOKS
+	var size := TALL if cargo() else 1.0
 	var tip := BtModel.FORK_TIP + 0.1 if vehicle is LongJack else deep + signf(deep) * (0.7 if cargo() else 0.3)
 	var nose := BtModel.FRONT if vehicle is LongJack else -signf(deep) * 0.3
-	_box.size = Vector3((BtModel.HALF * 2.0 if vehicle is LongJack else 0.84) - slim, 1.0, maxf(absf(tip - nose) - slim, 0.04))
+	_box.size = Vector3((BtModel.HALF * 2.0 if vehicle is LongJack else 0.84) - slim, size, maxf(absf(tip - nose) - slim, 0.04))
 	_query.collision_mask = MASK
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
 	var turned := Basis(Vector3.UP, yaw)
-	_query.transform = Transform3D(turned, at + turned * Vector3(0, LOOKS, (tip + nose) * 0.5))
+	_query.transform = Transform3D(turned, at + turned * Vector3(0, high, (tip + nose) * 0.5))
 	var space := vehicle.get_world_3d().direct_space_state
 	# Genug für ein dichtes Feld: Fiele das letzte weg, wäre es für ihn nicht da.
 	var hits := space.intersect_shape(_query, MOST) + _forks_at(_query.transform, _box.size)
@@ -1364,21 +1369,21 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 		# Der Kasten reicht vom Gerät über die Deichsel bis dorthin, wohin er gerade nachrückt. Wo er noch ist, war schon frei.
 		var seat := (vehicle as HandJack).stand()
 		var reach := maxf(seat.length() - absf(nose), 0.0)
-		_box.size = Vector3(maxf(0.44 - slim, 0.05), 1.0, maxf(reach + 0.22 - slim, 0.05))
-		_query.transform = Transform3D(turned, at) * Transform3D(Basis(Vector3.UP, atan2(seat.x, seat.z)), Vector3.UP * LOOKS).translated_local(Vector3(0, 0, absf(nose) + (reach + 0.22) / 2.0))
-		# Auch über die Gabel eines BT tritt sie nicht: Setzt der zurück, stünde sie sonst in ihm.
-		var near := space.intersect_shape(_query, MOST) + _forks_at(_query.transform, _box.size)
+		_box.size = Vector3(maxf(0.44 - slim, 0.05), TALL, maxf(reach + 0.22 - slim, 0.05))
+		_query.transform = Transform3D(turned, at) * Transform3D(Basis(Vector3.UP, atan2(seat.x, seat.z)), Vector3.UP * LOOKS_TALL).translated_local(Vector3(0, 0, absf(nose) + (reach + 0.22) / 2.0))
+		# Auch über die Gabel eines BT tritt sie nicht: Setzt der zurück, stünde sie sonst in ihm. Über eine kurze steigt sie.
+		var near := space.intersect_shape(_query, MOST) + _forks_at(_query.transform, _box.size, true)
 		hits += near
 		var lags := vehicle.seat
 		if lags.distance_to(seat) > 0.1 and at.distance_to(vehicle.position) < 0.3:
 			# Er rückt noch nach oder wechselt die Seite: Auch wo er gerade steht, muss Platz sein.
-			_box.size = Vector3(maxf(0.44 - slim, 0.05), 1.0, maxf(0.44 - slim, 0.05))
-			_query.transform = Transform3D(turned, at + turned * (lags + Vector3.UP * LOOKS))
+			_box.size = Vector3(maxf(0.44 - slim, 0.05), TALL, maxf(0.44 - slim, 0.05))
+			_query.transform = Transform3D(turned, at + turned * (lags + Vector3.UP * LOOKS_TALL))
 			hits += space.intersect_shape(_query, MOST)
 		if near and slim:
 			# Die Person noch einmal für sich: Was neben der schmalen Deichsel steht, darf sie deshalb noch nicht streifen.
-			_box.size = Vector3(maxf(0.44 - slim, 0.05), 1.0, maxf(0.44 - slim, 0.05))
-			_query.transform = Transform3D(turned, at + turned * (seat + Vector3.UP * LOOKS))
+			_box.size = Vector3(maxf(0.44 - slim, 0.05), TALL, maxf(0.44 - slim, 0.05))
+			_query.transform = Transform3D(turned, at + turned * (seat + Vector3.UP * LOOKS_TALL))
 			own = hits.size()
 			hits += space.intersect_shape(_query, MOST)
 		if near and not slim:

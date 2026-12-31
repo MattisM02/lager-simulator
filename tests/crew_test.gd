@@ -2147,10 +2147,11 @@ func test_drawbar_swings_back_into_nobody() -> void:
 		await _look(1)
 		if member.errand.rides():
 			break
-	jack.steer = -0.55
 	await _look(60)
-	jack.steer = -0.55
-	await _look(1)
+	# So lange eingeschlagen, bis die Person auch dort steht.
+	for i in 60:
+		jack.steer = -0.55
+		await _look(1)
 	var truck := Forklift.new()
 	_game.add_child(truck)
 	truck.position = FREE + Vector3(3.0, 0, 3.0)
@@ -2309,23 +2310,22 @@ func test_way_leads_around_an_empty_fork() -> void:
 	jack.position = FREE + Vector3(-6, 0, 0)
 	jack.rotation.y = -PI / 2
 	member.position = FREE + Vector3(-4.2, 0, 0.4)
-	var parked := LongJack.new()
+	var parked := HandJack.new()
 	_game.add_child(parked)
-	parked.position = FREE + Vector3(0, 0, -1.8)
+	parked.position = FREE + Vector3(0, 0, 2.9)
+	parked.rotation.y = PI
 	await _look(60 * 6)
-	member.give(Duty.new(&"probe").mount(jack).drive(FREE + Vector3(6, 0, 0)))
-	var drive := member.errand.drive
+	member.give(Duty.new(&"probe").mount(jack).wait(60.0))
 	for i in 60 * 10:
 		await _look(1)
-		if drive._way:
+		if member.errand.rides():
 			break
-	var fork := StaffDrive.fork_outline(parked)
-	var from := jack.position
-	var cuts := false
-	for to in drive._way:
-		cuts = cuts or not Geometry2D.intersect_polyline_with_polygon([Vector2(from.x, from.z), Vector2(to.x, to.z)], fork).is_empty()
-		from = to
-	check(not drive._way.is_empty() and not cuts, "Der Weg führt über die Gabel: %s" % drive._way)
+	var drive := member.errand.drive
+	var tip := parked.to_global(Vector3(0, 0, parked.fork_tip))
+	drive._mind_others()
+	var weighs := func(at: Vector3) -> float: return drive.grid._grid.get_point_weight_scale(drive.grid._cell(at))
+	check(weighs.call(tip) >= Balance.CREW_BLOCK_DETOUR, "Der Weg über die Gabelspitze %s kostet nichts" % tip)
+	check(weighs.call(FREE + Vector3(0, 0, -1)) < Balance.CREW_BLOCK_DETOUR, "Auf der Karte ist zu viel gesperrt")
 
 
 ## Aus einem Lauf mit Saat 3: Er wollte in der Gasse drehen, daneben stand eine abgestellte Ameise und jemand packte. Er
@@ -2439,6 +2439,34 @@ func test_driver_who_cannot_step_up_to_the_drawbar_backs_off() -> void:
 		if duty.is_over():
 			break
 	check(duty.reason == Duty.DONE and seconds < 24.0, "Nach %.0f s: %s bei %s" % [seconds, duty.reason, jack.position])
+
+
+## Aus einem Lauf mit Saat 5: Ein Stapler hob gerade seine Ladung an. Die Prüfform endete darunter, und jemand ging hindurch.
+func test_a_raised_load_stands_in_the_way() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	await _look(60)
+	var truck := Forklift.new()
+	_game.add_child(truck)
+	truck.position = FREE + Vector3(4.0, 0, 0)
+	truck.rotation.y = PI / 2
+	truck.grab(_pallet(truck.to_global(Vector3(0, 0, truck.load_z)), 12))
+	truck.set_fork(1.3)
+	var load_at := truck._load_shape.global_position - truck.global_position
+	truck.position = (jack._walker.global_position + Vector3(0.7, 0, 0) - load_at) * Vector3(1, 0, 1)
+	await physics_frames(3)
+	var drive := member.errand.drive
+	check(truck.get_rid() in drive._touches(0.0, [], jack.position + Vector3(0.4, 0, 0)), "Die angehobene Ladung ist für ihn nicht da")
 
 
 ## Er drehte Gabel und Ladung durch alles, was neben ihm stand. Jetzt dreht er andersherum und kommt trotzdem an.
