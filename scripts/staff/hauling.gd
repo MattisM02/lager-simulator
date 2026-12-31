@@ -302,9 +302,20 @@ func _goal(work: Flow.Work) -> Transform3D:
 	if work.task == Flow.VERLADEN:
 		for i in Crew.BAYS:
 			var place := Crew.bay_place(_lane(work), i)
-			if game.crew.is_bay_free(place, who):
+			if game.crew.is_bay_free(place, who) and not _pokes_the_wall(place):
 				return place
 	return Transform3D(Basis.IDENTITY, work.to)
+
+
+## Liegt die Palette nicht ganz außen auf der Gabel, ragt die Spitze weit darüber hinaus und dicht am Tor bis in die Wand.
+func _pokes_the_wall(place: Transform3D) -> bool:
+	var on := (jack as LongJack).load_pallet
+	if on == null:
+		return false
+	var over := BtModel.FORK_TIP - jack.to_local(on.global_position).z
+	var out := place.basis.z.normalized() * signf(place.basis.z.dot(place.origin))
+	var tip := place.origin + out * over
+	return not Hall.room_rect().has_point(Vector2(tip.x, tip.z))
 
 
 ## Steht am Ziel. Am Tor zählt sie jetzt, und dann kommt das Geld.

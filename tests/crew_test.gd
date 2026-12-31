@@ -2110,6 +2110,29 @@ func _with_hauler() -> CrewMember:
 	return picker
 
 
+## Eine einzelne Palette liegt innen oder in der Mitte der langen Gabel. Am Tor darf die Spitze dahinter nicht in die Wand.
+func test_the_long_fork_stays_out_of_the_wall_at_the_gate() -> void:
+	await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.drop_duty()
+	hauler.hauling._pause = INF
+	var work := Flow.Work.new()
+	work.task = Flow.VERLADEN
+	work.order = Order.new()
+	for deep in BtModel.LOADS:
+		var jack := hauler.jack as LongJack
+		jack.position = FREE
+		var pallet := _pallet(jack.global_transform * Vector3(0, 0, deep), 12)
+		jack.grab(pallet)
+		await physics_frames(2)
+		check(jack.load_pallet == pallet, "Nicht geladen bei %.2f" % deep)
+		var place := hauler.hauling._goal(work)
+		var tip := place.origin.x - (BtModel.FORK_TIP - jack.to_local(pallet.global_position).z)
+		check(tip > Hall.WEST, "Bei %.2f m auf der Gabel reicht die Spitze am Platz %s bis %.2f" % [deep, place.origin, tip])
+		jack._drop(pallet.global_transform, {})
+		pallet.free()
+
+
 ## Vorfahrt: Wer zu Fuß entgegenkommt, macht Platz, bevor der BT halten muss.
 func test_walker_makes_way_for_a_hauler() -> void:
 	var walker := await _with_hauler()
