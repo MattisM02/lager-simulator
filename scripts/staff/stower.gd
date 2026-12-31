@@ -686,7 +686,7 @@ func _outline_hits(there: Transform3D, slim: float) -> Array[Dictionary]:
 	query.exclude = [truck.get_rid()]
 	var hits: Array[Dictionary] = []
 	for part: Array in [[Vector3(1.06, 1.0, 1.96), 0.2], [Vector3(0.84 if cargo() else 0.54, 1.0, 1.4), -1.45]]:
-		box.size = part[0] - Vector3(slim, 0, slim)
+		box.size = (part[0] - Vector3(slim, 0, slim)).maxf(0.04)
 		query.transform = there * Transform3D(Basis.IDENTITY, Vector3(0, StaffDrive.LOOKS, part[1]))
 		hits += get_world_3d().direct_space_state.intersect_shape(query, 8)
 		var room := StaffDrive._outline(query.transform, -box.size.x / 2.0, box.size.x / 2.0, -box.size.z / 2.0, box.size.z / 2.0)

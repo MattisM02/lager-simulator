@@ -1947,6 +1947,56 @@ func test_hauler_never_swings_his_fork_through_a_hand_jack() -> void:
 	check(through == 0, "Er schwenkt die Gabel %.1f s durch die Ameise" % (through / 60.0))
 
 
+## Fand er länger keinen Weg, zählten für die Deichsel und wen sie führt nur noch Wände, und die Deichsel sah er nie.
+func test_hand_jack_never_swings_the_drawbar_through_a_mate() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	jack.rotation.y = 0.0
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	check(member.errand.rides(), "Er kommt nicht an die Ameise")
+	# Ein Pfosten auf dem Bogen, einmal so weit draußen wie er selbst, einmal bei der Deichsel.
+	for far: float in [1.75, 1.05]:
+		var mate := Vehicle.new()
+		var form := CollisionShape3D.new()
+		form.shape = BoxShape3D.new()
+		(form.shape as BoxShape3D).size = Vector3(0.12, 1.2, 0.12)
+		form.position.y = 0.6
+		mate.collision_layer = Layers.VEHICLE
+		mate.set_physics_process(false)
+		mate.add_child(form)
+		_game.add_child(mate)
+		jack.position = FREE
+		jack.rotation.y = 0.0
+		mate.position = FREE + Vector3(-far, 0, -far) * 0.7071
+		await physics_frames(3)
+		var drive := member.errand.drive
+		drive._begin()
+		drive._moves = [[StaffDrive.Move.LIFT, 0.08, PI / 2]] as Array[Array]
+		drive._tugs = 9
+		var through := 0
+		for i in 60 * 3:
+			await _look(1)
+			through += int(jack._shapes.any(func(part: CollisionShape3D) -> bool:
+				if part.disabled or not part.shape is BoxShape3D:
+					return false
+				var local: Vector3 = (part.global_transform.orthonormalized().affine_inverse() * mate.global_position).abs()
+				var half: Vector3 = (part.shape as BoxShape3D).size / 2.0
+				return local.x < half.x and local.z < half.z))
+			if drive._moves.is_empty() or drive._retreat:
+				break
+		check(through == 0, "Bei %.2f m schwenkt er %.1f s hindurch" % [far, through / 60.0])
+		mate.free()
+
+
 ## Er drehte Gabel und Ladung durch alles, was neben ihm stand. Jetzt dreht er andersherum und kommt trotzdem an.
 func test_stower_never_swings_his_load_through_something() -> void:
 	await _start(1, 4)

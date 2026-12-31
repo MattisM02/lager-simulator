@@ -1258,17 +1258,21 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 	var hits := space.intersect_shape(_query, 6) + _forks_at(_query.transform, _box.size)
 	var inside: Array[Dictionary] = []
 	if vehicle is HandJack:
-		# Wer sie zieht, geht vor ihr und schwenkt mit. Findet sich so kein Weg, zählen nur noch Wände.
-		_query.collision_mask = MASK if _tugs < 5 else Layers.WORLD
+		# Wer sie zieht, geht vor ihr und schwenkt mit. Findet sich so kein Weg, rückt man an der Ware vorbei, durch Geräte nie.
+		_query.collision_mask = MASK if _tugs < 5 else MASK & ~Layers.GOODS
 		if slim:
 			# Zu Fuß rückt man vor Ware zur Seite, das hält das Gerät nicht auf.
 			_query.collision_mask &= ~Layers.GOODS
-		_box.size = Vector3(maxf(0.44 - slim, 0.05), 1.0, maxf(0.44 - slim, 0.05))
-		_query.transform = Transform3D(turned, at + turned * (vehicle.seat * Vector3(1, 0, 1) + Vector3.UP * LOOKS))
+		# Der Kasten reicht vom Gerät über die Deichsel bis zu ihm.
+		var seat := vehicle.seat * Vector3(1, 0, 1)
+		var reach := maxf(seat.length() - absf(nose), 0.0)
+		_box.size = Vector3(maxf(0.44 - slim, 0.05), 1.0, maxf(reach + 0.22 - slim, 0.05))
+		_query.transform = Transform3D(turned, at) * Transform3D(Basis(Vector3.UP, atan2(seat.x, seat.z)), Vector3.UP * LOOKS).translated_local(Vector3(0, 0, absf(nose) + (reach + 0.22) / 2.0))
 		var near := space.intersect_shape(_query, 4)
 		hits += near
 		if near and not slim:
 			# Streifen darf sie, was sie schon streift, aber nicht tiefer hinein.
+			_query.transform = Transform3D(turned, at + turned * (seat + Vector3.UP * LOOKS))
 			_box.size = Vector3(0.2, 1.0, 0.2)
 			inside = space.intersect_shape(_query, 4)
 			# An Stützen und Wänden höchstens mit der Schulter.
