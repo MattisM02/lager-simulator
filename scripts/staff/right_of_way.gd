@@ -12,6 +12,8 @@ const STRIDE := 0.3
 const BESIDE: Array[float] = [2.3, 3.0, 1.7, 4.0, 1.2]
 ## Weiter weg (m) sucht nur, wer zurücksetzt oder einer schwenkenden oder einfahrenden Gabel ausweicht.
 const FAR: Array[float] = [5.0, 6.0, 7.0, 8.0]
+## Was höchstens 60 Grad neben seiner Fahrtrichtung liegt, gilt als voraus.
+const AHEAD := 0.5
 
 var _crew: Crew
 var _game: Game
@@ -155,30 +157,37 @@ static func _along_it(yaw: float, lane: PackedVector3Array) -> float:
 	return along if absf(angle_difference(yaw, along)) < PI / 2 else along + PI
 
 
-## Räumt die Spur. Zuerst sucht er eine Stelle, zu der er losfahren kann, ohne seine Gabel durch jemanden zu drehen. Gibt es die
-## nicht, setzt er gerade zurück. Erst danach nimmt er auch eine, für die er rangieren muss.
-static func make_room(drive: StaffDrive, lane: PackedVector3Array, wide: float, yaw: float, suits: Callable, tries: Array[float]) -> bool:
+## Räumt die Spur, möglichst ohne zu wenden: zuerst schräg voraus, dann gerade zurück. Geht beides nicht, dreht er dorthin um, wo
+## er dabei niemanden streift. Erst danach nimmt er auch eine Stelle, für die er rangieren muss, bei sure gar nicht.
+static func make_room(drive: StaffDrive, lane: PackedVector3Array, wide: float, yaw: float, suits: Callable, tries: Array[float], sure := false) -> bool:
 	var mine := drive.vehicle
+	var facing := mine.rotation.y
 	var fits := func(at: Vector3) -> bool: return suits.call(at) and drive.has_room_at(at, yaw)
-	var at := spot(mine.position, lane, wide, func(at: Vector3) -> bool: return fits.call(at) and drive.can_head_for(at), tries)
+	var ahead := func(at: Vector3) -> bool:
+		return (at - mine.position).normalized().dot(-mine.global_basis.z) > AHEAD and fits.call(at) and drive.can_head_for(at)
+	var at := spot(mine.position, lane, wide, ahead, tries, facing)
 	if not at.is_finite():
 		var out := mine.global_basis.z * signf(mine.fork_tip)
 		for far in BESIDE + FAR:
 			var back := mine.position + out * far
 			if not _is_on(back, lane, wide) and not _is_on(back - out * Standoff.BODY, lane, wide) and suits.call(back) and drive.can_back_to(back):
-				drive.pull_over(back, mine.rotation.y, true)
+				drive.pull_over(back, facing, true)
 				return true
-		at = spot(mine.position, lane, wide, fits, tries)
+		at = spot(mine.position, lane, wide, func(there: Vector3) -> bool: return fits.call(there) and drive.can_head_for(there), tries, facing)
+	if not at.is_finite() and not sure:
+		at = spot(mine.position, lane, wide, fits, tries, facing)
 	if at.is_finite():
 		drive.pull_over(at, yaw)
 	return at.is_finite()
 
 
 ## Der nächste Platz neben der Spur, nicht auf dem Wendeplatz und nicht am Versand.
-static func spot(from: Vector3, lane: PackedVector3Array, wide: float, is_open: Callable, tries: Array[float] = [0.8, 1.2, 1.7, 2.3, 3.0, 4.0]) -> Vector3:
+static func spot(from: Vector3, lane: PackedVector3Array, wide: float, is_open: Callable, tries: Array[float] = [0.8, 1.2, 1.7, 2.3, 3.0, 4.0], facing := 0.0) -> Vector3:
 	for far in tries:
 		for i in 16:
-			var at := from + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 16) * far
+			# Erst voraus, dann abwechselnd immer weiter zu beiden Seiten: So muss er am wenigsten drehen.
+			var turn := ceili(i / 2.0) * (1 if i % 2 else -1)
+			var at := from + Vector3.FORWARD.rotated(Vector3.UP, facing + turn * TAU / 16) * far
 			var spot := Vector2(at.x, at.z)
 			if not _is_on(at, lane, wide) and not Areas.TURNING.has_point(spot) and not Areas.SHIPPING.grow(1.0).has_point(spot) and is_open.call(at):
 				return at

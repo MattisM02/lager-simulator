@@ -2230,6 +2230,45 @@ func test_a_grazing_jack_does_not_let_its_driver_through() -> void:
 	block.free()
 
 
+## Aus einem Lauf mit Saat 7: Neben der schmalen Deichsel stand schon jemand. Beim Zurücksetzen lief die Person in ihn hinein.
+## Und wer lenkt, schwenkt die Deichsel nicht in etwas, das daneben steht.
+func test_what_stands_beside_the_drawbar_stops_the_driver() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	await _look(60)
+	var block := StaticBody3D.new()
+	var form := CollisionShape3D.new()
+	form.shape = BoxShape3D.new()
+	(form.shape as BoxShape3D).size = Vector3(0.3, 1.4, 0.3)
+	form.position.y = 0.7
+	block.collision_layer = Layers.VEHICLE
+	block.add_child(form)
+	_game.add_child(block)
+	block.position = FREE + Vector3(0.25, 0, -0.9)
+	await physics_frames(2)
+	var drive := member.errand.drive
+	var far := 0.0
+	while far < 1.2 and drive._deepens(0.0, jack.position + Vector3(0, 0, far)).is_empty():
+		far += 0.05
+	check(far < 0.8, "Er zieht die Person %.2f m weit durch den anderen" % far)
+	block.position = FREE + Vector3(0.4, 0, -1.0)
+	await physics_frames(2)
+	jack.steer = -0.5 if HandJackModel.handle(-0.5, 0.5).x > 0.0 else 0.5
+	check(drive._steers_into(0.0), "Er lenkt die Deichsel in den anderen")
+	jack.steer = 0.0
+	block.free()
+
+
 ## Aus einem Lauf mit Saat 3: Beim Drehen schwenkte die Person über die Gabel eines BT, und der setzte durch sie hindurch zurück.
 func test_hauler_does_not_back_into_who_stands_over_his_fork() -> void:
 	var picker := await _with_hauler()
@@ -2272,7 +2311,7 @@ func test_way_leads_around_an_empty_fork() -> void:
 	member.position = FREE + Vector3(-4.2, 0, 0.4)
 	var parked := LongJack.new()
 	_game.add_child(parked)
-	parked.position = FREE + Vector3(0, 0, -3.2)
+	parked.position = FREE + Vector3(0, 0, -1.8)
 	await _look(60 * 6)
 	member.give(Duty.new(&"probe").mount(jack).drive(FREE + Vector3(6, 0, 0)))
 	var drive := member.errand.drive

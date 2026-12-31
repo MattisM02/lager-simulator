@@ -471,7 +471,7 @@ func step(delta: float) -> void:
 	var steered := lerpf(vehicle.steer, bend, 1.0 - exp(-8.0 * delta))
 	var held := vehicle.steer
 	vehicle.steer = move_toward(vehicle.steer, steered, Balance.CREW_STEERS * delta) if led else steered
-	if led and vehicle.steer != held and led.steps_into(held):
+	if led and vehicle.steer != held and (led.steps_into(held) or _steers_into(held)):
 		# Auch zurück zur Mitte schwenkt niemand in etwas hinein, auch nicht, wer es schon streift.
 		vehicle.steer = held
 	vehicle.wish = move_toward(vehicle.wish, clampf(vehicle.speed / maxf(_top(), 0.1), -1.0, 1.0), delta * 3.0)
@@ -479,6 +479,21 @@ func step(delta: float) -> void:
 	vehicle._animate(delta)
 	if _moves.is_empty() and result == &"":
 		result = _end
+
+
+## Schwenkte die Deichsel mit diesem Einschlag tiefer in etwas hinein als mit dem vorigen?
+func _steers_into(held: float) -> bool:
+	var now := vehicle.steer
+	for slim in SLIMS:
+		var hits := _touches(vehicle.rotation.y, [], vehicle.position, slim)
+		if hits.is_empty():
+			return false
+		vehicle.steer = held
+		var known := _touches(vehicle.rotation.y, [], vehicle.position, slim)
+		vehicle.steer = now
+		if hits.any(func(what: Variant) -> bool: return what not in known):
+			return true
+	return false
 
 
 func _do(move: Array, delta: float) -> void:
@@ -637,7 +652,8 @@ func waits_for_turn(goal: Vector3) -> bool:
 	if _queued > Balance.CREW_DRIVE.queue or not zone.grow(QUEUES_OFF).has_point(at):
 		return false
 	var ahead := (who.get_parent() as Crew).haulers().filter(func(other: CrewMember) -> bool:
-		return other != who and other.jack != null and other.errand.rides() and other.duty != null \
+		# Wer selbst gerade Platz macht, lässt ihn vor.
+		return other != who and other.jack != null and other.errand.rides() and other.duty != null and not other.errand.drive.cleared().is_finite() \
 				and zone.has_point(Vector2(other.jack.position.x, other.jack.position.z)))
 	if ahead.is_empty():
 		_queued = 0.0
@@ -777,6 +793,9 @@ func _roll(step: Vector3, mask: int, delta: float) -> void:
 		return
 	_speed = 0.0
 	_notes_mate(hits)
+	var thing := instance_from_id(PhysicsServer3D.body_get_object_instance_id(hits[0])) as Node3D
+	if _moves[0][0] == Move.DRIVE and _waits_for_packing(thing, delta):
+		return
 	if _moves[0][0] == Move.DRIVE and vehicle.position.distance_to(_moves[0][1]) < 0.5 and (_moves.size() == 1 or _moves[1][0] == Move.DRIVE):
 		# Nur ein Punkt unterwegs, und näher kommt er nicht heran.
 		_way.clear()
@@ -785,6 +804,9 @@ func _roll(step: Vector3, mask: int, delta: float) -> void:
 	_bumped += delta
 	if _bumped > Balance.CREW_DRIVE.patience + who.get_index() % 4 * 0.6 and _moves[0][0] == Move.DRIVE:
 		_bumped = 0.0
+		if thing:
+			# Sonst plante er denselben Weg noch einmal und stieße wieder an.
+			_avoid(thing)
 		_retreat = BACK
 		_way.clear()
 
@@ -880,8 +902,10 @@ func _mind_others() -> void:
 
 ## Leere Gabeln haben keinen Körper, die Karte kennt sie nicht. Er sähe sie erst dicht davor und käme dort oft nicht mehr weg.
 func _mind_forks() -> void:
+	# Wer gefahren wird, ist gleich wieder weg.
+	var ridden := (who.get_parent() as Crew).members().filter(func(mate: CrewMember) -> bool: return mate.errand.rides()).map(func(mate: CrewMember) -> Vehicle: return mate.jack)
 	for other in (who.get_parent() as Crew).forks():
-		if not is_instance_valid(other) or other == vehicle or absf(other.speed) > 0.1 or other.global_position.distance_to(vehicle.position) > FORKS_FROM:
+		if not is_instance_valid(other) or other == vehicle or other in ridden or other.driver != null or other.global_position.distance_to(vehicle.position) > FORKS_FROM:
 			continue
 		var long := other is LongJack
 		var tip := BtModel.FORK_TIP if long else other.fork_tip
@@ -1125,9 +1149,7 @@ func _is_blocked(delta: float) -> bool:
 			return true
 		_retreat = BACK
 	# Außen herum ging es mehrmals nicht, und der andere packt nur fertig: Dann wartet er ruhig, statt zu rangieren und aufzugeben.
-	if _tries >= Balance.CREW_DRIVE.looks and _patient < Balance.CREW_DRIVE.packs and _is_packing_at(thing):
-		_patient += delta
-		_patient_at = Engine.get_physics_frames()
+	if _waits_for_packing(thing, delta):
 		_blocked = 0.0
 		return true
 	# Stehen sich zwei gegenüber, gibt einer zuerst nach.
@@ -1143,6 +1165,14 @@ func _is_blocked(delta: float) -> bool:
 ## Wartet er gerade ruhig, bis jemand fertig gepackt hat?
 func is_patient() -> bool:
 	return _patient_at > 0 and Engine.get_physics_frames() - _patient_at < 3
+
+
+func _waits_for_packing(thing: Node3D, delta: float) -> bool:
+	if _tries < Balance.CREW_DRIVE.looks or _patient >= Balance.CREW_DRIVE.packs or not _is_packing_at(thing):
+		return false
+	_patient += delta
+	_patient_at = Engine.get_physics_frames()
+	return true
 
 
 ## Steht dort jemand oder sein Gerät, weil er zu Fuß packt? Das geht von selbst vorbei.
@@ -1322,6 +1352,8 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 	# Genug für ein dichtes Feld: Fiele das letzte weg, wäre es für ihn nicht da.
 	var hits := space.intersect_shape(_query, MOST) + _forks_at(_query.transform, _box.size)
 	var rump := hits.size()
+	# Ab hier in der Liste: der Teil von ihm, der für sich zählt.
+	var own := MOST * 9
 	var inside: Array[Dictionary] = []
 	if vehicle is HandJack:
 		# Wer sie zieht, geht vor ihr und schwenkt mit. Findet sich so kein Weg, rückt man an der Ware vorbei, durch Geräte nie.
@@ -1343,6 +1375,12 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 			_box.size = Vector3(maxf(0.44 - slim, 0.05), 1.0, maxf(0.44 - slim, 0.05))
 			_query.transform = Transform3D(turned, at + turned * (lags + Vector3.UP * LOOKS))
 			hits += space.intersect_shape(_query, MOST)
+		if near and slim:
+			# Die Person noch einmal für sich: Was neben der schmalen Deichsel steht, darf sie deshalb noch nicht streifen.
+			_box.size = Vector3(maxf(0.44 - slim, 0.05), 1.0, maxf(0.44 - slim, 0.05))
+			_query.transform = Transform3D(turned, at + turned * (seat + Vector3.UP * LOOKS))
+			own = hits.size()
+			hits += space.intersect_shape(_query, MOST)
 		if near and not slim:
 			# Streifen darf sie, was sie schon streift, aber nicht tiefer hinein.
 			_query.transform = Transform3D(turned, at + turned * (seat + Vector3.UP * LOOKS))
@@ -1356,11 +1394,12 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 		# Rumpf für sich: Was über seiner Gabel steht, darf er deshalb noch nicht überfahren.
 		_box.size.z = maxf(BtModel.BACK - BtModel.FRONT - slim, 0.04)
 		_query.transform = Transform3D(turned, at + turned * Vector3(0, LOOKS, (BtModel.BACK + BtModel.FRONT) * 0.5))
+		own = hits.size()
 		hits += space.intersect_shape(_query, MOST)
 	if slim:
 		# Jede Form für sich, auch die eigenen: Wer die Person vor einer Ameise streift, darf deshalb noch nicht in die Ameise.
 		# Und wessen Gerät etwas streift, der tritt nicht auch noch selbst hinein.
-		return range(hits.size()).map(func(i: int) -> Array: return [hits[i].rid, hits[i].get("shape", -1), i < rump])
+		return range(hits.size()).map(func(i: int) -> Array: return [hits[i].rid, hits[i].get("shape", -1), int(i >= rump) + int(i >= own)])
 	var found := hits.map(func(hit: Dictionary) -> Variant: return hit.rid)
 	found += inside.map(func(hit: Dictionary) -> Variant: return [hit.rid])
 	return found.filter(func(what: Variant) -> bool: return what not in known)

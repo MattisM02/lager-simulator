@@ -125,11 +125,13 @@ static func _rank(who: Node3D) -> float:
 
 func _resolve(ring: Array[Node3D]) -> void:
 	ring.sort_custom(func(a: Node3D, b: Node3D) -> bool: return _rank(a) < _rank(b))
-	for who in ring:
-		var other: Node3D = ring[-1] if ring[-1] != who else ring[0]
-		if not is_clearing(who) and _clear(who, other):
-			_clears[who] = [other, _place(who), 0.0, _does(other)]
-			return
+	# Erst wer sicher wegkommt, auch wenn er Vorrang hätte. Sonst wer dafür rangieren muss.
+	for sure: bool in [true, false]:
+		for who in ring:
+			var other: Node3D = ring[-1] if ring[-1] != who else ring[0]
+			if not is_clearing(who) and _clear(who, other, sure):
+				_clears[who] = [other, _place(who), 0.0, _does(other)]
+				return
 
 
 ## Was er gerade vorhat: 0 = fahren, 1 = Gabel und Ladung herumschwenken, 2 = gerade ein- oder ausfahren.
@@ -162,7 +164,7 @@ static func _is_needed(at: Vector3, mine: Vehicle, waits: Node3D) -> bool:
 	return false
 
 
-func _clear(who: Node3D, waits: Node3D) -> bool:
+func _clear(who: Node3D, waits: Node3D, sure := false) -> bool:
 	var other := _vehicle(waits)
 	if other == null:
 		return false
@@ -181,7 +183,7 @@ func _clear(who: Node3D, waits: Node3D) -> bool:
 			(who as Stower).pull_over(free, mine.rotation.y)
 		return free.is_finite()
 	var drive := (who as CrewMember).errand.drive
-	return RightOfWay.make_room(drive, lane, BtModel.HALF + 0.6, mine.rotation.y, suits, tries)
+	return RightOfWay.make_room(drive, lane, BtModel.HALF + 0.6, mine.rotation.y, suits, tries, sure)
 
 
 func _steps_aside(member: CrewMember, other: Vehicle) -> bool:
