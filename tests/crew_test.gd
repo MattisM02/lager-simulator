@@ -1556,6 +1556,35 @@ func test_a_stop_is_near_enough_when_the_rack_is_in_the_way() -> void:
 	check(drive._moves.is_empty() and seconds < 8.0, "Nach %.0f s noch nicht fertig: %s, %s bei %s" % [seconds, drive.result, drive._moves, jack.position])
 
 
+## Aus einem Lauf mit Saat 3: Jemand fuhr in die Gasse, in der der Stapler gerade nachstellte, stand 10 s vor ihm und gab auf.
+func test_nobody_drives_past_a_forklift_at_work_in_the_aisle() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var member := _game.crew.members()[0]
+	member.drop_duty()
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	var picking := Picking.new(_game, member, jack, _game.orders[0])
+	var stower := _game.stowers()[0]
+	stower.set_physics_process(false)
+	var store: Store = _game.get_tree().get_nodes_in_group("stores").filter(func(one: Store) -> bool: return one.kind() == &"regal")[0]
+	var there := store.to_global(Vector3(0, 0, 2.0)) * Vector3(1, 0, 1)
+	var along := store.global_basis.x.normalized()
+	jack.position = there - along * 4.0
+	stower.truck.position = there
+	stower._steps = [[Stower.Step.LIFT, 2.0, 0.0]] as Array[Array]
+	check(picking._trip(there + along * 4.0).shut, "Er plant am arbeitenden Stapler vorbei")
+	check(not picking._trip(jack.position - along * 2.0).shut, "Auch wer nicht vorbeimuss, wartet")
+	stower._steps = [[Stower.Step.DRIVE, FREE]] as Array[Array]
+	check(not picking._trip(there + along * 4.0).shut, "Er wartet noch, obwohl der Stapler schon fährt")
+
+
 ## Aus einem Lauf mit Saat 17: Neben der eigenen Palette lag das letzte Feld der Karte halb in ihr. Dort wollte sie zuerst hin und
 ## stand mit der Ware in der Hand 20 Sekunden davor.
 func test_the_last_steps_lead_straight_to_the_spot() -> void:

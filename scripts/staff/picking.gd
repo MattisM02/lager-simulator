@@ -308,8 +308,9 @@ func _pick(there: int) -> Duty:
 		# stellt er es in der Nähe ab, ein paar Meter vor dem Regal.
 		return _come_close(source)
 	if stop.is_empty() and not walks:
-		if not _comes_close and jack.position.distance_to(source.global_position) > Balance.CREW_WALKS_FAR:
-			# Gewartet wird bei der Ware. Am Stapel stünde er dem Nächsten im Weg und hätte die Fahrt noch vor sich.
+		if not _comes_close and (jack.position.distance_to(source.global_position) > Balance.CREW_WALKS_FAR or Crew.is_before_a_rack(game, jack.position)):
+			# Gewartet wird bei der Ware, aber nicht in der Gasse: Dort käme der Stapler nicht heraus. Am Stapel stünde er dem
+			# Nächsten im Weg und hätte die Fahrt noch vor sich.
 			return _come_close(source)
 		stuck = Duty.NO_SPACE
 		return null
@@ -370,6 +371,8 @@ func _stop_beside(source: Pallet) -> Dictionary:
 				if not trips.has(way):
 					trips[way] = _trip(at)
 				var trip: Dictionary = trips[way]
+				if trip.shut and at.distance_to(jack.position) > 0.3:
+					continue
 				# Am liebsten so, wie er ohnehin ankommt: Wenden schwenkt im Gang weit aus.
 				var far: float = trip.far + absf(shift) * 2.0 + 4.0 * (1.0 + trip.comes.dot(back))
 				if at.distance_to(jack.position) < 0.3:
@@ -382,16 +385,21 @@ func _stop_beside(source: Pallet) -> Dictionary:
 
 
 ## Wie weit es dorthin ist, und aus welcher Richtung er ankommt. Um ein Regal herum ist das eine andere als die Luftlinie.
+## shut: Unterwegs arbeitet ein Stapler am Regal, an ihm kommt in der Gasse niemand vorbei.
 func _trip(at: Vector3) -> Dictionary:
 	var way := who.lanes.path(jack.position, at)
 	var far := 0.0
 	var comes := Vector3.ZERO
+	var shut := false
+	var busy := game.stowers().filter(func(stower: Stower) -> bool: return stower.is_at_a_rack()).map(func(stower: Stower) -> Vector3: return stower.truck.position)
 	for i in range(1, way.size()):
 		var leg := (way[i] - way[i - 1]) * Vector3(1, 0, 1)
+		shut = shut or busy.any(func(there: Vector3) -> bool:
+			return Geometry3D.get_closest_point_to_segment(there, way[i - 1], way[i]).distance_to(there) < Balance.CREW_STAND_GAP)
 		far += leg.length()
 		if leg.length() > 0.5:
 			comes = leg.normalized()
-	return {"far": far, "comes": comes}
+	return {"far": far, "comes": comes, "shut": shut}
 
 
 ## Will dort schon ein anderer halten?
