@@ -2260,6 +2260,35 @@ func test_hauler_does_not_back_into_who_stands_over_his_fork() -> void:
 	check(far < 0.75, "Er setzt %.2f m zurück, durch die Person hindurch" % far)
 
 
+## Leere Gabeln standen nicht auf der Karte. Der BT plante hindurch, merkte es erst daneben und rangierte dort 15 s.
+func test_way_leads_around_an_empty_fork() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE + Vector3(-6, 0, 0))
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE + Vector3(-6, 0, 0)
+	jack.rotation.y = -PI / 2
+	member.position = FREE + Vector3(-4.2, 0, 0.4)
+	var parked := LongJack.new()
+	_game.add_child(parked)
+	parked.position = FREE + Vector3(0, 0, -3.2)
+	await _look(60 * 6)
+	member.give(Duty.new(&"probe").mount(jack).drive(FREE + Vector3(6, 0, 0)))
+	var drive := member.errand.drive
+	for i in 60 * 10:
+		await _look(1)
+		if drive._way:
+			break
+	var fork := StaffDrive.fork_outline(parked)
+	var from := jack.position
+	var cuts := false
+	for to in drive._way:
+		cuts = cuts or not Geometry2D.intersect_polyline_with_polygon([Vector2(from.x, from.z), Vector2(to.x, to.z)], fork).is_empty()
+		from = to
+	check(not drive._way.is_empty() and not cuts, "Der Weg führt über die Gabel: %s" % drive._way)
+
+
 ## Aus einem Lauf mit Saat 3: Er wollte in der Gasse drehen, daneben stand eine abgestellte Ameise und jemand packte. Er
 ## wartete ohne Ende, versperrte allen den Weg und hatte dabei auf der anderen Seite Platz.
 func test_stower_turns_the_free_way_round_past_a_picker() -> void:

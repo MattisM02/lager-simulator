@@ -25,6 +25,8 @@ const SIGHT_ON_FOOT: Array[float] = [0.6, 1.3, 2.1, 2.9]
 const RUN_UP := 1.45
 ## So viele Punkte seiner Spur setzt er zurück, und so weit liegen sie auseinander (m).
 const BACK := 8
+## So weit (m) weg beachtet er beim Planen, was für die Karte unsichtbar ist: leere Gabeln.
+const FORKS_FROM := 25.0
 const TRAIL := 0.2
 ## So weit gerade heraus, bevor er wieder dreht (m).
 const CREEP := 0.9
@@ -859,6 +861,7 @@ func _avoid(thing: Node3D) -> void:
 ## Sperrt vor jedem neuen Weg, was ihm eben im Weg stand und noch dort steht. Die Karte wird laufend neu gelesen und vergisst
 ## es sonst, bis er zurückgesetzt hat.
 func _mind_others() -> void:
+	_mind_forks()
 	_avoids = _avoids.filter(func(entry: Array) -> bool:
 		return is_instance_valid(entry[0]) and entry[2] > Engine.get_physics_frames() \
 				and (entry[1].distance_to((entry[0] as Node3D).global_position) < 0.5 or _comes_towards(entry[0])))
@@ -873,6 +876,18 @@ func _mind_others() -> void:
 		if _tries % 3 != 0:
 			var left := Vector3.UP.cross((at - vehicle.position * Vector3(1, 0, 1)).normalized())
 			grid.bar(at + left * 1.6, 1.3)
+
+
+## Leere Gabeln haben keinen Körper, die Karte kennt sie nicht. Er sähe sie erst dicht davor und käme dort oft nicht mehr weg.
+func _mind_forks() -> void:
+	for other in (who.get_parent() as Crew).forks():
+		if not is_instance_valid(other) or other == vehicle or absf(other.speed) > 0.1 or other.global_position.distance_to(vehicle.position) > FORKS_FROM:
+			continue
+		var long := other is LongJack
+		var tip := BtModel.FORK_TIP if long else other.fork_tip
+		for i in range(1, ceili(absf(tip) / 0.5) + 1):
+			var at := other.global_transform * Vector3(0, 0, signf(tip) * minf(i * 0.5, absf(tip)))
+			grid.bar(at * Vector3(1, 0, 1), WIDE / 2.0 + (BtModel.HALF if long else FORK))
 
 
 ## Kommt jemand entgegen, ziehen beide schon von weitem nach rechts, statt erst voreinander zu halten. Geht das hier nicht,
