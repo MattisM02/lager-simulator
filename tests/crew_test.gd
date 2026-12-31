@@ -1425,6 +1425,47 @@ func test_picker_turns_beside_the_rack_when_he_arrives_the_wrong_way_round() -> 
 	check(jack.position.distance_to(Vector3(20.36, 0, -2.98)) < 0.1 and absf(angle_difference(jack.rotation.y, -PI / 2)) < 0.05, "Er steht bei %s, %.1f" % [jack.position, jack.rotation.y])
 
 
+## Aus einem Lauf mit Saat 3: Am Ende der Regalgasse kam er schräg an, weil im Gang ein Stapler stand. Er drehte 20 s hin und
+## her, gab auf, kam wieder und gab wieder auf. Der Auftrag lag so lange, wie der Stapler dort arbeitete.
+func test_picker_finds_room_to_turn_when_a_truck_fills_the_aisle() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.orders.clear()
+	var member := _game.crew.members()[0]
+	for i in 60 * 40:
+		await _look(1)
+		if member.order == null and member.duty == null and not member.errand.rides():
+			break
+	var jack := _game.crew._jack_of(member)
+	jack.position = Vector3(21.26, 0, 5.5)
+	jack.rotation.y = 0.57
+	member.position = Vector3(20.0, 0, 5.5)
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, jack.load_z), 6))
+	member.give(Duty.new(&"probe").mount(jack).wait(60.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	var truck := Forklift.new()
+	_game.add_child(truck)
+	truck.position = Vector3(18.6, 0, 3.2)
+	jack.position = Vector3(21.26, 0, 2.98)
+	jack.rotation.y = 0.57
+	await physics_frames(5)
+	var drive := member.errand.drive
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.LIFT, 0.12, -PI / 2]] as Array[Array]
+	var seconds := 0.0
+	for i in 60 * 40:
+		await _look(1)
+		seconds = i / 60.0
+		if drive.result != &"":
+			break
+	check(drive.result == Duty.DONE, "Er endet nach %.0f s mit %s bei %s, %.1f" % [seconds, drive.result, jack.position, jack.rotation.y])
+	check(jack.position.distance_to(Vector3(21.26, 0, 2.98)) < 1.5, "Er steht bei %s" % jack.position)
+
+
 ## Aus einem Lauf mit Saat 13: Zwei standen in der Nähe voneinander und ließen einen BT vorbei. Nach 6 s galt das als Stau, der
 ## eine musste seine Arbeit abbrechen und weit wegfahren. Zur ersten Kiste kam er so 45 s später.
 func test_who_waits_a_moment_for_a_hauler_keeps_his_work() -> void:

@@ -718,6 +718,14 @@ func _turn_elsewhere(yaw: float) -> void:
 				_other_way = false
 				_way.clear()
 				return
+	# Auch längs ist kein Platz: So weit gerade vor oder zurück, bis er herumkommt. Dann steht er eben etwas daneben.
+	for far: float in [0.3, 0.6, 0.9, 1.2]:
+		for way: float in [1.0, -1.0]:
+			var at := here + vehicle.basis.z * way * far
+			if (_swings_free(at, yaw, false) or _swings_free(at, yaw, true)) and can_back_to(at):
+				_moves.push_front([Move.BACK, at])
+				_other_way = not _swings_free(at, yaw, false)
+				return
 
 
 ## Kommt er an dieser Stelle auf diesem Weg herum, ohne etwas zu streifen?
