@@ -18,7 +18,7 @@ const CLEARANCE := 0.85
 const LOOKAHEAD := 0.3
 const TURN_PARTS := 14
 ## Vom Obst bis kurz vor die Südwand.
-const FIRST := -9.0
+const FIRST := Areas.SHIPPING.position.y + 0.5
 
 var _game: Game
 var _steps := 0

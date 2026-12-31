@@ -583,6 +583,8 @@ func _kept_free() -> Array[Array]:
 			[Areas.CHARGING, "Ladestation freihalten"], [Areas.WASTE, "Müllplatz freihalten"],
 			[Rect2(Hall.EAST - 2.0, Hall.EAST_DOOR - Hall.EAST_OPENING.x / 2 - 2.0, 2.0, Hall.EAST_OPENING.x + 4.0), "Eingang freihalten"],
 			[Hall.BOSS_OFFICE, "Platz für das Chefbüro"]]
+	for hold in Areas.HOLDS:
+		result.append([Areas.hold_area(hold), "Halteplatz freihalten"])
 	if _game.hall and _game.hall.has_aside:
 		result.append([Hall.ASIDE_AREA, "Leere Paletten freihalten"])
 	if _game.hall and _game.hall.cool_room:
@@ -722,7 +724,8 @@ func tight_for(item: StringName, at: Vector3, yaw: float, moved: Store = null) -
 
 
 static func _needs(kind: StringName) -> float:
-	return Areas.AISLE_GAP if kind == &"regal" else Balance.JACK_AISLE
+	# Die Gassen sind genau so breit, ein Hauch Rechenungenauigkeit zählt nicht.
+	return Areas.AISLE_GAP - 0.01 if kind == &"regal" else Balance.JACK_AISLE
 
 
 ## Freie Breite vor der besseren der beiden Längsseiten: Eine reicht, Fächer gehen von vorn und hinten.

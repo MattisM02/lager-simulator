@@ -18,7 +18,7 @@ const RUN_UP := 1.45
 ## Stellplätze der Stapler, wenn die Ladestation sie vorgibt; leer: HOMES. Dort steht das Gerät nach Feierabend.
 static var parking: Array[Vector3] = []
 ## Wo er wartet: der erste freie Platz. Auf dem letzten, im Fahrweg, darf nie ein Regal stehen.
-const HOMES: Array[Vector3] = [Vector3(-27.0, 0, 22.0), Vector3(-27.0, 0, 26.0), Vector3(-27.0, 0, 30.0)]
+const HOMES: Array[Vector3] = [Vector3(-6.0, 0, 28.0), Vector3(-6.0, 0, 32.0), Vector3(-6.0, 0, 36.0)]
 const TRAVEL_HEIGHT := 0.15
 ## So hoch hebt er die Palette über das Fach, bevor er hineinfährt.
 const CLEARANCE := 0.1

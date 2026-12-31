@@ -3505,17 +3505,17 @@ func test_whole_cool_room_opens_its_shutter() -> void:
 	_game.progress.owned[&"personal"] = 1
 	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
 	await physics_frames(120)
-	check(not crew._grid.path(Vector3(-28, 0, -14), Vector3(-28, 0, -24)).is_empty(), "Das Personal findet nicht in die Kühle")
+	check(not crew._grid.path(Vector3(Areas.COOL_DOOR, 0, -14), Vector3(Areas.COOL_DOOR, 0, -22)).is_empty(), "Das Personal findet nicht in die Kühle")
 
 
 ## Wenige Stützen: gleichmäßig, keine in Fahrwegen, Stellplätzen, vor Toren oder auf den ersten Bodenplätzen.
 func test_plan_columns_keep_the_ways_clear() -> void:
 	await _start(true)
 	var posts := Hall.columns()
-	check(posts.size() == 10, "%d Stützen" % posts.size())
+	check(posts.size() == 17, "%d Stützen" % posts.size())
 	var kept: Array = Hall.KEPT_CLEAR + Hall.WAYS + [Hall.INBOUND_AREA, Hall.ASIDE_AREA, Areas.STAGING, Areas.SHIPPING, Areas.TURNING, Areas.OUTBOUND, Areas.INBOUND,
 			Areas.CHARGING, Areas.WASTE, Areas.WORKSHOP, Areas.BOSS_OFFICE,
-			Rect2(Areas.AISLE_WAY - Areas.AISLE_WAY_WIDTH / 2, Areas.AISLE_2.position.y, Areas.AISLE_WAY_WIDTH, 45.0),
+			Areas.WEST_WAY, Areas.EAST_WAY,
 			Rect2(Areas.COOL_DOOR - 2.5, Areas.COOL.end.y - 4.0, 5.0, 8.0)]
 	for store: Store in get_tree().get_nodes_in_group("stores"):
 		kept.append(Planner.area_of(store))

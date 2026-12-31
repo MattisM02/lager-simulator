@@ -26,7 +26,10 @@ uniform vec4 hall = vec4(-40.0, -42.0, 24.0, 52.0);
 // Fahrwege: Mitte und halbe Größe, erst quer, dann längs
 uniform vec4 ways[2];
 // Stützen: Versatz und Abstand in x, dasselbe in z
-uniform vec4 columns = vec4(8.0, 24.0, -27.0, 18.0);
+uniform vec4 columns = vec4(8.0, 20.0, -25.0, 16.0);
+// Westlichste Säulenreihe, und wo im Raster eine Säule fehlt
+uniform float first_column = -32.0;
+uniform vec2 no_column = vec2(8.0, 7.0);
 // Halbe Breite des Sockels
 uniform float column_foot = 0.35;
 uniform vec3 inbound_color : source_color = vec3(0.17, 0.33, 0.52);
@@ -172,6 +175,7 @@ void fragment() {
 	// Dort liegt der Staub hell und dick, ebenso rund um die Stützen.
 	vec2 post = abs(fract((world.xz - columns.xz) / columns.yw + 0.5) - 0.5) * columns.yw;
 	float foot = length(max(post - column_foot, 0.0));
+	foot += 20.0 * max(step(world.x, first_column - columns.y * 0.5), step(distance(world.xz, no_column), 6.0));
 	float corner = min(wall, foot * 2.2);
 	float ragged = texture(stains, world.xz * 0.6).r;
 	float dust = dirt_level * (1.0 - smoothstep(0.0, 0.35 + 1.5 * spots, corner)) * smoothstep(0.3, 0.52, ragged + 0.12 * (1.0 - smoothstep(0.0, 0.2, corner)));

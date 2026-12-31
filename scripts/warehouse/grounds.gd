@@ -4,7 +4,7 @@ extends Node3D
 ## Hält Abstand zur größten Ausbaustufe und muss deshalb nur einmal gebaut werden.
 
 ## Ringstraße: Mitte links, rechts (dahinter liegen Eingang und Bürohaus) und im Süden.
-const RING_X := 70.0
+const RING_X := 70.0 - Hall.SHIFT
 const RING_EAST := 49.0
 const ROAD_WIDTH := 7.0
 ## Die westliche Straße führt nur vom Hof nach Süden. Über sie kommen und gehen die Lkw, hier münden sie in die Landstraße.
@@ -19,7 +19,7 @@ const PUBLIC_ROAD := 92.0
 ## Straße hinter dem Zaun, an der auch die Nachbarn im Norden liegen.
 const NORTH_ROAD := -99.0
 const BRAKE_RED := Color(0.85, 0.012, 0.006)
-const PARKING := Rect2(-103.1, 51.2, 29.6, 34.0)
+const PARKING := Rect2(Hall.SHIFT - 103.1, 51.2, 29.6, 34.0)
 ## Südende des Lkw-Hofs.
 const YARD_SOUTH := 51.0
 const TREES := 260
@@ -30,7 +30,7 @@ const TRAILER := Vector3(2.5, 2.75, 13.4)
 const FIELDS := [
 	[Rect2(62, 50, 134, 36), Color(0.25, 0.33, 0.14)],
 	[Rect2(-190, -92, 92, 84), Color(0.5, 0.42, 0.23)],
-	[Rect2(-190, 0, 102, 46), Color(0.36, 0.29, 0.21), "concrete"],
+	[Rect2(-190, 0, 86, 46), Color(0.36, 0.29, 0.21), "concrete"],
 ]
 ## Kühlaggregate: Gehäuse und Maße.
 const COOLER := Color(0.8, 0.81, 0.82)
@@ -495,18 +495,18 @@ func _build_street_lamps() -> void:
 
 ## Flutlichtmasten an Hof, Parkplatz und Aufliegerplatz: [Fuß, worauf sie zielen].
 const MASTS := [
-	[Vector3(-80.4, 0, 36), Vector3(-60, 0, 25)], [Vector3(-80.4, 0, -4), Vector3(-60, 0, 7)],
-	[Vector3(-88, 0, 50.3), Vector3(-88, 0, 68)], [Vector3(65, 0, -5.5), Vector3(64, 0, 13)],
+	[Vector3(Hall.SHIFT - 80.4, 0, 36), Vector3(Hall.SHIFT - 60, 0, 25)], [Vector3(Hall.SHIFT - 80.4, 0, -4), Vector3(Hall.SHIFT - 60, 0, 7)],
+	[Vector3(Hall.SHIFT - 88, 0, 50.3), Vector3(Hall.SHIFT - 88, 0, 68)], [Vector3(65, 0, -5.5), Vector3(64, 0, 13)],
 ]
 
 
 ## Laternen an der Landstraße, der Ausfahrt und den Plätzen: Fuß (x, z) und Richtung des Auslegers in Grad.
 const ROAD_LAMPS := [
-	[Vector2(-100, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-61, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-40, PUBLIC_ROAD - 5.6), 180.0],
+	[Vector2(Hall.SHIFT - 100, PUBLIC_ROAD - 5.6), 180.0], [Vector2(Hall.SHIFT - 61, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-40, PUBLIC_ROAD - 5.6), 180.0],
 	[Vector2(-11, PUBLIC_ROAD - 5.6), 180.0], [Vector2(20, PUBLIC_ROAD - 5.6), 180.0], [Vector2(57, PUBLIC_ROAD - 5.6), 180.0],
 	[Vector2(80, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-50, 74), 0.0],
 	[Vector2(-14, 64.3), 0.0], [Vector2(1.5, 66.5), 180.0],
-	[Vector2(-81, 86.1), 0.0], [Vector2(65, 42.9), 0.0],
+	[Vector2(Hall.SHIFT - 81, 86.1), 0.0], [Vector2(65, 42.9), 0.0],
 ]
 
 
@@ -802,7 +802,7 @@ static func wheel_pair(geo: Geo, radius: float, out: float, width: float, at := 
 
 ## Frei von Straßen, Parkplatz, Hof und Nachbarhallen?
 static func _is_free(at: Vector2) -> bool:
-	if Rect2(-84, -64, 142, 152).has_point(at) or PARKING.grow(4.0).has_point(at) or TRAILER_LOT.grow(4.0).has_point(at) or Wing.PLOT.grow(4.0).has_point(at):
+	if Rect2(Hall.SHIFT - 84, -64, 142 - Hall.SHIFT, 152).has_point(at) or PARKING.grow(4.0).has_point(at) or TRAILER_LOT.grow(4.0).has_point(at) or Wing.PLOT.grow(4.0).has_point(at):
 		return false
 	if FIELDS.any(func(field: Array) -> bool: return field[0].grow(3.0).has_point(at)):
 		return false

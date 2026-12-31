@@ -156,7 +156,7 @@ func _run() -> void:
 
 ## Was der Rechner zu tun bekommt, statt wie lange er braucht: gleich auch dann, wenn nebenher viel läuft.
 func _count_load() -> void:
-	var places := {"gasse": [Vector3(14, 0, 5), 0.0, 0.0], "halle": [Vector3(-5, 0, 30), -0.36, 0.0], "planung": [Vector3(0, 0, 18), 0.0, 0.82], "luftbild": [Vector3(0, 0, 18), 0.0, CameraRig.AERIAL], "tore": [Vector3(-31, 0, 14), -PI / 2, 0.0], "büro": [Office.DESK, 0.4, 0.0], "obst": [Vector3(-26, 0, 2.5), -PI / 2, 0.0]}
+	var places := {"gasse": [Vector3(-3, 0, -13), -PI / 2, 0.0], "halle": [Vector3(-5, 0, 30), -0.36, 0.0], "planung": [Vector3(0, 0, 18), 0.0, 0.82], "luftbild": [Vector3(0, 0, 18), 0.0, CameraRig.AERIAL], "tore": [Vector3(-47, 0, 14), -PI / 2, 0.0], "büro": [Office.DESK, 0.4, 0.0], "obst": [Vector3(-39.5, 0, 3.3), -PI / 2, 0.0]}
 	print("%d Paletten, %d ruhende und %d wache Körper" % [get_nodes_in_group("pallets").size(), root.find_children("*", "RigidBody3D", true, false).size(),
 			Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)])
 	for title: String in places:
@@ -206,8 +206,8 @@ func _cost_of(method: StringName) -> void:
 func _scenes() -> void:
 	# Zu Fuß durch eine Regalgasse, dabei umsehen.
 	await _scene("gasse", func() -> void:
-		stand(Vector3(14, 0, 5), 0.0, 0.0)
-		Input.action_press("move_forward"), _sway.bind(0.0, 0.5))
+		stand(Vector3(-3, 0, -13), -PI / 2, 0.0)
+		Input.action_press("move_forward"), _sway.bind(-PI / 2, 0.5))
 	# Ich-Ansicht quer durch die ganze Halle, einmal rundherum.
 	await _scene("halle", stand.bind(Vector3(0, 0, 46), 0.0, 0.0), func(at: float) -> void: _player.rig.yaw = at / SECONDS * TAU)
 	await _scene("dritte", stand.bind(Vector3(0, 0, 18), 0.0, 0.2), func(at: float) -> void: _player.rig.yaw = at / SECONDS * TAU)
@@ -243,8 +243,8 @@ func _scenes() -> void:
 			_event(done[0]))
 	# Ein Schauer zieht auf, erst drinnen am Tor, dann draußen im Regen.
 	await _scene("schauer", func() -> void:
-		stand(Vector3(14, 0, -10), 0.0, 0.0)
-		_game.weather._raining = true, _sway.bind(0.0, 0.6), 15.0)
+		stand(Vector3(2, 0, -13), -PI / 2, 0.0)
+		_game.weather._raining = true, _sway.bind(-PI / 2, 0.6), 15.0)
 	_game.weather.rain = 1.0
 	_game.weather.wet = 1.0
 	await _scene("regen", stand.bind(Vector3(Hall.WEST - 22.0, 0, 16), -PI / 2, 0.0), _sway.bind(-PI / 2, 1.2))
@@ -376,17 +376,17 @@ func _full_warehouse() -> Dictionary:
 	# Obst steht auch neben vollen Regalen in seinen Bodenreihen.
 	var fruit := []
 	if _shelves:
-		for z: float in [-10.0, -5.0, 0.0, 5.0]:
-			for i in 8:
-				fruit.append(_full_row(Vector3(-20.5 + i * Planner.ROW_STEP, 0, z), fruit.size(), Store.PER_LEVEL, Goods.CATALOG.keys()))
+		for z: float in [-10.0, -4.7, 0.65, 6.0]:
+			for i in 7:
+				fruit.append(_full_row(Vector3(-36.6 + i * Planner.ROW_STEP, 0, z), fruit.size(), Store.PER_LEVEL, Goods.CATALOG.keys()))
 	for z in [] if _shelves else FLOOR_ROWS:
 		for x in COLUMNS:
 			spots.append(Vector3(x, 0, z))
 	for at in spots:
 		racks.append(_full_row(at, racks.size(), Rack.LEVELS.size() * Store.PER_LEVEL if _shelves else Store.PER_LEVEL, goods))
 	var vehicles := []
-	for entry: Array in [["Ameise", Vector3(4, 0, -4)], ["Gabelstapler", Vector3(1.5, 0, 26)], ["Fahrrad", Vector3(-3, 0, -3)],
-			["BT", Vector3(8, 0, -5)], ["Gabelstapler", Vector3(-2, 0, 40)]]:
+	for entry: Array in [["Ameise", Vector3(-6, 0, -4)], ["Gabelstapler", Vector3(1.5, 0, 26)], ["Fahrrad", Vector3(-3, 0, -3)],
+			["BT", Vector3(3, 0, 9)], ["Gabelstapler", Vector3(-2, 0, 40)]]:
 		vehicles.append([entry[0], Transform3D(Basis.IDENTITY, entry[1]), null, false, []])
 	var orders := []
 	for i in 14:
@@ -404,7 +404,8 @@ func _full_row(at: Vector3, number: int, places: int, goods: Array) -> Array:
 	var slots := []
 	for i in places:
 		var crates: Array[StringName] = []
-		var good: StringName = goods[(number * 3 + i / 3) % goods.size()]
+		# Im Regal gehört das ganze Abteil einer Ware.
+		var good: StringName = goods[number % goods.size() if places > Store.PER_LEVEL else (number * 3 + i / 3) % goods.size()]
 		crates.resize(maxi(int(Goods.per_pallet(good) * [1.0, 1.0, 0.7, 1.0, 0.35][(number + i) % 5]), 1))
 		crates.fill(good)
 		slots.append(null if (number * 9 + i) % 8 == 0 else crates)

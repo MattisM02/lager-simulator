@@ -72,7 +72,7 @@ const DELIVERY_TIME := Balance.DELIVERY_TIME
 const DELIVERY_CRATES := Balance.DELIVERY_CRATES
 ## Die Bodenreihen am ersten Tag: Mitte des südwestlichen Stücks, so viele Stücke je Reihe, und was von
 ## Süden nach Norden und von Westen nach Osten auf jedem Stück steht: [Ware, Kisten] oder leer.
-const FIRST_FLOOR := Vector3(-17.0, 0, 5.0)
+const FIRST_FLOOR := Vector3(-35.2, 0, 5.0)
 const FIRST_ROW := 3
 ## So viele Regale stehen in Gang 1, sobald eine Ware hineingehört.
 const FIRST_RACKS := 6
@@ -89,7 +89,7 @@ const SAVE_PATH := "user://spielstand.dat"
 const SAVE_VERSION := 1
 const SAVE_INTERVAL := 20.0
 ## Der Müllbehälter steht zwischen Leitstand und Warenausgang an der Wand.
-const BIN := Vector3(-39.1, 0, 12.6)
+const BIN := Vector3(Hall.WEST + 0.9, 0, 12.6)
 ## So viele heruntergefallene Griffe bleiben höchstens liegen, die ältesten verschwinden.
 const MOST_FALLEN := 24
 
