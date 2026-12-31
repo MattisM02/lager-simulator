@@ -111,11 +111,6 @@ func claims() -> Array[Vector3]:
 	return result
 
 
-## Steht er gerade in der Gasse und hebt, greift oder schiebt?
-func is_at_a_rack() -> bool:
-	return truck != null and not _steps.is_empty() and _steps[0][0] != Step.DRIVE and Crew.is_before_a_rack(_game, truck.position)
-
-
 func is_hired() -> bool:
 	return hired
 
