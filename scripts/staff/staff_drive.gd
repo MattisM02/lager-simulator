@@ -16,6 +16,11 @@ const LOOKS := 0.6
 ## Auf dem letzten Stück (m) in ein Fach oder heraus sieht er nicht mehr voraus: Dort steht, wer neben ihm steht, nicht im Weg.
 ## Hinein fährt er trotzdem in nichts.
 const NEARLY := 0.2
+## Gabeln in diesem Umkreis (m) merkt er sich für so viele Bilder.
+const NEARBY := 8.0
+const NEARS_EVERY := 6
+## Weniger (Bogenmaß je Bild) schwenkt die Deichsel gar nicht erst: Man sähe es nicht, geprüft werden müsste es trotzdem.
+const STILL := 0.0003
 ## Wer steht und was hoch geladen ist, stößt auch an, was über Kopfhöhe des Geräts hängt, etwa eine angehobene Ladung: Mitte und
 ## Höhe (m) der Prüfform dafür.
 const LOOKS_TALL := 0.95
@@ -73,6 +78,8 @@ var _waits_on: Variant = null
 var _waited_at := -1000
 ## So oft hat er an dieser Stelle schon vergeblich gedreht. Das Ausweichen unterwegs zählt nicht mit.
 var _swings := 0
+var _nears: Array[Vehicle] = []
+var _nears_at := 0
 ## Beim Drehen gestreift: so lange schon, und ob er es gerade andersherum versucht.
 var _stopped := 0.0
 var _other_way := false
@@ -122,6 +129,7 @@ func _init(member: Node3D, lanes: WalkGrid) -> void:
 
 func board(target: Vehicle) -> void:
 	vehicle = target
+	_nears_at = 0
 	vehicle.worker = who
 	vehicle.set_physics_process(false)
 	vehicle.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -480,11 +488,13 @@ func step(delta: float) -> void:
 	# Räder, Lenkrad und Hände folgen der Kurve, die er wirklich fährt.
 	var bend := clampf(atan2(turned * vehicle.wheelbase, maxf(absf(vehicle.speed), 0.4)) * (1.0 if vehicle.speed >= 0.0 else -1.0), -vehicle.max_steer, vehicle.max_steer)
 	var led := vehicle as HandJack
-	if led and not led._room_at(led._goal(lerpf(led.steer, bend, 1.0 - exp(-8.0 * delta) + 0.15))):
+	if led and absf(bend) > 0.0001 and not led._room_at(led._goal(lerpf(led.steer, bend, 1.0 - exp(-8.0 * delta) + 0.15))):
 		# Wer zieht, schwenkt nicht ins Regal: Dann bleibt er vor dem Gerät.
 		bend = 0.0
 	var steered := lerpf(vehicle.steer, bend, 1.0 - exp(-8.0 * delta))
 	var held := vehicle.steer
+	if led and absf(steered - held) < STILL:
+		steered = held
 	vehicle.steer = move_toward(vehicle.steer, steered, Balance.CREW_STEERS * delta) if led else steered
 	if led and vehicle.steer != held and (led.steps_into(held) or _steers_into(held)):
 		# Auch zurück zur Mitte schwenkt niemand in etwas hinein, auch nicht, wer es schon streift.
@@ -1323,8 +1333,9 @@ func _hit(at: Vector3, yaw: float, room: Vector3) -> Node3D:
 func _forks_at(there: Transform3D, room: Vector3, only_ridden := false) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	var box := PackedVector2Array()
-	for other in (who.get_parent() as Crew).forks():
-		if not is_instance_valid(other) or other == vehicle or other.global_position.distance_to(there.origin) > BtModel.FORK_TIP + room.length():
+	var wide := room.length() / 2.0
+	for other in _forks_near(there.origin, wide):
+		if not is_instance_valid(other) or other.global_position.distance_to(there.origin) > _reach(other) + wide:
 			continue
 		if only_ridden and not (other is LongJack and _is_ridden(other)):
 			continue
@@ -1333,6 +1344,23 @@ func _forks_at(there: Transform3D, room: Vector3, only_ridden := false) -> Array
 		if not Geometry2D.intersect_polygons(box, fork_outline(other)).is_empty():
 			found.append({"rid": other.get_rid(), "collider": other})
 	return found
+
+
+## Die Gabeln in der Nähe, ein paarmal je Sekunde zusammengesucht: Danach gefragt wird viele Male je Bild. Für weiter weg alle.
+func _forks_near(at: Vector3, wide: float) -> Array[Vehicle]:
+	var all := (who.get_parent() as Crew).forks()
+	if at.distance_to(vehicle.position) + wide > NEARBY - 1.0:
+		return all.filter(func(other: Vehicle) -> bool: return other != vehicle)
+	if Engine.get_physics_frames() >= _nears_at:
+		_nears_at = Engine.get_physics_frames() + NEARS_EVERY
+		_nears = all.filter(func(other: Vehicle) -> bool:
+			return other != vehicle and other.global_position.distance_to(vehicle.position) < _reach(other) + NEARBY)
+	return _nears
+
+
+## So weit (m) reicht ein Gerät von seiner Mitte aus höchstens.
+static func _reach(of: Vehicle) -> float:
+	return (BtModel.FORK_TIP if of is LongJack else absf(of.fork_tip)) + 0.6
 
 
 func _is_ridden(what: Vehicle) -> bool:
@@ -1447,8 +1475,24 @@ func _turning() -> float:
 	return most
 
 
+## Ist rings um Gerät, Last und Person gar nichts? Meist ja, und dann genügt dieser eine Blick statt der vielen genauen.
+func _is_alone(yaw: float, at: Vector3) -> bool:
+	var front := HandJackModel.footprint(vehicle.steer)
+	var round := Rect2(-0.42, -0.3, 0.84, 0.6).expand(Vector2(0, _tip())).merge(front)
+	for seat: Vector3 in [(vehicle as HandJack).stand(), vehicle.seat]:
+		round = round.merge(Rect2(seat.x - 0.32, seat.z - 0.32, 0.64, 0.64))
+	_box.size = Vector3(round.size.x, 1.65, round.size.y)
+	_query.collision_mask = MASK
+	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
+	var middle := round.get_center()
+	_query.transform = Transform3D(Basis(Vector3.UP, yaw), at).translated_local(Vector3(middle.x, 0.925, middle.y))
+	return vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 1).is_empty() and _forks_at(_query.transform, _box.size).is_empty()
+
+
 ## Woran Fahrzeug und Last stoßen, wenn es so steht; was in known steht, zählt nicht mehr.
 func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0) -> Array:
+	if vehicle is HandJack and _is_alone(yaw, at):
+		return []
 	var deep := _deep()
 	# Von der Stirn bis hinter die Last.
 	var high := LOOKS_TALL if cargo() else LOOKS
