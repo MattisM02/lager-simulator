@@ -1319,7 +1319,8 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 		var reach := maxf(seat.length() - absf(nose), 0.0)
 		_box.size = Vector3(maxf(0.44 - slim, 0.05), 1.0, maxf(reach + 0.22 - slim, 0.05))
 		_query.transform = Transform3D(turned, at) * Transform3D(Basis(Vector3.UP, atan2(seat.x, seat.z)), Vector3.UP * LOOKS).translated_local(Vector3(0, 0, absf(nose) + (reach + 0.22) / 2.0))
-		var near := space.intersect_shape(_query, MOST)
+		# Auch über die Gabel eines BT tritt sie nicht: Setzt der zurück, stünde sie sonst in ihm.
+		var near := space.intersect_shape(_query, MOST) + _forks_at(_query.transform, _box.size)
 		hits += near
 		var lags := vehicle.seat
 		if lags.distance_to(seat) > 0.1 and at.distance_to(vehicle.position) < 0.3:
@@ -1336,6 +1337,11 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 			_box.size = Vector3(0.32, 1.0, 0.32)
 			_query.collision_mask = Layers.WORLD
 			inside += space.intersect_shape(_query, MOST)
+	elif slim:
+		# Rumpf für sich: Was über seiner Gabel steht, darf er deshalb noch nicht überfahren.
+		_box.size.z = maxf(BtModel.BACK - BtModel.FRONT - slim, 0.04)
+		_query.transform = Transform3D(turned, at + turned * Vector3(0, LOOKS, (BtModel.BACK + BtModel.FRONT) * 0.5))
+		hits += space.intersect_shape(_query, MOST)
 	if slim:
 		# Jede Form für sich, auch die eigenen: Wer die Person vor einer Ameise streift, darf deshalb noch nicht in die Ameise.
 		# Und wessen Gerät etwas streift, der tritt nicht auch noch selbst hinein.

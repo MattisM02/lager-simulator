@@ -2230,6 +2230,36 @@ func test_a_grazing_jack_does_not_let_its_driver_through() -> void:
 	block.free()
 
 
+## Aus einem Lauf mit Saat 3: Beim Drehen schwenkte die Person über die Gabel eines BT, und der setzte durch sie hindurch zurück.
+func test_hauler_does_not_back_into_who_stands_over_his_fork() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.jack.position = Vector3(4, 0, 7)
+	hauler.jack.rotation.y = PI / 2
+	hauler.position = Vector3(4, 0, 8.5)
+	picker.jack.position = Vector3(-6, 0, 7)
+	picker.position = Vector3(-6, 0, 5)
+	await physics_frames(5)
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).wait(90.0))
+	picker.give(Duty.new(&"probe").mount(picker.jack).wait(90.0))
+	for i in 60 * 15:
+		await _look(1)
+		if hauler.errand.rides() and picker.errand.rides():
+			break
+	await _look(60)
+	# Er steht so, dass die Person über der Gabel stünde, kurz hinter dem Rumpf.
+	var jack := picker.jack as HandJack
+	jack.rotation.y = 0.0
+	jack.position = hauler.jack.position + hauler.jack.basis.z * (BtModel.BACK + 0.7) - jack.stand()
+	await physics_frames(3)
+	check(hauler.jack.get_rid() in picker.errand.drive._touches(0.0), "Sie tritt über die Gabel")
+	var drive := hauler.errand.drive
+	var far := 0.0
+	while far < 1.5 and drive._deepens(hauler.jack.rotation.y, hauler.jack.position + hauler.jack.basis.z * far).is_empty():
+		far += 0.05
+	check(far < 0.75, "Er setzt %.2f m zurück, durch die Person hindurch" % far)
+
+
 ## Aus einem Lauf mit Saat 3: Er wollte in der Gasse drehen, daneben stand eine abgestellte Ameise und jemand packte. Er
 ## wartete ohne Ende, versperrte allen den Weg und hatte dabei auf der anderen Seite Platz.
 func test_stower_turns_the_free_way_round_past_a_picker() -> void:
