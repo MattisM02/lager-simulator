@@ -386,7 +386,8 @@ void fragment() {
 			if (blue > 0.0) {
 				// Nähte bleiben, die weichen Beulen nur dort, wo sich der Stoff staut.
 				joint = cloth_creases(rest, arm(rest) - wrist, raise > 0.0);
-				vec2 broad = textureLod(bumps, UV, 4.5).rg;
+				// An den Hosenbeinen sind die Beulen kleiner als am Ärmel und sähen wie Dellen aus.
+				vec2 broad = textureLod(bumps, UV, mix(4.5, 3.2, smoothstep(0.8, 0.72, rest.z))).rg;
 				NORMAL_MAP.rg -= (broad - 0.5) * (1.0 - mix(leftover, 0.3, joint.y)) * blue;
 			}
 		}
@@ -833,6 +834,11 @@ void fragment() {
 		}
 	}
 	ALBEDO = min(color, vec3(1.0));
+	if (!FRONT_FACING) {
+		// Das offene Ende des Ärmels bekommt das Licht seiner Oberseite: So wirkt es geschlossen statt wie ein kantiges Loch.
+		NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz + VIEW * 0.35);
+		NORMAL_MAP_DEPTH = 0.0;
+	}
 	if (!face) {
 		// Rückwurf vom Boden, wie im Gesicht
 		BACKLIGHT = ALBEDO * 0.2 * (1.0 - gold_here);
