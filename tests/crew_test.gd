@@ -1411,6 +1411,35 @@ func test_the_last_steps_lead_straight_to_the_spot() -> void:
 	check(not Array(member.gait.way).any(func(at: Vector3) -> bool: return at.distance_to(FREE + Vector3(2, 0, 2)) < 0.01), "Geht erst zum Feld: %s" % member.gait.way)
 
 
+## Aus einem Lauf mit Saat 19: Jemand stellte seine angefangene Palette in die Gasse vor dem Regal. Dahinter kam der Stapler nie wieder
+## heraus.
+func test_nobody_leaves_a_pallet_in_front_of_a_rack() -> void:
+	await _start(1)
+	for store: Store in _game.get_tree().get_nodes_in_group("stores"):
+		if store.kind() != &"regal":
+			continue
+		var at := store.to_global(Vector3(0, 0, 2.5))
+		var member := _game.crew.members()[0]
+		member.drop_duty()
+		var jack := HandJack.new()
+		_game.add_child(jack)
+		var picking := Picking.new(_game, member, jack, _game.orders[0])
+		member.picking = picking
+		picking.jack.position = at * Vector3(1, 0, 1)
+		var pallet := _pallet(at * Vector3(1, 0, 1), 6)
+		picking.jack.load_pallet = pallet
+		picking.pallet = pallet
+		_game.crew._close(member)
+		var steps: Array = member.duty.steps if member.duty else []
+		check(not steps.is_empty(), "Er stellt sie nicht weg")
+		for step: Array in steps:
+			for what in step:
+				if what is Transform3D:
+					check(not Crew.is_before_a_rack(_game, what.origin), "Er stellt sie bei %s vor das Regal" % what.origin)
+		return
+	check(false, "Kein Regal")
+
+
 ## Aus einem Lauf mit Saat 102, Lage und Winkel von dort: Um Leuten auszuweichen, war der BT bis dicht vor die Palette am Lagerplatz
 ## zurückgefahren. Dort kam er mit der langen Gabel nicht herum und stand 14 Sekunden, bis er aufgab.
 func test_hauler_turns_nearer_when_there_is_no_room_behind() -> void:

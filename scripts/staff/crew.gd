@@ -626,7 +626,7 @@ func _close(member: CrewMember) -> void:
 	if picking.jack.load_pallet != pallet:
 		pallet.set_carried(false)
 	else:
-		member.give(Duty.new(&"wegstellen").mount(picking.jack).set_down(free_floor(picking.jack.position)))
+		member.give(Duty.new(&"wegstellen").mount(picking.jack).set_down(free_floor(picking.jack.position, 0.0, true)))
 
 
 ## Ohne Auftrag: das Gerät wegstellen und an den Stehtisch.
