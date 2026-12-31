@@ -2161,6 +2161,7 @@ func test_stower_turns_the_free_way_round_past_a_picker() -> void:
 	var parked := HandJack.new()
 	_game.add_child(parked)
 	parked.position = FREE + Vector3(-0.24, 0, -1.94)
+	parked.rotation.y = PI
 	var member := await _only_one(FREE + Vector3(-1.0, 0, -2.3))
 	truck.position = FREE
 	truck.rotation.y = -0.38
@@ -2176,6 +2177,30 @@ func test_stower_turns_the_free_way_round_past_a_picker() -> void:
 		if stower._steps != steps or stower._steps.is_empty():
 			break
 	check(seconds < 15.0 and absf(angle_difference(truck.rotation.y, 1.05)) < 0.1, "Nach %.0f s steht er bei %.2f" % [seconds, truck.rotation.y])
+
+
+## Setzt er zurück, wechselt er an der Deichsel die Seite. Dabei trat er in die Ladung nebenan.
+func test_driver_of_a_hand_jack_does_not_step_into_a_mate() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	await _look(60)
+	var goal := jack.stand()
+	jack._spot = goal + Vector3(0.7, 0, 0)
+	var truck := Forklift.new()
+	_game.add_child(truck)
+	truck.position = jack.to_global(goal) * Vector3(1, 0, 1) + Vector3(-0.4, 0, 0)
+	await _look(60)
+	check(jack._spot.distance_to(goal) > 0.2 and not jack._walker.disabled, "Er tritt bis auf %.2f m in den Stapler, durchlässig %s" % [jack._spot.distance_to(goal), jack._walker.disabled])
 
 
 ## Er drehte Gabel und Ladung durch alles, was neben ihm stand. Jetzt dreht er andersherum und kommt trotzdem an.

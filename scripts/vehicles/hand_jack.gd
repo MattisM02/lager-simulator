@@ -153,13 +153,17 @@ func _is_crowded() -> bool:
 
 ## Käme die Person mit diesem Einschlag irgendwo tiefer hinein als mit dem vorigen?
 func steps_into(before: float) -> bool:
+	return _goes_into(_goal(before), _goal())
+
+
+func _goes_into(from: Vector3, to: Vector3) -> bool:
 	for slim: float in [0.0, 0.04, 0.08, 0.2]:
 		_probe.size = (_walker.shape as BoxShape3D).size - Vector3(slim, 0.0, slim)
-		if not _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, _middle(_goal()))):
+		if not _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, _middle(to))):
 			return false
-		if not _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, _middle(_goal(before)))):
+		if not _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, _middle(from))):
 			return true
-	# Schon tief darin: Dann schwenkt er gar nicht, heraus kommt er mit dem Gerät.
+	# Schon tief darin: Hinaus darf sie, weiter hinein nicht. Heraus kommt sie mit dem Gerät.
 	return true
 
 
@@ -181,13 +185,17 @@ func _animate(delta: float) -> void:
 	if led:
 		_face(delta)
 		var last := seat
-		_spot = _spot.move_toward(_goal(), maxf(Balance.CREW_AT_THE_DRAWBAR - absf(speed) * 0.5, 0.8) * delta if staffed else maxf(Walk.pace * delta, _spot.distance_to(_goal()) * 0.12))
+		var next := _spot.move_toward(_goal(), maxf(Balance.CREW_AT_THE_DRAWBAR - absf(speed) * 0.5, 0.8) * delta if staffed else maxf(Walk.pace * delta, _spot.distance_to(_goal()) * 0.12))
+		# Vom Personal tritt niemand in etwas hinein, auch nicht beim Nachrücken oder beim Seitenwechsel an der Deichsel.
+		if not staffed or next == _spot or not _goes_into(_spot, next):
+			_spot = next
 		_aside = _aside.move_toward(_step_aside() if driver else Vector3.ZERO, Walk.pace * delta)
 		seat = _spot + _aside
 		_pace(last, delta)
 	var close := led and _spot.distance_to(_goal()) < Walk.close
 	_walker.position = _middle(_spot)
-	_walker.disabled = not close
+	# Beim Personal ist sie überall fest, sonst stünde sie auf dem Weg zur Deichsel für niemanden da.
+	_walker.disabled = not (close or led and staffed)
 	# Wer sich umdreht, lässt so lange los: Sonst verdreht es den Arm.
 	var faces := absf(angle_difference(walker_turn, steer + (PI if _to_fork else 0.0))) < Walk.grab
 	hands.assign(_held() if close and faces else [])
