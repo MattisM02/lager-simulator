@@ -684,7 +684,8 @@ func _stand_back(yaw: float) -> void:
 ## Unterwegs ausgewichen und deshalb anders herum angekommen als geplant: Vor dem Regal kommt er so nicht herum. Er fährt
 ## daran entlang bis dorthin, wo Platz ist, dreht dort und schiebt sich gerade zurück an seinen Platz.
 func _turn_elsewhere(yaw: float) -> void:
-	if not vehicle is HandJack:
+	# Erst beide Richtungen, auch mit dem knapperen Maß ab dem fünften Versuch, siehe _touches: Oft geht es dann doch hier.
+	if not vehicle is HandJack or _swings < 6:
 		return
 	var here := vehicle.position
 	var out := Vector3(-sin(yaw), 0, -cos(yaw))
@@ -696,6 +697,8 @@ func _turn_elsewhere(yaw: float) -> void:
 					and range(1, int(far * 2.0)).all(func(i: int) -> bool: return _touches(yaw, [], here + way * i * 0.5).is_empty()):
 				_moves.insert(1, [Move.SLIDE, here])
 				_moves.push_front([Move.DRIVE, at])
+				# Unterwegs verbrauchte Versuche zählen für diesen neuen Weg nicht.
+				_tries = 0
 				_other_way = false
 				_way.clear()
 				return
