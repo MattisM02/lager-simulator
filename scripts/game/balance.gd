@@ -905,6 +905,12 @@ const CREW_RACK_FRONT := 3.6
 const CREW_SWINGS := 2.4
 ## Neigung der Deichsel, wenn es eng ist (Bogenmaß von der Senkrechten).
 const CREW_DRAWBAR_NEAR := 0.45
+## Einlass am Wendeplatz, siehe TurnGate. most = so lange (s) ist einer höchstens dran, 0 = kein Einlass, rest = danach so lange nicht
+## wieder, near = so nah (m) muss man sein, um dranzukommen, stops = so weit (m) davor hält man, patience = länger (s) wartet niemand,
+## circle und circle_small = Drehkreis (m) des BT und der anderen, steps_off = nach so vielen Sekunden geht es auf einen der festen Plätze
+## (places), wenn er höchstens detour Meter entfernt ist, bt und stower = Vorrang.
+const CREW_GATE := {"most": 30.0, "rest": 10.0, "near": 5.0, "stops": 3.5, "patience": 45.0, "circle": 4.4, "circle_small": 2.6, "steps_off": 4.0, "detour": 8.0,
+		"bt": 10.0, "stower": 5.0, "places": [Vector3(0.5, 0, -8.5), Vector3(-2.5, 0, -8.5), Vector3(14.5, 0, -8.5), Vector3(14.0, 0, 8.0)]}
 ## So lange überlegt jemand, wenn es nicht weitergeht (s).
 const CREW_THINKS := 1.0
 ## Auf- und Absteigen (s).
@@ -915,9 +921,8 @@ const CREW_CLIMB := 0.6
 ## back = so weit (m) setzt ein BT zurück, damit ihm gegenüber jemand herauskommt, gives = so lange (s) lässt er ihm Zeit,
 ## lets_pass = so lange (s) hält er bei Gegenverkehr an und lässt den mit Vorfahrt vorbei,
 ## apart = näher (m) sollen sich zwei Wege nicht kommen, sonst zieht er nach rechts, passes = so lange (s) bleibt er dann dabei,
-## queue = so lange (s) wartet ein BT höchstens vor dem Wendeplatz, wenn dort schon einer steht,
 ## nearly_out = fehlt ihm aus einer Lücke weniger (m), fährt er nach dem Ausweichen nicht noch einmal hinein.
-const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12, "lets_pass": 5.0, "queue": 45.0, "passes": 6.0, "apart": 1.5, "wedged": 0.4, "back": 2.0, "gives": 6.0, "looks": 4, "packs": 40.0, "closes": 2.5, "berth": 2.0, "off": 6.0, "nearly_out": 0.5}
+const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12, "lets_pass": 5.0, "passes": 6.0, "apart": 1.5, "wedged": 0.4, "back": 2.0, "gives": 6.0, "looks": 4, "packs": 40.0, "closes": 2.5, "berth": 2.0, "off": 6.0, "nearly_out": 0.5}
 ## So viel später als der Vordermann geht jeder nach der Ansage oder zur Pause los (Sekunden).
 const CREW_STAGGER := 0.3
 ## Näher als so viele Meter sieht man das Team auch von draußen, etwa durch die Glastür.

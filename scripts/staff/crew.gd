@@ -889,6 +889,11 @@ func canteen_spot(index: int) -> Vector3:
 	return _canteen_table(index) + Vector3(0.95 if index % 2 else -0.95, 0, 0.3 if index % 4 < 2 else -0.3)
 
 
+## Der Einlass am Wendeplatz.
+func gate() -> TurnGate:
+	return _right_of_way.gate
+
+
 ## Fußweg, auch durch die Räume neben der Halle. Beides trifft sich am Durchgang.
 func way(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var inside := Entrance.covers(from)

@@ -19,6 +19,7 @@ var _crew: Crew
 var _game: Game
 var _rest := 0.0
 var standoff: Standoff
+var gate: TurnGate
 ## Wer wartet: [so lange schon, danach so lange Ruhe].
 var _waits := {}
 
@@ -27,6 +28,7 @@ func _init(crew: Crew, game: Game) -> void:
 	_crew = crew
 	_game = game
 	standoff = Standoff.new(crew, game)
+	gate = TurnGate.new(crew, game)
 
 
 ## Rang im Fahrzeugverkehr: erst das Gerät, dann wer beladen ist, dann die niedrigere Nummer.
@@ -40,6 +42,7 @@ func watch(delta: float) -> void:
 	if _rest > 0.0 or Balance.CREW_RIGHT_OF_WAY.sees <= 0.0:
 		return
 	_rest = EVERY
+	gate.watch(EVERY)
 	standoff.watch(EVERY)
 	var lanes: Array[Array] = []
 	for hauler in _crew.haulers():

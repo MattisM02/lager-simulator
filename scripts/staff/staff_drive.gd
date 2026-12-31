@@ -52,8 +52,6 @@ const SIGHT_EVERY := 4
 ## So weit hinaus zum Umkehren (m, voraus und zur Seite).
 const WIDE := 1.4
 const TRAVEL_HEIGHT := 0.12
-## Näher (m) kommt niemand an den Wendeplatz heran, solange ein anderer darauf ist.
-const QUEUES_OFF := 2.5
 ## So lange (s) dreht er ungefähr andersherum, bis er weiß, ob es dort geht.
 const TURNS_BACK := 2.0
 ## So hoch über das Fach, bevor er hineinfährt.
@@ -118,8 +116,6 @@ var _spin := 0.0
 var _creep := Vector3.ZERO
 ## So lange (s) hält ihn schon etwas auf, das sein Umriss sonst träfe.
 var _bumped := 0.0
-## So lange (s) wartet er schon vor dem Wendeplatz.
-var _queued := 0.0
 ## So lange (s) wartet er noch, bis ein BT vorbei ist.
 var _holds := 0.0
 var _box := BoxShape3D.new()
@@ -610,13 +606,6 @@ func _drive(goal: Vector3, delta: float) -> void:
 		return
 	if not _is_aside():
 		_cleared = Vector3.INF
-	if not _is_aside() and waits_for_turn(goal):
-		# Das ist kein Klemmen: Weg und Versuche fangen danach frisch an.
-		_queued += delta
-		_blocked = 0.0
-		_way.clear()
-		_brake(delta)
-		return
 	if _way.is_empty():
 		if not _find_way(goal):
 			if _is_aside():
@@ -671,46 +660,6 @@ func _grazes(to: Vector3) -> bool:
 	return _hit(vehicle.position + way.normalized() * (far + 0.1) / 2.0, atan2(-way.x, -way.z), Vector3(1.0, 1.0, far - 0.1)) is StaticBody3D
 
 
-## Auf dem Wendeplatz ist nur Platz für einen BT: Er ist mit Gabel über fünf Meter lang und schwenkt weit aus. Wer später
-## kommt, wartet davor, bis der andere fertig ist, statt sich vor ihn zu stellen.
-func waits_for_turn(goal: Vector3) -> bool:
-	var zone := Areas.TURNING.grow(1.0)
-	var at := Vector2(vehicle.position.x, vehicle.position.z)
-	if zone.has_point(at) or not zone.has_point(Vector2(goal.x, goal.z)):
-		_queued = 0.0
-		return false
-	if not vehicle is LongJack:
-		return _keeps_off_who_turns(zone)
-	if _queued > Balance.CREW_DRIVE.queue or not zone.grow(QUEUES_OFF).has_point(at):
-		return false
-	var ahead := (who.get_parent() as Crew).haulers().filter(func(other: CrewMember) -> bool:
-		# Wer selbst gerade Platz macht, lässt ihn vor.
-		return other != who and other.jack != null and other.errand.rides() and other.duty != null and not other.errand.drive.cleared().is_finite() \
-				and zone.has_point(Vector2(other.jack.position.x, other.jack.position.z)))
-	if ahead.is_empty():
-		_queued = 0.0
-		return false
-	# Steht er ihm dabei selbst im Weg, muss Standoff das merken.
-	_notes(ahead[0].jack)
-	return true
-
-
-## Dreht dort gerade ein BT, wartet auch ein Packer weit genug weg: Stünde er am Rand, käme der mit seiner langen Gabel nicht herum.
-func _keeps_off_who_turns(zone: Rect2) -> bool:
-	if _queued > Balance.CREW_DRIVE.queue:
-		return false
-	for other in (who.get_parent() as Crew).haulers():
-		if other.jack == null or not other.errand.rides() or not other.errand.drive.is_turning() or not zone.has_point(Vector2(other.jack.position.x, other.jack.position.z)):
-			continue
-		var gap := other.jack.position.distance_to(vehicle.position)
-		# Wer schon näher ist, bleibt nicht stehen, sondern fährt weiter.
-		if gap < Balance.CREW_DRIVE.off and gap > Balance.CREW_DRIVE.off - 1.5:
-			_notes(other.jack)
-			return true
-	_queued = 0.0
-	return false
-
-
 ## Dreht er gerade, oder versucht er es und kommt nicht herum?
 func is_turning() -> bool:
 	return swings() or _tugs > 0 or _stopped > 0.0
@@ -723,7 +672,7 @@ func is_wedged() -> bool:
 
 ## Wartet er gerade vor dem Wendeplatz?
 func is_queued() -> bool:
-	return _queued > 0.0 and _queued <= Balance.CREW_DRIVE.queue
+	return (who.get_parent() as Crew).gate().keeps_waiting(vehicle)
 
 
 ## Kein Platz zum Drehen: erst gerade ein Stück heraus, vorwärts oder rückwärts, sonst auf der eigenen Spur zurück.

@@ -1556,6 +1556,76 @@ func test_a_stop_is_near_enough_when_the_rack_is_in_the_way() -> void:
 	check(drive._moves.is_empty() and seconds < 8.0, "Nach %.0f s noch nicht fertig: %s, %s bei %s" % [seconds, drive.result, drive._moves, jack.position])
 
 
+## Zwei wollen gleichzeitig auf den Wendeplatz: Der BT ist dran, der andere wartet draußen und kommt danach.
+func test_only_one_gets_onto_the_turning_place() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	picker.drop_duty()
+	picker.jack.position = Vector3(1.0, 0, 1.5)
+	picker.jack.rotation.y = -PI / 2
+	picker.position = Vector3(2.8, 0, 1.5)
+	hauler.jack.position = Vector3(1.0, 0, -5.5)
+	hauler.jack.rotation.y = -PI / 2
+	hauler.position = Vector3(1.0, 0, -4.0)
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).wait(90.0))
+	picker.give(Duty.new(&"probe").mount(picker.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if hauler.errand.rides() and picker.errand.rides():
+			break
+	var gate := _game.crew.gate()
+	var first := Duty.new(&"probe").mount(hauler.jack).drive(Vector3(8, 0, 0.5)).wait(3.0).drive(Vector3(-2, 0, 0.0))
+	var second := Duty.new(&"probe").mount(picker.jack).drive(Vector3(8, 0, 0.5)).wait(1.0)
+	hauler.give(first)
+	picker.give(second)
+	var both := 0
+	var was_first := false
+	for i in 60 * 90:
+		await _look(1)
+		was_first = was_first or gate.owner() == hauler.jack
+		both += int(TurnGate._is_in(hauler.jack.position) and TurnGate._is_in(picker.jack.position))
+		if first.is_over() and second.is_over():
+			break
+	check(was_first, "Der BT war nie dran")
+	check(both == 0, "Beide sind %.1f s lang zugleich dort" % (both / 60.0))
+	check(first.reason == Duty.DONE and second.reason == Duty.DONE, "Nicht beide kommen an: %s, %s" % [first.reason, second.reason])
+
+
+## Wer dran ist und absteigt, geht oder entlassen wird, sperrt niemanden aus, und wer zu lange bleibt, auch nicht.
+func test_an_orphaned_turn_locks_nobody_out() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.jack.position = Vector3(8, 0, 0.5)
+	hauler.position = Vector3(8, 0, 2.5)
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).drive(Vector3(8, 0, -1.0)).wait(90.0))
+	var gate := _game.crew.gate()
+	for i in 60 * 12:
+		await _look(1)
+		if gate.owner() == hauler.jack:
+			break
+	check(gate.owner() == hauler.jack, "Er ist nie dran")
+	hauler.drop_duty()
+	hauler.errand.drive._moves.clear()
+	hauler.jack.position = Vector3(-10, 0, 0.5)
+	gate.watch(0.2)
+	check(gate.owner() != hauler.jack, "Wer weg ist, bleibt dran")
+	# Ein Gerät, das es nicht mehr gibt.
+	var gone := HandJack.new()
+	gate._owner = gone
+	gone.free()
+	gate.watch(0.2)
+	check(gate.owner() == null, "Ein verschwundenes Gerät hält den Platz")
+	# Zu lange: Es kommt der Nächste, und er selbst eine Weile nicht.
+	hauler.jack.position = Vector3(8, 0, 0.5)
+	for i in 5:
+		gate._users()
+	gate._owner = hauler.jack
+	gate._since = Balance.CREW_GATE.most + 1.0
+	gate.watch(0.2)
+	check(gate.owner() != hauler.jack, "Er behält den Platz über die Höchstzeit")
+	check(picker != null and not gate.keeps_waiting(null), "Niemand wartet auf nichts")
+
+
 ## Aus einem Lauf mit Saat 17: Neben der eigenen Palette lag das letzte Feld der Karte halb in ihr. Dort wollte sie zuerst hin und
 ## stand mit der Ware in der Hand 20 Sekunden davor.
 func test_the_last_steps_lead_straight_to_the_spot() -> void:
