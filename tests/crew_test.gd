@@ -2052,6 +2052,39 @@ func test_picker_keeps_the_exit_free_while_a_hauler_backs_out() -> void:
 	check(comes.reason == Duty.DONE, "Der Packer endet mit %s" % comes.reason)
 
 
+## Aus einem Lauf mit Saat 13: Unterwegs musste er oft ausweichen, am Halteplatz hatte er deshalb keinen Versuch zum Drehen
+## mehr übrig und gab dort nach einer Sekunde auf.
+func test_dodging_on_the_way_does_not_use_up_the_turns_at_the_stop() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.orders.clear()
+	var member := _game.crew.members()[0]
+	member.drop_duty()
+	var jack := _game.crew._jack_of(member)
+	jack.position = FREE
+	jack.rotation.y = 0.0
+	member.position = FREE + Vector3(1.0, 0, -1.0)
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, jack.load_z), 6))
+	member.give(Duty.new(&"probe").mount(jack).wait(60.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	# Auf der kurzen Seite steht etwas, andersherum ist frei.
+	_pallet(FREE + Vector3(0, 0, jack.load_z * 1.6).rotated(Vector3.UP, PI / 3), 6)
+	await physics_frames(5)
+	var drive := member.errand.drive
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.LIFT, jack.fork_height, PI * 0.9]] as Array[Array]
+	drive._tries = Balance.CREW_DRIVE.tries
+	for i in 60 * 20:
+		await _look(1)
+		if drive.result != &"":
+			break
+	check(drive.result == Duty.DONE, "Er endet mit %s bei %.1f" % [drive.result, jack.rotation.y])
+
+
 ## Einer holt sich vom anderen Ende der Halle aus eine Leerpalette. Wer am Stapel steht, ist längst weg, bis er kommt.
 func test_who_is_far_away_does_not_keep_the_stack() -> void:
 	var both := await _two_pickers()

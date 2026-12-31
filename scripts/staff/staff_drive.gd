@@ -46,6 +46,8 @@ var _blocked := 0.0
 ## Was ihm im Weg stand, wo und bis zu welchem Bild er darum herumfährt: Die Karte kennt nur, was immer dort steht.
 var _avoids: Array[Array] = []
 var _tries := 0
+## So oft hat er an dieser Stelle schon vergeblich gedreht. Das Ausweichen unterwegs zählt nicht mit.
+var _swings := 0
 ## Beim Drehen gestreift: so lange schon, und ob er es gerade andersherum versucht.
 var _stopped := 0.0
 var _other_way := false
@@ -322,6 +324,7 @@ func _begin() -> void:
 	_tugs = 0
 	_creep = Vector3.ZERO
 	_tries = 0
+	_swings = 0
 
 
 ## Wo die Palette auf der Gabel sitzt. Eine einzelne trägt der BT an der Spitze: Dann fährt er nicht unter die dahinter.
@@ -614,8 +617,8 @@ func _get_loose(yaw: float) -> void:
 		return
 	if _moves[0][0] != Move.DRIVE:
 		_other_way = not _other_way
-		_tries += 1
-		if _tries > Balance.CREW_DRIVE.tries:
+		_swings += 1
+		if _swings > Balance.CREW_DRIVE.tries:
 			result = Duty.NO_WAY
 		elif _tugs % 2 == 0:
 			_stand_back(yaw)
