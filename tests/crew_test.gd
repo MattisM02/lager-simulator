@@ -1571,6 +1571,31 @@ func test_hauler_and_picker_leave_their_places_face_to_face() -> void:
 	check(seconds < 25.0, "Es dauert %.0f s" % seconds)
 
 
+## Er stand schon genau richtig vor dem Versand, hielt das Feld unter sich aber für besetzt. Darum fuhr er auf die Wandseite,
+## drehte dort 38 s vergeblich und gab auf.
+func test_picker_sets_down_from_where_he_already_stands() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.orders.clear()
+	var member := _game.crew.members()[0]
+	member.drop_duty()
+	var jack := _game.crew._jack_of(member)
+	var place := Transform3D(Basis.IDENTITY, Vector3(8, 0, 5))
+	jack.position = Vector3(8, 0, 2.77)
+	jack.rotation.y = 0.0
+	member.position = Vector3(9, 0, 1.6)
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, jack.load_z), 6))
+	member.give(Duty.new(&"probe").mount(jack).wait(60.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	var drive := member.errand.drive
+	drive.grid._grid.set_point_solid(drive.grid._cell(jack.position), true)
+	check(drive._ends(place, jack.load_z)[0].at.z < 5.0, "Er will von der Wandseite absetzen")
+
+
 ## Aus zwei Läufen mit Saat 3 und 7: Der Packer kam von Süden an den Versand und drehte dort eine Minute gegen die Torwand.
 func test_picker_does_not_turn_between_the_shipping_place_and_the_wall() -> void:
 	await _start(1)

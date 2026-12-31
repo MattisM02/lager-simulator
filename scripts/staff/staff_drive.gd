@@ -355,9 +355,10 @@ func _ends(place: Transform3D, deep: float, pallet: Pallet = null) -> Array[Dict
 		var goal := Vector3(place.origin.x, 0, place.origin.z) - back * deep
 		var at := goal + out * RUN_UP
 		# Der BT fährt schon weiter draußen gerade ein: Dort muss Platz sein, nicht dicht an der Palette.
-		if vehicle is LongJack or grid.is_free(at):
+		# Wo er selbst schon steht, ist auf der Karte womöglich er es, der das Feld belegt.
+		if vehicle is LongJack or grid.is_free(at) or vehicle.position.distance_to(at) < 0.5:
 			at = _turning_place(at, out, atan2(back.x, back.z))
-			if not grid.is_free(at):
+			if not grid.is_free(at) and vehicle.position.distance_to(at) >= 0.5:
 				continue
 			# Quer abgestellt kommt er nicht gerade von draußen heran: nur, wenn es anders nicht geht.
 			var tight := vehicle is LongJack and _to_edge(at, out) > 0.1
