@@ -13,6 +13,11 @@ const SLIPS: Array[float] = [0.04, -0.03, 0.05, -0.05, 0.02, -0.04]
 ## So oft drückt der gerechnete Fahrer höchstens, um in vier schiefe Paletten zu kommen.
 const MOST := 16
 
+## Bremswege (cm) aus 1 und 3 m/s ohne Ladung, bevor die Tasten feiner wurden.
+const BRAKED := {
+	"move_back": {&"PalletJack": Vector2(9.2, 87.5), &"TwinJack": Vector2(11.1, 104.6), &"LongJack": Vector2(13.9, 129.9), &"Forklift": Vector2(10.0, 95.3)},
+	"jump": {&"PalletJack": Vector2(5.8, 57.5), &"TwinJack": Vector2(7.1, 68.9), &"LongJack": Vector2(9.0, 85.8), &"Forklift": Vector2(6.4, 62.7)}}
+
 var _game: Game
 var _player: Player
 var _rate := 60
@@ -88,6 +93,32 @@ func test_fork_keys_countersteer_at_once() -> void:
 			var most := 0.25 if truck.get_script() == LongJack else 0.2
 			var through := after.find_custom(func(sample: Array) -> bool: return sample[0] <= 0.0) / float(rate)
 			check(through > 0.0 and through <= most, "%s: erst nach %.2f s durch die Mitte" % [_case, through])
+
+
+## Der weiche Beginn verlängert den Bremsweg nicht.
+func test_fork_keys_brake_as_short_as_before() -> void:
+	await _start()
+	for truck: Vehicle in await _trucks():
+		for key: String in BRAKED:
+			var ways: Vector2 = BRAKED[key][truck.get_script().get_global_name()]
+			for pace: float in [1.0, 3.0]:
+				await _place(truck, 60)
+				await _play(truck, [[["move_forward"], 1.5]])
+				truck.speed = pace
+				Input.action_press("move_forward")
+				await physics_frames(1)
+				Input.action_release("move_forward")
+				truck.speed = pace
+				var from := truck.position.z
+				Input.action_press(key)
+				for i in 200:
+					await physics_frames(1)
+					if truck.speed < 0.01:
+						break
+				Input.action_release(key)
+				var way := (from - truck.position.z) * 100.0
+				var most := ways.x if pace == 1.0 else ways.y
+				check(way <= most + 0.2, "%s: %s aus %.0f m/s braucht %.1f statt %.1f cm" % [_case, key, pace, way, most])
 
 
 ## Weder Rad noch Gabel noch Tempo springen, und das Rad schießt beim Loslassen nicht über die Mitte.

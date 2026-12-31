@@ -102,6 +102,8 @@ var _haul := 0.0
 var _turned := 0.0
 ## Mittleres Tempo in diesem Schritt minus speed.
 var _lead := 0.0
+## So schnell (m/s) war es, als das Bremsen begann.
+var _brakes_from := 0.0
 ## 1 = die Gabel hebt sich gerade, −1 = sie senkt sich.
 var lifting := 0
 var fork_height := 0.0
@@ -326,6 +328,13 @@ func _ramp(held: float, curve: Vector3) -> float:
 	return lerpf(curve.x, curve.y, clampf(held / curve.z, 0.0, 1.0))
 
 
+## Bremst um so viel kräftiger, dass der Weg trotz weichem Beginn nicht länger wird. late: So viel (s) geht dabei verloren.
+func _firm(rate: float, late: float) -> float:
+	if not _fine:
+		return rate
+	return rate * minf(_brakes_from / maxf(_brakes_from - 2.0 * rate * late, 0.01), Balance.BRAKE_FIRM)
+
+
 ## Bringt das Tempo zum Ziel. Fein gerechnet beginnt und endet der Zug weich, ohne nachzulaufen.
 func _pull(goal: float, rate: float, delta: float, soft: float) -> void:
 	if not _fine:
@@ -408,6 +417,8 @@ func _go(throttle: float, turn: float, brake: bool, slick: float, delta: float) 
 	# Mit hoher Gabel fährt man langsam.
 	var lifted := remap(clampf(fork_height, raised.x, raised.y), raised.x, raised.y, 1.0, Balance.RAISED_PACE)
 	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor * (lerpf(1.0, curve, _bend * curve_loss) if throttle > 0.0 else 1.0)
+	if not brake and speed * throttle >= 0.0:
+		_brakes_from = absf(speed)
 	if rolling > 0.0 and (driver or pilot or is_zero_approx(speed)):
 		rolling = 0.0
 	if rolling > 0.0:
@@ -415,11 +426,11 @@ func _go(throttle: float, turn: float, brake: bool, slick: float, delta: float) 
 		turn = steer / maxf(max_steer, 0.01)
 	elif brake:
 		# Die Notbremse packt sofort zu.
-		speed = move_toward(speed, 0.0, braking * Balance.HARD_BRAKE * hold * delta)
+		speed = move_toward(speed, 0.0, _firm(braking * Balance.HARD_BRAKE * hold, feel.late.y) * delta)
 	elif is_zero_approx(throttle):
 		_pull(0.0, coasting, delta, feel.brakes)
 	elif speed * throttle < 0.0:
-		_pull(0.0, braking * hold, delta, feel.brakes)
+		_pull(0.0, _firm(braking * hold, feel.late.x), delta, feel.brakes)
 	elif absf(speed) > absf(target):
 		_pull(target, coasting * 1.5, delta, feel.brakes)
 	else:

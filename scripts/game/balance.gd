@@ -494,10 +494,14 @@ const HAND_RUN := 1.2
 ## flotter bei Höchsttempo, dort schlägt das Rad weniger weit ein. turn_back, turn_over: Wege je Sekunde zurück beim Loslassen und beim Gegenlenken. wheel: So
 ## schnell folgt das Rad (Grad/s). starts, brakes: So lange (s) braucht Anfahren und Bremsen bis zur vollen Kraft. zeal: So viel
 ## kräftiger zieht es an, damit der weiche Beginn auf langen Wegen nichts kostet.
+## late: So viel (s) verlöre der Bremsweg durch weichen Beginn und feines Rechnen, x mit der Gegentaste, y mit der Notbremse. So viel
+## kräftiger bremst es dafür, höchstens BRAKE_FIRM mal.
 ## fork_first: So schnell (m/s) läuft die Gabel an, voll nach fork_ramp s; fork_soft und fork_stop: Anlauf und Auslauf (s).
 const FEEL := {"turn": Vector3(0.15, 5.6, 1.0), "turn_fast": 1.8, "turn_back": 2.0, "turn_over": 8.0, "wheel": 480.0,
-	"gas": Vector3(1.6, 5.0, 0.4), "starts": 0.14, "zeal": 1.1, "brakes": 0.05,
+	"gas": Vector3(1.6, 5.0, 0.4), "starts": 0.14, "zeal": 1.1, "brakes": 0.05, "late": Vector2(0.031, 0.007),
 	"fork_first": 0.05, "fork_ramp": 0.5, "fork_soft": 0.06, "fork_stop": 0.04}
+## Siehe FEEL, late.
+const BRAKE_FIRM := 1.6
 ## Kleinste Rechenschritte je Sekunde beim Fahren mit Gabel.
 const DRIVE_PARTS := 240.0
 ## Langsamer als das (m/s) steht der Stapler vor dem Fach, und Antippen hebt auf die passende Ebene.
