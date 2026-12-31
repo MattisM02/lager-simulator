@@ -77,7 +77,7 @@ func _let_drive(member: CrewMember, lanes: Array[Array]) -> void:
 	var drive := member.errand.drive
 	if standoff.is_clearing(member):
 		return
-	var cleared := drive.cleared()
+	var cleared := drive.left_for()
 	if cleared.is_finite() and not lanes.any(func(lane: Array) -> bool: return _is_on(cleared, lane[0], BtModel.HALF + 0.55)):
 		drive.drive_on()
 		return
@@ -90,7 +90,7 @@ func _let_drive(member: CrewMember, lanes: Array[Array]) -> void:
 	if not _is_on(drive.vehicle.position, lane[0], wide):
 		drive.hold(EVERY * 2.0, lane[2])
 		return
-	var yaw := _along_it(drive.vehicle.rotation.y, lane[0])
+	var yaw := _along_it(drive.vehicle.rotation.y, lane[0], drive.vehicle.position)
 	make_room(drive, lane[0], wide + 0.05, yaw, func(_at: Vector3) -> bool: return true, BESIDE)
 
 
@@ -104,7 +104,7 @@ func _let_stower(stower: Stower, lanes: Array[Array]) -> void:
 		return
 	var at := spot(stower.truck.position, lane[0], wide + 0.05, stower.has_room_at, BESIDE)
 	if at.is_finite():
-		stower.pull_over(at, _along_it(stower.truck.rotation.y, lane[0]))
+		stower.pull_over(at, _along_it(stower.truck.rotation.y, lane[0], stower.truck.position))
 
 
 ## Die Spur [Weg, Tempo], der er in den Weg kommt oder schon im Weg ist, sonst leer. Wer rechtzeitig vorbei ist, geht weiter.
@@ -150,9 +150,16 @@ func _meets(at: Vector3, way: PackedVector3Array, pace: float, wide: float, lane
 	return is_finite(enters)
 
 
-## Längs der Spur steht ein Fahrzeug schmal da, so herum, wie es kam.
-static func _along_it(yaw: float, lane: PackedVector3Array) -> float:
+## Längs der Spur steht ein Fahrzeug schmal da, so herum, wie es kam. Es zählt das Stück der Spur neben ihm: Macht sie vorher einen
+## Knick, stünde es sonst schräg und ragte mit dem Heck doch hinein.
+static func _along_it(yaw: float, lane: PackedVector3Array, at: Vector3) -> float:
 	var way := lane[1] - lane[0]
+	var least := INF
+	for i in range(1, lane.size()):
+		var off := _off(at, lane[i - 1], lane[i])
+		if off < least and lane[i - 1].distance_to(lane[i]) > 0.1:
+			least = off
+			way = lane[i] - lane[i - 1]
 	var along := atan2(-way.x, -way.z)
 	return along if absf(angle_difference(yaw, along)) < PI / 2 else along + PI
 

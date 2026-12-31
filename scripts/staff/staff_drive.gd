@@ -586,6 +586,8 @@ func _drive(goal: Vector3, delta: float) -> void:
 		_blocked = 0.0
 		_brake(delta)
 		return
+	if not _is_aside():
+		_cleared = Vector3.INF
 	if not _is_aside() and waits_for_turn(goal):
 		# Das ist kein Klemmen: Weg und Versuche fangen danach frisch an.
 		_queued += delta
@@ -828,7 +830,41 @@ func _deepens(yaw: float, at: Vector3, mask := MASK) -> Array:
 		hits = hits.filter(func(what: Variant) -> bool: return what not in known)
 		if hits:
 			return hits.map(func(what: Array) -> RID: return what[0])
+		if slim == SLIMS[0]:
+			# Die Stufen allein reichen nicht: Rücken zwei abwechselnd nach, jeder nur bis zu seiner nächsten Stufe, stehen sie am
+			# Ende doch ineinander. Wer schon streift, darf deshalb gar nicht näher.
+			var now := _depths(vehicle.rotation.y, vehicle.position, mask)
+			var then := _depths(yaw, at, mask)
+			if range(now.size()).any(func(i: int) -> bool: return then[i] > now[i] + 0.0001):
+				return known.map(func(what: Array) -> RID: return what[0])
 	return []
+
+
+## Wie tief (m) er dort in anderen steckt: das Gerät und, wer davor geht, je für sich.
+func _depths(yaw: float, at: Vector3, mask: int) -> Array[float]:
+	var turned := Basis(Vector3.UP, yaw)
+	var deep := _deep()
+	var tip := BtModel.FORK_TIP + 0.1 if vehicle is LongJack else deep + signf(deep) * (0.7 if cargo() else 0.3)
+	var nose := BtModel.FRONT if vehicle is LongJack else -signf(deep) * 0.3
+	_box.size = Vector3(BtModel.HALF * 2.0 if vehicle is LongJack else 0.84, TALL if cargo() else 1.0, absf(tip - nose))
+	_query.collision_mask = MASK & mask
+	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
+	_query.transform = Transform3D(turned, at + turned * Vector3(0, LOOKS_TALL if cargo() else LOOKS, (tip + nose) * 0.5))
+	var result: Array[float] = [_deepest()]
+	if vehicle is HandJack:
+		_box.size = Vector3(0.44, TALL, 0.44)
+		_query.collision_mask &= ~Layers.GOODS
+		_query.transform = Transform3D(turned, at + turned * ((vehicle as HandJack).stand() + Vector3.UP * LOOKS_TALL))
+		result.append(_deepest())
+	return result
+
+
+func _deepest() -> float:
+	var pairs := vehicle.get_world_3d().direct_space_state.collide_shape(_query, MOST)
+	var most := 0.0
+	for i in range(0, pairs.size() - 1, 2):
+		most = maxf(most, ((pairs[i] - pairs[i + 1]) * Vector3(1, 0, 1)).length())
+	return most
 
 
 ## Ein Stück der eigenen Spur zurück, dort war eben noch Platz.
@@ -1111,6 +1147,11 @@ func swings() -> bool:
 ## Die Stelle, die er gerade für einen BT räumt, sonst unendlich.
 func cleared() -> Vector3:
 	return _cleared if _moves and _moves[0][-1] is StringName and _moves[0][-1] == &"vorfahrt" else Vector3.INF
+
+
+## Dieselbe Stelle, auch wenn er schon in der Lücke steht und nur noch wartet: Ist der BT dort vorbei, soll er gleich weiter.
+func left_for() -> Vector3:
+	return _cleared if _holds > 0.0 else cleared()
 
 
 ## Lässt er gerade jemanden vorbei, im Stehen oder zur Seite?

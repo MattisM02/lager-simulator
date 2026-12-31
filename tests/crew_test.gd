@@ -1251,6 +1251,13 @@ func test_who_makes_room_for_a_stower_stays_out_of_the_rack() -> void:
 	check(through.is_empty(), "Er will durch etwas hindurch: %s" % [through.slice(0, 3)])
 
 
+## Er stellte sich längs zum ersten Stück der Spur. Machte sie danach einen Knick, ragte er quer hinein, und der BT musste halten.
+func test_who_makes_room_stands_along_the_lane_beside_him() -> void:
+	var lane := PackedVector3Array([Vector3(-10, 0, 0.8), Vector3(-12.5, 0, 2.0), Vector3(-23.5, 0, 2.0)])
+	var yaw := RightOfWay._along_it(-PI / 2, lane, Vector3(-19, 0, 2.5))
+	check(absf(sin(yaw - PI / 2)) < 0.01, "Er steht schräg zur Spur: %.2f" % yaw)
+
+
 ## Führte der Weg nicht ganz hin, vergaß er beim nächsten Ausweichen, wohin er wollte.
 func test_stepping_aside_keeps_the_goal() -> void:
 	await _start(1)
@@ -1260,6 +1267,37 @@ func test_stepping_aside_keeps_the_goal() -> void:
 	member.take_way(PackedVector3Array([FREE, FREE + Vector3(1, 0, 0)]))
 	member.step_aside(FREE + Vector3(0, 0, 1))
 	check(member.wants.distance_to(FREE + Vector3(4, 0, 0)) < 0.01, "Er will jetzt nach %s" % member.wants)
+
+
+## Aus einem Lauf mit Saat 7, Lage und Winkel von dort: Der BT drehte vor dem Versand hin und her, daneben wollte jemand aus der
+## Spur. Jeder rückte nach, wo der andere gerade Platz ließ, und am Ende stand der BT 4 s lang 8 cm tief in den Beinen.
+func test_turning_hauler_and_who_comes_out_do_not_creep_into_each_other() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	picker.drop_duty()
+	picker.jack.position = Vector3(9.6, 0, 3.536)
+	picker.jack.rotation.y = 0.0
+	picker.position = Vector3(10.4, 0, 2.6)
+	picker.give(Duty.new(&"probe").mount(picker.jack).wait(90.0))
+	hauler.jack.position = Vector3(9.562, 0, 0.708)
+	hauler.jack.rotation.y = -2.4161
+	hauler.position = Vector3(8.6, 0, 0.0)
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if picker.errand.rides() and hauler.errand.rides():
+			break
+	await _look(60)
+	var body: CollisionShape3D = (picker.jack as HandJack)._walker
+	var deepest := 0.0
+	picker.errand.drive._moves = [[StaffDrive.Move.SLIDE, Vector3(9.6, 0, 2.77)]]
+	hauler.errand.drive._moves = [[StaffDrive.Move.LIFT, 0.08, -PI]]
+	for i in 60 * 12:
+		await _look(1)
+		var spot := hauler.jack.to_local(body.global_position)
+		var off := Vector2(maxf(absf(spot.x) - BtModel.HALF, 0.0), maxf(maxf(spot.z - BtModel.BACK, BtModel.FRONT - spot.z), 0.0)).length()
+		deepest = maxf(deepest, 0.18 - off)
+	check(deepest < 0.045, "Er steht %.1f cm in den Beinen" % (deepest * 100.0))
 
 
 ## Voller Versandplatz, und jemand steht in der freien Spur: Der BT-Fahrer fährt um ihn herum, statt ewig vor ihm zu rangieren.
@@ -1357,6 +1395,27 @@ func test_two_haulers_keep_off_each_others_forks() -> void:
 
 ## Auf dem Hauptweg kommen sich BT und Hand-Ameise entgegen: Beide halten sich rechts und kommen ohne Rangieren vorbei.
 func test_hauler_and_picker_pass_each_other_head_on() -> void:
+	await _head_on(Vector3.ZERO)
+
+
+## Wenige Zentimeter anders gestellt darf es nicht wieder stocken.
+func test_hauler_and_picker_pass_each_other_head_on_shifted_1() -> void:
+	await _head_on(Vector3(0.1, 0, 0.1))
+
+
+func test_hauler_and_picker_pass_each_other_head_on_shifted_2() -> void:
+	await _head_on(Vector3(-0.03, 0, 0.03))
+
+
+func test_hauler_and_picker_pass_each_other_head_on_shifted_3() -> void:
+	await _head_on(Vector3(0.3, 0, -0.2))
+
+
+func test_hauler_and_picker_pass_each_other_head_on_shifted_4() -> void:
+	await _head_on(Vector3(-0.4, 0, 0.25))
+
+
+func _head_on(shift: Vector3) -> void:
 	await _start(2, 4)
 	_send_player_away()
 	_game.progress.owned[&"fahrer_bt"] = 1
@@ -1374,7 +1433,7 @@ func test_hauler_and_picker_pass_each_other_head_on() -> void:
 	other.jack.position = Vector3(-15, 0, -2.2)
 	other.jack.rotation.y = -1.86
 	other.position = Vector3(-13.2, 0, -2)
-	picker.jack.position = Vector3(-21, 0, -4)
+	picker.jack.position = Vector3(-21, 0, -4) + shift
 	picker.jack.rotation.y = -1.8
 	picker.position = Vector3(-19.2, 0, -3.6)
 	hauler.jack.position = Vector3(-2, 0, -0.4)
