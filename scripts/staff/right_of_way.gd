@@ -47,7 +47,7 @@ func watch(delta: float) -> void:
 			var pace := hauler.errand.drive._top()
 			var lane := hauler.errand.drive.lane(maxf(Balance.CREW_RIGHT_OF_WAY.least, pace * Balance.CREW_RIGHT_OF_WAY.sees))
 			if lane.size() > 1:
-				lanes.append([lane, pace, hauler.jack])
+				lanes.append([lane, pace, hauler.jack, hauler.errand.drive])
 	for member in _crew.members():
 		if member.errand.rides():
 			if member.jack and not member.jack is LongJack:
@@ -88,6 +88,9 @@ func _let_drive(member: CrewMember, lanes: Array[Array]) -> void:
 	if lane.is_empty():
 		return
 	if not _is_on(drive.vehicle.position, lane[0], wide):
+		if lane[3].is_wedged() and drive.vehicle.position.distance_to(lane[2].position) < Balance.CREW_DRIVE.off - 1.5:
+			# Der BT kommt hier nicht herum. Bliebe man daneben stehen, um ihn vorzulassen, warteten beide aufeinander.
+			return
 		drive.hold(EVERY * 2.0, lane[2])
 		return
 	var yaw := _along_it(drive.vehicle.rotation.y, lane[0], drive.vehicle.position)

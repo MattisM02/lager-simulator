@@ -1356,6 +1356,35 @@ func test_nobody_swings_over_the_fork_of_a_manned_forklift() -> void:
 	check(not over.is_empty() and not over.has(true), "Über der Gabel gilt die Stelle als frei: %s" % [over])
 
 
+## Aus einem Lauf mit Saat 5: Der BT kam neben ihr nicht herum, und sie blieb stehen, um ihn vorzulassen. Beide warteten 15 Sekunden.
+func test_nobody_holds_beside_a_hauler_who_cannot_turn() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	picker.drop_duty()
+	picker.jack.position = Vector3(9.0, 0, -2.32)
+	picker.jack.rotation.y = 2.75
+	picker.position = Vector3(8.3, 0, -0.7)
+	hauler.jack.position = Vector3(6.6, 0, -2.16)
+	hauler.jack.rotation.y = -0.64
+	hauler.position = Vector3(5.4, 0, -2.2)
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).wait(90.0))
+	picker.give(Duty.new(&"probe").mount(picker.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if hauler.errand.rides() and picker.errand.rides():
+			break
+	var drive := picker.errand.drive
+	drive._moves = [[StaffDrive.Move.DRIVE, Vector3(16.7, 0, 2.9)]]
+	drive._way = PackedVector3Array([Vector3(8.4, 0, -0.5), Vector3(16.7, 0, 2.9)])
+	var lane := [PackedVector3Array([Vector3(6.6, 0, 0.2), Vector3(12.0, 0, 0.2)]), 2.0, hauler.jack, hauler.errand.drive]
+	_game.crew._right_of_way._let_drive(picker, [lane])
+	check(drive._holds > 0.0, "Sonst lässt sie ihn vor")
+	drive._holds = 0.0
+	hauler.errand.drive._wedged_at = Engine.get_physics_frames()
+	_game.crew._right_of_way._let_drive(picker, [lane])
+	check(drive._holds <= 0.0, "Sie bleibt neben ihm stehen")
+
+
 ## Führte der Weg nicht ganz hin, vergaß er beim nächsten Ausweichen, wohin er wollte.
 func test_stepping_aside_keeps_the_goal() -> void:
 	await _start(1)
