@@ -666,7 +666,10 @@ func _get_loose(yaw: float) -> void:
 
 ## Dicht vor dem Platz kommt er nicht herum, weil daneben schon etwas steht: weiter hinten drehen und länger Anlauf nehmen.
 func _stand_back(yaw: float) -> void:
-	if _moves.size() < 2 or _moves[0][0] != Move.LIFT or _moves[1][0] != Move.SLIDE:
+	if _moves.is_empty() or _moves[0][0] != Move.LIFT:
+		return
+	if _moves.size() < 2 or _moves[1][0] != Move.SLIDE:
+		_turn_elsewhere(yaw)
 		return
 	var out: Vector3 = ((vehicle.position - _moves[1][1]) * Vector3(1, 0, 1)).normalized()
 	for far: float in [1.0, 1.8, 2.6]:
@@ -676,6 +679,26 @@ func _stand_back(yaw: float) -> void:
 			_way.clear()
 			_moves.push_front([Move.DRIVE, at])
 			return
+
+
+## Unterwegs ausgewichen und deshalb anders herum angekommen als geplant: Vor dem Regal kommt er so nicht herum. Er fährt
+## daran entlang bis dorthin, wo Platz ist, dreht dort und schiebt sich gerade zurück an seinen Platz.
+func _turn_elsewhere(yaw: float) -> void:
+	if not vehicle is HandJack:
+		return
+	var here := vehicle.position
+	var out := Vector3(-sin(yaw), 0, -cos(yaw))
+	for far: float in [1.0, 2.0, 3.0, 4.0, 5.0]:
+		for way: Vector3 in [out, -out]:
+			var at := here + way * far
+			var along := atan2(-way.x, -way.z)
+			if grid.is_free(at) and (_swings_free(here, along, false) or _swings_free(here, along, true)) and _turns_free(at, yaw) \
+					and range(1, int(far * 2.0)).all(func(i: int) -> bool: return _touches(yaw, [], here + way * i * 0.5).is_empty()):
+				_moves.insert(1, [Move.SLIDE, here])
+				_moves.push_front([Move.DRIVE, at])
+				_other_way = false
+				_way.clear()
+				return
 
 
 ## Kommt er an dieser Stelle auf diesem Weg herum, ohne etwas zu streifen?

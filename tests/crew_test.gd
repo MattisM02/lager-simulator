@@ -1338,6 +1338,43 @@ func test_walker_and_stower_do_not_wait_for_each_other() -> void:
 	check(takes.reason == Duty.DONE, "Nimmt nichts: %s" % takes.reason)
 
 
+## Aus einem Lauf mit Saat 13: Der Packer musste unterwegs ausweichen und kam anders herum an den Halteplatz als geplant. Dort
+## drehte er 18 s lang hin und her, stieß jedes Mal ans Regal und gab auf.
+func test_picker_turns_beside_the_rack_when_he_arrives_the_wrong_way_round() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.orders.clear()
+	var member := _game.crew.members()[0]
+	for i in 60 * 40:
+		await _look(1)
+		if member.order == null and member.duty == null and not member.errand.rides():
+			break
+	var jack := _game.crew._jack_of(member)
+	jack.position = Vector3(20.36, 0, -4.5)
+	jack.rotation.y = 2.41
+	member.position = Vector3(21.5, 0, -6.0)
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, jack.load_z), 6))
+	member.give(Duty.new(&"probe").mount(jack).wait(60.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	jack.position = Vector3(20.36, 0, -2.98)
+	jack.rotation.y = 2.41
+	var drive := member.errand.drive
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.LIFT, 0.12, -PI / 2]] as Array[Array]
+	var seconds := 0.0
+	for i in 60 * 40:
+		await _look(1)
+		seconds = i / 60.0
+		if drive.result != &"":
+			break
+	check(drive.result == Duty.DONE, "Er endet nach %.0f s mit %s" % [seconds, drive.result])
+	check(jack.position.distance_to(Vector3(20.36, 0, -2.98)) < 0.1 and absf(angle_difference(jack.rotation.y, -PI / 2)) < 0.05, "Er steht bei %s, %.1f" % [jack.position, jack.rotation.y])
+
+
 ## Ein beladener BT fährt nach Westen durch die Obstgasse bei z = 2,5 und hat dabei Gegenverkehr. So lange (s) steht er, wie nah es
 ## wurde, und wie weit neben seiner Spur der andere war, als er bis auf 4 m heran war.
 func _drives_against(other: Node3D, begins: Callable) -> Array[float]:
