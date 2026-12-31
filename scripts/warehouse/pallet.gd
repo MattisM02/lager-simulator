@@ -919,6 +919,10 @@ func _fit() -> void:
 	var box := _shape.shape as BoxShape3D
 	box.size = Vector3(SIZE.x, height(), SIZE.z)
 	_shape.position.y = height() / 2.0
+	# Auf der Gabel vertritt sie die Prüfform des Fahrzeugs. Die muss mitwachsen, sonst fährt jeder durch die Ware.
+	var carrier := get_parent().get_parent() as Vehicle if collision_layer == 0 and is_inside_tree() else null
+	if carrier and self in carrier.loads():
+		carrier._place_load_shape()
 
 
 ## Der Stapel aus der Nähe: ein Netz für die Kisten, darauf je offener Kiste ihr Inhalt.

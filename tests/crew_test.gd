@@ -1754,6 +1754,37 @@ func test_nobody_drives_through_a_mate_however_long_it_takes() -> void:
 	check(_watch.counts.wagen_fest == before, "Er fährt durch den Kollegen: %s" % [_watch.events.slice(-2)])
 
 
+## Die Prüfform der Ladung blieb so flach wie beim Aufnehmen: Wer eine leere Palette vollpackte, dessen Ware war für alle Luft.
+func test_everyone_sees_what_a_mate_has_on_the_fork() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	# Die Ameisen des Personals und die, auf denen auch der Spieler packt.
+	for vehicle: Vehicle in [HandJack.new(), PalletJack.new(), LongJack.new()]:
+		_game.add_child(vehicle)
+		vehicle.position = FREE
+		var pallet := _pallet(FREE + Vector3(6, 0, 0), 0)
+		await physics_frames(3)
+		vehicle.grab(pallet)
+		for crates: int in [0, 24, -24]:
+			if crates > 0:
+				pallet.add_crates(&"aepfel", crates)
+			for i in -crates:
+				pallet.take_crate()
+			await physics_frames(5)
+			var at := pallet.global_position * Vector3(1, 0, 1)
+			check(stower._is_taken(at, Vector3(0.3, 1.0, 0.3), Layers.VEHICLE), "%s: Der Stapler sieht die Ladung nach %d Kisten nicht" % [vehicle.title, crates])
+			var form := (vehicle._load_shape.shape as BoxShape3D).size.y
+			check(absf(form - pallet.height()) < 0.1, "%s: Prüfform %.2f m, Ladung %.2f m" % [vehicle.title, form, pallet.height()])
+		vehicle.free()
+
+
 ## Früher fuhr der Stapler nach 12 s mitten durch das Fahrzeug, das ihm im Weg stand. Jetzt setzt er zurück. Kommt er rückwärts
 ## nicht heraus, wartet er, bis Platz ist.
 func test_stower_never_drives_through_a_parked_vehicle() -> void:

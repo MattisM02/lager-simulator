@@ -8,6 +8,8 @@ enum Move {DRIVE, LIFT, SLIDE, GRAB, DROP}
 ## So weit vor einer Stellfläche (m) dreht der BT, sonst streift die Gabel die vordere Reihe.
 const IN_FRONT := 3.2
 const MASK := Layers.SOLID | Layers.LOOSE | Layers.PLAYER | Layers.STAFF
+## Mitte (m) aller Prüfkörper, die 1 m hoch sind: Sie beginnen 10 cm über dem Boden und sehen so auch eine leere Palette.
+const LOOKS := 0.6
 ## So weit voraus schaut er auf seinem Weg (m).
 const SIGHT: Array[float] = [0.6, 1.3, 2.1]
 ## Wer die Hand-Ameise zieht, geht weit vor ihr: Er muss auch vor sich selbst rechtzeitig halten.
@@ -502,7 +504,7 @@ func _is_tight(led: HandJack) -> bool:
 	var was := led.nearness
 	led.nearness = 0.0
 	# Auch keine Wand dazwischen.
-	var up := Vector3.UP * 0.75
+	var up := Vector3.UP * LOOKS
 	var ray := PhysicsRayQueryParameters3D.create(led.position + up, led.to_global(led._goal()) + up, Layers.WORLD)
 	var free := led._room_at(led._goal()) and led.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 	led.nearness = was
@@ -1029,10 +1031,9 @@ func _in_sight() -> Node3D:
 
 func _hit(at: Vector3, yaw: float, room: Vector3) -> Node3D:
 	_box.size = room
-	# Die lange Gabel des BT reicht beim Schwenken bis an die Wand.
 	_query.collision_mask = MASK if vehicle is LongJack else MASK & ~Layers.WORLD
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
-	_query.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * 0.75)
+	_query.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * LOOKS)
 	var hits := vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 4) + _forks_at(_query.transform, room)
 	return hits[0].collider if hits else null
 
@@ -1079,7 +1080,7 @@ func _slide(goal: Vector3, delta: float) -> void:
 	_box.size = Vector3(0.9, 1.0, 0.8)
 	_query.collision_mask = Layers.PLAYER | Layers.STAFF | Layers.VEHICLE
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
-	_query.transform = Transform3D(vehicle.global_basis, vehicle.position + gap.normalized() * 1.5 + Vector3.UP * 0.75)
+	_query.transform = Transform3D(vehicle.global_basis, vehicle.position + gap.normalized() * 1.5 + Vector3.UP * LOOKS)
 	var ahead := vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 1)
 	if ahead:
 		_notes(ahead[0].collider)
@@ -1156,11 +1157,10 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position) -> Array:
 	var tip := BtModel.FORK_TIP + 0.1 if vehicle is LongJack else deep + signf(deep) * (0.7 if cargo() else 0.3)
 	var nose := BtModel.FRONT if vehicle is LongJack else -signf(deep) * 0.3
 	_box.size = Vector3(BtModel.HALF * 2.0 if vehicle is LongJack else 0.84, 1.0, absf(tip - nose))
-	# Die lange Gabel des BT reicht beim Schwenken bis an die Wand.
 	_query.collision_mask = MASK if vehicle is LongJack else MASK & ~Layers.WORLD
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
 	var turned := Basis(Vector3.UP, yaw)
-	_query.transform = Transform3D(turned, at + turned * Vector3(0, 0.75, (tip + nose) * 0.5))
+	_query.transform = Transform3D(turned, at + turned * Vector3(0, LOOKS, (tip + nose) * 0.5))
 	var space := vehicle.get_world_3d().direct_space_state
 	var hits := space.intersect_shape(_query, 6) + _forks_at(_query.transform, _box.size)
 	var inside: Array[Dictionary] = []
@@ -1168,7 +1168,7 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position) -> Array:
 		# Wer sie zieht, geht vor ihr und schwenkt mit. Findet sich so kein Weg, zählen nur noch Wände.
 		_query.collision_mask = MASK if _tugs < 5 else Layers.WORLD
 		_box.size = Vector3(0.44, 1.0, 0.44)
-		_query.transform = Transform3D(turned, at + turned * (vehicle.seat * Vector3(1, 0, 1) + Vector3.UP * 0.75))
+		_query.transform = Transform3D(turned, at + turned * (vehicle.seat * Vector3(1, 0, 1) + Vector3.UP * LOOKS))
 		var near := space.intersect_shape(_query, 4)
 		hits += near
 		if near:

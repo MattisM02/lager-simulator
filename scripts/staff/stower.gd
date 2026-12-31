@@ -739,7 +739,7 @@ func _is_taken(at: Vector3, room: Vector3, mask: int) -> bool:
 	query.shape = box
 	query.collision_mask = mask
 	query.exclude = [truck.get_rid()]
-	query.transform = Transform3D(truck.global_basis, at + Vector3.UP * 0.75)
+	query.transform = Transform3D(truck.global_basis, at + Vector3.UP * StaffDrive.LOOKS)
 	var hits := get_world_3d().direct_space_state.intersect_shape(query, 1)
 	_found = hits[0].collider if hits else null
 	return not hits.is_empty()
