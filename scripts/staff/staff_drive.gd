@@ -82,13 +82,10 @@ var _tight_looks := 0
 ## Drehsinn auf dem langen Weg.
 var _spin := 0.0
 var _creep := Vector3.ZERO
-## So lange kommt er schon nicht vom Fleck, gemessen von _held_at.
-var _held := 0.0
 ## So lange (s) wartet er schon vor dem Wendeplatz.
 var _queued := 0.0
 ## So lange (s) wartet er noch, bis ein BT vorbei ist.
 var _holds := 0.0
-var _held_at := Vector3.ZERO
 var _box := BoxShape3D.new()
 var _query := PhysicsShapeQueryParameters3D.new()
 
@@ -518,10 +515,6 @@ func _brake(delta: float) -> void:
 
 
 func _drive(goal: Vector3, delta: float) -> void:
-	_held += delta
-	if vehicle.position.distance_to(_held_at) > 1.0:
-		_held = 0.0
-		_held_at = vehicle.position
 	if _creep:
 		_creep_on(delta)
 		return
@@ -543,14 +536,12 @@ func _drive(goal: Vector3, delta: float) -> void:
 	_holds -= delta
 	if _holds > 0.0 and not _is_aside():
 		# Auch das ist kein Klemmen: Er fährt danach auf seinem Weg weiter.
-		_held = 0.0
 		_blocked = 0.0
 		_brake(delta)
 		return
 	if not _is_aside() and waits_for_turn(goal):
 		# Das ist kein Klemmen: Weg und Versuche fangen danach frisch an.
 		_queued += delta
-		_held = 0.0
 		_blocked = 0.0
 		_way.clear()
 		_brake(delta)
@@ -760,13 +751,6 @@ func _back_off(delta: float) -> void:
 		if _retreat == 0:
 			_until_free = false
 			_way.clear()
-
-
-## Verkeilt sich alles, geht der Betrieb vor: Nach langem Stillstand lassen sich Kollegen gegenseitig durch.
-func _counts(hit: Dictionary) -> bool:
-	if _held < Balance.CREW_DRIVE.jam:
-		return true
-	return not (who.get_parent() as Crew).is_ours(hit.collider)
 
 
 func _find_way(goal: Vector3) -> bool:
@@ -1049,7 +1033,7 @@ func _hit(at: Vector3, yaw: float, room: Vector3) -> Node3D:
 	_query.collision_mask = MASK if vehicle is LongJack else MASK & ~Layers.WORLD
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
 	_query.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * 0.75)
-	var hits := (vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 4) + _forks_at(_query.transform, room)).filter(_counts)
+	var hits := vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 4) + _forks_at(_query.transform, room)
 	return hits[0].collider if hits else null
 
 
@@ -1191,8 +1175,8 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position) -> Array:
 			# Streifen darf sie, was sie schon streift, aber nicht tiefer hinein.
 			_box.size = Vector3(0.2, 1.0, 0.2)
 			inside = space.intersect_shape(_query, 4)
-	var found := hits.filter(_counts).map(func(hit: Dictionary) -> Variant: return hit.rid)
-	found += inside.filter(_counts).map(func(hit: Dictionary) -> Variant: return [hit.rid])
+	var found := hits.map(func(hit: Dictionary) -> Variant: return hit.rid)
+	found += inside.map(func(hit: Dictionary) -> Variant: return [hit.rid])
 	return found.filter(func(what: Variant) -> bool: return what not in known)
 
 

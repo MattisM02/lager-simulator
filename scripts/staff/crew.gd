@@ -628,13 +628,6 @@ func jacks() -> Array[Vehicle]:
 	return _jacks
 
 
-## Eine Kraft, ihr Gerät oder die Palette, die sie gerade packt.
-func is_ours(thing: Object) -> bool:
-	if thing is Vehicle:
-		return thing in _jacks
-	return thing is CollisionObject3D and thing.collision_layer & Layers.STAFF or _members.any(func(member: CrewMember) -> bool: return thing != null and member.pallet == thing)
-
-
 func _jack_of(member: CrewMember, kind: Vehicle = null) -> Vehicle:
 	if member.jack == null:
 		member.home = free_floor(_game.hall.empty_stacks()[0].origin, 5.5, false, BtModel.FORK_TIP if kind is LongJack else 0.0).origin

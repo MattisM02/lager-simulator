@@ -1723,6 +1723,37 @@ func test_making_room_does_not_queue_for_the_turning_place() -> void:
 	check(yields.jack.position.distance_to(Vector3(8.72, 0, -4.2)) > 2.0, "Er bleibt stehen bei %s" % yields.jack.position)
 
 
+## Nach 15 s Stillstand ließen sich Kollegen früher gegenseitig durch, mitten durch das andere Gerät. Das gibt es nicht mehr.
+func test_nobody_drives_through_a_mate_however_long_it_takes() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	for i in 2:
+		both[i].drop_duty()
+		both[i].picking._pause = INF
+		both[i].jack.position = FREE + Vector3(1.15 * i, 0, 0)
+		both[i].jack.rotation.y = 0.0
+		both[i].position = both[i].jack.position + Vector3(0, 0, -1.6)
+	for side: Vector3 in [Vector3(-1.2, 0, 0.6), Vector3(-1.2, 0, -0.8), Vector3(0, 0, 2.6)]:
+		_pallet(FREE + side, 30)
+	await physics_frames(5)
+	for member in both:
+		member.give(Duty.new(&"probe").mount(member.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if both.all(func(member: CrewMember) -> bool: return member.errand.rides()):
+			break
+	var drive := both[0].errand.drive
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.DRIVE, FREE + Vector3(6, 0, 0)]] as Array[Array]
+	drive._tries = -100
+	var before: int = _watch.counts.wagen_fest
+	for i in 60 * 25:
+		await _look(1)
+		both[1].errand.drive.hold(1.0)
+	check(_watch.counts.wagen_fest == before, "Er fährt durch den Kollegen: %s" % [_watch.events.slice(-2)])
+
+
 ## Zwei BT: beladen vor leer, bei Gleichstand die niedrigere Nummer. Beide kommen an.
 func test_two_haulers_know_who_goes_first() -> void:
 	var both := await _two_haulers()
