@@ -207,10 +207,15 @@ func _next() -> Duty:
 	return _pick(there)
 
 
-## Am Stapel ist nur für einen Platz, die anderen warten bei ihrem Gerät.
+## Am Stapel ist nur für einen Platz, die anderen warten bei ihrem Gerät. Wer deutlich früher oder später dort ist, stört nicht:
+## Sonst sperrt einer, der noch quer durch die Halle muss, den Stapel für alle daneben.
 func _is_my_turn(at: Vector3) -> bool:
 	for other in game.crew.members():
-		if other != who and other.duty and other.duty.kind == &"holen" and other.picking and is_instance_valid(other.picking.pallet) and other.jack.load_pallet != other.picking.pallet and other.picking.pallet.global_position.distance_to(at) < 3.0:
+		if other == who or other.duty == null or other.duty.kind != &"holen" or other.picking == null or not is_instance_valid(other.picking.pallet):
+			continue
+		if other.jack.load_pallet == other.picking.pallet or other.picking.pallet.global_position.distance_to(at) > 3.0:
+			continue
+		if absf(other.jack.position.distance_to(at) - jack.position.distance_to(at)) < Balance.CREW_APART_AT_STACK:
 			stuck = Duty.NO_SPACE
 			return false
 	return true
@@ -223,7 +228,8 @@ func _fetch_empty() -> Duty:
 		return one.origin.distance_squared_to(jack.position) < other.origin.distance_squared_to(jack.position))
 	stacks = stacks.filter(func(stack: Transform3D) -> bool: return _is_my_turn(stack.origin))
 	if stacks.is_empty():
-		return null
+		# Warten kann er bei den Stapeln, nicht am Versand.
+		return Duty.new(&"parken", order).mount(jack).drive(who.home) if jack.position.distance_to(who.home) > Balance.CREW_APART_AT_STACK else null
 	pallet = Pallet.create()
 	pallet.by_crew = true
 	game.add_child(pallet)

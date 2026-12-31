@@ -1866,6 +1866,30 @@ func test_picker_waits_for_a_stop_near_the_goods() -> void:
 		check(not Crew._is_where_haulers_turn(place), "Er wartet, wo die BT wenden: %s" % place)
 
 
+## Einer holt sich vom anderen Ende der Halle aus eine Leerpalette. Wer am Stapel steht, ist längst weg, bis er kommt.
+func test_who_is_far_away_does_not_keep_the_stack() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var far := both[0]
+	var near := both[1]
+	var at := _game.hall.empty_stacks()[0].origin
+	for member in both:
+		member.drop_duty()
+		member.jack.load_pallet = null
+	far.picking.pallet = _pallet(at, 0)
+	far.duty = Duty.new(&"holen", far.picking.order).mount(far.jack).grab(far.picking.pallet)
+	near.jack.position = at + Vector3(5, 0, 0)
+	far.jack.position = at + Vector3(40, 0, 0)
+	check(near.picking._is_my_turn(at), "Der am Stapel wartet auf den am anderen Ende der Halle")
+	far.jack.position = at + Vector3(8, 0, 0)
+	check(not near.picking._is_my_turn(at), "Beide fahren zugleich an denselben Stapel")
+	far.jack.position = at + Vector3(2, 0, 0)
+	near.jack.position = at + Vector3(40, 0, 0)
+	check(near.picking._is_my_turn(at), "Der Weitweg wartet am Versand, statt loszufahren")
+	far.duty = null
+
+
 ## Der nächste Auftrag kommt, während er sein Gerät heimfährt: Er fährt nicht erst noch nach Hause.
 func test_picker_on_his_way_home_takes_the_next_order_at_once() -> void:
 	await _start(1)
