@@ -1947,6 +1947,23 @@ func test_hauler_never_swings_his_fork_through_a_hand_jack() -> void:
 	check(through == 0, "Er schwenkt die Gabel %.1f s durch die Ameise" % (through / 60.0))
 
 
+## Holte jemand vom Personal eine Palette von oben, blieb ihre Form dort in der Luft, wenn er sie senkte.
+func test_load_shape_follows_the_fork_of_the_staff() -> void:
+	await _start(1)
+	_send_player_away()
+	var truck := Forklift.new()
+	_game.add_child(truck)
+	truck.position = FREE
+	await physics_frames(3)
+	truck.set_fork(2.0)
+	truck.grab(_pallet(truck.to_global(Vector3(0, 2.0, truck.load_z)), 12))
+	var stower := Stower.new(_game)
+	stower.truck = truck
+	stower._set_fork(0.1)
+	check(absf(truck._load_shape.position.y - truck._load_shape.shape.size.y / 2.0 - 0.1) < 0.1, "Stapler: Die Form steht bei %.2f m" % truck._load_shape.position.y)
+	stower.free()
+
+
 ## Fand er länger keinen Weg, zählten für die Deichsel und wen sie führt nur noch Wände, und die Deichsel sah er nie.
 func test_hand_jack_never_swings_the_drawbar_through_a_mate() -> void:
 	await _start(1)

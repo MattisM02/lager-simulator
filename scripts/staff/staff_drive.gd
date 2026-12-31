@@ -474,8 +474,7 @@ func _do(move: Array, delta: float) -> void:
 			var turns := _turn_to(move[2], delta)
 			var height := move_toward(vehicle.fork_height, move[1], Vehicle.FORK_SPEED * vehicle.fork_factor * delta)
 			vehicle.lifting = signi(roundi((height - vehicle.fork_height) * 100000.0))
-			vehicle.fork_height = height
-			vehicle.fork.position.y = height
+			vehicle.set_fork(height)
 			if turns and is_equal_approx(height, move[1]):
 				vehicle.lifting = 0
 				_moves.pop_front()

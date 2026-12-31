@@ -96,6 +96,9 @@ static func _in_his_way(member: CrewMember, everyone: Array[Node3D]) -> Node3D:
 	var least := NEAR
 	var found: Node3D = null
 	for block in member.around.blocks:
+		# Die Umgebung ist einen Moment alt, die Ware darin kann schon weg sein.
+		if not is_instance_valid(block.thing):
+			continue
 		var gap := block.gap(at)
 		if gap < least and _owner(block.thing, everyone) != null:
 			least = gap

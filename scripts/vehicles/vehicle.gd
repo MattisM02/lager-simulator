@@ -982,6 +982,14 @@ func _aligned(yaw: float, most := STORE_ANGLE) -> bool:
 	return minf(angle, PI - angle) < most
 
 
+## Stellt die Gabel auf diese Höhe. Die Form der Ladung geht mit, sonst fahren andere durch sie hindurch.
+func set_fork(height: float) -> void:
+	fork_height = height
+	fork.position.y = height
+	if load_pallet:
+		_place_load_shape()
+
+
 func _place_load_shape() -> void:
 	var size := Vector3(0.74, (load_pallet.height() if load_pallet else 0.2) - 0.04, 1.1)
 	(_load_shape.shape as BoxShape3D).size = size

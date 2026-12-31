@@ -698,8 +698,7 @@ func _outline_hits(there: Transform3D, slim: float) -> Array[Dictionary]:
 
 
 func _set_fork(height: float) -> void:
-	truck.fork_height = height
-	truck.fork.position.y = height
+	truck.set_fork(height)
 
 
 ## Fährt er gerade eine Strecke, statt zu rangieren?
