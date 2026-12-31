@@ -94,6 +94,8 @@ var _far_crates: MeshInstance3D
 var _shadow: MeshInstance3D
 var _shape: CollisionShape3D
 var _film: MeshInstance3D
+## Alles Sichtbare, was zur Ladung gehört. In der Kurve neigt sich dieser eine Knoten, neue Teile also hier hinein.
+var _cargo: Node3D
 var _slip: MeshInstance3D
 var _variant := 0
 
@@ -103,7 +105,6 @@ var _packs: PackView
 var _wobble: Wobble
 ## Was die Fahrt mit der Ladung macht, sobald sie jemand gefahren hat.
 var ride_load: RideLoad
-var _tilts := {}
 var _wrapped := false
 ## So hoch ist die letzte volle, ebene Lage, für die es schon etwas gab.
 var evened := 0.0
@@ -295,33 +296,35 @@ func _ready() -> void:
 		_limit(wood, far)
 		add_child(wood)
 		_far_wood = wood
+	_cargo = Node3D.new()
+	add_child(_cargo)
 	_far_crates = MeshInstance3D.new()
 	_far_crates.layers = Layers.INDOOR
 	_far_crates.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_limit(_far_crates, true)
-	add_child(_far_crates)
+	_cargo.add_child(_far_crates)
 	_near_crates = MeshInstance3D.new()
 	_near_crates.layers = Layers.INDOOR
 	_near_crates.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_limit(_near_crates, false)
-	add_child(_near_crates)
+	_cargo.add_child(_near_crates)
 	_shadow = MeshInstance3D.new()
 	_shadow.layers = Layers.INDOOR
 	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	add_child(_shadow)
+	_cargo.add_child(_shadow)
 	_shape = Geo.collider(self, SIZE, Vector3.ZERO)
 	_film = MeshInstance3D.new()
 	_film.mesh = film_mesh()
 	_film.layers = Layers.INDOOR
 	_film.position.y = SIZE.y + _film_mesh.size.y / 2.0 - 0.02
 	_film.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_film)
+	_cargo.add_child(_film)
 	_slip = MeshInstance3D.new()
 	_slip.layers = Layers.INDOOR
 	_slip.position.y = TALL * 0.64
 	_slip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_slip.visibility_range_end = SLIP_RANGE
-	add_child(_slip)
+	_cargo.add_child(_slip)
 	_refresh()
 
 
@@ -531,7 +534,6 @@ func collapse(worst: Stack.Piece) -> void:
 
 ## Diese Blöcke fallen herunter. way: wohin, im Raum der Palette; ohne Angabe zu der Seite, auf der sie standen.
 func _let_go(falling: Array[Stack.Piece], way := Vector3.ZERO) -> void:
-	_tilts = {}
 	for piece in falling:
 		stack.pieces.erase(piece)
 	stack.settle()
@@ -556,24 +558,14 @@ func is_warning() -> bool:
 
 ## Zeigt den Stapel mit geneigten Blöcken, siehe Wobble.
 func bend(tilts: Dictionary) -> void:
-	_tilts = tilts
-	show_lean()
+	if stack:
+		_packs.show_stack(stack, tilts)
 
 
-## Zeigt die Ladung so schief, wie sie in der Kurve gerade steht.
+## Zeigt die Ladung so schief, wie sie in der Kurve gerade steht. Nur das Aussehen: Gegriffen und gestoßen wird am geraden Stapel.
 func show_lean() -> void:
 	var lean := ride_load.lean if ride_load else Transform3D.IDENTITY
-	if stack:
-		var tilts := _tilts
-		if lean != Transform3D.IDENTITY:
-			tilts = {}
-			for piece in stack.pieces:
-				tilts[piece] = lean * (_tilts.get(piece, Transform3D.IDENTITY) as Transform3D)
-		_packs.show_stack(stack, tilts)
-	elif _packs:
-		_packs.transform = Transform3D(Basis.IDENTITY, Vector3.UP * SIZE.y) * lean
-	for node: Node3D in [_far_crates, _near_crates, _shadow]:
-		node.transform = Transform3D(Basis.IDENTITY, Vector3.UP * SIZE.y) * lean * Transform3D(Basis.IDENTITY, Vector3.DOWN * SIZE.y)
+	_cargo.transform = Transform3D(Basis.IDENTITY, Vector3.UP * SIZE.y) * lean * Transform3D(Basis.IDENTITY, Vector3.DOWN * SIZE.y)
 
 
 func is_wrapped() -> bool:
@@ -699,7 +691,7 @@ func fly_in(from: Array[Transform3D]) -> void:
 			var node := MeshInstance3D.new()
 			node.layers = Layers.INDOOR
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(node)
+			_cargo.add_child(node)
 			_flying.append(node)
 		var crate := _flying[i]
 		crate.mesh = Goods.unit_mesh(crates[first + i], many)
@@ -947,7 +939,7 @@ func _show_packs() -> void:
 	if _packs == null:
 		_packs = PackView.new()
 		_packs.position.y = SIZE.y
-		add_child(_packs)
+		_cargo.add_child(_packs)
 	_packs.show()
 	if stack:
 		_packs.show_stack(stack)
@@ -997,7 +989,7 @@ func _show_first(count: int) -> void:
 			node.layers = Layers.INDOOR
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_limit(node, false)
-			add_child(node)
+			_cargo.add_child(node)
 			_near_loads.append(node)
 		var node := _near_loads[i - open]
 		node.mesh = Goods.load_mesh(crates[i])
@@ -1013,7 +1005,7 @@ func _share(nodes: Dictionary, good: Variant, mesh: Mesh) -> MeshInstance3D:
 		var node := MeshInstance3D.new()
 		node.layers = Layers.INDOOR
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(node)
+		_cargo.add_child(node)
 		nodes[good] = node
 	nodes[good].mesh = mesh
 	return nodes[good]
