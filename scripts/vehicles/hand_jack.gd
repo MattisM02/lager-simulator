@@ -151,6 +151,39 @@ func _is_crowded() -> bool:
 	return _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, place))
 
 
+## Käme die Person mit diesem Einschlag irgendwo tiefer hinein als mit dem vorigen?
+func steps_into(before: float) -> bool:
+	return _goes_into(_goal(before), _goal())
+
+
+func _goes_into(from: Vector3, to: Vector3) -> bool:
+	for slim: float in [0.0, 0.04, 0.08, 0.12, 0.16, 0.2, 0.26, 0.32]:
+		_probe.size = (_walker.shape as BoxShape3D).size - Vector3(slim, 0.0, slim)
+		if not _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, _middle(to))):
+			return false
+		if not _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, _middle(from))):
+			return true
+		if slim == 0.0 and _depth(to) > _depth(from) + 0.0001:
+			# Die Stufen allein reichen nicht: Rücken zwei abwechselnd nach, stehen sie am Ende doch ineinander.
+			return true
+	# Schon tief darin: Hinaus darf sie, weiter hinein nicht. Heraus kommt sie mit dem Gerät.
+	return true
+
+
+## Wie tief (m) die Person dort in etwas steckt.
+func _depth(place: Vector3) -> float:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _walker.shape
+	query.transform = global_transform * Transform3D(Basis.IDENTITY, _middle(place))
+	query.collision_mask = Layers.SOLID | Layers.WALKERS_ONLY
+	query.exclude = [get_rid()]
+	var pairs := get_world_3d().direct_space_state.collide_shape(query)
+	var most := 0.0
+	for i in range(0, pairs.size() - 1, 2):
+		most = maxf(most, ((pairs[i] - pairs[i + 1]) * Vector3(1, 0, 1)).length())
+	return most
+
+
 func _middle(place: Vector3) -> Vector3:
 	return place * Vector3(1, 0, 1) + Vector3.UP * (Walk.body.y / 2.0 + 0.06)
 
@@ -169,13 +202,17 @@ func _animate(delta: float) -> void:
 	if led:
 		_face(delta)
 		var last := seat
-		_spot = _spot.move_toward(_goal(), maxf(Balance.CREW_AT_THE_DRAWBAR - absf(speed) * 0.5, 0.8) * delta if staffed else maxf(Walk.pace * delta, _spot.distance_to(_goal()) * 0.12))
+		var next := _spot.move_toward(_goal(), maxf(Balance.CREW_AT_THE_DRAWBAR - absf(speed) * 0.5, 0.8) * delta if staffed else maxf(Walk.pace * delta, _spot.distance_to(_goal()) * 0.12))
+		# Vom Personal tritt niemand in etwas hinein, auch nicht beim Nachrücken oder beim Seitenwechsel an der Deichsel.
+		if not staffed or next == _spot or not _goes_into(_spot, next):
+			_spot = next
 		_aside = _aside.move_toward(_step_aside() if driver else Vector3.ZERO, Walk.pace * delta)
 		seat = _spot + _aside
 		_pace(last, delta)
 	var close := led and _spot.distance_to(_goal()) < Walk.close
 	_walker.position = _middle(_spot)
-	_walker.disabled = not close
+	# Beim Personal ist sie überall fest, sonst stünde sie auf dem Weg zur Deichsel für niemanden da.
+	_walker.disabled = not (close or led and staffed)
 	# Wer sich umdreht, lässt so lange los: Sonst verdreht es den Arm.
 	var faces := absf(angle_difference(walker_turn, steer + (PI if _to_fork else 0.0))) < Walk.grab
 	hands.assign(_held() if close and faces else [])

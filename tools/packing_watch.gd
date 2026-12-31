@@ -449,7 +449,9 @@ static func _late(seconds: Array, allowed: float) -> int:
 ## Jede Art Weg zählt einmal: zum Gerät, zur leeren Palette, zur Ware, zum Tor. Umwege und zweite Versuche verlängern nichts.
 func _allow_way(member: CrewMember, clock: Dictionary) -> void:
 	var duty := member.duty
-	if clock.kinds.has(duty.kind) or not duty.kind in [&"losgehen", &"holen", &"packen", &"abgeben"]:
+	# „heran“ ist der Weg zur Ware, wenn dort noch kein Halteplatz frei ist. Das Stück danach zählt dann nicht noch einmal.
+	var kind := &"packen" if duty.kind == &"heran" else duty.kind
+	if clock.kinds.has(kind) or not kind in [&"losgehen", &"holen", &"packen", &"abgeben"]:
 		return
 	for step in duty.steps:
 		if not step[0] in [Duty.Step.MOUNT, Duty.Step.GRAB, Duty.Step.DRIVE, Duty.Step.SET_DOWN]:
@@ -465,7 +467,7 @@ func _allow_way(member: CrewMember, clock: Dictionary) -> void:
 			continue
 		if clock.allowed == 0.0:
 			clock.allowed = SHUNTS
-		clock.kinds[duty.kind] = true
+		clock.kinds[kind] = true
 		clock.far += far
 		clock.allowed += far / (Balance.CREW_WALK if on_foot else member.jack.max_forward * member.jack.drive_factor)
 

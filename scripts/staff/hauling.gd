@@ -191,7 +191,7 @@ static func _far(work: Flow.Work, thing: Node3D) -> float:
 func _bring() -> void:
 	var mine := _works.filter(func(work: Flow.Work) -> bool: return work.pallet == jack.load_pallet)
 	if mine.is_empty():
-		_give(Duty.new(&"abstellen").mount(jack).set_down(game.crew.free_floor(jack.position)))
+		_give(Duty.new(&"abstellen").mount(jack).set_down(game.crew.free_floor(jack.position, 0.0, true)))
 		return
 	var work: Flow.Work = mine[0]
 	if _returns:

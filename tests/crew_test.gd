@@ -33,6 +33,16 @@ func _start(people: int, saat := -1) -> void:
 	_watch = CrewWatch.new(_game)
 
 
+## Zwei Aufträge, die das Personal sofort bekommt: kein eigener Großauftrag, kein Sonderwunsch, und die Ware steht bereit.
+## Sonst bleibt einer je nach Startlage liegen, bis nachgestellt ist.
+func _keep_two_orders() -> void:
+	_game.orders.resize(2)
+	for i in 2:
+		_game.orders[i].job = null
+		_game.orders[i].quirks.clear()
+		_game.orders[i].lines = {[&"zitronen", &"aepfel"][i]: 8} as Dictionary[StringName, int]
+
+
 func _look(frames: int, each := Callable()) -> void:
 	for i in frames:
 		await get_tree().process_frame
@@ -988,6 +998,11 @@ func test_picker_leaves_a_rack_while_saving_and_at_the_end_of_the_day() -> void:
 	await physics_frames(120)
 	var member := await _only_one(Vector3(16, 0, 4.0))
 	var rack: Rack = get_tree().get_nodes_in_group("racks").filter(func(one: Rack) -> bool: return one.global_position.z > 0.0)[-1]
+	# Sitzt er noch auf seinem Gerät, nähme ihn das gleich wieder mit.
+	for k in 60 * 40:
+		if not member.errand.rides() and member.duty == null:
+			break
+		await _look(1)
 	member.position = rack.global_position * Vector3(1, 0, 1) + Vector3(0, 0, -0.3)
 	member.gait.stop()
 	await _look(20)
@@ -1051,6 +1066,578 @@ func _hauler() -> CrewMember:
 		if _game.crew.haulers() and _game.crew.haulers()[0].jack:
 			break
 	return _game.crew.haulers()[0]
+
+
+## Aus einem Lauf mit Saat 5: Beide Gassen waren zu, weil dort gepackt wurde. Der BT rangierte davor 25 s, gab auf und fing von
+## vorn an. Er soll ruhig warten und danach weiterfahren.
+func test_hauler_waits_calmly_for_someone_who_packs() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	picker.drop_duty()
+	picker.jack.position = Vector3(-3, 0, 7)
+	picker.jack.rotation.y = 0.0
+	picker.position = Vector3(-3, 0, 9)
+	picker.give(Duty.new(&"packen").wait(90.0))
+	hauler.jack.position = Vector3(3.5, 0, 7)
+	hauler.jack.rotation.y = PI / 2
+	hauler.position = Vector3(3.5, 0, 8.5)
+	await physics_frames(5)
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).drive(Vector3(-12, 0, 7)))
+	var duty := hauler.duty
+	var drive := hauler.errand.drive
+	for i in 60 * 10:
+		await _look(1)
+		if hauler.errand.rides() and drive._way:
+			break
+	# Außen herum hat er es schon überall versucht.
+	drive._tries = Balance.CREW_DRIVE.tries
+	drive._way = PackedVector3Array([Vector3(-12, 0, 7)])
+	for i in 60 * 32:
+		await _look(1)
+		# Er packt die ganze Zeit.
+		picker.errand._stall = 0.0
+		if duty.is_over() or hauler.errand._restarts:
+			break
+	check(not duty.is_over() and hauler.errand._restarts == 0, "Er gibt auf: %s bei %s" % [duty.reason, hauler.jack.position])
+	check(hauler.jack.position.x > -3.0, "Er ist schon vorbei, der Test prüft nichts")
+	picker.jack.position = Vector3(-3, 0, 2)
+	picker.position = Vector3(-5, 0, 2)
+	for i in 60 * 20:
+		await _look(1)
+		if duty.is_over():
+			break
+	check(duty.reason == Duty.DONE, "Danach fährt er nicht weiter: %s bei %s" % [duty.reason, hauler.jack.position])
+
+
+## Aus einem Lauf mit Saat 7: Er bog mit Ladung in die Gasse ein, in der jemand packte, und kam dort eine Minute nicht herum.
+func test_hauler_takes_the_aisle_where_nobody_packs() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	picker.drop_duty()
+	picker.jack.position = Vector3(-14.3, 0, -2.0)
+	picker.jack.rotation.y = -PI / 2
+	picker.position = Vector3(-13.0, 0, -1.0)
+	picker.give(Duty.new(&"packen").wait(90.0))
+	hauler.jack.position = Vector3(-2, 0, -0.75)
+	hauler.jack.rotation.y = PI / 2
+	hauler.position = Vector3(-2, 0, 0.8)
+	await physics_frames(5)
+	hauler.jack.grab(_pallet(hauler.jack.global_transform * Vector3(0, 0, 0.86), 12))
+	await _look(60 * 6)
+	var duty := Duty.new(&"probe").mount(hauler.jack).drive(Vector3(-33.7, 0, -2))
+	hauler.give(duty)
+	var nearest := INF
+	for i in 60 * 40:
+		await _look(1)
+		nearest = minf(nearest, hauler.jack.position.distance_to(picker.jack.position))
+		if duty.is_over():
+			break
+	check(duty.reason == Duty.DONE and nearest > 2.0, "„%s“ bei %s, bis auf %.1f m am Packer" % [duty.reason, hauler.jack.position, nearest])
+
+
+## Aus Läufen mit Saat 3 und 7: Die Form der Ladung war kleiner als die Palette, und zwei Ladungen streiften einander bis zu 9 cm tief.
+func test_loads_of_the_crew_are_as_large_as_they_look() -> void:
+	await _start(1)
+	for truck: Vehicle in [HandJack.new(), Forklift.new(), LongJack.new()]:
+		_game.add_child(truck)
+		truck.position = FREE
+		await physics_frames(2)
+		truck.grab(_pallet(truck.to_global(Vector3(0, 0, truck.load_z)), 4))
+		await physics_frames(3)
+		var size := (truck._load_shape.shape as BoxShape3D).size
+		check(size.x >= Pallet.SIZE.x - 0.001 and size.z >= Pallet.SIZE.z - 0.001, "%s: Form der Ladung %s" % [truck.title, size])
+		_game.player.enter(truck)
+		size = (truck._load_shape.shape as BoxShape3D).size
+		check(size.x < Pallet.SIZE.x, "%s: Unter dem Spieler bleibt sie %s" % [truck.title, size])
+		_game.player.leave()
+		truck.queue_free()
+		await physics_frames(3)
+
+
+## Aus Läufen mit Saat 3 und 17: Die Person streifte das andere Gerät schon, und die Deichsel schwenkte unbemerkt hinterher.
+func test_drawbar_does_not_follow_a_grazing_driver() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	await _look(60)
+	var drive := member.errand.drive
+	var person := jack.stand()
+	var post := StaticBody3D.new()
+	_game.add_child(post)
+	post.collision_layer = Layers.VEHICLE
+	# Eine Platte neben der Deichsel: Mit der Person liegt sie schon über Kreuz, mit der Deichsel noch nicht.
+	Geo.collider(post, Vector3(0.6, 1.6, 1.0), Vector3(0, 0.8, 0))
+	post.position = jack.to_global(person) * Vector3(1, 0, 1) + Vector3(0.36, 0, 0.5)
+	await physics_frames(3)
+	check(not drive._touches(0.0).is_empty(), "Die Platte berührt niemanden")
+	check(not drive._deepens(0.0, jack.position + Vector3(0.12, 0, 0)).is_empty(), "Die Deichsel darf in die Platte")
+	post.free()
+
+
+## Aus einem Lauf mit Saat 3: Beiden fehlten noch wenige Zentimeter aus der Palette, und beide warteten eine Minute auf den anderen.
+func test_the_last_centimetres_out_wait_for_nobody() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	var parked := HandJack.new()
+	_game.add_child(parked)
+	parked.position = FREE + Vector3(0.2, 0, 1.9)
+	parked.rotation.y = PI / 2
+	await physics_frames(3)
+	var drive := member.errand.drive
+	drive._moves = [[StaffDrive.Move.SLIDE, FREE + Vector3(0, 0, 0.05)]]
+	for i in 60 * 4:
+		await _look(1)
+		if drive._moves.is_empty():
+			break
+	check(drive._moves.is_empty(), "Er wartet auf den letzten Zentimetern: %s" % jack.position)
+
+
+## Aus einem Lauf mit Saat 3: Emre machte dem Stapler zu Fuß Platz und wollte dafür mitten ins Regal. Davor blieb er stehen, genau
+## dort, wo der Stapler auf ihn wartete, zwölf Sekunden lang.
+func test_who_makes_room_for_a_stower_stays_out_of_the_rack() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.orders.clear()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	var member := _game.crew.members()[0]
+	for i in 60 * 40:
+		await _look(1)
+		if member.order == null and member.duty == null and not member.errand.rides() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	stower.truck.position = Vector3(18.65, 0, 3.95)
+	stower.truck.rotation.y = 0.0
+	stower._steps.assign([[Stower.Step.LIFT, 2.0, 0.0]])
+	# Daneben stehen sein eigenes Gerät und das von jemandem, der dort packt.
+	for place: Vector3 in [Vector3(21.34, 0, 3.2), Vector3(21.81, 0, 5.5)]:
+		var parked := HandJack.new()
+		_game.add_child(parked)
+		parked.position = place
+		parked.rotation.y = -PI / 2
+	await physics_frames(3)
+	_game.crew._around._age = 0
+	_game.crew._around.refresh(_game, _game.crew.members())
+	var grid := _game.crew._grid
+	var through := []
+	for i in 60:
+		member.position = Vector3(18.4 + i % 12 * 0.4, 0, 1.9 + i / 12 * 0.3)
+		member.gait.stop()
+		member._lets_pass = 0.0
+		await physics_frames(1)
+		if _game.crew._right_of_way.standoff._steps_aside(member, stower.truck):
+			var at := member.gait.way[-1]
+			if range(4, 10).any(func(part: int) -> bool: return not grid.is_free(member.position.lerp(at, part / 10.0))):
+				through.append([member.position, at])
+	check(through.is_empty(), "Er will durch etwas hindurch: %s" % [through.slice(0, 3)])
+
+
+## Er stellte sich längs zum ersten Stück der Spur. Machte sie danach einen Knick, ragte er quer hinein, und der BT musste halten.
+func test_who_makes_room_stands_along_the_lane_beside_him() -> void:
+	var lane := PackedVector3Array([Vector3(-10, 0, 0.8), Vector3(-12.5, 0, 2.0), Vector3(-23.5, 0, 2.0)])
+	var yaw := RightOfWay._along_it(-PI / 2, lane, Vector3(-19, 0, 2.5))
+	check(absf(sin(yaw - PI / 2)) < 0.01, "Er steht schräg zur Spur: %.2f" % yaw)
+
+
+## Aus einem Lauf mit Saat 7: Die Prüfform endete 30 cm vor der leeren Gabelspitze, und die fuhr beim Drehen durch ein Gerät.
+func test_the_empty_fork_counts_up_to_its_tip() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	var post := StaticBody3D.new()
+	_game.add_child(post)
+	post.collision_layer = Layers.VEHICLE
+	Geo.collider(post, Vector3(0.1, 0.6, 0.1), Vector3(0, 0.3, 0))
+	post.position = jack.to_global(Vector3(0, 0, jack.fork_tip - 0.08)) * Vector3(1, 0, 1)
+	await physics_frames(3)
+	check(post.get_rid() in member.errand.drive._touches(jack.rotation.y), "Die Gabelspitze steckt darin, und er merkt es nicht")
+	post.free()
+
+
+## Aus einem Lauf mit Saat 17: Der BT kam auf dem Wendeplatz nicht herum, weil am Rand jemand auf seinen Platz am Versand wartete.
+func test_picker_keeps_off_while_a_hauler_turns() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	picker.drop_duty()
+	picker.jack.position = Vector3(-3, 0, 1)
+	picker.jack.rotation.y = -PI / 2
+	picker.position = Vector3(-1.2, 0, 1)
+	hauler.jack.position = Vector3(6.5, 0, 0)
+	hauler.jack.rotation.y = PI / 2
+	hauler.position = Vector3(5, 0, 1.4)
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if hauler.errand.rides():
+			break
+	await _look(30)
+	var duty := Duty.new(&"probe").mount(picker.jack).drive(Vector3(9.6, 0, 2.77))
+	picker.give(duty)
+	var nearest := INF
+	for i in 60 * 8:
+		# Er versucht es und kommt noch nicht herum.
+		hauler.errand.drive._tugs = 1
+		await _look(1)
+		nearest = minf(nearest, hauler.jack.position.distance_to(picker.jack.position))
+	check(nearest > 4.2 and nearest < 7.0, "Bis auf %.1f m an den drehenden BT" % nearest)
+	hauler.errand.drive._tugs = 0
+	for i in 60 * 25:
+		await _look(1)
+		if duty.is_over():
+			break
+	check(duty.reason == Duty.DONE, "Danach kommt er nicht an: %s bei %s" % [duty.reason, picker.jack.position])
+
+
+## Aus einem Lauf mit Saat 19, Lage und Winkel von dort: Beim Drehen lief jemand an der Deichsel durch die leere Gabel des Staplers,
+## der daneben stand und gleich weiterfahren wollte.
+func test_nobody_swings_over_the_fork_of_a_manned_forklift() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var truck := _game.stowers()[0].truck
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	jack.rotation.y = -1.57
+	member.position = FREE + Vector3(1.6, 0, 0.9)
+	truck.position = FREE + Vector3(2.73, 0, -0.08)
+	truck.rotation.y = 0.96
+	truck.set_fork(0.15)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		_game.stowers()[0]._steps.clear()
+		_game.stowers()[0]._pause = 1.0
+		await _look(1)
+		if member.errand.rides():
+			break
+	var drive := member.errand.drive
+	await physics_frames(3)
+	var over := []
+	for i in 12:
+		var yaw := -1.4 + i * 0.1
+		var at := jack.position + Basis(Vector3.UP, yaw) * (jack as HandJack).stand()
+		var spot := truck.to_local(at)
+		if absf(spot.x) < 0.3 and spot.z < -1.0 and spot.z > truck.fork_tip:
+			over.append(drive._touches(yaw).is_empty())
+	check(not over.is_empty() and not over.has(true), "Über der Gabel gilt die Stelle als frei: %s" % [over])
+
+
+## Aus einem Lauf mit Saat 5: Der BT kam neben ihr nicht herum, und sie blieb stehen, um ihn vorzulassen. Beide warteten 15 Sekunden.
+func test_nobody_holds_beside_a_hauler_who_cannot_turn() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	picker.drop_duty()
+	picker.jack.position = Vector3(9.0, 0, -2.32)
+	picker.jack.rotation.y = 2.75
+	picker.position = Vector3(8.3, 0, -0.7)
+	hauler.jack.position = Vector3(6.6, 0, -2.16)
+	hauler.jack.rotation.y = -0.64
+	hauler.position = Vector3(5.4, 0, -2.2)
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).wait(90.0))
+	picker.give(Duty.new(&"probe").mount(picker.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if hauler.errand.rides() and picker.errand.rides():
+			break
+	var drive := picker.errand.drive
+	drive._moves = [[StaffDrive.Move.DRIVE, Vector3(16.7, 0, 2.9)]]
+	drive._way = PackedVector3Array([Vector3(8.4, 0, -0.5), Vector3(16.7, 0, 2.9)])
+	var lane := [PackedVector3Array([Vector3(6.6, 0, 0.2), Vector3(12.0, 0, 0.2)]), 2.0, hauler.jack, hauler.errand.drive]
+	_game.crew._right_of_way._let_drive(picker, [lane])
+	check(drive._holds > 0.0, "Sonst lässt sie ihn vor")
+	drive._holds = 0.0
+	hauler.errand.drive._wedged_at = Engine.get_physics_frames()
+	_game.crew._right_of_way._let_drive(picker, [lane])
+	check(drive._holds <= 0.0, "Sie bleibt neben ihm stehen")
+
+
+## Führte der Weg nicht ganz hin, vergaß er beim nächsten Ausweichen, wohin er wollte.
+func test_stepping_aside_keeps_the_goal() -> void:
+	await _start(1)
+	var member := _game.crew.members()[0]
+	member.wants = FREE + Vector3(4, 0, 0)
+	member.position = FREE
+	member.take_way(PackedVector3Array([FREE, FREE + Vector3(1, 0, 0)]))
+	member.step_aside(FREE + Vector3(0, 0, 1))
+	check(member.wants.distance_to(FREE + Vector3(4, 0, 0)) < 0.01, "Er will jetzt nach %s" % member.wants)
+
+
+## Aus einem Lauf mit Saat 7, Lage und Winkel von dort: Der BT drehte vor dem Versand hin und her, daneben wollte jemand aus der
+## Spur. Jeder rückte nach, wo der andere gerade Platz ließ, und am Ende stand der BT 4 s lang 8 cm tief in den Beinen.
+func test_turning_hauler_and_who_comes_out_do_not_creep_into_each_other() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	picker.drop_duty()
+	picker.jack.position = Vector3(9.6, 0, 3.536)
+	picker.jack.rotation.y = 0.0
+	picker.position = Vector3(10.4, 0, 2.6)
+	picker.give(Duty.new(&"probe").mount(picker.jack).wait(90.0))
+	hauler.jack.position = Vector3(9.562, 0, 0.708)
+	hauler.jack.rotation.y = -2.4161
+	hauler.position = Vector3(8.6, 0, 0.0)
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if picker.errand.rides() and hauler.errand.rides():
+			break
+	await _look(60)
+	var body: CollisionShape3D = (picker.jack as HandJack)._walker
+	var deepest := 0.0
+	picker.errand.drive._moves = [[StaffDrive.Move.SLIDE, Vector3(9.6, 0, 2.77)]]
+	hauler.errand.drive._moves = [[StaffDrive.Move.LIFT, 0.08, -PI]]
+	for i in 60 * 12:
+		await _look(1)
+		var spot := hauler.jack.to_local(body.global_position)
+		var off := Vector2(maxf(absf(spot.x) - BtModel.HALF, 0.0), maxf(maxf(spot.z - BtModel.BACK, BtModel.FRONT - spot.z), 0.0)).length()
+		deepest = maxf(deepest, 0.18 - off)
+	check(deepest < 0.045, "Er steht %.1f cm in den Beinen" % (deepest * 100.0))
+
+
+## Aus einem Lauf mit Saat 19, Lage und Winkel von dort: Einer rückte an der Deichsel noch nach, während sein Kollege auf ihn
+## zurollte. Jeder prüfte nur sich, am Ende standen beide eine Sekunde lang 8 cm ineinander.
+func test_two_at_the_drawbar_do_not_step_into_each_other() -> void:
+	await _start(2)
+	_send_player_away()
+	_game.orders.clear()
+	var jacks: Array[HandJack] = []
+	var drives: Array[StaffDrive] = []
+	var places: Array[Vector3] = [FREE + Vector3(-1.96, 0, -0.74), FREE + Vector3(1.61, 0, 0.84)]
+	for i in 2:
+		var member := _game.crew.members()[i]
+		member.drop_duty()
+		var jack := HandJack.new()
+		_game.add_child(jack)
+		jack.position = places[i]
+		jack.rotation.y = [-1.46, 1.05][i]
+		member.position = jack.to_global(Vector3(0.9, 0, -1.6))
+		member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+		jacks.append(jack)
+		drives.append(member.errand.drive)
+	for i in 60 * 10:
+		await _look(1)
+		if drives.all(func(drive: StaffDrive) -> bool: return drive.vehicle != null) and jacks.all(func(jack: HandJack) -> bool: return jack._led):
+			break
+	await _look(60)
+	var deepest := 0.0
+	# Mehrmals leicht verschoben: Es hängt an wenigen Zentimetern, wer zuerst rückt.
+	for shift: float in [0.0, 0.1, 0.2, 0.3]:
+		for i in 2:
+			jacks[i].position = places[i] - Vector3(0.77, 0, 0.64) * shift * i
+			jacks[i].rotation.y = [-1.46, 1.05][i]
+			jacks[i].steer = 0.0
+		jacks[0]._spot = Vector3(0.84, 0, -1.27)
+		jacks[1]._spot = jacks[1].stand()
+		drives[1]._moves = [[StaffDrive.Move.DRIVE, FREE + Vector3(1.23, 0, 0.4)]]
+		drives[1]._way.clear()
+		for i in 60 * 4:
+			await _look(1)
+			var gap := jacks[0].to_global(jacks[0]._spot) - jacks[1].to_global(jacks[1]._spot)
+			deepest = maxf(deepest, 0.36 - Vector2(gap.x, gap.z).length())
+	check(deepest < 0.05, "Sie stehen %.1f cm ineinander" % (deepest * 100.0))
+
+
+## Aus Läufen mit Saat 23 und 3, Lagen und Winkel von dort: Eine Person trat über die leere Gabel eines anderen. Danach fuhr er
+## rückwärts oder drehte, und sein Rumpf ging 19 cm tief in sie hinein.
+func test_nobody_runs_into_who_stands_over_the_fork() -> void:
+	await _start(2)
+	_send_player_away()
+	_game.orders.clear()
+	var jacks: Array[HandJack] = []
+	for i in 2:
+		var member := _game.crew.members()[i]
+		member.drop_duty()
+		var jack := HandJack.new()
+		_game.add_child(jack)
+		jack.position = FREE + Vector3(i * 5.0, 0, 0)
+		member.position = jack.to_global(Vector3(0.9, 0, -1.6))
+		member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+		jacks.append(jack)
+	for i in 60 * 10:
+		await _look(1)
+		if _game.crew.members().all(func(member: CrewMember) -> bool: return member.errand.rides()) and jacks.all(func(jack: HandJack) -> bool: return jack._led):
+			break
+	await _look(60)
+	var drive := _game.crew.members()[0].errand.drive
+	# Je Fall: Lage und Winkel des einen, des anderen, wo dessen Person steht, dann Schritt und Drehung je Probe.
+	for case: Array in [
+		[Vector3(-27.01, 0, -9.58), -3.13, Vector3(-28.77, 0, -10.1), -1.57, Vector3(-0.16, 0, -1.8), Vector3(0, 0, -0.02), 0.0],
+		[Vector3(6.4, 0, 2.29), 0.08, Vector3(4.77, 0, 2.77), -1.64, Vector3(-0.16, 0, -1.62), Vector3.ZERO, 0.03]]:
+		jacks[0].position = FREE
+		jacks[0].rotation.y = case[1]
+		jacks[1].position = FREE + case[2] - case[0]
+		jacks[1].rotation.y = case[3]
+		jacks[1]._spot = case[4]
+		await physics_frames(3)
+		jacks[1]._walker.position = jacks[1]._middle(case[4])
+		var person := jacks[1].to_global(case[4])
+		var deepest := 0.0
+		for i in 25:
+			var at: Vector3 = jacks[0].position + case[5]
+			var yaw: float = jacks[0].rotation.y + case[6]
+			if not drive._deepens(yaw, at).is_empty():
+				break
+			jacks[0].position = at
+			jacks[0].rotation.y = yaw
+			var spot := (jacks[0].to_local(person) - Vector3(0, 0, 0.075)).abs()
+			deepest = maxf(deepest, minf(0.3 + 0.22 - spot.x, 0.135 + 0.22 - spot.z))
+		check(deepest < 0.05, "Der Rumpf steckt %.0f cm in der Person" % (deepest * 100.0))
+
+
+## Aus Läufen mit Saat 19 und 17, Winkel und Abstand von dort: Zum Halteplatz vor dem Regal fehlten 12 cm, aber die Person vor dem Gerät
+## stand schon am Regal. Man setzte zurück und versuchte dasselbe wieder, sechsmal.
+func test_a_stop_is_near_enough_when_the_rack_is_in_the_way() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	jack.rotation.y = 2.75
+	member.position = jack.to_global(Vector3(0.9, 0, -1.6))
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides() and jack._led:
+			break
+	await _look(60)
+	jack.position = FREE
+	jack.rotation.y = 2.75
+	jack._spot = jack.stand()
+	await physics_frames(2)
+	var rack := StaticBody3D.new()
+	_game.add_child(rack)
+	rack.collision_layer = Layers.WORLD
+	Geo.collider(rack, Vector3(6, 2, 0.6), Vector3(0, 1, 0))
+	rack.position = Vector3(FREE.x, 0, jack.to_global(jack.stand()).z + 0.22 + 0.3 + 0.03)
+	await physics_frames(3)
+	var drive := member.errand.drive
+	drive._moves = [[StaffDrive.Move.DRIVE, FREE + Vector3(-0.02, 0, 0.12)], [StaffDrive.Move.LIFT, 0.12, -PI / 2.0]]
+	drive._way.clear()
+	var seconds := 0.0
+	for i in 60 * 40:
+		await _look(1)
+		seconds = i / 60.0
+		if drive._moves.is_empty() or drive.result != &"":
+			break
+	check(drive._moves.is_empty() and seconds < 8.0, "Nach %.0f s noch nicht fertig: %s, %s bei %s" % [seconds, drive.result, drive._moves, jack.position])
+
+
+## Aus einem Lauf mit Saat 17: Neben der eigenen Palette lag das letzte Feld der Karte halb in ihr. Dort wollte sie zuerst hin und
+## stand mit der Ware in der Hand 20 Sekunden davor.
+func test_the_last_steps_lead_straight_to_the_spot() -> void:
+	await _start(1)
+	var member := await _only_one(FREE)
+	member.take_way(PackedVector3Array([FREE, FREE + Vector3(2, 0, 0), FREE + Vector3(2, 0, 2), FREE + Vector3(2.3, 0, 1.95)]))
+	check(member.gait.way[-1].distance_to(FREE + Vector3(2.3, 0, 1.95)) < 0.01, "Endet bei %s" % member.gait.way[-1])
+	check(not Array(member.gait.way).any(func(at: Vector3) -> bool: return at.distance_to(FREE + Vector3(2, 0, 2)) < 0.01), "Geht erst zum Feld: %s" % member.gait.way)
+
+
+## Aus einem Lauf mit Saat 19: Jemand stellte seine angefangene Palette in die Gasse vor dem Regal. Dahinter kam der Stapler nie wieder
+## heraus.
+func test_nobody_leaves_a_pallet_in_front_of_a_rack() -> void:
+	await _start(1)
+	for store: Store in _game.get_tree().get_nodes_in_group("stores"):
+		if store.kind() != &"regal":
+			continue
+		var at := store.to_global(Vector3(0, 0, 2.5))
+		var member := _game.crew.members()[0]
+		member.drop_duty()
+		var jack := HandJack.new()
+		_game.add_child(jack)
+		var picking := Picking.new(_game, member, jack, _game.orders[0])
+		member.picking = picking
+		picking.jack.position = at * Vector3(1, 0, 1)
+		var pallet := _pallet(at * Vector3(1, 0, 1), 6)
+		picking.jack.load_pallet = pallet
+		picking.pallet = pallet
+		_game.crew._close(member)
+		var steps: Array = member.duty.steps if member.duty else []
+		check(not steps.is_empty(), "Er stellt sie nicht weg")
+		for step: Array in steps:
+			for what in step:
+				if what is Transform3D:
+					check(not Crew.is_before_a_rack(_game, what.origin), "Er stellt sie bei %s vor das Regal" % what.origin)
+		return
+	check(false, "Kein Regal")
+
+
+## Aus einem Lauf mit Saat 102, Lage und Winkel von dort: Um Leuten auszuweichen, war der BT bis dicht vor die Palette am Lagerplatz
+## zurückgefahren. Dort kam er mit der langen Gabel nicht herum und stand 14 Sekunden, bis er aufgab.
+func test_hauler_turns_nearer_when_there_is_no_room_behind() -> void:
+	var member := await _hauler()
+	_send_player_away()
+	for x: float in [6.4, 8.0, 9.6]:
+		_pallet(Vector3(x, 0, -7.5), 12)
+	member.drop_duty()
+	member.jack.position = Vector3(8.0, 0, -4.54)
+	member.jack.rotation.y = 2.76
+	member.position = Vector3(9.2, 0, -4.0)
+	member.give(Duty.new(&"probe").mount(member.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	member.errand.drive._moves = [[StaffDrive.Move.LIFT, 0.0, 0.0], [StaffDrive.Move.SLIDE, Vector3(8.0, 0, -0.5)]]
+	member.errand.drive.result = &""
+	var seconds := 0.0
+	for i in 60 * 40:
+		await _look(1)
+		seconds = i / 60.0
+		if member.jack.position.distance_to(Vector3(8.0, 0, -0.5)) < 0.05:
+			break
+	check(seconds < 25.0, "Nach %.0f s steht er bei %s, gedreht %.1f" % [seconds, member.jack.position, member.jack.rotation.y])
+
+
+## Aus einem Lauf mit Saat 3: Der BT hatte abgesetzt, ließ auf den letzten 30 cm jemanden vorbei und wollte danach zurück in die
+## Lücke. Dort kam er nicht mehr herum und drehte 20 Sekunden lang hin und her.
+func test_who_only_wanted_out_does_not_come_back() -> void:
+	var member := await _hauler()
+	var drive := member.errand.drive
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	var here := member.jack.position
+	drive._moves = [[StaffDrive.Move.SLIDE, here + Vector3(0, 0, 0.3)]]
+	drive.pull_over(here + Vector3(2, 0, 0), 1.0)
+	check(drive._moves.all(func(move: Array) -> bool: return move.size() > 2 and move[-1] == &"vorfahrt"), "Er will zurück: %s" % [drive._moves])
+	drive._moves = [[StaffDrive.Move.SLIDE, here + Vector3(0, 0, 1.6)]]
+	drive.pull_over(here + Vector3(2, 0, 0), 1.0)
+	check(drive._moves.any(func(move: Array) -> bool: return move[0] == StaffDrive.Move.SLIDE), "Er lässt die Gabel unter der Palette")
 
 
 ## Voller Versandplatz, und jemand steht in der freien Spur: Der BT-Fahrer fährt um ihn herum, statt ewig vor ihm zu rangieren.
@@ -1148,6 +1735,27 @@ func test_two_haulers_keep_off_each_others_forks() -> void:
 
 ## Auf dem Hauptweg kommen sich BT und Hand-Ameise entgegen: Beide halten sich rechts und kommen ohne Rangieren vorbei.
 func test_hauler_and_picker_pass_each_other_head_on() -> void:
+	await _head_on(Vector3.ZERO)
+
+
+## Wenige Zentimeter anders gestellt darf es nicht wieder stocken.
+func test_hauler_and_picker_pass_each_other_head_on_shifted_1() -> void:
+	await _head_on(Vector3(0.1, 0, 0.1))
+
+
+func test_hauler_and_picker_pass_each_other_head_on_shifted_2() -> void:
+	await _head_on(Vector3(-0.03, 0, 0.03))
+
+
+func test_hauler_and_picker_pass_each_other_head_on_shifted_3() -> void:
+	await _head_on(Vector3(0.3, 0, -0.2))
+
+
+func test_hauler_and_picker_pass_each_other_head_on_shifted_4() -> void:
+	await _head_on(Vector3(-0.4, 0, 0.25))
+
+
+func _head_on(shift: Vector3) -> void:
 	await _start(2, 4)
 	_send_player_away()
 	_game.progress.owned[&"fahrer_bt"] = 1
@@ -1165,7 +1773,7 @@ func test_hauler_and_picker_pass_each_other_head_on() -> void:
 	other.jack.position = Vector3(-15, 0, -2.2)
 	other.jack.rotation.y = -1.86
 	other.position = Vector3(-13.2, 0, -2)
-	picker.jack.position = Vector3(-21, 0, -4)
+	picker.jack.position = Vector3(-21, 0, -4) + shift
 	picker.jack.rotation.y = -1.8
 	picker.position = Vector3(-19.2, 0, -3.6)
 	hauler.jack.position = Vector3(-2, 0, -0.4)
@@ -1182,12 +1790,1364 @@ func test_hauler_and_picker_pass_each_other_head_on() -> void:
 	await _look(5)
 	check(hauler.errand.drive.goes_before(picker.errand.drive) and not picker.errand.drive.goes_before(hauler.errand.drive), "Nicht genau einer hat Vorfahrt")
 	var seconds := 0
+	var track := ""
 	for i in 60 * 60:
 		await _look(1)
 		if there.is_over() and back.is_over():
 			break
 		seconds = i / 60
-	check(there.reason == Duty.DONE and back.reason == Duty.DONE and seconds < 30, "Nach %d s: BT %s bei %s, Packer %s bei %s" % [seconds, there.reason, hauler.jack.position, back.reason, picker.jack.position])
+		if i % 180 == 0:
+			track += " | %d s %s / %s %.1f" % [seconds, hauler.jack.position.snappedf(0.1), picker.jack.position.snappedf(0.1), picker.jack.rotation.y]
+	check(there.reason == Duty.DONE and back.reason == Duty.DONE and seconds < 30, "Nach %d s: BT %s bei %s, Packer %s bei %s%s" % [seconds, there.reason, hauler.jack.position, back.reason, picker.jack.position, track])
+
+
+## Er macht einem BT Platz und richtet sich in der Lücke aus. Ist der vorbei, fährt er sofort weiter.
+func test_picker_drives_on_as_soon_as_the_hauler_is_past() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.drop_duty()
+	hauler.hauling._pause = INF
+	hauler.jack.position = Vector3(-30, 0, 9)
+	hauler.position = Vector3(-30, 0, 10.5)
+	picker.jack.position = FREE
+	picker.jack.rotation.y = PI / 2
+	picker.position = FREE + Vector3(-1.8, 0, 0)
+	picker.give(Duty.new(&"probe").mount(picker.jack).drive(FREE + Vector3(-12, 0, 0)))
+	for i in 60 * 10:
+		await _look(1)
+		if picker.errand.drive.is_driving() and picker.errand.rides():
+			break
+	var drive := picker.errand.drive
+	drive.pull_over(picker.jack.position + Vector3(0, 0, 1.7), 0.0)
+	check(drive.cleared().is_finite(), "Er macht nicht Platz")
+	await _look(60)
+	check(not drive.cleared().is_finite() and drive.heads(Vector3.LEFT), "Er räumt noch immer eine Spur, in der niemand fährt")
+
+
+## Aus einem Lauf mit Saat 13: Der Packer hielt neben der Spur, um dem BT Vorfahrt zu lassen, seine Palette ragte aber hinein.
+## Der BT hielt deshalb auch, und beide warteten aufeinander, bis einer aufgab.
+func test_picker_does_not_wait_for_a_hauler_who_waits_for_him() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.drop_duty()
+	hauler.hauling._pause = INF
+	hauler.jack.position = FREE + Vector3(3.5, 0, 0)
+	hauler.jack.rotation.y = PI / 2
+	hauler.position = FREE + Vector3(4.5, 0, -1.8)
+	picker.jack.position = FREE + Vector3(0, 0, -1.5)
+	picker.jack.rotation.y = 0.0
+	picker.position = FREE + Vector3(1.0, 0, -2.5)
+	await physics_frames(5)
+	picker.jack.grab(_pallet(picker.jack.global_transform * Vector3(0, 0, picker.jack.load_z), 6))
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).wait(60.0))
+	picker.give(Duty.new(&"probe").mount(picker.jack).wait(60.0))
+	for i in 60 * 10:
+		await _look(1)
+		if hauler.errand.rides() and picker.errand.rides():
+			break
+	var slides := hauler.errand.drive
+	slides._begin()
+	slides._moves = [[StaffDrive.Move.SLIDE, FREE + Vector3(-3, 0, 0)]] as Array[Array]
+	var crosses := picker.errand.drive
+	crosses.drive(FREE + Vector3(0, 0, 4))
+	var passes := INF
+	for i in 60 * 40:
+		await _look(1)
+		if is_inf(passes) and slides.result != &"":
+			passes = i / 60.0
+		if crosses.result != &"" and slides.result != &"":
+			break
+	check(slides.result == Duty.DONE and passes < 9.0, "Der BT endet nach %.0f s mit %s" % [passes, slides.result])
+	check(crosses.result == Duty.DONE, "Der Packer endet mit %s" % crosses.result)
+
+
+## Aus einem Lauf mit Saat 17: Der Packer schob sich an den Halteplatz, der Stapler wollte genau dort hinein. Beide warteten
+## aufeinander, bis der Packer nach 10 s aufgab, und das mehrmals nacheinander.
+func test_picker_and_stower_do_not_wait_for_each_other() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.orders.clear()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	var member := _game.crew.members()[0]
+	for i in 60 * 40:
+		await _look(1)
+		if member.order == null and member.duty == null and not member.errand.rides() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	var jack := _game.crew._jack_of(member)
+	jack.position = FREE
+	jack.rotation.y = PI / 2
+	member.position = FREE + Vector3(-1.0, 0, 1.0)
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, jack.load_z), 6))
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	var drive := member.errand.drive
+	stower.truck.position = FREE + Vector3(1.6, 0, -1.1)
+	stower.truck.rotation.y = PI
+	stower._steps.assign([[Stower.Step.SLIDE, FREE + Vector3(1.6, 0, 3)], [Stower.Step.LIFT, 0.15, PI]])
+	stower._blocked = 0.0
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.SLIDE, FREE + Vector3(4, 0, 0)]] as Array[Array]
+	var passes := INF
+	for i in 60 * 45:
+		await _look(1)
+		if stower.truck.position.z > FREE.z + 2.5 and is_inf(passes):
+			passes = i / 60.0
+		if drive.result != &"":
+			break
+	check(passes < 9.0, "Der Stapler ist erst nach %.0f s durch" % passes)
+	check(drive.result == Duty.DONE, "Der Packer endet mit %s bei %s" % [drive.result, jack.position])
+
+
+## Aus einem Lauf mit Saat 17: Der Stapler hob nicht, weil jemand zu nah stand. Der wartete vor der Ware darauf, dass der
+## Stapler wegfährt. Nach 8 s brach er die ganze Arbeit ab.
+func test_walker_and_stower_do_not_wait_for_each_other() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.orders.clear()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	var member := _game.crew.members()[0]
+	for i in 60 * 40:
+		await _look(1)
+		if member.order == null and member.duty == null and not member.errand.rides() and _game.stowers()[0].truck:
+			break
+	var goods := _pallet(FREE, 6)
+	for side: Vector3 in [Vector3(1.3, 0, 0), Vector3(-1.3, 0, 0), Vector3(0, 0, -1.3)]:
+		_pallet(FREE + side, 30)
+	var stower := _game.stowers()[0]
+	# Das Heck versperrt die Ware, die Gabel zeigt ins Freie.
+	stower.truck.position = FREE + Vector3(0, 0, 1.9)
+	# Er muss erst drehen, dafür braucht er rundum Abstand.
+	stower.truck.rotation.y = PI - 0.6
+	var away := FREE + Vector3(0, 0, 8)
+	stower._steps.assign([[Stower.Step.LIFT, 2.0, PI], [Stower.Step.LIFT, 0.15, PI], [Stower.Step.SLIDE, away]])
+	member.position = FREE + Vector3(1.6, 0, 2.8)
+	member.gait.stop()
+	await _look(2)
+	_game.crew._around._age = 0
+	_game.crew._around.refresh(_game, _game.crew.members())
+	var takes := Duty.new(&"probe").take(goods, 1, goods.crates[0])
+	member.give(takes)
+	var lifts := INF
+	for i in 60 * 40:
+		await _look(1)
+		if stower.truck.fork_height > 0.5 and is_inf(lifts):
+			lifts = i / 60.0
+		if takes.is_over():
+			break
+	check(lifts < 7.0, "Der Stapler hebt erst nach %.0f s" % lifts)
+	check(takes.reason == Duty.DONE, "Nimmt nichts: %s" % takes.reason)
+
+
+## Aus einem Lauf mit Saat 13: Der Packer musste unterwegs ausweichen und kam anders herum an den Halteplatz als geplant. Dort
+## drehte er 18 s lang hin und her, stieß jedes Mal ans Regal und gab auf.
+func test_picker_turns_beside_the_rack_when_he_arrives_the_wrong_way_round() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.orders.clear()
+	var member := _game.crew.members()[0]
+	for i in 60 * 40:
+		await _look(1)
+		if member.order == null and member.duty == null and not member.errand.rides():
+			break
+	var jack := _game.crew._jack_of(member)
+	jack.position = Vector3(20.36, 0, -4.5)
+	jack.rotation.y = 2.41
+	member.position = Vector3(21.5, 0, -6.0)
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, jack.load_z), 6))
+	member.give(Duty.new(&"probe").mount(jack).wait(60.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	jack.position = Vector3(20.36, 0, -2.98)
+	jack.rotation.y = 2.41
+	var drive := member.errand.drive
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.LIFT, 0.12, -PI / 2]] as Array[Array]
+	var seconds := 0.0
+	for i in 60 * 40:
+		await _look(1)
+		seconds = i / 60.0
+		if drive.result != &"":
+			break
+	check(drive.result == Duty.DONE, "Er endet nach %.0f s mit %s" % [seconds, drive.result])
+	check(jack.position.distance_to(Vector3(20.36, 0, -2.98)) < 0.1 and absf(angle_difference(jack.rotation.y, -PI / 2)) < 0.05, "Er steht bei %s, %.1f" % [jack.position, jack.rotation.y])
+
+
+## Aus einem Lauf mit Saat 3: Am Ende der Regalgasse kam er schräg an, weil im Gang ein Stapler stand. Er drehte 20 s hin und
+## her, gab auf, kam wieder und gab wieder auf. Der Auftrag lag so lange, wie der Stapler dort arbeitete.
+func test_picker_finds_room_to_turn_when_a_truck_fills_the_aisle() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.orders.clear()
+	var member := _game.crew.members()[0]
+	for i in 60 * 40:
+		await _look(1)
+		if member.order == null and member.duty == null and not member.errand.rides():
+			break
+	var jack := _game.crew._jack_of(member)
+	jack.position = Vector3(21.26, 0, 5.5)
+	jack.rotation.y = 0.57
+	member.position = Vector3(20.0, 0, 5.5)
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, jack.load_z), 6))
+	member.give(Duty.new(&"probe").mount(jack).wait(60.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	var truck := Forklift.new()
+	_game.add_child(truck)
+	truck.position = Vector3(18.6, 0, 3.2)
+	jack.position = Vector3(21.26, 0, 2.98)
+	jack.rotation.y = 0.57
+	await physics_frames(5)
+	var drive := member.errand.drive
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.LIFT, 0.12, -PI / 2]] as Array[Array]
+	var seconds := 0.0
+	for i in 60 * 40:
+		await _look(1)
+		seconds = i / 60.0
+		if drive.result != &"":
+			break
+	check(drive.result == Duty.DONE, "Er endet nach %.0f s mit %s bei %s, %.1f" % [seconds, drive.result, jack.position, jack.rotation.y])
+	check(jack.position.distance_to(Vector3(21.26, 0, 2.98)) < 1.5, "Er steht bei %s" % jack.position)
+
+
+## Aus einem Lauf mit Saat 13: Zwei standen in der Nähe voneinander und ließen einen BT vorbei. Nach 6 s galt das als Stau, der
+## eine musste seine Arbeit abbrechen und weit wegfahren. Zur ersten Kiste kam er so 45 s später.
+func test_who_waits_a_moment_for_a_hauler_keeps_his_work() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var duties: Array[Duty] = []
+	for i in 2:
+		var member := both[i]
+		member.drop_duty()
+		member.picking._pause = INF
+		member.jack.position = FREE + Vector3(4.0 * i, 0, 0)
+		member.jack.rotation.y = 0.0
+		member.position = member.jack.position + Vector3(1.0, 0, -1.0)
+		await _look(2)
+		duties.append(Duty.new(&"probe").mount(member.jack).drive(member.jack.position + Vector3(0, 0, -6)))
+		member.give(duties[i])
+	for i in 60 * 15:
+		await _look(1)
+		if both.all(func(member: CrewMember) -> bool: return member.errand.rides()):
+			break
+	for i in 60 * 14:
+		for member in both:
+			member.errand.drive.hold(0.1)
+		await _look(1)
+	for i in 2:
+		check(both[i].duty == duties[i], "%s bricht nach dem Warten ab: %s" % [both[i].nickname, duties[i].reason])
+
+
+## Ein beladener BT fährt nach Westen durch die Obstgasse bei z = 2,5 und hat dabei Gegenverkehr. So lange (s) steht er, wie nah es
+## wurde, und wie weit neben seiner Spur der andere war, als er bis auf 4 m heran war.
+func _drives_against(other: Node3D, begins: Callable) -> Array[float]:
+	var hauler := _game.crew.haulers()[0]
+	hauler.drop_duty()
+	hauler.hauling._pause = INF
+	hauler.jack.position = Vector3(-1, 0, 2.5)
+	hauler.jack.rotation.y = PI / 2
+	hauler.position = Vector3(0, 0, 1)
+	await physics_frames(5)
+	hauler.jack.grab(_pallet(hauler.jack.global_transform * Vector3(0, 0, BtModel.LOADS[-1]), 12))
+	var there := Duty.new(&"probe").mount(hauler.jack).drive(Vector3(-25, 0, 2.5))
+	var stood := other.global_position
+	begins.call()
+	for i in 60 * 10:
+		await _look(1)
+		if other is HandJack and _game.crew.members()[0].errand.drive._way:
+			_game.crew.members()[0].errand.drive._way = PackedVector3Array([Vector3(-3, 0, 2.5)])
+		if other.global_position.distance_to(stood) > 0.4:
+			break
+	hauler.give(there)
+	for i in 60 * 10:
+		await _look(1)
+		if hauler.jack.speed > 0.1:
+			break
+	# Beide wollen geradeaus durch dieselbe Spur.
+	hauler.errand.drive._way = PackedVector3Array([Vector3(-25, 0, 2.5)])
+	var stands := 0
+	var close := INF
+	var beside := INF
+	for i in 60 * 40:
+		await _look(1)
+		if there.is_over():
+			break
+		# Am Ziel bremst er ohnehin.
+		stands += int(absf(hauler.jack.speed) < 0.2 and hauler.jack.position.x > -23.0)
+		close = minf(close, hauler.jack.position.distance_to(other.global_position))
+		if is_inf(beside) and hauler.jack.position.distance_to(other.global_position) < 4.0:
+			beside = absf(other.global_position.z - 2.5)
+	check(there.reason == Duty.DONE, "Der BT kommt nicht an: %s bei %s" % [there.reason, hauler.jack.position])
+	return [stands / 60.0, close, beside] as Array[float]
+
+
+func _with_hauler() -> CrewMember:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_bt"] = 1
+	_game.progress.changed.emit()
+	for i in 1200:
+		await _look(1)
+		if _game.crew.haulers() and _game.crew.haulers()[0].jack and _game.crew.haulers()[0].hauling and _game.crew.members()[0].jack:
+			break
+	var picker := _game.crew.members()[0]
+	picker.drop_duty()
+	picker.picking._pause = INF
+	return picker
+
+
+## Vorfahrt: Wer zu Fuß entgegenkommt, macht Platz, bevor der BT halten muss.
+func test_walker_makes_way_for_a_hauler() -> void:
+	var walker := await _with_hauler()
+	if walker.errand.rides():
+		walker.give(Duty.new(&"probe").dismount())
+		await _look(120)
+	walker.jack.position = Vector3(-30, 0, 6)
+	walker.position = Vector3(-12, 0, 2.5)
+	var back := Duty.new(&"probe").go(Vector3(-3, 0, 2.5))
+	var met := await _drives_against(walker, func() -> void: walker.give(back))
+	check(met[0] < 0.5, "Der BT steht %.1f s" % met[0])
+	check(met[2] > 0.9, "Steht noch %.1f m neben der Spur, als der BT kommt" % met[2])
+	check(met[1] > 0.7, "Nur %.2f m Abstand" % met[1])
+	for i in 60 * 20:
+		await _look(1)
+		if back.is_over():
+			break
+	check(back.reason == Duty.DONE, "Zu Fuß kommt er nicht an: %s bei %s" % [back.reason, walker.position])
+
+
+## Auch wer eine Palette zieht, fährt für den BT beiseite.
+func test_loaded_hand_jack_makes_way_for_a_hauler() -> void:
+	var picker := await _with_hauler()
+	picker.jack.position = Vector3(-14, 0, 2.5)
+	picker.jack.rotation.y = -PI / 2
+	picker.position = Vector3(-12.2, 0, 2.5)
+	await physics_frames(5)
+	if picker.jack.load_pallet == null:
+		picker.jack.grab(_pallet(picker.jack.global_transform * Vector3(0, 0, picker.jack.load_z), 12))
+	var back := Duty.new(&"probe").mount(picker.jack).drive(Vector3(-3, 0, 2.5))
+	var met := await _drives_against(picker.jack, func() -> void: picker.give(back))
+	check(met[0] < 0.5, "Der BT steht %.1f s" % met[0])
+	for i in 60 * 30:
+		await _look(1)
+		if back.is_over():
+			break
+	check(back.reason == Duty.DONE, "Die Hand-Ameise kommt nicht an: %s bei %s" % [back.reason, picker.jack.position])
+
+
+func test_stower_makes_way_for_a_hauler() -> void:
+	var picker := await _with_hauler()
+	picker.jack.position = Vector3(-30, 0, 6)
+	picker.position = Vector3(-30, 0, 8)
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 600:
+		await _look(1)
+		if _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	stower.truck.position = Vector3(-14, 0, 2.5)
+	stower.truck.rotation.y = -PI / 2
+	var met := await _drives_against(stower.truck, func() -> void:
+		stower._way = PackedVector3Array([Vector3(-3, 0, 2.5)])
+		stower._steps.assign([[Stower.Step.DRIVE, Vector3(-3, 0, 2.5)]]))
+	check(met[0] < 0.5, "Der BT steht %.1f s" % met[0])
+
+
+## Aus einem Lauf mit Saat 7: Der BT kommt rückwärts aus „Bereitgestellt“, gegenüber hat gerade jemand am Versand abgesetzt und
+## will heraus. Keiner kam weiter. Der Packer gab auf, holte die fertige Palette wieder und stand damit über zwei Minuten.
+func test_hauler_and_picker_leave_their_places_face_to_face() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.drop_duty()
+	hauler.hauling._pause = INF
+	hauler.jack.position = Vector3(8, 0, 0.7)
+	hauler.jack.rotation.y = PI
+	hauler.position = Vector3(8.8, 0, 1.4)
+	picker.jack.position = Vector3(8, 0, 2.8)
+	picker.jack.rotation.y = 0.0
+	picker.position = Vector3(9, 0, 1.6)
+	await physics_frames(5)
+	picker.jack.grab(_pallet(picker.jack.global_transform * Vector3(0, 0, picker.jack.load_z), 6))
+	var pallet := picker.jack.load_pallet
+	hauler.jack.position = Vector3(8, 0, -2.9)
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).wait(60.0))
+	var sets := Duty.new(&"probe").mount(picker.jack).set_down(Transform3D(Basis.IDENTITY, Vector3(8, 0, 5))).drive(Vector3(13, 0, 9))
+	picker.give(sets)
+	var drive := hauler.errand.drive
+	for i in 60 * 20:
+		await _look(1)
+		if picker.jack.load_pallet == null and hauler.errand.rides() and picker.jack.position.z < 3.8:
+			break
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.SLIDE, Vector3(8, 0, 0.7)]] as Array[Array]
+	drive._slid_from = Vector3(8, 0, -2.9)
+	hauler.jack.position = Vector3(8, 0, 0.3)
+	var seconds := 0.0
+	for i in 60 * 40:
+		await _look(1)
+		seconds = i / 60.0
+		if sets.is_over() and drive.result != &"":
+			break
+	check(sets.reason == Duty.DONE, "Abgesetzt, gilt aber als %s" % sets.reason)
+	check(is_instance_valid(pallet) and pallet.global_position.distance_to(Vector3(8, 0, 5)) < 0.3, "Die Palette steht nicht mehr am Versand")
+	check(drive.result == Duty.DONE, "Der BT endet mit %s bei %s" % [drive.result, hauler.jack.position])
+	check(seconds < 25.0, "Es dauert %.0f s" % seconds)
+
+
+## Er stand schon genau richtig vor dem Versand, hielt das Feld unter sich aber für besetzt. Darum fuhr er auf die Wandseite,
+## drehte dort 38 s vergeblich und gab auf.
+func test_picker_sets_down_from_where_he_already_stands() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.orders.clear()
+	var member := _game.crew.members()[0]
+	member.drop_duty()
+	var jack := _game.crew._jack_of(member)
+	var place := Transform3D(Basis.IDENTITY, Vector3(8, 0, 5))
+	jack.position = Vector3(8, 0, 2.77)
+	jack.rotation.y = 0.0
+	member.position = Vector3(9, 0, 1.6)
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, jack.load_z), 6))
+	member.give(Duty.new(&"probe").mount(jack).wait(60.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	var drive := member.errand.drive
+	drive.grid._grid.set_point_solid(drive.grid._cell(jack.position), true)
+	check(drive._ends(place, jack.load_z)[0].at.z < 5.0, "Er will von der Wandseite absetzen")
+
+
+## Aus zwei Läufen mit Saat 3 und 7: Der Packer kam von Süden an den Versand und drehte dort eine Minute gegen die Torwand.
+func test_picker_does_not_turn_between_the_shipping_place_and_the_wall() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := _game.crew.members()[0]
+	member.picking = null
+	_game.orders.clear()
+	for i in 60 * 10:
+		await _look(1)
+		if member.order == null and member.duty == null:
+			break
+	member.drop_duty()
+	var jack := _game.crew._jack_of(member)
+	jack.position = Vector3(14, 0, 7.2)
+	jack.rotation.y = PI / 2
+	member.position = Vector3(15.6, 0, 7.2)
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, jack.load_z), 6))
+	var pallet := jack.load_pallet
+	var sets := Duty.new(&"probe").mount(jack).set_down(Transform3D(Basis.IDENTITY, Vector3(8, 0, 5)))
+	member.give(sets)
+	var seconds := 0.0
+	for i in 60 * 50:
+		await _look(1)
+		seconds = i / 60.0
+		if sets.is_over():
+			break
+	check(sets.reason == Duty.DONE and pallet.global_position.distance_to(Vector3(8, 0, 5)) < 0.3, "Nach %.0f s: %s, die Palette steht bei %s" % [seconds, sets.reason, pallet.global_position])
+	check(seconds < 40.0, "Absetzen dauert %.0f s" % seconds)
+
+
+## Aus einem Lauf mit Saat 3: Der eine wartete vor dem Wendeplatz und stand dabei genau in dem Stellplatz, in den der andere von
+## dort einfahren wollte. So standen beide eine Minute.
+func test_queueing_for_the_turning_place_does_not_block_who_is_in_it() -> void:
+	var both := await _two_haulers()
+	var inside := both[0]
+	var queues := both[1]
+	inside.jack.position = Vector3(8, 0, -2.2)
+	inside.jack.rotation.y = PI
+	inside.position = Vector3(9.2, 0, -1.2)
+	queues.jack.position = Vector3(8.72, 0, -4.9)
+	queues.jack.rotation.y = PI
+	queues.position = Vector3(10.0, 0, -4.4)
+	await physics_frames(5)
+	for member in both:
+		member.give(Duty.new(&"probe").mount(member.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if inside.errand.rides() and queues.errand.rides():
+			break
+	inside.errand.drive._begin()
+	inside.errand.drive._moves = [[StaffDrive.Move.SLIDE, Vector3(8, 0, -4.2)]] as Array[Array]
+	queues.errand.drive._begin()
+	queues.errand.drive._moves = [[StaffDrive.Move.DRIVE, Vector3(8, 0, -0.75)]] as Array[Array]
+	var seconds := 0.0
+	for i in 60 * 30:
+		await _look(1)
+		seconds = i / 60.0
+		if inside.errand.drive.result != &"":
+			break
+	check(inside.errand.drive.result == Duty.DONE, "Nach %.0f s: %s bei %s" % [seconds, inside.errand.drive.result, inside.jack.position])
+
+
+## Derselbe Lauf: Auf dem Wendeplatz stieß er beim Drehen auf der einen Seite an eine Palette, auf der anderen an den BT, der
+## davor wartete. Er drehte 20 s hin und her, ohne dass der andere wegfuhr.
+func test_who_waits_for_the_turning_place_leaves_room_to_turn() -> void:
+	var both := await _two_haulers()
+	var inside := both[0]
+	var queues := both[1]
+	inside.jack.position = Vector3(9.6, 0, 0.7)
+	inside.jack.rotation.y = 1.2
+	inside.position = Vector3(11.0, 0, 1.6)
+	queues.jack.position = Vector3(8.89, 0, -3.55)
+	queues.jack.rotation.y = 0.75
+	queues.position = Vector3(10.4, 0, -4.0)
+	_pallet(Vector3(9.6, 0, 5), 6)
+	_pallet(Vector3(8, 0, 5), 6)
+	await physics_frames(5)
+	for member in both:
+		member.give(Duty.new(&"probe").mount(member.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if inside.errand.rides() and queues.errand.rides():
+			break
+	inside.errand.drive._begin()
+	inside.errand.drive._moves = [[StaffDrive.Move.LIFT, 0.08, -PI]] as Array[Array]
+	queues.errand.drive._begin()
+	queues.errand.drive._moves = [[StaffDrive.Move.DRIVE, Vector3(8, 0, -0.75)]] as Array[Array]
+	var seconds := 0.0
+	for i in 60 * 40:
+		await _look(1)
+		seconds = i / 60.0
+		if inside.errand.drive.result != &"":
+			break
+	check(inside.errand.drive.result == Duty.DONE and seconds < 15.0, "Nach %.0f s: %s bei %.1f" % [seconds, inside.errand.drive.result, inside.jack.rotation.y])
+
+
+## Derselbe Lauf: Er wollte Platz machen, die freie Stelle lag aber am Rand des Wendeplatzes. Da stellte er sich fürs Ausweichen
+## wieder an und blieb stehen.
+func test_making_room_does_not_queue_for_the_turning_place() -> void:
+	var both := await _two_haulers()
+	var inside := both[0]
+	var yields := both[1]
+	inside.jack.position = Vector3(8, 0, -0.2)
+	inside.jack.rotation.y = PI
+	inside.position = Vector3(9.2, 0, 0.8)
+	yields.jack.position = Vector3(8.72, 0, -4.2)
+	yields.jack.rotation.y = PI
+	yields.position = Vector3(10.0, 0, -3.8)
+	await physics_frames(5)
+	for member in both:
+		member.give(Duty.new(&"probe").mount(member.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if inside.errand.rides() and yields.errand.rides():
+			break
+	var drive := yields.errand.drive
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.DRIVE, Vector3(8, 0, -0.75)]] as Array[Array]
+	drive.pull_over(Vector3(12.41, 0, -2.67), yields.jack.rotation.y)
+	for i in 60 * 8:
+		await _look(1)
+		if yields.jack.position.distance_to(Vector3(8.72, 0, -4.2)) > 2.0:
+			break
+	check(yields.jack.position.distance_to(Vector3(8.72, 0, -4.2)) > 2.0, "Er bleibt stehen bei %s" % yields.jack.position)
+
+
+## Nach 15 s Stillstand ließen sich Kollegen früher gegenseitig durch, mitten durch das andere Gerät. Das gibt es nicht mehr.
+func test_nobody_drives_through_a_mate_however_long_it_takes() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	for i in 2:
+		both[i].drop_duty()
+		both[i].picking._pause = INF
+		both[i].jack.position = FREE + Vector3(1.15 * i, 0, 0)
+		both[i].jack.rotation.y = 0.0
+		both[i].position = both[i].jack.position + Vector3(0, 0, -1.6)
+	for side: Vector3 in [Vector3(-1.2, 0, 0.6), Vector3(-1.2, 0, -0.8), Vector3(0, 0, 2.6)]:
+		_pallet(FREE + side, 30)
+	await physics_frames(5)
+	for member in both:
+		member.give(Duty.new(&"probe").mount(member.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if both.all(func(member: CrewMember) -> bool: return member.errand.rides()):
+			break
+	var drive := both[0].errand.drive
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.DRIVE, FREE + Vector3(6, 0, 0)]] as Array[Array]
+	drive._tries = -100
+	var before: int = _watch.counts.wagen_fest
+	for i in 60 * 25:
+		await _look(1)
+		both[1].errand.drive.hold(1.0)
+	check(_watch.counts.wagen_fest == before, "Er fährt durch den Kollegen: %s" % [_watch.events.slice(-2)])
+
+
+## Die Prüfform der Ladung blieb so flach wie beim Aufnehmen: Wer eine leere Palette vollpackte, dessen Ware war für alle Luft.
+func test_everyone_sees_what_a_mate_has_on_the_fork() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	# Die Ameisen des Personals und die, auf denen auch der Spieler packt.
+	for vehicle: Vehicle in [HandJack.new(), PalletJack.new(), LongJack.new()]:
+		_game.add_child(vehicle)
+		vehicle.position = FREE
+		var pallet := _pallet(FREE + Vector3(6, 0, 0), 0)
+		await physics_frames(3)
+		vehicle.grab(pallet)
+		for crates: int in [0, 24, -24]:
+			if crates > 0:
+				pallet.add_crates(&"aepfel", crates)
+			for i in -crates:
+				pallet.take_crate()
+			await physics_frames(5)
+			var at := pallet.global_position * Vector3(1, 0, 1)
+			check(stower._is_taken(at, Vector3(0.3, 1.0, 0.3), Layers.VEHICLE), "%s: Der Stapler sieht die Ladung nach %d Kisten nicht" % [vehicle.title, crates])
+			var form := (vehicle._load_shape.shape as BoxShape3D).size.y
+			check(absf(form - pallet.height()) < 0.1, "%s: Prüfform %.2f m, Ladung %.2f m" % [vehicle.title, form, pallet.height()])
+		vehicle.free()
+
+
+## Hand-Ameisen prüften beim Drehen und Fahren keine Stützen und Wände, und wer sie zog, durfte 9 cm hinein. Weder er noch die Ladung
+## darf in die Stütze, wenn er sich dorthin dreht. Danach geht es weiter: Er kommt an.
+func test_hand_jack_keeps_off_the_posts() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	for i in 2:
+		both[i].drop_duty()
+		both[i].picking._pause = INF
+	var post := Hall.columns()[0]
+	for each in Hall.columns():
+		if each.distance_to(Vector2(-16, -9)) < post.distance_to(Vector2(-16, -9)):
+			post = each
+	for pallet: Node3D in _game.get_tree().get_nodes_in_group("pallets"):
+		if Vector2(pallet.global_position.x, pallet.global_position.z).distance_to(post) < 6.0:
+			pallet.queue_free()
+	var member := both[0]
+	var jack := member.jack
+	jack.position = Vector3(post.x + 0.06, 0, post.y + 2.05)
+	jack.rotation.y = PI / 2
+	member.position = jack.position + Vector3(-1.8, 0, 0)
+	await physics_frames(5)
+	member.give(Duty.new(&"probe").mount(jack).wait(200.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	check(member.errand.rides(), "Er steigt nicht auf")
+	var drive := member.errand.drive
+	var deepest := {"Wer zieht": 0.0, "Ladung": 0.0}
+	for loaded: bool in [false, true]:
+		if loaded:
+			var pallet := _pallet(FREE, 24)
+			await physics_frames(2)
+			jack.grab(pallet)
+			# So dicht, dass die Ladung beim Drehen hineinschwenken würde.
+			jack.position = Vector3(post.x + 0.06, 0, post.y + 1.4)
+			jack.rotation.y = PI / 2
+			await physics_frames(5)
+		for yaw: float in [PI] if loaded else [0.0]:
+			drive._begin()
+			drive._moves = [[StaffDrive.Move.LIFT, 0.0 if not loaded else 0.12, yaw]] as Array[Array]
+			for i in 60 * 12:
+				await _look(1)
+				for form in jack._shapes:
+					if form.disabled or not form.shape is BoxShape3D:
+						continue
+					var tight := BoxShape3D.new()
+					tight.size = ((form.shape as BoxShape3D).size - Vector3.ONE * 0.1).maxf(0.02)
+					var query := PhysicsShapeQueryParameters3D.new()
+					query.shape = tight
+					query.transform = form.global_transform
+					query.collision_mask = Layers.WORLD
+					if jack.get_world_3d().direct_space_state.intersect_shape(query, 1):
+						deepest["Ladung" if form == jack._load_shape else "Wer zieht"] += 1.0 / 60.0
+				if drive._moves.is_empty():
+					break
+	for part: String in deepest:
+		check(deepest[part] == 0.0, "%s steckt %.1f s in der Stütze" % [part, deepest[part]])
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.DRIVE, Vector3(post.x + 1.0, 0, post.y + 7.0)]] as Array[Array]
+	for i in 60 * 25:
+		await _look(1)
+		if drive._moves.is_empty():
+			break
+	check(jack.position.distance_to(Vector3(post.x + 1.0, 0, post.y + 7.0)) < 1.0, "Er kommt nicht weg: %s %s" % [jack.position, drive.result])
+
+
+## Der Blick voraus ist grob und bremst nur sanft: Fahrer rollten damit bis zu einem Meter in andere Geräte. Hier sieht er gar
+## nichts, und trotzdem hält ihn der eigene Umriss auf: vor dem Rumpf, vor einer leeren Gabel und auch, wenn er es schon streift.
+func test_nobody_rolls_into_what_he_did_not_see() -> void:
+	await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.drop_duty()
+	hauler.hauling._pause = INF
+	var parked := HandJack.new()
+	_game.add_child(parked)
+	parked.position = Vector3(-1, 0, 11)
+	# Was, wie das Gerät steht, wo der BT anfängt, wie nah er höchstens kommen darf.
+	for case: Array in [["Rumpf", 0.0, 6.0, 1.8], ["Gabel", PI / 2, 6.0, 2.85], ["gestreift", 0.0, 0.8, 1.68]]:
+		hauler.drop_duty()
+		if hauler.errand.rides():
+			hauler.errand._get_off_now()
+		hauler.jack.position = Vector3(6, 0, 11)
+		hauler.jack.rotation.y = PI / 2
+		hauler.position = Vector3(7, 0, 12)
+		parked.rotation.y = case[1]
+		await physics_frames(5)
+		hauler.give(Duty.new(&"probe").mount(hauler.jack).drive(Vector3(-12, 0, 11)))
+		var drive := hauler.errand.drive
+		for i in 60 * 10:
+			await _look(1)
+			if hauler.jack.speed > 0.1:
+				break
+		hauler.jack.position = Vector3(case[2], 0, 11)
+		hauler.jack.rotation.y = PI / 2
+		drive._way = PackedVector3Array([Vector3(-12, 0, 11)])
+		var near := INF
+		for i in 60 * 5:
+			drive._looks = 1000
+			drive._seen = null
+			await _look(1)
+			near = minf(near, hauler.jack.position.distance_to(parked.position))
+			if drive._retreat:
+				break
+		check(near < 4.0, "%s: Er kommt gar nicht hin: %.1f m" % [case[0], near])
+		check(near > case[3], "%s: Er rollt hinein, bis auf %.2f m" % [case[0], near])
+	parked.queue_free()
+
+
+## Der BT streifte beim Drehen erst die Person vor einer Ameise. Damit galt die ganze Ameise als berührt, und er schwenkte die
+## Gabel mitten durch sie hindurch.
+func test_hauler_never_swings_his_fork_through_a_hand_jack() -> void:
+	await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.drop_duty()
+	hauler.hauling._pause = INF
+	var jack := hauler.jack
+	jack.position = FREE
+	jack.rotation.y = -1.1
+	hauler.position = FREE + Vector3(1.4, 0, 1.2)
+	var parked := HandJack.new()
+	_game.add_child(parked)
+	parked.position = FREE + Vector3(-1.7, 0, 2.48)
+	parked.rotation.y = 0.98
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, BtModel.LOADS[0]), 12))
+	hauler.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if hauler.errand.rides():
+			break
+	# Dort geht sonst, wer sie zieht. An dem streift der BT schon.
+	var part := CollisionShape3D.new()
+	part.shape = BoxShape3D.new()
+	(part.shape as BoxShape3D).size = Vector3(0.36, 1.0, 0.36)
+	parked.add_child(part)
+	part.position = Vector3(0, 0.86, -1.6)
+	await physics_frames(2)
+	var drive := hauler.errand.drive
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.LIFT, 0.08, 0.0]] as Array[Array]
+	drive._tries = -100
+	var through := 0
+	for i in 60 * 4:
+		await _look(1)
+		var query := PhysicsShapeQueryParameters3D.new()
+		var tight := BoxShape3D.new()
+		tight.size = Vector3(BtModel.HALF * 2.0 - 0.3, 0.4, BtModel.FORK_TIP - 0.3)
+		query.shape = tight
+		query.transform = jack.global_transform.translated_local(Vector3(0, 0.4, BtModel.FORK_TIP / 2.0))
+		query.collision_mask = Layers.VEHICLE
+		query.exclude = [jack.get_rid()]
+		for hit in jack.get_world_3d().direct_space_state.intersect_shape(query):
+			through += int(hit.collider == parked and parked.shape_owner_get_owner(parked.shape_find_owner(hit.shape)) != part)
+		if drive._moves.size() != 1 or drive._retreat:
+			break
+	parked.queue_free()
+	check(through == 0, "Er schwenkt die Gabel %.1f s durch die Ameise" % (through / 60.0))
+
+
+## Holte jemand vom Personal eine Palette von oben, blieb ihre Form dort in der Luft, wenn er sie senkte.
+func test_load_shape_follows_the_fork_of_the_staff() -> void:
+	await _start(1)
+	_send_player_away()
+	var truck := Forklift.new()
+	_game.add_child(truck)
+	truck.position = FREE
+	await physics_frames(3)
+	truck.set_fork(2.0)
+	truck.grab(_pallet(truck.to_global(Vector3(0, 2.0, truck.load_z)), 12))
+	var stower := Stower.new(_game)
+	stower.truck = truck
+	stower._set_fork(0.1)
+	check(absf(truck._load_shape.position.y - truck._load_shape.shape.size.y / 2.0 - 0.1) < 0.1, "Stapler: Die Form steht bei %.2f m" % truck._load_shape.position.y)
+	stower.free()
+
+
+## Fand er länger keinen Weg, zählten für die Deichsel und wen sie führt nur noch Wände, und die Deichsel sah er nie.
+func test_hand_jack_never_swings_the_drawbar_through_a_mate() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	jack.rotation.y = 0.0
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	check(member.errand.rides(), "Er kommt nicht an die Ameise")
+	# Ein Pfosten auf dem Bogen, einmal so weit draußen wie er selbst, einmal bei der Deichsel.
+	for far: float in [1.75, 1.05]:
+		var mate := Vehicle.new()
+		var form := CollisionShape3D.new()
+		form.shape = BoxShape3D.new()
+		(form.shape as BoxShape3D).size = Vector3(0.12, 1.2, 0.12)
+		form.position.y = 0.6
+		mate.collision_layer = Layers.VEHICLE
+		mate.set_physics_process(false)
+		mate.add_child(form)
+		_game.add_child(mate)
+		jack.position = FREE
+		jack.rotation.y = 0.0
+		mate.position = FREE + Vector3(-far, 0, -far) * 0.7071
+		await physics_frames(3)
+		var drive := member.errand.drive
+		drive._begin()
+		drive._moves = [[StaffDrive.Move.LIFT, 0.08, PI / 2]] as Array[Array]
+		drive._tugs = 9
+		var through := 0
+		for i in 60 * 3:
+			await _look(1)
+			through += int(jack._shapes.any(func(part: CollisionShape3D) -> bool:
+				if part.disabled or not part.shape is BoxShape3D:
+					return false
+				var local: Vector3 = (part.global_transform.orthonormalized().affine_inverse() * mate.global_position).abs()
+				var half: Vector3 = (part.shape as BoxShape3D).size / 2.0
+				return local.x < half.x and local.z < half.z))
+			if drive._moves.is_empty() or drive._retreat:
+				break
+		check(through == 0, "Bei %.2f m schwenkt er %.1f s hindurch" % [far, through / 60.0])
+		mate.free()
+
+
+## Aus einem Lauf mit Saat 17: Er kam auf keiner Seite herum und drehte bis zum Feierabend hin und her. Weil jedes Stück
+## gelang, zählte niemand mit.
+func test_stower_does_not_swing_to_and_fro_forever() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	var truck := stower.truck
+	truck.position = FREE
+	truck.rotation.y = 0.0
+	# Links und rechts steht etwas, das Ziel liegt hinter ihm.
+	for side: float in [-1.0, 1.0]:
+		var parked := HandJack.new()
+		_game.add_child(parked)
+		parked.position = FREE + Vector3(side * 1.9, 0, 0.3)
+	await physics_frames(3)
+	stower._pause = 0.0
+	stower._blocked = 0.0
+	stower._steps = [[Stower.Step.DRIVE, FREE + Vector3(0, 0, 5)]] as Array[Array]
+	stower._way = PackedVector3Array([FREE + Vector3(0, 0, 5)])
+	var seconds := 0.0
+	for i in 60 * 60:
+		await _look(1)
+		seconds = i / 60.0
+		if truck.position.distance_to(FREE) > 1.0:
+			break
+	check(truck.position.distance_to(FREE) > 1.0, "Nach %.0f s steht er noch bei %s, gedreht %.1f" % [seconds, truck.position, truck.rotation.y])
+
+
+## Blieb er mit eingeschlagener Deichsel stehen, schwenkte sie zur Mitte zurück, auch durch die Ladung eines Staplers.
+func test_drawbar_swings_back_into_nobody() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	await _look(60)
+	# So lange eingeschlagen, bis die Person auch dort steht.
+	for i in 60:
+		jack.steer = -0.55
+		await _look(1)
+	var truck := Forklift.new()
+	_game.add_child(truck)
+	truck.position = FREE + Vector3(3.0, 0, 3.0)
+	truck.rotation.y = 0.6
+	truck.grab(_pallet(truck.to_global(Vector3(0, 0, truck.load_z)), 12))
+	await physics_frames(3)
+	# Seine Ladung berührt die Person an der Deichsel eben so, auf der Seite der Mitte.
+	var load_at: Vector3 = truck.to_local(truck._load_shape.global_position)
+	var person: Vector3 = jack._walker.global_position
+	truck.global_position = (person + Vector3(signf(jack.global_position.x - person.x) * 0.6, 0, 0) - truck.global_basis * load_at) * Vector3(1, 0, 1)
+	await physics_frames(2)
+	var stood := jack._walker.global_position
+	await _look(60 * 2)
+	var gone := (jack._walker.global_position - stood).length()
+	check(gone < 0.15, "Die Person schwenkt %.2f m in die Ladung, Einschlag %.2f" % [gone, jack.steer])
+
+
+## Aus einem Lauf mit Saat 5: Wer die Deichsel einschlägt, rückt erst mit der Zeit nach. Geprüft wurde, wo er noch war.
+func test_hand_jack_looks_where_its_driver_will_stand() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	await _look(60)
+	var drive := member.errand.drive
+	jack.steer = 0.9
+	var truck := Forklift.new()
+	_game.add_child(truck)
+	truck.global_position = jack.to_global(jack.stand()) * Vector3(1, 0, 1) + Vector3(0, 0, -1.4)
+	await physics_frames(2)
+	check(jack.seat.distance_to(jack.stand()) > 0.2, "Er steht schon dort")
+	check(not drive._touches(jack.rotation.y, [], jack.position + Vector3(0, 0, -0.3)).is_empty(), "Er sieht den Stapler nicht, vor den er gleich tritt")
+
+
+## Streifte schon das Gerät einen Stapler, galt der auch für die Person an der Deichsel als bekannt, und sie trat hinein.
+func test_a_grazing_jack_does_not_let_its_driver_through() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	await _look(60)
+	# Ein langer Klotz schräg neben ihm: hinten am Gerät, vorn knapp neben der Person.
+	var block := Vehicle.new()
+	var form := CollisionShape3D.new()
+	form.shape = BoxShape3D.new()
+	(form.shape as BoxShape3D).size = Vector3(0.4, 1.4, 4.0)
+	form.position.y = 0.7
+	block.collision_layer = Layers.VEHICLE
+	block.set_physics_process(false)
+	block.add_child(form)
+	_game.add_child(block)
+	block.position = FREE + Vector3(0.51, 0, 0.0)
+	await physics_frames(2)
+	var drive := member.errand.drive
+	check(not drive._touches(jack.rotation.y, [], jack.position, 0.08).is_empty(), "Das Gerät streift nicht")
+	var turned := 0.0
+	while turned < 0.6 and drive._deepens(jack.rotation.y - turned, jack.position).is_empty():
+		turned += 0.02
+	var person := jack.global_position + Basis(Vector3.UP, -turned) * (jack.stand())
+	check(person.x - FREE.x < 0.2, "Nach %.2f gedreht tritt sie %.2f m hinein" % [turned, person.x - FREE.x - 0.13])
+	block.free()
+
+
+## Aus einem Lauf mit Saat 7: Neben der schmalen Deichsel stand schon jemand. Beim Zurücksetzen lief die Person in ihn hinein.
+## Und wer lenkt, schwenkt die Deichsel nicht in etwas, das daneben steht.
+func test_what_stands_beside_the_drawbar_stops_the_driver() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	await _look(60)
+	var block := StaticBody3D.new()
+	var form := CollisionShape3D.new()
+	form.shape = BoxShape3D.new()
+	(form.shape as BoxShape3D).size = Vector3(0.3, 1.4, 0.3)
+	form.position.y = 0.7
+	block.collision_layer = Layers.VEHICLE
+	block.add_child(form)
+	_game.add_child(block)
+	block.position = FREE + Vector3(0.25, 0, -0.9)
+	await physics_frames(2)
+	var drive := member.errand.drive
+	var far := 0.0
+	while far < 1.2 and drive._deepens(0.0, jack.position + Vector3(0, 0, far)).is_empty():
+		far += 0.05
+	check(far < 0.8, "Er zieht die Person %.2f m weit durch den anderen" % far)
+	block.position = FREE + Vector3(0.4, 0, -1.0)
+	await physics_frames(2)
+	jack.steer = -0.5 if HandJackModel.handle(-0.5, 0.5).x > 0.0 else 0.5
+	check(drive._steers_into(0.0), "Er lenkt die Deichsel in den anderen")
+	jack.steer = 0.0
+	block.free()
+
+
+## Aus einem Lauf mit Saat 3: Beim Drehen schwenkte die Person über die Gabel eines BT, und der setzte durch sie hindurch zurück.
+func test_hauler_does_not_back_into_who_stands_over_his_fork() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.jack.position = Vector3(4, 0, 7)
+	hauler.jack.rotation.y = PI / 2
+	hauler.position = Vector3(4, 0, 8.5)
+	picker.jack.position = Vector3(-6, 0, 7)
+	picker.position = Vector3(-6, 0, 5)
+	await physics_frames(5)
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).wait(90.0))
+	picker.give(Duty.new(&"probe").mount(picker.jack).wait(90.0))
+	for i in 60 * 15:
+		await _look(1)
+		if hauler.errand.rides() and picker.errand.rides():
+			break
+	await _look(60)
+	# Er steht so, dass die Person über der Gabel stünde, kurz hinter dem Rumpf.
+	var jack := picker.jack as HandJack
+	jack.rotation.y = 0.0
+	jack.position = hauler.jack.position + hauler.jack.basis.z * (BtModel.BACK + 0.7) - jack.stand()
+	await physics_frames(3)
+	check(hauler.jack.get_rid() in picker.errand.drive._touches(0.0), "Sie tritt über die Gabel")
+	var drive := hauler.errand.drive
+	var far := 0.0
+	while far < 1.5 and drive._deepens(hauler.jack.rotation.y, hauler.jack.position + hauler.jack.basis.z * far).is_empty():
+		far += 0.05
+	check(far < 0.75, "Er setzt %.2f m zurück, durch die Person hindurch" % far)
+
+
+## Leere Gabeln standen nicht auf der Karte. Der BT plante hindurch, merkte es erst daneben und rangierte dort 15 s.
+func test_way_leads_around_an_empty_fork() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE + Vector3(-6, 0, 0))
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE + Vector3(-6, 0, 0)
+	jack.rotation.y = -PI / 2
+	member.position = FREE + Vector3(-4.2, 0, 0.4)
+	var parked := HandJack.new()
+	_game.add_child(parked)
+	parked.position = FREE + Vector3(0, 0, 2.9)
+	parked.rotation.y = PI
+	await _look(60 * 6)
+	member.give(Duty.new(&"probe").mount(jack).wait(60.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	var drive := member.errand.drive
+	var tip := parked.to_global(Vector3(0, 0, parked.fork_tip))
+	drive._mind_others()
+	var weighs := func(at: Vector3) -> float: return drive.grid._grid.get_point_weight_scale(drive.grid._cell(at))
+	check(weighs.call(tip) >= Balance.CREW_BLOCK_DETOUR, "Der Weg über die Gabelspitze %s kostet nichts" % tip)
+	check(weighs.call(FREE + Vector3(0, 0, -1)) < Balance.CREW_BLOCK_DETOUR, "Auf der Karte ist zu viel gesperrt")
+
+
+## Aus einem Lauf mit Saat 3: Er wollte in der Gasse drehen, daneben stand eine abgestellte Ameise und jemand packte. Er
+## wartete ohne Ende, versperrte allen den Weg und hatte dabei auf der anderen Seite Platz.
+## Aus einem Lauf mit Saat 101: Er wollte andersherum drehen, dort stand inzwischen jemand mit der Hand-Ameise. Die kurze Seite war
+## längst wieder frei, trotzdem blieb er minutenlang stehen und versperrte die Gasse vor dem Regal.
+func test_stower_turns_back_when_the_other_way_round_gets_blocked() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	var truck := stower.truck
+	truck.position = FREE
+	truck.rotation.y = -0.44
+	var post := StaticBody3D.new()
+	_game.add_child(post)
+	post.collision_layer = Layers.VEHICLE
+	Geo.collider(post, Vector3(0.4, 1.6, 0.4), Vector3(0, 0.8, 0))
+	post.position = truck.to_global(Vector3(-0.74, 0, 1.0)) * Vector3(1, 0, 1)
+	await physics_frames(3)
+	stower._pause = 0.0
+	stower._blocked = 0.0
+	stower._steps = [[Stower.Step.DRIVE, FREE + Vector3(-3, 0, -3)]] as Array[Array]
+	stower._way = PackedVector3Array([FREE + Vector3(-3, 0, -3)])
+	stower._spin = -1.0
+	var seconds := 0.0
+	for i in 60 * 20:
+		await _look(1)
+		seconds = i / 60.0
+		if truck.position.distance_to(FREE) > 1.0:
+			break
+	check(seconds < 6.0, "Nach %.0f s steht er bei %s, gedreht %.1f" % [seconds, truck.position, truck.rotation.y])
+
+
+func test_stower_turns_the_free_way_round_past_a_picker() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	var truck := stower.truck
+	var parked := HandJack.new()
+	_game.add_child(parked)
+	parked.position = FREE + Vector3(-0.24, 0, -1.94)
+	parked.rotation.y = PI
+	var member := await _only_one(FREE + Vector3(-1.0, 0, -2.3))
+	truck.position = FREE
+	truck.rotation.y = -0.38
+	await physics_frames(3)
+	stower._pause = 0.0
+	stower._steps = [[Stower.Step.LIFT, 0.0, 1.05]] as Array[Array]
+	var steps: Array = stower._steps
+	var seconds := 0.0
+	for i in 60 * 40:
+		member.position = FREE + Vector3(-1.0, 0, -2.3)
+		await _look(1)
+		seconds = i / 60.0
+		if stower._steps != steps or stower._steps.is_empty():
+			break
+	check(seconds < 15.0 and absf(angle_difference(truck.rotation.y, 1.05)) < 0.1, "Nach %.0f s steht er bei %.2f" % [seconds, truck.rotation.y])
+
+
+## Setzt er zurück, wechselt er an der Deichsel die Seite. Dabei trat er in die Ladung nebenan.
+func test_driver_of_a_hand_jack_does_not_step_into_a_mate() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	await _look(60)
+	var goal := jack.stand()
+	jack._spot = goal + Vector3(0.7, 0, 0)
+	var truck := Forklift.new()
+	_game.add_child(truck)
+	truck.position = jack.to_global(goal) * Vector3(1, 0, 1) + Vector3(-0.4, 0, 0)
+	await _look(60)
+	check(jack._spot.distance_to(goal) > 0.2 and not jack._walker.disabled, "Er tritt bis auf %.2f m in den Stapler, durchlässig %s" % [jack._spot.distance_to(goal), jack._walker.disabled])
+
+
+## Wer an der Deichsel noch die Seite wechselt, wird beim Zurücksetzen nicht durch jemanden hindurchgezogen.
+func test_hand_jack_minds_where_its_driver_still_is() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	await _look(60)
+	var drive := member.errand.drive
+	jack.seat = jack.stand() + Vector3(1.0, 0, 0)
+	var truck := Forklift.new()
+	_game.add_child(truck)
+	truck.position = jack.to_global(jack.seat) * Vector3(1, 0, 1) + Vector3(0, 0, 1.25)
+	await physics_frames(3)
+	jack.seat = jack.stand() + Vector3(1.0, 0, 0)
+	var back := jack.basis.z * 0.25
+	check(truck.get_rid() not in drive._touches(jack.rotation.y), "Er steht schon im Stapler, der Test prüft nichts")
+	check(truck.get_rid() in drive._touches(jack.rotation.y, [], jack.position + back), "Er zöge die Person in den Stapler")
+
+
+## Aus einem Lauf mit Saat 7: Zum Drehen kommt die Person an die Deichsel heran. Dort stand etwas, und er wartete darauf für immer.
+func test_driver_who_cannot_step_up_to_the_drawbar_backs_off() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE + Vector3(0, 0, 3)
+	member.position = FREE + Vector3(0.9, 0, 1.4)
+	member.give(Duty.new(&"probe").mount(jack).drive(FREE).drive(FREE + Vector3(6, 0, 0)))
+	var duty := member.duty
+	for i in 60 * 20:
+		await _look(1)
+		if jack.position.distance_to(FREE) < 0.3:
+			break
+	var seconds := 0.0
+	for i in 60 * 40:
+		if jack.position.distance_to(FREE) < 0.3:
+			# Dort steht etwas: Er kommt nicht an die Deichsel heran.
+			jack._spot = jack.stand() + Vector3(0.5, 0, 0)
+			jack.seat = jack._spot
+		await _look(1)
+		seconds = i / 60.0
+		if duty.is_over():
+			break
+	check(duty.reason == Duty.DONE and seconds < 24.0, "Nach %.0f s: %s bei %s" % [seconds, duty.reason, jack.position])
+
+
+## Aus einem Lauf mit Saat 5: Ein Stapler hob gerade seine Ladung an. Die Prüfform endete darunter, und jemand ging hindurch.
+func test_a_raised_load_stands_in_the_way() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	await _look(60)
+	var truck := Forklift.new()
+	_game.add_child(truck)
+	truck.position = FREE + Vector3(4.0, 0, 0)
+	truck.rotation.y = PI / 2
+	truck.grab(_pallet(truck.to_global(Vector3(0, 0, truck.load_z)), 12))
+	truck.set_fork(1.3)
+	var load_at := truck._load_shape.global_position - truck.global_position
+	truck.position = (jack._walker.global_position + Vector3(0.7, 0, 0) - load_at) * Vector3(1, 0, 1)
+	await physics_frames(3)
+	var drive := member.errand.drive
+	check(truck.get_rid() in drive._touches(0.0, [], jack.position + Vector3(0.4, 0, 0)), "Die angehobene Ladung ist für ihn nicht da")
+
+
+## Er drehte Gabel und Ladung durch alles, was neben ihm stand. Jetzt dreht er andersherum und kommt trotzdem an.
+func test_stower_never_swings_his_load_through_something() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	var truck := stower.truck
+	truck.position = FREE
+	truck.rotation.y = 0.0
+	var parked := HandJack.new()
+	_game.add_child(parked)
+	# Dort schwenkt die Gabel vorbei, wenn er den kurzen Weg nimmt.
+	parked.position = FREE + Vector3(-1.9, 0, 0)
+	truck.grab(_pallet(FREE + Vector3(0, 0, -1.5), 12))
+	await physics_frames(5)
+	stower._steps.assign([[Stower.Step.LIFT, Stower.TRAVEL_HEIGHT, PI - 0.4]])
+	var near := INF
+	for i in 60 * 15:
+		if stower._steps.is_empty():
+			break
+		await _look(1)
+		near = minf(near, truck.load_pallet.global_position.distance_to(parked.global_position))
+	parked.queue_free()
+	check(near > 0.8, "Er schwenkt die Ladung durch das Gerät, bis auf %.2f m" % near)
+	check(absf(angle_difference(truck.rotation.y, PI - 0.4)) < 0.05, "Er kommt nicht herum: %.2f" % truck.rotation.y)
+
+
+## Früher fuhr der Stapler nach 12 s mitten durch das Fahrzeug, das ihm im Weg stand. Jetzt setzt er zurück. Kommt er rückwärts
+## nicht heraus, wartet er, bis Platz ist.
+func test_stower_never_drives_through_a_parked_vehicle() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	var truck := stower.truck
+	var parked := HandJack.new()
+	_game.add_child(parked)
+	for way: float in [-1.0, 1.0]:
+		truck.position = FREE
+		truck.rotation.y = 0.0
+		stower._blocked = 0.0
+		parked.position = FREE + Vector3(0, 0, 2.2 * way)
+		parked.rotation.y = PI / 2
+		stower._steps.assign([[Stower.Step.SLIDE, FREE + Vector3(0, 0, 5.0 * way)]])
+		await physics_frames(3)
+		var near := INF
+		for i in 60 * 20:
+			if stower._steps.is_empty():
+				stower._pause = 5.0
+			await _look(1)
+			near = minf(near, truck.position.distance_to(parked.position))
+		check(near > 1.2, "Er fährt durch das Fahrzeug, bis auf %.1f m" % near)
+		if way > 0.0:
+			parked.position.x += 6.0
+			for i in 60 * 6:
+				await _look(1)
+			check(truck.position.z > FREE.z + 3.0, "Er wartet noch, obwohl Platz ist: %s" % truck.position)
+	parked.queue_free()
+
+
+## Zwei BT: beladen vor leer, bei Gleichstand die niedrigere Nummer. Beide kommen an.
+func test_two_haulers_know_who_goes_first() -> void:
+	var both := await _two_haulers()
+	for i in 2:
+		both[i].jack.position = Vector3(-2 - 18 * i, 0, 2.5)
+		both[i].jack.rotation.y = PI / 2 * (1 - 2 * i)
+		both[i].position = both[i].jack.position + Vector3(1 - 2 * i, 0, -1.5)
+	await physics_frames(5)
+	var first := both[0].errand.drive
+	var second := both[1].errand.drive
+	var duties: Array[Duty] = [Duty.new(&"probe").mount(both[0].jack).drive(Vector3(-25, 0, 2.5)), Duty.new(&"probe").mount(both[1].jack).drive(Vector3(1, 0, 2.5))]
+	for i in 2:
+		both[i].give(duties[i])
+	await _look(120)
+	check(first.goes_before(second) and not second.goes_before(first), "Leer hat die niedrigere Nummer nicht Vorfahrt")
+	both[1].jack.grab(_pallet(both[1].jack.global_transform * Vector3(0, 0, BtModel.LOADS[-1]), 12))
+	check(second.goes_before(first) and not first.goes_before(second), "Beladen hat nicht Vorfahrt vor leer")
+	for i in 60 * 40:
+		await _look(1)
+		if duties.all(func(one: Duty) -> bool: return one.is_over()):
+			break
+	check(duties.all(func(one: Duty) -> bool: return one.reason == Duty.DONE), "Nicht beide kommen an: %s bei %s" % [duties.map(func(one: Duty) -> StringName: return one.reason), both.map(func(one: CrewMember) -> Vector3: return one.jack.position)])
 
 
 ## Voller Wareneingang: Er holt vorn zuerst, dreht erst draußen, und der Lkw lädt nichts in die Reihe, in der er fährt.
@@ -1316,11 +3276,12 @@ func test_crew_notices_someone_who_only_shuffles_back_and_forth() -> void:
 	member.set_physics_process(false)
 	member.set_process(false)
 	var at := member.position
-	for i in 60 * 11:
+	var long := int(60 * (Balance.CREW_CIRCLES.after + 1.0))
+	for i in long:
 		member.position = at + Vector3(sin(i / 60.0 * TAU / 4.0) * 1.2, 0, 0)
 		member.errand.watch(1.0 / 60.0)
 	check(member.errand.circles() and member.errand.stalled() < 6.0, "Rangieren fällt nicht auf")
-	for i in 60 * 11:
+	for i in long:
 		member.position = at + Vector3(i / 60.0, 0, 0)
 		member.errand.watch(1.0 / 60.0)
 	check(not member.errand.circles(), "Wer vorankommt, steht nicht im Stau")
@@ -1331,7 +3292,7 @@ func _two_pickers() -> Array[CrewMember]:
 	var both: Array[CrewMember] = []
 	await _start(2)
 	_send_player_away()
-	_game.orders.resize(2)
+	_keep_two_orders()
 	_game.orders[0].lines = {&"zitronen": 2} as Dictionary[StringName, int]
 	_game.orders[1].lines = {&"aepfel": 2} as Dictionary[StringName, int]
 	Picking.replanned.clear()
@@ -1379,27 +3340,6 @@ func test_picker_takes_the_same_goods_from_where_there_is_room() -> void:
 	_hold_all(both[0], both[1], sources[0])
 	var duty := picking._pick(0)
 	check(duty != null and picking._from != sources[0] and picking._from in sources, "Wartet, statt zur nächsten zu gehen: %s" % picking.stuck)
-
-
-## Eine Palette im Regal ist nur von vorn zu erreichen. Greift dort schon einer, stellt sich der Zweite daneben.
-func test_two_pickers_reach_the_same_pallet() -> void:
-	var both := await _two_pickers()
-	if both.is_empty():
-		return
-	var racked := _game.get_tree().get_nodes_in_group("pallets").filter(func(one: Pallet) -> bool: return one.rack != null and Picking.is_within_reach(one))
-	var tried := 0
-	for source: Pallet in racked:
-		both[1].position = Vector3(0, 0, 12)
-		_game.crew._around.refresh(_game, _game.crew.members())
-		var first := both[0].errand.stand_beside(source)
-		if not first.is_finite():
-			continue
-		tried += 1
-		both[1].position = first
-		_game.crew._around.refresh(_game, _game.crew.members())
-		var second := both[0].errand.stand_beside(source)
-		check(second.is_finite() and second.distance_to(first) > Balance.CREW_BODY * 2.0 and second.distance_to(first) < 0.7, "Neben dem Kollegen ist kein Platz: %s, er steht bei %s" % [second, first])
-	check(tried > 0, "Keine Palette im Regal erreichbar")
 
 
 ## Zwei Paletten stehen Stirn an Stirn, dazwischen bleiben 62 cm. Dort passt niemand hinein: Man nimmt die offene Seite, statt
@@ -1493,8 +3433,8 @@ func test_the_way_to_the_drawbar_leads_around_the_jack() -> void:
 	check(inside == 0, "Der Weg führt an %d Stellen durch die Hand-Ameise" % inside)
 
 
-## Während er zu seiner Hand-Ameise geht, stellt jemand etwas an die Deichsel. Er steigt von einer anderen Seite auf.
-func test_nobody_waits_for_a_blocked_drawbar() -> void:
+## Neben dem Aufstieg ist etwas abgestellt. Ab 28 cm Platz steigt man dort auf, in einen engeren Spalt kommt niemand hinein.
+func test_nobody_mounts_from_a_gap_too_narrow_to_enter() -> void:
 	await _start(1)
 	_send_player_away()
 	var member := await _only_one(FREE)
@@ -1502,16 +3442,16 @@ func test_nobody_waits_for_a_blocked_drawbar() -> void:
 	jack.position = FREE + Vector3(4, 0, 0)
 	jack.rotation.y = 0.0
 	await _look(5)
-	var duty := Duty.new(&"probe").mount(jack)
-	member.give(duty)
-	await _look(20)
-	var drawbar: Vector3 = member.errand._mount_at
-	_pallet(Vector3(drawbar.x, 0, drawbar.z), 12)
-	var took := 0
-	while took < 60 * 30 and not duty.is_over():
-		await _look(1)
-		took += 1
-	check(duty.reason == Duty.DONE and took < 60 * 12, "Kommt nicht aufs Gerät: %s nach %.1f s bei %s" % [duty.reason, took / 60.0, member.position])
+	_game.crew._around.refresh(_game, _game.crew.members())
+	var usual := member.errand._beside(jack)
+	for wide: float in [0.34, 0.26]:
+		var near := _pallet(Vector3(usual.x - Pallet.SIZE.x / 2 - wide, 0, usual.z), 12)
+		await _look(2)
+		_game.crew._around._age = 0
+		_game.crew._around.refresh(_game, _game.crew.members())
+		var spot := member.errand._beside(jack)
+		check((spot.distance_to(usual) < 0.05) == (wide > 0.3), "Bei %.2f m Platz will er nach %s, der Aufstieg ist bei %s" % [wide, spot, usual])
+		near.free()
 
 
 ## Auf die andere Regalseite geht es außen herum. Er hält dort so, wie er ankommt, statt vor dem Regal zu wenden.
@@ -1589,6 +3529,35 @@ func test_packing_watch_knows_a_long_way_from_a_jam() -> void:
 		check(faults.size() == int(blocked), "%s: %s" % ["Blockiert fällt nicht durch" if blocked else "Freie Anfahrt fällt durch", faults])
 
 
+## „heran“ ist der Weg zur Ware: Er zählt einmal, das kurze Stück danach und Umwege verlängern nichts.
+func test_packing_watch_counts_the_way_to_wait_near_the_goods_once() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var member := both[0]
+	var picking := member.picking
+	var goal: Vector3 = picking._sources(&"zitronen")[0].global_position + Vector3(0, 0, 4)
+	for late: bool in [false, true]:
+		var watch := PackingWatch.new(_game, PackingWatch.ScriptErrors.new())
+		member.jack.position = Vector3(-26, 0, 5)
+		var way := 0.0
+		var path := member.lanes.path(member.jack.position, goal)
+		for i in range(1, path.size()):
+			way += path[i].distance_to(path[i - 1])
+		var allowed := PackingWatch.SHUNTS + way / (member.jack.max_forward * member.jack.drive_factor)
+		for second in ceili(allowed) + PackingWatch.NOTED - int(not late):
+			watch._second = second
+			member.duty = Duty.new(&"heran" if second < 30 else &"packen", picking.order).drive(goal)
+			if second == 30:
+				member.jack.position = goal + Vector3(5, 0, 0)
+			elif second == 60:
+				member.jack.position = Vector3(-26, 0, 5)
+			watch._check_clocks()
+		var faults := watch._faults.filter(func(fault: String) -> bool: return fault.begins_with("#%d " % picking.order.number))
+		check(is_equal_approx(watch._clocks[member].allowed, allowed), "Erlaubt %.1f statt %.1f s" % [watch._clocks[member].allowed, allowed])
+		check(faults.size() == int(late), "%s: %s" % ["Knapp darüber fällt nicht durch" if late else "Knapp darunter fällt durch", faults])
+
+
 ## Wer erst quer durch die Halle kommt, hält niemandem den Platz frei, der schon da ist. Er sucht sich nachher einen anderen.
 func test_picker_far_away_holds_no_stop() -> void:
 	var both := await _two_pickers()
@@ -1598,7 +3567,8 @@ func test_picker_far_away_holds_no_stop() -> void:
 	var other := both[1]
 	var source := picking._sources(&"zitronen")[0]
 	var held := _hold_all(both[0], other, source)
-	both[0].jack.position = source.global_position * Vector3(1, 0, 1) + Vector3(0, 0, 6)
+	# So, dass keine andere Palette mit dieser Ware näher ist.
+	both[0].jack.position = source.global_position * Vector3(1, 0, 1) + Vector3(0, 0, -6)
 	other.jack.position = source.global_position * Vector3(1, 0, 1) + Vector3(38, 0, 0)
 	check(not picking._stop_beside(source).is_empty(), "Der Platz gilt als besetzt, obwohl der andere 38 m weg ist")
 	picking._pick(0)
@@ -1620,6 +3590,8 @@ func test_picker_waits_for_a_taken_stop_and_drives_on_once_it_is_free() -> void:
 		if more != source:
 			more.fill([])
 	var held := _hold_all(picker, other, source)
+	# Hier geht es um das Warten, nicht um den Weg dorthin.
+	picking._comes_close = true
 	picker.drop_duty()
 	for i in 60 * 20:
 		other.picking.claim.assign(held)
@@ -1640,6 +3612,279 @@ func test_picker_waits_for_a_taken_stop_and_drives_on_once_it_is_free() -> void:
 		if is_instance_valid(picking.pallet) and picking.pallet.crates.size() == 2:
 			break
 	check(rode and picking.pallet.crates.size() == 2 and Picking.replanned.is_empty(), "Fährt nicht weiter: %s" % [Picking.replanned])
+
+
+## Kein Halteplatz frei, und er steht noch weit weg am Stapel: Er wartet bei der Ware, nicht dort, wo der Nächste hinwill.
+func test_picker_waits_for_a_stop_near_the_goods() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var picker := both[0]
+	var other := both[1]
+	var picking := picker.picking
+	var source := picking._source(&"zitronen")
+	for more in picking._sources(&"zitronen"):
+		if more != source:
+			more.fill([])
+	var held := _hold_all(picker, other, source)
+	picker.drop_duty()
+	var stood := 0.0
+	var near := false
+	for i in 60 * 60:
+		other.picking.claim.assign(held)
+		await _look(1)
+		if not is_instance_valid(picking.pallet) or picker.jack.load_pallet != picking.pallet:
+			continue
+		near = picker.jack.position.distance_to(source.global_position) < Balance.CREW_WALKS_FAR
+		if near:
+			break
+		stood += float(picker.duty == null) / 60.0
+	check(near, "Er steht noch bei %s, die Ware liegt bei %s" % [picker.jack.position, source.global_position])
+	check(stood < 5.0, "Er steht %.0f s mit der Leerpalette weit weg von der Ware" % stood)
+	var next := _game.crew.free_floor(source.global_position, 3.0, true).origin
+	check(next.distance_to(picking.waits_at) > 2.8, "Der Nächste stellt sich dazu: %s und %s" % [next, picking.waits_at])
+	for place: Vector3 in [next, picking.waits_at]:
+		check(not Crew._is_where_haulers_turn(place), "Er wartet, wo die BT wenden: %s" % place)
+
+
+## Vor der Ware steht noch das Gerät eines Kollegen: Er wartet die paar Sekunden, statt wegzufahren und neu zu planen.
+func test_picker_waits_a_moment_until_there_is_room_before_the_goods() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := _game.crew.members()[0]
+	_game.orders.clear()
+	for i in 60 * 10:
+		await _look(1)
+		if member.order == null and member.duty == null:
+			break
+	member.drop_duty()
+	var goods := _pallet(FREE, 6)
+	var around: Array[Pallet] = []
+	for side: Vector3 in [Vector3(1.3, 0, 0), Vector3(-1.3, 0, 0), Vector3(0, 0, 1.3), Vector3(0, 0, -1.3)]:
+		around.append(_pallet(FREE + side, 30))
+	member.position = FREE + Vector3(0, 0, 3.5)
+	await _look(2)
+	_game.crew._around._age = 0
+	_game.crew._around.refresh(_game, _game.crew.members())
+	var takes := Duty.new(&"probe").take(goods, 1, goods.crates[0])
+	member.give(takes)
+	check(not member.errand.stand_beside(goods).is_finite(), "Es ist doch Platz davor")
+	await _look(60 * 4)
+	check(not takes.is_over() and member.errand._ending == &"", "Er gibt sofort auf: %s" % takes.reason)
+	around[2].free()
+	_game.crew._around._age = 0
+	for i in 60 * 12:
+		await _look(1)
+		if takes.is_over():
+			break
+	check(takes.reason == Duty.DONE, "Nimmt nichts: %s" % takes.reason)
+
+
+## Wer Platz macht, stellt sich nicht vor einen Leerstapel, und wer dort ansteht, muss gar nicht weg.
+func test_nobody_makes_room_in_front_of_the_empty_pallets() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var member := both[0]
+	for place: Vector3 in [Vector3(-32.1, 0, -13.1), Vector3(-28, 0, -12), Vector3(-26.5, 0, -10.1), Vector3(-26, 0, -4)]:
+		member.jack.position = place
+		await _look(2)
+		var out := _game.crew.way_out(member)
+		check(not _game.crew._is_before_a_stack(out), "Von %s weicht er vor den Stapel aus: %s" % [place, out])
+	member.drop_duty()
+	member.picking.pallet = null
+	member.picking._pause = INF
+	member.picking.stuck = Duty.NO_SPACE
+	for i in 5:
+		member.picking.step(1.0)
+	check(member.picking.waits == 0.0, "Anstehen gilt als Stau")
+
+
+## Zwei brauchen gleichzeitig eine Leerpalette: Jeder nimmt seinen Stapel, keiner wartet auf den anderen.
+func test_two_pickers_fetch_empty_pallets_at_once() -> void:
+	await _start(2)
+	_send_player_away()
+	_keep_two_orders()
+	var both: Array[CrewMember] = []
+	for i in 60 * 30:
+		await _look(1)
+		both.assign(_game.crew.members().filter(func(member: CrewMember) -> bool: return member.picking != null and member.errand.rides()))
+		if both.size() == 2:
+			break
+	check(both.size() == 2, "Es sitzen nicht beide auf")
+	if both.size() < 2:
+		return
+	var waited := 0.0
+	var needs := [0.0, 0.0]
+	for i in 60 * 40:
+		await _look(1)
+		for k in 2:
+			var picking := both[k].picking
+			if picking == null or is_instance_valid(picking.pallet) and both[k].jack.load_pallet == picking.pallet:
+				continue
+			needs[k] = i / 60.0
+			waited += float(both[k].duty == null and picking.stuck == Duty.NO_SPACE) / 60.0
+	check(waited < 1.5, "Einer wartet %.0f s auf den anderen" % waited)
+	check(maxf(needs[0], needs[1]) < 30.0, "Es dauert %s s" % [needs])
+
+
+## Aus einem Lauf mit Saat 3: Der Halteplatz liegt am Regalende auf der anderen Seite. Um die Ecke kommt er verkehrt herum an,
+## und am Regal schwenkt die Last hinein. Er drehte dort 21 s und gab auf.
+func test_picker_turns_before_the_stop_when_he_comes_around_the_rack() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.orders.clear()
+	var member := _game.crew.members()[0]
+	for i in 60 * 10:
+		await _look(1)
+		if member.order == null and member.duty == null:
+			break
+	member.drop_duty()
+	var jack := _game.crew._jack_of(member)
+	jack.position = Vector3(20.8, 0, 2.95)
+	jack.rotation.y = PI / 2
+	member.position = Vector3(19.2, 0, 3.4)
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, jack.load_z), 6))
+	var to := Vector3(17.87, 0, -2.95)
+	var drives := Duty.new(&"probe").mount(jack).drive(to, to - Vector3.RIGHT)
+	member.give(drives)
+	var seconds := 0.0
+	for i in 60 * 45:
+		await _look(1)
+		seconds = i / 60.0
+		if drives.is_over():
+			break
+	check(drives.reason == Duty.DONE, "Nach %.0f s: %s bei %s" % [seconds, drives.reason, jack.position])
+	check(seconds < 28.0, "Es dauert %.0f s" % seconds)
+
+
+## Aus einem Lauf mit Saat 13: Der BT schob sich rückwärts aus „Bereitgestellt“, und ein Packer stellte sich mit seiner Palette
+## genau dahinter. Beide BT standen fast eine halbe Minute.
+func test_picker_keeps_the_exit_free_while_a_hauler_backs_out() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.drop_duty()
+	hauler.hauling._pause = INF
+	hauler.jack.position = Vector3(4.8, 0, -4.18)
+	hauler.jack.rotation.y = PI
+	hauler.position = Vector3(5.6, 0, -2.5)
+	picker.jack.position = Vector3(1.5, 0, 2.8)
+	picker.jack.rotation.y = -PI / 2
+	picker.position = Vector3(2.5, 0, 3.8)
+	await physics_frames(5)
+	picker.jack.grab(_pallet(picker.jack.global_transform * Vector3(0, 0, picker.jack.load_z), 6))
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).wait(90.0))
+	var comes := Duty.new(&"probe").mount(picker.jack).drive(Vector3(4.8, 0, 2.8))
+	picker.give(comes)
+	for i in 60 * 20:
+		await _look(1)
+		if hauler.errand.rides() and picker.errand.rides() and picker.errand.drive.is_driving():
+			break
+	picker.jack.position = Vector3(1.5, 0, 2.8)
+	var drive := hauler.errand.drive
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.SLIDE, Vector3(4.8, 0, 0.7)]] as Array[Array]
+	drive._slid_from = Vector3(4.8, 0, -4.18)
+	hauler.jack.position = Vector3(4.8, 0, -4.18)
+	var out := INF
+	var ended := &""
+	for i in 60 * 40:
+		await _look(1)
+		if is_inf(out) and drive.result != &"":
+			out = i / 60.0
+			ended = drive.result
+			# Danach fährt er weiter, wie immer.
+			hauler.give(Duty.new(&"probe").mount(hauler.jack).drive(Vector3(14, 0, 0.7)))
+		if is_finite(out) and comes.is_over():
+			break
+	check(ended == Duty.DONE and out < 8.0, "Der BT ist nach %.0f s heraus (%s)" % [out, ended])
+	check(comes.reason == Duty.DONE, "Der Packer endet mit %s" % comes.reason)
+
+
+## Aus einem Lauf mit Saat 13: Unterwegs musste er oft ausweichen, am Halteplatz hatte er deshalb keinen Versuch zum Drehen
+## mehr übrig und gab dort nach einer Sekunde auf.
+func test_dodging_on_the_way_does_not_use_up_the_turns_at_the_stop() -> void:
+	await _start(1)
+	_send_player_away()
+	_game.orders.clear()
+	var member := _game.crew.members()[0]
+	member.drop_duty()
+	var jack := _game.crew._jack_of(member)
+	jack.position = FREE
+	jack.rotation.y = 0.0
+	member.position = FREE + Vector3(1.0, 0, -1.0)
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, jack.load_z), 6))
+	member.give(Duty.new(&"probe").mount(jack).wait(60.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	# Auf der kurzen Seite steht etwas, andersherum ist frei.
+	_pallet(FREE + Vector3(0, 0, jack.load_z * 1.6).rotated(Vector3.UP, PI / 3), 6)
+	await physics_frames(5)
+	var drive := member.errand.drive
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.LIFT, jack.fork_height, PI * 0.9]] as Array[Array]
+	drive._tries = Balance.CREW_DRIVE.tries
+	for i in 60 * 20:
+		await _look(1)
+		if drive.result != &"":
+			break
+	check(drive.result == Duty.DONE, "Er endet mit %s bei %.1f" % [drive.result, jack.rotation.y])
+
+
+## Einer holt sich vom anderen Ende der Halle aus eine Leerpalette. Wer am Stapel steht, ist längst weg, bis er kommt.
+func test_who_is_far_away_does_not_keep_the_stack() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var far := both[0]
+	var near := both[1]
+	var at := _game.hall.empty_stacks()[0].origin
+	for member in both:
+		member.drop_duty()
+		member.jack.load_pallet = null
+	far.picking.pallet = _pallet(at, 0)
+	far.duty = Duty.new(&"holen", far.picking.order).mount(far.jack).grab(far.picking.pallet)
+	near.jack.position = at + Vector3(5, 0, 0)
+	far.jack.position = at + Vector3(40, 0, 0)
+	check(near.picking._is_my_turn(at), "Der am Stapel wartet auf den am anderen Ende der Halle")
+	far.jack.position = at + Vector3(8, 0, 0)
+	check(not near.picking._is_my_turn(at), "Beide fahren zugleich an denselben Stapel")
+	far.jack.position = at + Vector3(2, 0, 0)
+	near.jack.position = at + Vector3(40, 0, 0)
+	check(near.picking._is_my_turn(at), "Der Weitweg wartet am Versand, statt loszufahren")
+	far.duty = null
+
+
+## Der nächste Auftrag kommt, während er sein Gerät heimfährt: Er fährt nicht erst noch nach Hause.
+func test_picker_on_his_way_home_takes_the_next_order_at_once() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := _game.crew.members()[0]
+	_game.orders.clear()
+	for i in 60 * 10:
+		await _look(1)
+		if member.order == null and member.duty == null:
+			break
+	var jack := _game.crew._jack_of(member)
+	jack.position = Vector3(8, 0, 9)
+	member.position = Vector3(9, 0, 9)
+	member.give(Duty.new(&"parken").mount(jack).drive(member.home))
+	for i in 60 * 15:
+		await _look(1)
+		if member.errand.rides() and jack.position.distance_to(Vector3(8, 0, 9)) > 2.0:
+			break
+	check(member.errand.rides(), "Er sitzt nicht auf")
+	member.order = Order.new()
+	member.order.lines = {&"zitronen": 2} as Dictionary[StringName, int]
+	_game.orders.append(member.order)
+	for i in 60 * 3:
+		await _look(1)
+	check(member.duty == null or member.duty.kind != &"parken", "Er fährt trotz Auftrag erst heim")
+	check(member.errand.rides(), "Er ist dafür abgestiegen")
 
 
 func test_picker_who_cannot_reach_his_jack_packs_on_foot() -> void:

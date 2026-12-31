@@ -331,14 +331,20 @@ func test_he_is_solid_but_traps_nobody() -> void:
 	# Mitten in ihm: Er gibt nach.
 	he.truck.position = Vector3(player.global_position.x, 0, player.global_position.z)
 	await physics_frames(3)
-	check(he.truck.collision_layer == 0 or player.global_position.distance_to(he.truck.position) > 0.8 and player.is_on_floor(),
+	check(he.is_letting_out() or player.global_position.distance_to(he.truck.position) > 0.8 and player.is_on_floor(),
 			"Er klemmt jemanden ein: %s" % player.global_position)
 	Input.action_press("move_forward")
 	await physics_frames(90)
 	Input.action_release("move_forward")
 	check(player.global_position.distance_to(he.truck.position) > 1.0 and player.global_position.y < 0.2, "Man kommt nicht heraus: %s" % player.global_position)
 	await physics_frames(3)
-	check(he.truck.collision_layer == Layers.VEHICLE, "Danach bleibt er durchlässig")
+	check(not he.is_letting_out(), "Danach bleibt er durchlässig")
+	# Für alle anderen ist er immer fest, auch wenn ihn ein Gerät streift. Sonst fahren sie durch ihn hindurch.
+	var parked := HandJack.new()
+	_game.add_child(parked)
+	parked.position = he.truck.position + Vector3(0.3, 0, 0)
+	await physics_frames(3)
+	check(he.truck.collision_layer == Layers.VEHICLE, "Ein Gerät streift ihn, schon ist er für alle weg")
 
 
 ## Stellt sich jemand vor das Fach, in das er gerade einfährt, wartet er mit Abstand und fährt weiter, sobald frei ist.
@@ -380,7 +386,7 @@ func test_he_backs_out_when_someone_cannot_get_away() -> void:
 		_game.player.global_position = spot
 		await physics_frames(1)
 		most = maxf(most, truck.position.distance_to(stood))
-		hit = hit or truck.collision_layer == 0
+		hit = hit or _game.stower.is_letting_out()
 		if most > 0.7:
 			break
 	check(most > 0.7 and not hit, "Setzt nicht zurück: %.1f m, durchlässig %s, %s bei %s, gebeten %d, Spieler %s" % [most, hit, _game.stower._steps.slice(0, 2), truck.position, _game.stower._vain, spot])

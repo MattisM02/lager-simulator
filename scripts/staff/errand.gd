@@ -30,9 +30,9 @@ var _mounted := false
 var _tries := 0
 ## So nah kam sie der Ware schon, und so lange geht es nicht weiter.
 var _nearest := INF
-## Ab diesem Bild sieht er wieder nach, ob neben der Palette Platz ist.
-var _looks_again := 0
 var _stalls := 0.0
+## Ab diesem Bild sieht er wieder nach, ob vor der Ware Platz ist.
+var _looks_again := 0
 ## Stellen am Gerät, die er nicht erreicht hat: Beim nächsten Mal geht er an eine andere Seite.
 var _shut: Array[Vector3] = []
 var _mount_at := Vector3.INF
@@ -61,6 +61,10 @@ func is_busy() -> bool:
 
 func rides() -> bool:
 	return _mounted
+
+
+func is_climbing() -> bool:
+	return _climbs != 0
 
 
 ## Hände an einem freien Handgriff.
@@ -181,7 +185,8 @@ func _fail(reason: StringName) -> void:
 ## Kommt sie nicht voran, legt sie zurück, was sie hat, und fängt neu an. Hilft auch das nicht, hört sie ganz auf.
 func watch(delta: float) -> void:
 	var mark := [_duty, _duty.at, who.grip.goods.size()] if _duty else []
-	_circles += delta
+	# Wer gerade Platz macht, rangiert nicht vergeblich.
+	_circles += 0.0 if drive.gives_way() else delta
 	if mark != _stall_mark or not _duty or not _duty.step() or _duty.step()[0] != Duty.Step.DRIVE \
 			or who.position.distance_to(_circles_at) > Balance.CREW_CIRCLES.within:
 		_circles = 0.0
@@ -193,6 +198,9 @@ func watch(delta: float) -> void:
 		_stall_at = who.position
 		_stall_mark = mark
 		return
+	# Wer vor jemandem wartet, der packt, klemmt nicht. Das endet von selbst, spätestens nach Balance.CREW_DRIVE.packs.
+	if drive.is_patient():
+		return
 	_stall += delta
 	if _stall < Balance.CREW_STALLS:
 		return
@@ -202,6 +210,18 @@ func watch(delta: float) -> void:
 ## Fährt und kommt doch nicht vom Fleck, weil ihm einer entgegenkommt.
 func circles() -> bool:
 	return _duty != null and _circles > Balance.CREW_CIRCLES.after
+
+
+## Er hat einem anderen Platz gemacht. Die Zeit zählt nicht als vergeblich.
+func starts_over() -> void:
+	_stalls = 0.0
+	_nearest = INF
+	_stall = 0.0
+
+
+## Vor dieser Palette wartet er, bis Platz wird, sonst unendlich.
+func lacks_room() -> Vector3:
+	return look if not _walks and _duty != null and Engine.get_physics_frames() < _looks_again else Vector3.INF
 
 
 func stalled() -> float:
@@ -351,7 +371,7 @@ func _do_crates(now: Array, delta: float) -> void:
 			return
 		var spot := stand_beside(pallet)
 		if not spot.is_finite():
-			# Gerade steht ein Kollege davor. Der ist gleich fertig.
+			# Davor steht gerade ein Kollege oder sein Gerät, der ist gleich fertig. Wegfahren und neu planen dauert viel länger.
 			_looks_again = Engine.get_physics_frames() + 15
 			if _stalls > Balance.CREW_WAITS_BESIDE:
 				_give_up(Duty.NO_WAY)
@@ -386,17 +406,14 @@ func stand_beside(pallet: Pallet) -> Vector3:
 	var least := INF
 	for side in TAKE_SIDES:
 		var out := absf(side.x) * Pallet.SIZE.x / 2 + absf(side.z) * Pallet.SIZE.z / 2 + Balance.CREW_BESIDE
-		# Steht dort schon einer, ist neben ihm noch Platz.
-		for aside: float in [0.0, 0.5, -0.5]:
-			var at := pallet.global_transform * (side * out + side.cross(Vector3.UP) * aside)
-			at.y = Hall.ground_at(at)
-			if not _is_open(at, pallet):
-				continue
-			var far := at.distance_to(who.position)
-			if far < least:
-				least = far
-				best = at
-			break
+		var at := pallet.global_transform * (side * out)
+		at.y = Hall.ground_at(at)
+		if not _is_open(at, pallet):
+			continue
+		var far := at.distance_to(who.position)
+		if far < least:
+			least = far
+			best = at
 	return best
 
 
@@ -505,12 +522,6 @@ func _do_mount(target: Variant) -> void:
 		vehicle.worker = who
 		drive.vehicle = vehicle
 	look = vehicle.global_position
-	if _walks and who.gait.blocked >= Balance.CREW_MEETS.tries:
-		# Dort steht inzwischen etwas, etwa der Stapler an der Deichsel: an eine andere Seite, statt davor zu warten.
-		_shut.append(_mount_at)
-		who.gait.stop()
-		who.wants = Vector3.INF
-		_walks = false
 	var spot := _beside(vehicle) if not _walks else Vector3.INF
 	if not _walks and not spot.is_finite():
 		_shut.clear()
