@@ -59,6 +59,8 @@ var _steps: Array[Array] = []
 ## Die Palette, um die es geht, und das Fach, in das sie soll: {rack, index} oder leer.
 var _pallet: Pallet
 var _slot := {}
+## Fächer, in die er beladen nicht kam -> bis zu welchem Bild andere vorgehen.
+var _shuns := {}
 var _way := PackedVector3Array()
 var _scanned := false
 var _pause := 0.0
@@ -455,6 +457,10 @@ func _best_slot(pallet: Pallet, from: Vector3) -> Dictionary:
 				else:
 					rank = 2 if ware == good else 3 if ware == &"" else 4
 				found.append([rank * 10000.0 + place.y * 100.0 + Vector2(place.x - from.x, place.z - from.z).length(), store, index])
+	var now := Engine.get_physics_frames()
+	for entry: Array in found:
+		if _shuns.get(_key_of(entry[1], entry[2]), 0) > now:
+			entry[0] += 1000000.0
 	found.sort_custom(func(one: Array, other: Array) -> bool: return one[0] < other[0])
 	for entry: Array in found:
 		if _ends((entry[1] as Store).slot_transform(entry[2])):
@@ -957,7 +963,7 @@ func _back_out() -> void:
 		return
 	_vain = 0
 	_pallet = null
-	_slot = {}
+	_shun_slot()
 	_steps = [[Step.SLIDE, truck.position + out * far], [Step.LIFT, TRAVEL_HEIGHT, truck.rotation.y]]
 	_pause = Balance.STOWER_BACKS.pause
 
@@ -992,10 +998,21 @@ func _is_taken(at: Vector3, room: Vector3, mask: int, along := Vector3.ZERO) -> 
 	return not hits.is_empty()
 
 
+## Hierher kam er nicht: Beladen nähme er sonst gleich wieder dasselbe Fach. Eine Weile gehen andere vor.
+func _shun_slot() -> void:
+	if _slot and cargo():
+		_shuns[_key_of(_slot.rack, _slot.index)] = Engine.get_physics_frames() + int(Balance.STOWER_SHUNS * Engine.physics_ticks_per_second)
+	_slot = {}
+
+
+static func _key_of(rack: Store, index: int) -> String:
+	return "%d/%d" % [rack.get_instance_id(), index]
+
+
 ## Lässt den Auftrag liegen. Steckt er schon zwischen den Paletten, fährt er erst gerade zurück.
 func _give_up() -> void:
 	_pallet = null
-	_slot = {}
+	_shun_slot()
 	# Der letzte gerade Weg führt aus dem Fach heraus; danach kommt höchstens noch das Senken der Gabel.
 	var back := _steps.filter(func(one: Array) -> bool: return one[0] == Step.SLIDE)
 	var inside: bool = _steps[0][0] in [Step.SLIDE, Step.GRAB]

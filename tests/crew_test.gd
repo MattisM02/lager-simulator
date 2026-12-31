@@ -3088,6 +3088,42 @@ func test_stower_never_swings_his_load_through_something() -> void:
 	check(absf(angle_difference(truck.rotation.y, PI - 0.4)) < 0.05, "Er kommt nicht herum: %.2f" % truck.rotation.y)
 
 
+## Aus einem Lauf mit Saat 548: Am Gangende kam der Stapler nicht in das Fach und nahm fast zwei Minuten lang immer wieder dasselbe.
+func test_stower_takes_another_slot_when_one_does_not_work() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	stower.truck.position = FREE
+	stower.truck.rotation.y = 0.0
+	stower.truck.grab(_pallet(FREE + Vector3(0, 0, -1.5), 12))
+	await physics_frames(5)
+	var on := stower.truck.load_pallet
+	var tried: Array[Dictionary] = []
+	for way: String in ["_give_up", "_back_out"]:
+		var slot := stower._best_slot(on, stower.truck.position)
+		check(not slot.is_empty() and slot not in tried, "Nach %d vergeblichen Fächern wieder dasselbe" % tried.size())
+		tried.append(slot)
+		stower._slot = slot
+		stower._steps.assign([[Stower.Step.LIFT, Stower.TRAVEL_HEIGHT, 0.0]])
+		stower.call(way)
+		check(stower._slot.is_empty(), "Er hält an dem Fach fest: %s" % way)
+	# Kam er in keines, bleibt er deshalb nicht stehen.
+	while true:
+		var slot := stower._best_slot(on, stower.truck.position)
+		if slot in tried or slot.is_empty():
+			check(not slot.is_empty(), "Ohne freies Fach bleibt er stehen")
+			break
+		tried.append(slot)
+		stower._slot = slot
+		stower._shun_slot()
+
+
 ## Früher fuhr der Stapler nach 12 s mitten durch das Fahrzeug, das ihm im Weg stand. Jetzt setzt er zurück. Kommt er rückwärts
 ## nicht heraus, wartet er, bis Platz ist.
 func test_stower_never_drives_through_a_parked_vehicle() -> void:
