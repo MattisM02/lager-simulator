@@ -941,7 +941,7 @@ func test_building_survives_saving() -> void:
 	check(other.money == money and other.progress.count(&"vertraege") == 1, "Geld oder Ausbau verloren")
 	var hurried := other.rush_order()
 	check(hurried != null and hurried.rush > 70.0 and hurried.rush <= 80.0, "Eilauftrag nach dem Laden weg")
-	check(_racks().size() == 5, "Regale: %d" % _racks().size())
+	check(_racks().size() == Game.FIRST_RACKS + 1, "Regale: %d" % _racks().size())
 	check(other.stock() == stock, "Bestand %s statt %s" % [other.stock(), stock])
 	check(other.orders.size() == data.orders.size(), "Aufträge verloren")
 	check(get_tree().get_nodes_in_group("vehicles").size() == 4, "Fahrzeuge verloren")
@@ -4611,7 +4611,7 @@ func test_plan_rack_under_the_mouse_shows_its_goods() -> void:
 	var racks := get_tree().get_nodes_in_group("racks")
 	planner.hover(racks[0])
 	await physics_frames(3)
-	check("28× " in racks[0].tag.text, "Inhalt fehlt: %s" % racks[0].tag.text)
+	check("56× " in racks[0].tag.text, "Inhalt fehlt: %s" % racks[0].tag.text)
 	planner.hover(racks[1])
 	await physics_frames(3)
 	check(not "×" in racks[0].tag.text and "×" in racks[1].tag.text, "Das falsche Regal zeigt seinen Inhalt")
@@ -5728,10 +5728,10 @@ func test_plan_tiles_say_what_they_bring() -> void:
 		check(bar.get_global_rect().is_equal_approx(place) and first.is_equal_approx(bar._tools[&"regal"].get_global_rect()),
 				"Bei %s wandert die Leiste" % tile._title.text)
 	bar._tools[&"regal"].mouse_entered.emit()
-	check(bar._info_text.text == "55 frei", "Regal kurz: %s" % bar._info_text.text)
+	check(bar._info_text.text == "85 frei", "Regal kurz: %s" % bar._info_text.text)
 	bar.full = true
 	bar._show_info()
-	check("5 von 60" in bar._info_text.text and "+15" in bar._info_gain.text, "Regal: %s %s" % [bar._info_gain.text, bar._info_text.text])
+	check("5 von 90" in bar._info_text.text and "+15" in bar._info_gain.text, "Regal: %s %s" % [bar._info_gain.text, bar._info_text.text])
 	bar.point_at(bar._goods[&"aepfel"])
 	var apple: Dictionary = Goods.CATALOG[&"aepfel"]
 	check(bar._info_gain.text == "+%s je Palette" % Ui.euro(roundi((apple.sell - apple.buy) * Pallet.MAX_CRATES)), "Äpfel: %s" % bar._info_gain.text)

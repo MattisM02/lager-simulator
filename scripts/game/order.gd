@@ -67,7 +67,13 @@ static func random(order_number: int, rng: RandomNumberGenerator, sure := &"", t
 	var order := Order.new()
 	order.number = order_number
 	order.lane = rng.randi_range(0, Hall.outbound_gates().size() - 1)
-	var goods := Goods.on_sale(_kind_for(order_number, rng, sure))
+	var kind := _kind_for(order_number, rng, sure)
+	var goods := Goods.on_sale(kind)
+	# Ohne ein einziges Abteil bliebe der Kunde sonst ganz ohne Wahl.
+	if goods.is_empty():
+		goods = Goods.of(kind)
+	if sure and sure not in goods:
+		goods.append(sure)
 	var packs := goods.filter(Goods.is_pack)
 	if packs and (Goods.is_pack(sure) if sure else packs.size() == goods.size()):
 		order.lines = ready if ready else mix(order_number, rng, sure, packs, there)
@@ -176,10 +182,10 @@ static func _crates(order_number: int, rng: RandomNumberGenerator, sure: StringN
 static func _kind_for(order_number: int, rng: RandomNumberGenerator, sure: StringName) -> StringName:
 	if sure:
 		return Goods.store(sure)
-	if Goods.on_sale(&"regal").is_empty():
-		return &"boden"
 	if Goods.of(&"boden").is_empty():
 		return &"regal"
+	if Goods.on_sale(&"regal").is_empty():
+		return &"boden"
 	if order_number <= Balance.FRUIT_FIRST:
 		return &"boden"
 	return &"regal" if order_number == Balance.FRUIT_FIRST + 1 or rng.randf() < Variety.place(&"shelf", Balance.SHELF_SHARE) else &"boden"

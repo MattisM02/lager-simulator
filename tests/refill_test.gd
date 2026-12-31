@@ -41,7 +41,8 @@ func _until(done: Callable, frames := MINUTE * 2) -> bool:
 
 func _needs() -> Array[Dictionary]:
 	_game._needs_at = -1
-	return _game.refill_needs()
+	# Die übrigen Abteile stehen leer und mahnen zu Recht.
+	return _game.refill_needs().filter(func(need: Dictionary) -> bool: return need.store == _rack)
 
 
 func test_only_the_bottom_is_picked() -> void:

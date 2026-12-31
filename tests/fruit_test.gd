@@ -65,6 +65,8 @@ func test_every_order_fills_a_whole_pallet() -> void:
 	await _start()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
+	# Hier zählt nur die Verteilung, nicht wer schon ein Abteil hat.
+	Goods.homed = false
 	for shelves: bool in [false, true]:
 		Goods.moved = {&"gurken": &"regal", &"zitronen": &"regal"} if shelves else {}
 		var kinds := {}

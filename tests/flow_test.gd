@@ -106,7 +106,8 @@ func test_order_runs_through_the_whole_chain() -> void:
 		if place != &"" and place not in passed:
 			passed.append(place)
 	check(_run_watching(watch, func() -> bool: return _order.packed), "nicht gepackt, Palette kam bis %s, Arbeit: %s" % [passed, _tasks()])
-	check(passed == [Flow.ANNAHME, Flow.BEREIT, Flow.RESERVE, Flow.GREIFPLATZ], "Weg des Nachschubs: %s" % [passed])
+	# Im eigenen Abteil ist unten noch Platz, der Umweg über die Reserve entfällt.
+	check(passed == [Flow.ANNAHME, Flow.BEREIT, Flow.GREIFPLATZ], "Weg des Nachschubs: %s" % [passed])
 	check(_game.money == money and _game.orders.has(_order), "Geld schon vor der Warenabgabe")
 	var packed: Array = get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return _order.matches(pallet))
 	check(packed.size() == 1 and Flow.station_at(packed[0].global_position) == Flow.VERSAND, "fertige Palette steht nicht am Versandstellplatz")
