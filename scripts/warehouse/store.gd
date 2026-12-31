@@ -22,6 +22,9 @@ static var sought := &""
 
 ## Pro Platz die Palette oder null.
 var slots: Array[Pallet] = []
+var _first_reserve := -1
+var _spots := PackedVector3Array()
+var _spots_for := Transform3D()
 ## Je Spalte die Ware, die dort ihren Greifplatz hat; leer = noch keine. Sie bleibt, wenn der Platz leer wird:
 ## So sieht man am Regal, was fehlt.
 var wares: Array[StringName] = []
@@ -76,7 +79,11 @@ func tag_height() -> float:
 
 ## Gehört diese Palette hierher? Leere Paletten stehen überall richtig.
 func takes(pallet: Pallet) -> bool:
-	return pallet.crates.all(func(good: StringName) -> bool: return Goods.store(good) == kind())
+	var own := kind()
+	for good: StringName in pallet.contents():
+		if Goods.store(good) != own:
+			return false
+	return true
 
 
 ## Aufbau vor den Augen des Spielers.
@@ -347,6 +354,16 @@ func slot_transform(index: int) -> Transform3D:
 	return global_transform * Transform3D(Basis.IDENTITY, local)
 
 
+## Nur die Stelle, gemerkt: Wege und freie Fächer fragen sie für jedes Fach der Halle.
+func slot_spot(index: int) -> Vector3:
+	if _spots.is_empty() or _spots_for != global_transform:
+		_spots_for = global_transform
+		_spots.clear()
+		for i in PER_LEVEL * levels().size():
+			_spots.append(slot_transform(i).origin)
+	return _spots[index]
+
+
 func put(pallet: Pallet, index: int) -> void:
 	slots[index] = pallet
 	pallet.rack = self
@@ -365,8 +382,15 @@ func pick_levels() -> int:
 	return levels().size()
 
 
+## Alle Fächer davor sind Greifplätze, alle ab hier Reserve.
+func first_reserve() -> int:
+	if _first_reserve < 0:
+		_first_reserve = pick_levels() * PER_LEVEL
+	return _first_reserve
+
+
 func is_pick(index: int) -> bool:
-	return index / PER_LEVEL < pick_levels()
+	return index < first_reserve()
 
 
 func is_reserve(index: int) -> bool:

@@ -175,9 +175,7 @@ static func station_at(at: Vector3) -> StringName:
 
 ## Unten wird gegriffen, darüber steht Reserve. Bodenreihen haben nur Greifplätze.
 static func is_pick(store: Store, index: int) -> bool:
-	if store.has_method(&"is_pick"):
-		return store.call(&"is_pick", index)
-	return index < Store.PER_LEVEL
+	return store.is_pick(index)
 
 
 ## Die Phase, die zu diesen Investitionen gehört.
@@ -414,19 +412,40 @@ func take_back(pallet: Pallet) -> bool:
 
 ## In diesem Bild wurde die Halle gelesen: Anderes Teures wartet ein Bild.
 var just_scanned := false
+## Schon ein Bild vor dem Blick durch die Halle gezählt, sonst null.
+var _pick_ahead: Variant = null
 
 
 ## working: Die Schicht läuft, das Personal arbeitet.
 func tick(delta: float, working := true) -> void:
 	clock += delta
 	_wait += delta
-	just_scanned = _wait >= 0.25
-	if just_scanned:
+	just_scanned = _wait >= 0.25 or _pick_ahead == null and _wait >= 0.23
+	if just_scanned and _pick_ahead == null and delta < 0.1:
+		# Erst zählen, ein Bild später planen: Bei voller Halle ist beides zusammen ein Ruckler. Wer große Schritte macht, bekommt beides.
+		_pick_ahead = _count_pick()
+	elif just_scanned:
 		scan()
 		_judge(_wait)
 		_wait = 0.0
 	if working:
 		_act(delta)
+
+
+## Was an Ware zum Greifen steht.
+func _count_pick() -> Dictionary:
+	var pick := {}
+	if _game == null or not _game.is_inside_tree():
+		return pick
+	for pallet: Pallet in _game.get_tree().get_nodes_in_group("pallets"):
+		if pallet.staged or pallet.is_queued_for_deletion():
+			continue
+		if pallet.collision_layer != 0 and (phase < 2 or
+				(pallet.rack_slot < pallet.rack.first_reserve() if pallet.rack else is_pickable(pallet))):
+			var there := pallet.contents()
+			for good: StringName in there:
+				pick[good] = pick.get(good, 0) + int(there[good])
+	return pick
 
 
 ## Liest aus der Halle, was zu tun ist. Bekannte Arbeit behält ihr Alter und ihren Bearbeiter.
@@ -435,19 +454,24 @@ func scan() -> void:
 		return
 	_watch_phase()
 	var found: Array[Work] = []
-	var pick := {}
+	var pick: Dictionary = _count_pick() if _pick_ahead == null else _pick_ahead
+	_pick_ahead = null
 	var reserve := {}
-	var free_pick: Array = []
-	var free_reserve: Array = []
+	var free_pick := {}
+	var free_reserve := {}
 	var empty_low: Array[Pallet] = []
 	var counts := [0, 0, 0, 0]
 	for store: Store in _game.get_tree().get_nodes_in_group("stores"):
+		var first_reserve := store.first_reserve()
 		for index in store.slots.size():
 			var pallet := store.slots[index]
-			var low := is_pick(store, index)
+			var low := index < first_reserve
 			counts[0 if low else 2] += 1
 			if pallet == null:
-				(free_pick if low else free_reserve).append([store, index])
+				var free := free_pick if low else free_reserve
+				if not free.has(store):
+					free[store] = []
+				(free[store] as Array).append(index)
 			elif pallet.crates.is_empty():
 				if low:
 					empty_low.append(pallet)
@@ -476,13 +500,7 @@ func scan() -> void:
 	var loose: Array[Pallet] = []
 	_taken_bays.clear()
 	for pallet: Pallet in _game.get_tree().get_nodes_in_group("pallets"):
-		if pallet.staged or pallet.is_queued_for_deletion():
-			continue
-		if pallet.collision_layer != 0 and is_pickable(pallet):
-			var there := pallet.contents()
-			for good: StringName in there:
-				pick[good] = pick.get(good, 0) + int(there[good])
-		if pallet.rack or pallet.crates.is_empty():
+		if pallet.rack or pallet.staged or pallet.is_queued_for_deletion() or pallet.crates.is_empty():
 			continue
 		loose.append(pallet)
 		if pallet.collision_layer == 0:
@@ -557,8 +575,8 @@ func _aim_at_gate(work: Work, pallet: Pallet) -> void:
 
 
 ## Warenannahme -> Sonstige ab -> Regal -> Greifplatz, dazu leere Paletten weg.
-func _plan_supply(arrived: Array[Pallet], ready: Array[Pallet], pick: Dictionary, reserve: Dictionary, free_pick: Array,
-		free_reserve: Array, empty_low: Array[Pallet], need: Dictionary, found: Array[Work]) -> void:
+func _plan_supply(arrived: Array[Pallet], ready: Array[Pallet], pick: Dictionary, reserve: Dictionary, free_pick: Dictionary,
+		free_reserve: Dictionary, empty_low: Array[Pallet], need: Dictionary, found: Array[Work]) -> void:
 	if phase < 2:
 		return
 	# Leere Paletten auf Greifplätzen müssen weg, sonst kann dort niemand nachstellen.
@@ -569,7 +587,7 @@ func _plan_supply(arrived: Array[Pallet], ready: Array[Pallet], pick: Dictionary
 	# Der BT holt nur, wenn es den Bereitstellplatz gibt und jemand dafür da ist. Sonst lagert man direkt ein.
 	var stowing := ready.duplicate()
 	if has(BEREIT) and hands(HOLEN) > 0:
-		var spots := _spots_taken(BEREIT)
+		var spots := _spots_taken(BEREIT) + _spots_promised()
 		for pallet in arrived:
 			var work := _work(HOLEN, pallet, found)
 			if work.taker == NOBODY:
@@ -593,8 +611,8 @@ func _plan_supply(arrived: Array[Pallet], ready: Array[Pallet], pick: Dictionary
 			place = _best(free_reserve if down else free_pick, pallet)
 		_aim(work, place)
 		if not place.is_empty():
-			free_pick.erase(place)
-			free_reserve.erase(place)
+			_strike(free_pick, place[0], place[1])
+			_strike(free_reserve, place[0], place[1])
 			if is_pick(place[0], place[1]):
 				coming[good] = int(coming.get(good, 0)) + pallet.crates.size()
 	# Reserve -> Greifplatz, sobald unten weniger liegt, als die Aufträge brauchen. Ab Phase 5 schon vorher.
@@ -609,7 +627,8 @@ func _plan_supply(arrived: Array[Pallet], ready: Array[Pallet], pick: Dictionary
 			continue
 		var place := _below(pallet, free_pick)
 		_aim(work, place)
-		free_pick.erase(place)
+		if place:
+			_strike(free_pick, place[0], place[1])
 
 
 ## Dieselbe Arbeit wie beim letzten Mal, sonst eine neue.
@@ -638,33 +657,46 @@ func _aim(work: Work, place: Array) -> void:
 	work.to = work.store.slot_transform(work.slot).origin if place else Vector3.INF
 
 
-static func _strike(free: Array, store: Store, index: int) -> void:
-	for place: Array in free:
-		if place[0] == store and place[1] == index:
-			free.erase(place)
-			return
+static func _strike(free: Dictionary, store: Store, index: int) -> void:
+	if free.has(store):
+		(free[store] as Array).erase(index)
 
 
 ## Das nächste freie Fach, in das diese Palette darf: [Lagerplatz, Fach] oder leer. Neben gleicher Ware zuerst.
-func _best(free: Array, pallet: Pallet) -> Array:
+## free: Lagerplatz -> freie Fächer. Gezählt wird nur dort, wo ein Fach überhaupt noch näher sein kann.
+func _best(free: Dictionary, pallet: Pallet) -> Array:
+	const BESIDE_SAME := 15.0
 	var best := []
 	var least := INF
-	for place: Array in free:
-		var store: Store = place[0]
-		if not store.takes(pallet):
+	var at := pallet.global_position
+	var kinds := {}
+	for good: StringName in pallet.contents():
+		kinds[Goods.store(good)] = true
+	for store: Store in free:
+		if kinds.size() > 1 or not kinds.has(store.kind()):
 			continue
-		var far := store.slot_transform(place[1]).origin.distance_to(pallet.global_position) - (15.0 if store.amount_of(pallet.crates[0]) > 0 else 0.0)
-		if far < least:
-			least = far
-			best = place
+		var near := INF
+		var slot := -1
+		for index: int in free[store]:
+			var far := store.slot_spot(index).distance_to(at)
+			if far < near:
+				near = far
+				slot = index
+		if near - BESIDE_SAME >= least:
+			continue
+		if store.amount_of(pallet.crates[0]) > 0:
+			near -= BESIDE_SAME
+		if near < least:
+			least = near
+			best = [store, slot]
 	return best
 
 
 ## Der Greifplatz unter dieser Reservepalette, sonst der nächste freie.
-func _below(pallet: Pallet, free_pick: Array) -> Array:
-	for place: Array in free_pick:
-		if place[0] == pallet.rack and place[1] == pallet.rack_slot % Store.PER_LEVEL:
-			return place
+func _below(pallet: Pallet, free_pick: Dictionary) -> Array:
+	var under := pallet.rack_slot % Store.PER_LEVEL
+	if under in free_pick.get(pallet.rack, []):
+		return [pallet.rack, under]
 	return _best(free_pick, pallet)
 
 
@@ -674,6 +706,23 @@ func _spots_taken(id: StringName) -> Array:
 		if pallet.collision_layer != 0 and pallet.rack == null and station_at(pallet.global_position) == id:
 			result.append(pallet.global_position)
 	return result
+
+
+## Was ein BT schon auf der Gabel hat, steht nicht mehr im Wareneingang, behält aber seinen Platz auf der Bereitstellfläche.
+func _spots_promised(but: Work = null) -> Array:
+	var result := []
+	for member in _game.crew.haulers():
+		# Ohne Fahrt und ohne Last gilt die Zusage nicht mehr.
+		if member.hauling and (member.duty or member.hauling.jack.load_pallet):
+			for work: Work in member.hauling._works:
+				if work != but and work.task == HOLEN and work.to.is_finite() and is_instance_valid(work.pallet):
+					result.append(work.to)
+	return result
+
+
+## Sein Platz ist inzwischen verstellt: ein anderer freier, sonst unendlich.
+func other_spot(work: Work) -> Vector3:
+	return _free_spot(BEREIT, _spots_taken(BEREIT) + _spots_promised(work))
 
 
 func _free_spot(id: StringName, taken: Array) -> Vector3:

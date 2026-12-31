@@ -133,6 +133,9 @@ func _of_vehicle(vehicle: Vehicle) -> Block:
 		first = false
 	if first:
 		return null
+	if vehicle is LongJack:
+		# Seine Gabel hat keinen Körper, weil sie unter Paletten passen soll.
+		area = area.merge(Rect2(-BtModel.HALF, BtModel.BACK, BtModel.HALF * 2.0, BtModel.FORK_TIP - BtModel.BACK))
 	var block := _block(vehicle, vehicle.global_transform, area)
 	block.moves = flat(-vehicle.global_basis.z) * vehicle.speed
 	block.drives = absf(vehicle.speed) > 0.15

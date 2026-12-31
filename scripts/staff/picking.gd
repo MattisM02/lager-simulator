@@ -4,7 +4,7 @@ extends RefCounted
 ## stellen. Plant immer nur das nächste Stück und sieht vorher nach, was wirklich da ist: Geht eines schief, geht es weiter.
 
 ## Seitlich versetzt halten, wenn genau vor der Ware kein Platz ist (m).
-const SHIFTS: Array[float] = [0.0, 0.9, -0.9, 1.8, -1.8]
+const SHIFTS: Array[float] = [0.0, 0.9, -0.9, 1.8, -1.8, 2.7, -2.7]
 ## Abstand der gezogenen Palette von der Ware, dazwischen steht man.
 const AISLE := 0.95
 
@@ -37,6 +37,12 @@ var _nearest := INF
 ## Wie oft er bei dieser Ware schon neu geplant hat, und wo er nicht noch einmal hält.
 var _plans := 0
 var _shuns: Array[Vector3] = []
+## So lange (s) ist bei dieser Ware schon jeder Halteplatz besetzt, und ob er nur deshalb zu Fuß geht.
+var _queued := 0.0
+var _walks_meanwhile := false
+var _comes_close := false
+## Dort wartet er mit dem Gerät auf einen Halteplatz. Kein anderer stellt sich dazu.
+var waits_at := Vector3.INF
 ## So lange (s) wartet er schon auf einen Platz.
 var waits := 0.0
 
@@ -85,7 +91,14 @@ func part() -> float:
 func step(delta: float) -> void:
 	_pause -= delta
 	_watch(delta)
-	waits = waits + delta if stuck == Duty.NO_SPACE and who.duty == null else 0.0
+	# Wer für eine Leerpalette ansteht, steht bei sich zu Hause und niemandem im Weg.
+	waits = waits + delta if stuck == Duty.NO_SPACE and who.duty == null and is_instance_valid(pallet) else 0.0
+	if _is_outrun():
+		who.drop_duty()
+	if who.duty and who.duty.kind == &"parken" and not is_instance_valid(pallet) and Engine.get_physics_frames() % 30 == 0 and _may_fetch():
+		# Er fährt noch heim, und ein Leerstapel ist frei: gleich dorthin.
+		who.duty.stays = true
+		who.drop_duty()
 	if delivered or who.duty or _pause > 0.0 or not who.lanes.is_usable():
 		return
 	var duty := _next()
@@ -106,9 +119,21 @@ func _watch(delta: float) -> void:
 		if goods[_count] != goods[pallet.crates.size()]:
 			_plans = 0
 			_shuns.clear()
+			_walks_meanwhile = false
+			_comes_close = false
 		_count = pallet.crates.size()
+		_queued = 0.0
 		_nearest = INF
 		_idle = 0.0
+	if stuck == Duty.NO_SPACE and who.duty == null and _plans < 2:
+		# Er wartet nur, bis ein anderer fertig ist. Das ist kein Klemmen, bis zur Obergrenze.
+		_queued += delta
+		if _queued > Balance.CREW_QUEUES:
+			_queued = 0.0
+			_walks_meanwhile = true
+			_plans = 1
+			_replan()
+		return
 	_idle += delta
 	_checks -= delta
 	if _checks > 0.0:
@@ -187,13 +212,22 @@ func _next() -> Duty:
 	return _pick(there)
 
 
-## Am Stapel ist nur für einen Platz, die anderen warten bei ihrem Gerät.
+## Am Stapel ist nur für einen Platz, die anderen warten bei ihrem Gerät. Wer deutlich früher oder später dort ist, stört nicht:
+## Sonst sperrt einer, der noch quer durch die Halle muss, den Stapel für alle daneben.
 func _is_my_turn(at: Vector3) -> bool:
 	for other in game.crew.members():
-		if other != who and other.duty and other.duty.kind == &"holen" and other.picking and is_instance_valid(other.picking.pallet) and other.jack.load_pallet != other.picking.pallet and other.picking.pallet.global_position.distance_to(at) < 3.0:
+		if other == who or other.duty == null or other.duty.kind != &"holen" or other.picking == null or not is_instance_valid(other.picking.pallet):
+			continue
+		if other.jack.load_pallet == other.picking.pallet or other.picking.pallet.global_position.distance_to(at) > 3.0:
+			continue
+		if absf(other.jack.position.distance_to(at) - jack.position.distance_to(at)) < Balance.CREW_APART_AT_STACK:
 			stuck = Duty.NO_SPACE
 			return false
 	return true
+
+
+func _may_fetch() -> bool:
+	return game.hall.empty_stacks().any(func(stack: Transform3D) -> bool: return _is_my_turn(stack.origin))
 
 
 ## Die unterste vom Stapel; er ist nie leer.
@@ -203,7 +237,8 @@ func _fetch_empty() -> Duty:
 		return one.origin.distance_squared_to(jack.position) < other.origin.distance_squared_to(jack.position))
 	stacks = stacks.filter(func(stack: Transform3D) -> bool: return _is_my_turn(stack.origin))
 	if stacks.is_empty():
-		return null
+		# Warten kann er bei den Stapeln, nicht am Versand.
+		return Duty.new(&"parken", order).mount(jack).drive(who.home) if jack.position.distance_to(who.home) > Balance.CREW_APART_AT_STACK else null
 	pallet = Pallet.create()
 	pallet.by_crew = true
 	game.add_child(pallet)
@@ -227,17 +262,20 @@ func _unit_at(there: int) -> int:
 
 ## Von unten: Was oben liegt, holt der Stapler herunter.
 func _source(good: StringName) -> Pallet:
-	var best: Pallet = null
-	var least := INF
+	var all := _sources(good)
+	return all[0] if all else null
+
+
+## Alles, woraus er diese Ware greifen kann: Angebrochene zuerst, sonst die nächste.
+func _sources(good: StringName) -> Array[Pallet]:
+	var ways := {}
 	for found in game.pick_sources(good):
-		if not is_within_reach(found) or good not in found.crates:
-			continue
-		# Angebrochene zuerst, sonst die nächste.
-		var far := found.global_position.distance_to(jack.position) + found.crates.size() * 0.1
-		if far < least:
-			least = far
-			best = found
-	return best
+		if is_within_reach(found) and good in found.crates:
+			ways[found] = found.global_position.distance_to(jack.position) + found.crates.size() * 0.1
+	var result: Array[Pallet] = []
+	result.assign(ways.keys())
+	result.sort_custom(func(one: Pallet, other: Pallet) -> bool: return ways[one] < ways[other])
+	return result
 
 
 static func is_within_reach(found: Pallet) -> bool:
@@ -246,16 +284,41 @@ static func is_within_reach(found: Pallet) -> bool:
 
 func _pick(there: int) -> Duty:
 	var good := goods[there]
-	var source := _source(good)
-	if source == null:
+	var sources := _sources(good)
+	if sources.is_empty():
 		stuck = Duty.NO_GOODS
 		return null
+	var source := sources[0]
 	var walks := _plans > 1
-	var stop := {} if walks else _stop_beside(source)
+	var stop := {}
+	if not walks or _walks_meanwhile:
+		# Ist vor der einen kein Platz, nimmt er dieselbe Ware von der nächsten.
+		for other in sources:
+			stop = _stop_beside(other)
+			if stop:
+				source = other
+				break
+	if walks and _walks_meanwhile and not stop.is_empty():
+		# Der Platz ist frei geworden: weiter mit dem Gerät.
+		_plans = 0
+		_walks_meanwhile = false
+		walks = false
+	if walks and _walks_meanwhile and not _comes_close and (jack.position.distance_to(source.global_position) > Balance.CREW_WALKS_FAR or Crew.is_before_a_rack(game, jack.position)):
+		# Nicht quer durch die Halle tragen, und mit dem Gerät niemandem den Halteplatz nehmen: einmal je Ware
+		# stellt er es in der Nähe ab, ein paar Meter vor dem Regal.
+		return _come_close(source)
 	if stop.is_empty() and not walks:
+		if not _comes_close and jack.position.distance_to(source.global_position) > Balance.CREW_WALKS_FAR:
+			# Gewartet wird bei der Ware. Am Stapel stünde er dem Nächsten im Weg und hätte die Fahrt noch vor sich.
+			return _come_close(source)
 		stuck = Duty.NO_SPACE
 		return null
+	waits_at = Vector3.INF
 	claim.assign(stop.get("stands", []))
+	for other in game.crew.members():
+		# Wer noch weit weg ist, sucht sich nachher einen anderen Platz.
+		if other != who and other.picking and other.picking != self and _is_near(claim, other.picking.claim):
+			other.picking.claim.clear()
 	stuck = &""
 	_from = source
 	var duty := Duty.new(&"packen", order)
@@ -270,7 +333,16 @@ func _pick(there: int) -> Duty:
 		duty.take(source, many, good).put(pallet, plan)
 		there += many
 		left -= many
+		if walks and _walks_meanwhile:
+			# Nach jedem Gang sieht er nach, ob der Platz inzwischen frei ist.
+			break
 	return duty
+
+
+func _come_close(source: Pallet) -> Duty:
+	_comes_close = true
+	waits_at = game.crew.free_floor(source.global_position, 3.0, true).origin
+	return Duty.new(&"heran", order).mount(jack).drive(waits_at)
 
 
 ## Wo das Gerät hält, damit seine Palette neben der Ware steht und man dazwischen Platz hat: {at, look}.
@@ -285,6 +357,7 @@ func _stop_beside(source: Pallet) -> Dictionary:
 		var along := out.cross(Vector3.UP)
 		var half := Pallet.SIZE.z / 2 if side.z != 0.0 else Pallet.SIZE.x / 2
 		var middle := source.global_position * Vector3(1, 0, 1) + out * (half + AISLE + Pallet.SIZE.x / 2)
+		var trips := {}
 		for shift in SHIFTS:
 			for way: float in [1.0, -1.0]:
 				var back := along * way
@@ -294,10 +367,12 @@ func _stop_beside(source: Pallet) -> Dictionary:
 				var stands: Array[Vector3] = [at, middle + along * shift, at - back * STANDS]
 				if _is_claimed(stands) or _shuns.any(func(place: Vector3) -> bool: return place.distance_to(at) < 0.5):
 					continue
-				var from := at - jack.position
+				if not trips.has(way):
+					trips[way] = _trip(at)
+				var trip: Dictionary = trips[way]
 				# Am liebsten so, wie er ohnehin ankommt: Wenden schwenkt im Gang weit aus.
-				var far := from.length() + absf(shift) * 2.0 + 3.0 * (1.0 + from.normalized().dot(back))
-				if from.length() < 0.3:
+				var far: float = trip.far + absf(shift) * 2.0 + 4.0 * (1.0 + trip.comes.dot(back))
+				if at.distance_to(jack.position) < 0.3:
 					# Steht schon richtig.
 					far = -1.0
 				if far < least:
@@ -306,19 +381,46 @@ func _stop_beside(source: Pallet) -> Dictionary:
 	return best
 
 
+## Wie weit es dorthin ist, und aus welcher Richtung er ankommt. Um ein Regal herum ist das eine andere als die Luftlinie.
+func _trip(at: Vector3) -> Dictionary:
+	var way := who.lanes.path(jack.position, at)
+	var far := 0.0
+	var comes := Vector3.ZERO
+	for i in range(1, way.size()):
+		var leg := (way[i] - way[i - 1]) * Vector3(1, 0, 1)
+		far += leg.length()
+		if leg.length() > 0.5:
+			comes = leg.normalized()
+	return {"far": far, "comes": comes}
+
+
 ## Will dort schon ein anderer halten?
 func _is_claimed(stands: Array[Vector3]) -> bool:
+	var far := jack.position.distance_to(stands[0])
 	for stower in game.stowers():
-		for theirs in stower.claims():
-			if stands.any(func(at: Vector3) -> bool: return at.distance_to(theirs) < Balance.CREW_STAND_GAP):
-				return true
+		if _is_near(stands, stower.claims()) and _counts(stower.truck.position.distance_to(stands[0]), far):
+			return true
 	for other in game.crew.members():
 		if other == who or other.picking == null or other.picking == self:
 			continue
-		for theirs in other.picking.claim:
-			if stands.any(func(at: Vector3) -> bool: return at.distance_to(theirs) < Balance.CREW_STAND_GAP):
-				return true
+		if _is_near(stands, other.picking.claim) and _counts(other.jack.position.distance_to(stands[0]), far):
+			return true
 	return false
+
+
+static func _is_near(stands: Array[Vector3], theirs: Array[Vector3]) -> bool:
+	return theirs.any(func(there: Vector3) -> bool: return stands.any(func(at: Vector3) -> bool: return at.distance_to(there) < Balance.CREW_STAND_GAP))
+
+
+## Wer noch weit weg ist, hält niemandem den Platz frei, der näher dran ist.
+static func _counts(theirs: float, own: float) -> bool:
+	return theirs < Balance.CREW_CLAIMS or theirs <= own
+
+
+## Ein anderer war schneller an seinem Halteplatz. Ist er fast da, sucht er sich einen neuen.
+func _is_outrun() -> bool:
+	return who.duty != null and who.duty.kind == &"packen" and claim.is_empty() and _plans < 2 and who.grip.goods.is_empty() \
+			and is_instance_valid(_from) and jack.position.distance_to(_from.global_position) < Balance.CREW_CLAIMS
 
 
 ## Steht dort schon ein anderer?

@@ -7,6 +7,9 @@ extends SceneTree
 ## Eigene Szenen: je eine Datei in tools/benchmark_scenes, siehe benchmark_scene.gd.
 ## skripte: statt der Szenen, was jedes Skript je Bild und je Physikschritt kostet.
 ## zaehlen: Zeichenaufrufe, Dreiecke, Körper und Grafikspeicher statt Zeiten; hängt nicht davon ab, was nebenher läuft.
+## grenzen: die kurze feste Messung (etwa anderthalb Minuten) mit Grenzwert je Raum, siehe LIMITS. Setzt 1080p, hoch und regal
+## selbst, braucht --fixed-fps 60 und endet mit Fehlercode 1, wenn ein Raum darüber liegt. Jeder Raum läuft dreimal gleich ab,
+## von jedem Bild zählt das schnellste: So bleiben die eigenen Kosten übrig, auch wenn nebenher etwas läuft.
 ## werte=<Datei>: schreibt alle Bilder einzeln heraus, für benchmark_compare.gd.
 ##
 ## Alle Zeiten in Millisekunden. Bild: Abstand zweier Bilder. Skript: alles zwischen Bildbeginn und
@@ -23,6 +26,14 @@ extends SceneTree
 
 const GOAL := 1000.0 / 60.0
 const SECONDS := 12.0
+## Ab hier ist ein einzelnes Bild ein Hänger (ms).
+const HITCH := 50.0
+## Raum -> so viele Zeichenaufrufe je Bild im Schnitt darf er kosten. Sie hängen nicht vom Rechner ab: Wer Deko, Ware oder
+## Kleidung dazutut und darüber liegt, fasst Teile zusammen, statt die Grenze anzuheben.
+const LIMITS := {"gasse": 1500, "obst": 1700, "tore": 1700, "chefbuero": 2500, "luftbild": 2000}
+## Für alle Räume: 90 fps im Mittel, 60 fps im langsamsten Hundertstel, gemessen auf einer RTX 3080 mit Ryzen 5900X.
+const MOST_MEAN := 1000.0 / 90.0
+const MOST_SLOW := 1000.0 / 60.0
 const OWN_SCENES := "res://tools/benchmark_scenes"
 ## Bodenreihen, mit den Gängen, die auch im Spiel dazwischen bleiben.
 const FLOOR_ROWS: Array[float] = [-5.0, 0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0]
@@ -48,6 +59,8 @@ var _shelves := false
 var _photos := false
 var _scripts := false
 var _count := false
+var _limits := false
+var _over := 0
 var _values: FileAccess
 var _wanted: Array[String] = []
 ## Name -> Szene aus einer eigenen Datei.
@@ -80,6 +93,11 @@ func _initialize() -> void:
 			"bilder": _photos = true
 			"skripte": _scripts = true
 			"zaehlen": _count = true
+			"grenzen":
+				_limits = true
+				_shelves = true
+				_size = Vector2i(1920, 1080)
+				_quality = Game.Quality.HIGH
 			_:
 				if word.begins_with("werte="):
 					_values = FileAccess.open(word.trim_prefix("werte="), FileAccess.WRITE)
@@ -135,8 +153,7 @@ func _run() -> void:
 			stand(Vector3(0, 0, 18), 0.6, spot[1])
 			await _wait(1.0)
 			print(spot[0])
-			_cost_of(&"_process")
-			_cost_of(&"_physics_process")
+			await _cost_of_scripts(6.0)
 	elif _count:
 		await _count_load()
 	else:
@@ -151,7 +168,11 @@ func _run() -> void:
 				await _scene(title, own.set_up, own.move, own.seconds)
 				own.tear_down()
 		_print_load()
-	quit()
+	if _limits:
+		print("Dabei: %d Leute an Hand-Geräten, davon %d BT-Fahrer, dazu %d Staplerfahrer" % [get_nodes_in_group("crew").size(),
+				_game.crew.haulers().size(), _game.stowers().size()])
+		print("GRENZEN: %s" % ("alle Räume eingehalten" if _over == 0 else "%d Räume darüber" % _over))
+	quit(mini(_over, 1))
 
 
 ## Was der Rechner zu tun bekommt, statt wie lange er braucht: gleich auch dann, wenn nebenher viel läuft.
@@ -180,27 +201,79 @@ func _print_load() -> void:
 	print("Rechner: Mitte %.2f, längste %.2f" % [times[10], times[-1]])
 
 
-## Ruft die Methode aller Knoten eines Skripts wiederholt auf und nennt die mittlere Zeit in Mikrosekunden.
-func _cost_of(method: StringName) -> void:
-	var nodes := {}
-	for node in root.find_children("*", "", true, false):
-		var script: Script = node.get_script()
-		if script and node.has_method(method) and not node is Edge and node.can_process() \
-				and (node.is_processing() if method == &"_process" else node.is_physics_processing()):
-			nodes.get_or_add(script.resource_path.get_file(), []).append(node)
-	var lines := []
-	for file: String in nodes:
-		var times := []
-		for i in 60:
-			var from := Time.get_ticks_usec()
-			for node: Node in nodes[file]:
-				node.call(method, 0.0001)
-			times.append(Time.get_ticks_usec() - from)
-		times.sort()
-		lines.append([times[30], times[-1], file, nodes[file].size()])
-	lines.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	for line: Array in lines.slice(0, 14):
-		print("  %-18s %-22s %3d Knoten  Mitte %6d µs, längste %6d µs" % [method, line[2], line[3], line[0], line[1]])
+## Was jedes Skript im laufenden Spiel kostet: Statt der Engine ruft ein Schrittmacher alle Knoten auf und stoppt je Skript
+## die Zeit. Schnitt je Bild, dazu das teuerste Hundertstel, denn daraus werden Ruckler. Läuft auch mit --headless.
+func _cost_of_scripts(seconds: float) -> void:
+	var pacer := Pacer.new()
+	root.add_child(pacer)
+	await _wait(seconds)
+	pacer.print_costs()
+	pacer.let_go()
+	pacer.queue_free()
+
+
+class Pacer extends Node:
+	var _taken := {&"_process": [], &"_physics_process": []}
+	## [Methode, Skript] -> Mikrosekunden je Bild
+	var _costs := {}
+	var _age := 0
+
+	func _process(delta: float) -> void:
+		if _age % 60 == 0:
+			_take(&"_process")
+			_take(&"_physics_process")
+		_age += 1
+		_call_all(&"_process", delta)
+
+	func _physics_process(delta: float) -> void:
+		_call_all(&"_physics_process", delta)
+
+	## Auch was erst im Lauf dazukommt.
+	func _take(method: StringName) -> void:
+		for node in get_tree().root.find_children("*", "", true, false):
+			var script: Script = node.get_script()
+			if script == null or node == self or node is Edge or not node.has_method(method) \
+					or not (node.is_processing() if method == &"_process" else node.is_physics_processing()):
+				continue
+			_taken[method].append([node, script.resource_path.get_file()])
+			if method == &"_process":
+				node.set_process(false)
+			else:
+				node.set_physics_process(false)
+
+	func _call_all(method: StringName, delta: float) -> void:
+		var spent := {}
+		for entry: Array in _taken[method]:
+			if is_instance_valid(entry[0]) and entry[0].is_inside_tree() and entry[0].can_process():
+				var from := Time.get_ticks_usec()
+				entry[0].call(method, delta)
+				spent[entry[1]] = spent.get(entry[1], 0) + Time.get_ticks_usec() - from
+		for file: String in spent:
+			_costs.get_or_add([method, file], []).append(spent[file])
+
+	func let_go() -> void:
+		for method: StringName in _taken:
+			for entry: Array in _taken[method]:
+				if is_instance_valid(entry[0]):
+					if method == &"_process":
+						entry[0].set_process(true)
+					else:
+						entry[0].set_physics_process(true)
+
+	func print_costs() -> void:
+		var lines := []
+		for key: Array in _costs:
+			var all: Array = _costs[key]
+			all.sort()
+			lines.append([all.reduce(func(a: int, b: int) -> int: return a + b) / all.size(), all[int(all.size() * 0.99)], all[-1], key[0], key[1]])
+		lines.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		var total := 0
+		for line: Array in lines:
+			total += line[0]
+		print("  zusammen %d µs" % total)
+		for line: Array in lines.slice(0, 26):
+			print("  %6d µs, 99 %% %6d, längste %6d  %s %s" % line)
+
 
 
 func _scenes() -> void:
@@ -283,8 +356,24 @@ func _is_wanted(title: String) -> bool:
 
 
 func _scene(title: String, set_up: Callable, move: Callable, seconds := SECONDS) -> void:
-	if not _is_wanted(title):
+	if not _is_wanted(title) or (_limits and not LIMITS.has(title)):
 		return
+	if _limits:
+		var passes: Array[Array] = []
+		for i in 3:
+			await _measure(set_up, move, 4.0)
+			passes.append(_frames.duplicate())
+		_judge(title, passes)
+		return
+	await _measure(set_up, move, seconds)
+	_print_result(title)
+	if _photos:
+		await RenderingServer.frame_post_draw
+		DirAccess.make_dir_recursive_absolute("user://benchmark")
+		root.get_texture().get_image().save_png("user://benchmark/%s.png" % title)
+
+
+func _measure(set_up: Callable, move: Callable, seconds: float) -> void:
 	set_up.call()
 	# Bis Texturen, Schatten und die zeitliche Glättung zur Ruhe kommen; Ereignisse zählen von Anfang an.
 	await _wait(0.7)
@@ -299,11 +388,54 @@ func _scene(title: String, set_up: Callable, move: Callable, seconds := SECONDS)
 	_measuring = false
 	for action in ["move_forward", "move_left"]:
 		Input.action_release(action)
-	_print_result(title)
-	if _photos:
-		await RenderingServer.frame_post_draw
-		DirAccess.make_dir_recursive_absolute("user://benchmark")
-		root.get_texture().get_image().save_png("user://benchmark/%s.png" % title)
+
+
+## Von jedem Bild das schnellste der Durchgänge gegen die Grenzen des Raums.
+func _judge(title: String, passes: Array[Array]) -> void:
+	var times: Array[float] = []
+	var rows: Array[PackedFloat32Array] = []
+	var draws := 0.0
+	var own := [0.0, 0.0, 0.0, 0.0]
+	var count: int = passes.map(func(frames: Array) -> int: return frames.size()).min()
+	for i in count:
+		var quickest: PackedFloat32Array = passes[0][i]
+		for frames in passes:
+			if frames[i][0] < quickest[0]:
+				quickest = frames[i]
+		times.append(quickest[0])
+		rows.append(quickest)
+		draws += quickest[6] / count
+		for part in 4:
+			own[part] += quickest[[1, 2, 3, 5][part]] / count
+	var sum := func(all: Array) -> float: return all.reduce(func(one: float, other: float) -> float: return one + other, 0.0)
+	var mean: float = sum.call(times) / count
+	times.sort()
+	var slow := times.slice(-maxi(count / 100, 1))
+	var last: float = sum.call(slow) / slow.size()
+	var faults := PackedStringArray()
+	if mean > MOST_MEAN:
+		faults.append("im Mittel unter 90 fps")
+	if last > MOST_SLOW:
+		faults.append("langsamstes 1 % unter 60 fps")
+	if draws > LIMITS[title]:
+		faults.append("mehr als %d Zeichenaufrufe" % LIMITS[title])
+	_over += 1 if faults else 0
+	print("%-10s %4.0f fps, langsamstes 1 %% %4.0f fps, %4d Zeichenaufrufe | Skript %.1f, Physik %.1f, Zeichnen %.1f, GPU %.1f ms | %s" % [
+			title, 1000.0 / mean, 1000.0 / last, draws, own[0], own[1], own[2], own[3], ", ".join(faults) if faults else "gut"])
+	# Dasselbe ungefiltert: Ein einmaliger Hänger fiele oben heraus, weil derselbe Durchlauf sonst schneller war.
+	var all: Array[float] = []
+	for frames in passes:
+		for frame: PackedFloat32Array in frames:
+			all.append(frame[0])
+	all.sort()
+	var tail := all.slice(-maxi(all.size() / 100, 1))
+	print("           alle Bilder: %4.0f fps, langsamstes 1 %% %4.0f fps, längstes %.0f ms, %d von %d über %d ms" % [
+			1000.0 * all.size() / sum.call(all), 1000.0 * tail.size() / sum.call(tail), all[-1],
+			all.filter(func(time: float) -> bool: return time > HITCH).size(), all.size(), HITCH])
+	# Die fünf längsten: Wer macht den Ruckler?
+	rows.sort_custom(func(one: PackedFloat32Array, other: PackedFloat32Array) -> bool: return one[0] > other[0])
+	print("           längste: %s" % "; ".join(rows.slice(0, 5).map(func(row: PackedFloat32Array) -> String:
+			return "%.0f = %.1f + %.1f + %.1f" % [row[0], row[1], row[2], row[3]])))
 
 
 func _begin_frame() -> void:

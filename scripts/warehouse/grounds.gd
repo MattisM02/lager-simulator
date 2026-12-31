@@ -42,7 +42,7 @@ const PIPE_STEP := 12.0
 ## Nachbarhallen: Mitte (x/z), Größe, Drehung in Grad (0 = Tore nach Süden), Farbe, Schriftzug.
 const NEIGHBOURS := [
 	[Vector2(-36, -122), Vector3(58, 10, 26), 0.0, Color(0.13, 0.3, 0.5), "KÜHLHAUS WEST"],
-	[Vector2(34, -125), Vector3(46, 8.5, 24), 0.0, Color(0.55, 0.16, 0.08), "MÖBEL-DEPOT"],
+	[Vector2(34, -125), Vector3(46, 8.5, 24), 0.0, Color(0.55, 0.16, 0.08), "MÖBELLAGER"],
 	[Vector2(108, 14), Vector3(64, 11, 30), -90.0, Color(0.12, 0.36, 0.24), "PAKETZENTRUM"],
 	[Vector2(-52, 122), Vector3(52, 9, 26), 180.0, Color(0.5, 0.33, 0.06), "BAUSTOFFE"],
 	[Vector2(44, 124), Vector3(60, 10, 28), 180.0, Color(0.2, 0.24, 0.3), "GETRÄNKELOGISTIK"],
@@ -573,7 +573,7 @@ static func flood(parent: Node3D, at: Vector3, way: Vector3, angle: float, reach
 	light.transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.normalized().y) < 0.99 else Vector3.BACK), at)
 	light.light_color = color
 	light.light_energy = energy
-	light.light_cull_mask = ~Layers.INDOOR & 0xFFFFFFFF
+	light.light_cull_mask = ~(Layers.INDOOR | Layers.OFFICE_FLOOR) & 0xFFFFFFFF
 	light.spot_range = reach
 	light.spot_angle = angle
 	light.spot_attenuation = 0.9
@@ -594,7 +594,7 @@ static func headlights(parent: Node3D, at: Vector3) -> Node3D:
 	beam.rotation_degrees.x = -7.0
 	beam.light_color = Color(1.0, 0.94, 0.82)
 	beam.light_energy = 9.0
-	beam.light_cull_mask = ~Layers.INDOOR & 0xFFFFFFFF
+	beam.light_cull_mask = ~(Layers.INDOOR | Layers.OFFICE_FLOOR) & 0xFFFFFFFF
 	beam.spot_range = 24.0
 	beam.spot_angle = 32.0
 	beam.spot_attenuation = 0.9

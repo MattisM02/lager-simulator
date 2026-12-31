@@ -32,9 +32,7 @@ func step(next: Transform3D, delta: float) -> bool:
 	for pallet in _near():
 		for i in to_boxes.size():
 			var box: Dictionary = to_boxes[i]
-			if box.low > pallet.global_position.y + pallet.height() - 0.02 or box.high < pallet.global_position.y + 0.02:
-				continue
-			var hit := Shoving.overlap(box.rect, Shoving.rect_of(pallet))
+			var hit := _meets(box, pallet)
 			if hit.is_empty() or _was_deeper(from_boxes[i].rect, pallet, hit):
 				continue
 			# Dreht sie sich weg, bleibt von der Berührung ein Rest.
@@ -68,9 +66,7 @@ func ease_out(next: Transform3D, most: float) -> Variant:
 		var boxes := _boxes(next)
 		for pallet in near:
 			for i in boxes.size():
-				if boxes[i].low > pallet.global_position.y + pallet.height() - 0.02 or boxes[i].high < pallet.global_position.y + 0.02:
-					continue
-				var hit := Shoving.overlap(boxes[i].rect, Shoving.rect_of(pallet))
+				var hit := _meets(boxes[i], pallet)
 				if not hit.is_empty() and not _was_deeper(from_boxes[i].rect, pallet, hit) and hit.depth > out.length():
 					out = -hit.way * (hit.depth + 0.001)
 		if out == Vector3.ZERO:
@@ -79,6 +75,15 @@ func ease_out(next: Transform3D, most: float) -> Variant:
 		if next.origin.distance_to(now.origin) > most + 0.02:
 			return null
 	return null
+
+
+## Berührung eines Kastens aus _boxes mit dieser Palette, siehe Shoving.overlap. Die Stapelhöhe zuletzt:
+## Bei gemischten Stapeln ist sie teuer, und fast immer steht die Palette ohnehin daneben.
+func _meets(box: Dictionary, pallet: Pallet) -> Dictionary:
+	if box.high < pallet.global_position.y + 0.02:
+		return {}
+	var hit := Shoving.overlap(box.rect, Shoving.rect_of(pallet))
+	return {} if hit.is_empty() or box.low > pallet.global_position.y + pallet.height() - 0.02 else hit
 
 
 ## Leere Stapel geben nicht nach: Die Gabel kommt nur von vorn hinein.

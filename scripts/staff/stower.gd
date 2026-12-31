@@ -2,8 +2,8 @@ class_name Stower
 extends Node3D
 ## Der Einlagerer: fährt mit seinem Stapler Paletten aus dem Wareneingang in freie Fächer, erst auf den leeren Greifplatz
 ## unten, dann als Reserve darüber. Er stellt nach (Reserve herunter auf den leeren Greifplatz) und räumt leere Paletten ab.
-## Er ist so fest wie jedes Fahrzeug und hält vor Leuten, Fahrzeugen und Ware an. Steht ihm lange jemand im Weg oder
-## steckt jemand in ihm, gibt er nach und lässt sich durchgehen: Eingeklemmt wird niemand.
+## Er ist so fest wie jedes Fahrzeug und hält vor Leuten, Fahrzeugen und Ware an. Steht ihm lange jemand im
+## Weg, setzt er zurück. Nur wer schon in ihm steckt, kommt hindurch wieder heraus: Eingeklemmt wird niemand.
 ## Prämie gibt es nur fürs eigene Einlagern: Wer schneller ist als er, verdient daran.
 ## Alles, was ihn ausmacht, steht hier. Der Host rechnet, beim Gast ist remote wahr und follow() zeigt nur (siehe shared()).
 
@@ -63,13 +63,25 @@ var _way := PackedVector3Array()
 var _scanned := false
 var _pause := 0.0
 var _blocked := 0.0
+## So lange (s) hält ihn schon etwas auf, das sein Umriss sonst träfe, und andersherum als auf dem kurzen Weg dreht er so.
+var _bumped := 0.0
+var _spin := 0.0
+## So oft stieß er beim Drehen schon an und versuchte es andersherum.
+var _swings := 0
+var _shunts_at := 0
+## So lange (s) wartet er noch, bis ein BT vorbei ist.
+var _holds := 0.0
 var _full := false
 ## Wo die Palette stand, als er losfuhr. Schiebt sie jemand weg, plant er neu.
 var _from: Vector3
-## Er hat lange genug gewartet und fährt durch, bis niemand mehr in ihm steht.
-var _yields := false
+## Was dort stand, wo er zuletzt nachsah, und auf wen er deshalb wartet, zuletzt in diesem Bild.
+var _found: Variant = null
+var _waits_on: Variant = null
+var _waited_at := -1000
 ## So lange (s) steht ihm schon jemand im Weg.
 var _asks := 0.0
+## Wie oft er schon vergebens um Platz gebeten hat.
+var _vain := 0
 ## So viele Wege hat er in diesem Nachdenken schon geprüft, siehe TRIES.
 var _tries := 0
 
@@ -154,7 +166,7 @@ func follow(state: Dictionary) -> void:
 	if state.is_empty():
 		_leave()
 		return
-	_hire()
+	_hire(true)
 	truck.position = state.at
 	truck.rotation.y = state.yaw
 	_set_fork(state.fork)
@@ -182,11 +194,16 @@ func _leave() -> void:
 	truck = null
 
 
-func _hire() -> void:
+## anywhere: Wo er steht, bestimmt gleich jemand anders.
+func _hire(anywhere := false) -> void:
 	if truck:
 		return
+	# Jeder an seinem Platz, der vierte wartet, bis einer weg ist: Zwei Stapler ineinander kämen nicht mehr auseinander.
+	var start := HOMES[HOMES.size() - 1 - number % HOMES.size()]
+	if not anywhere and _game.stowers().any(func(other: Stower) -> bool: return other.truck != null and other.truck.position.distance_to(start) < 3.0):
+		return
 	truck = Forklift.new()
-	truck.position = HOMES[-1]
+	truck.position = start
 	truck.rotation.y = PI
 	add_child(truck)
 	# Er fährt auf Wegen statt mit Physik, und niemand sonst steigt hier auf.
@@ -209,8 +226,7 @@ func _process(_delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if truck:
 		truck._animate(delta)
-		_yields = _yields and _is_taken(truck.position, BODY + Vector3.ONE * 0.3, Layers.PLAYER | Layers.VEHICLE)
-		truck.collision_layer = 0 if _yields or _is_taken(truck.position, BODY, Layers.PLAYER | Layers.VEHICLE) else Layers.VEHICLE
+		_lets_out()
 	if remote:
 		return
 	if not is_hired():
@@ -223,6 +239,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_retiring = 0.0
 		_hire()
+		if truck == null:
+			return
 	truck.speed = 0.0
 	_pause = maxf(_pause - delta, 0.0)
 	if _steps:
@@ -511,9 +529,10 @@ func _work(delta: float) -> void:
 		Step.DRIVE:
 			_drive(step[1], delta)
 		Step.LIFT:
-			if _waits_for_people(Vector3.ZERO, absf(angle_difference(truck.rotation.y, step[2])) > 0.05, delta):
+			if _waits_for_people(Vector3.ZERO, _swing_left(step[2]), delta):
 				return
-			if _waits(truck.position, Vector3(1.6, 1.0, 1.6), delta) or not _turn_to(step[2], delta):
+			# Woran die Gabel wirklich stieße, weiß _turn_to und dreht dann andersherum oder rangiert.
+			if not _turn_to(step[2], delta):
 				return
 			_set_fork(move_toward(truck.fork_height, step[1], Vehicle.FORK_SPEED * _game.progress.fork_factor(&"stapler") * delta))
 			if is_equal_approx(truck.fork_height, step[1]):
@@ -539,7 +558,11 @@ func _drive(goal: Vector3, delta: float) -> void:
 	if gap.length() < 0.05:
 		_way.remove_at(0)
 		return
+	_holds -= delta
+	if _holds > 0.0:
+		return
 	if not _is_way_clear():
+		_notes(_found)
 		_blocked += delta
 		if _blocked > Balance.STOWER.patience:
 			# Neu nachsehen: Der Weg führt dann um das Hindernis herum.
@@ -557,7 +580,7 @@ func _drive(goal: Vector3, delta: float) -> void:
 
 func _slide(goal: Vector3, delta: float) -> void:
 	var gap := goal - truck.position
-	if _waits_for_people(gap, false, delta) or _waits(truck.position + gap.normalized() * 1.4, FRONT, delta):
+	if _waits_for_people(gap, 0.0, delta) or gap.length() > StaffDrive.NEARLY and _waits(truck.position + gap.normalized() * 1.4, FRONT, delta):
 		return
 	_move(goal, _pace() * 0.4, delta)
 	if truck.position.distance_to(goal) < 0.01:
@@ -566,7 +589,10 @@ func _slide(goal: Vector3, delta: float) -> void:
 
 func _move(goal: Vector3, pace: float, delta: float) -> void:
 	var before := truck.position
-	truck.position = truck.position.move_toward(goal, pace * delta)
+	var at := truck.position.move_toward(goal, pace * delta)
+	# Unter Paletten und in Fächer gehört die Gabel beim Einschieben hinein, in andere Geräte nicht.
+	if at != before and not _bumps(at, truck.rotation.y, delta, Layers.VEHICLE if _steps[0][0] == Step.SLIDE else Layers.SOLID | Layers.LOOSE):
+		truck.position = at
 	truck.speed = (truck.position - before).dot(-truck.global_basis.z) / delta
 
 
@@ -574,30 +600,261 @@ func _pace() -> float:
 	return Balance.STOWER.speed * _game.progress.drive_factor(&"stapler")
 
 
+## Schwenkte er mit Gabel oder Ladung in etwas hinein, dreht er andersherum. Geht auch das nicht, wartet er.
 func _turn_to(yaw: float, delta: float) -> bool:
-	truck.rotation.y = rotate_toward(truck.rotation.y, yaw, deg_to_rad(Balance.STOWER.turn) * delta)
-	return absf(angle_difference(truck.rotation.y, yaw)) < 0.005
+	var left := angle_difference(truck.rotation.y, yaw)
+	if absf(left) < 0.005:
+		_spin = 0.0
+		_swings = 0
+		return true
+	if signf(left) == _spin:
+		_spin = 0.0
+	var turn := minf(deg_to_rad(Balance.STOWER.turn) * delta, absf(left)) * (_spin if _spin else signf(left))
+	if not _bumps(truck.position, truck.rotation.y + turn, delta):
+		truck.rotation.y += turn
+	elif _spin == 0.0 and not _touches(truck.position, truck.rotation.y - turn):
+		_spin = -signf(left)
+		_swings += 1
+		if _swings > Balance.STOWER.swings:
+			_leaves_swinging(yaw)
+	elif _bumped > 1.0:
+		_shunt(yaw)
+	return false
+
+
+## Er stieß auf beiden Seiten an und pendelte dazwischen, ohne je länger zu stehen: Kein anderer Zähler merkt das.
+func _leaves_swinging(yaw: float) -> void:
+	var steps := _steps.duplicate()
+	if _steps[0][0] == Step.DRIVE:
+		_turn_elsewhere(yaw)
+	if _steps == steps and _swings > Balance.STOWER.swings * 3:
+		_swings = 0
+		_back_out()
+		if _steps == steps:
+			_give_up()
+
+
+## Dreht sich dorthin zurück, wo es gerade hinausgeht, fährt ein Stück und dreht erst dort ganz herum. Wer zwischen zwei Sachen
+## steht, kommt nur so heraus.
+func _turn_elsewhere(yaw: float) -> void:
+	if Engine.get_physics_frames() < _shunts_at:
+		return
+	_shunts_at = Engine.get_physics_frames() + Engine.physics_ticks_per_second
+	var here := truck.rotation.y
+	for side: float in [0.0, 1.0, -1.0]:
+		for i in range(0 if side == 0.0 else 1, 1 if side == 0.0 else 8):
+			var faces := here + side * i * 0.4
+			if _touches(truck.position, faces):
+				break
+			for way: float in [1.0, -1.0]:
+				for far in range(1, 7):
+					var at := truck.position + Basis(Vector3.UP, faces).z * way * far * 0.5
+					if _touches(at, faces):
+						break
+					if far % 2 == 0 and _turns_free(at, faces, yaw):
+						_steps.push_front([Step.SLIDE, at])
+						_steps.push_front([Step.LIFT, truck.fork_height, faces])
+						_swings = 0
+						_spin = 0.0
+						return
+
+
+func _turns_free(at: Vector3, from: float, yaw: float) -> bool:
+	var short := angle_difference(from, yaw)
+	return [short, short - TAU * signf(short)].any(func(turn: float) -> bool:
+		var steps := ceili(absf(turn) / 0.25)
+		return not range(1, steps + 1).any(func(i: int) -> bool: return _touches(at, from + turn * i / steps)))
+
+
+## So herum kommt er hier nicht weiter. Er rangiert: gerade vor oder zurück bis dorthin, wo er am weitesten weiterdrehen kann. Steht er
+## dafür schon richtig, weil der Kollege auf der anderen Seite inzwischen weg ist, dreht er dort herum.
+func _shunt(yaw: float) -> void:
+	if Engine.get_physics_frames() < _shunts_at:
+		return
+	_shunts_at = Engine.get_physics_frames() + Engine.physics_ticks_per_second
+	var here := truck.rotation.y
+	var best := _left_over(truck.position, yaw)
+	best.x -= 0.2
+	var goal := Vector3.INF
+	# Gleich geht es gerade in ein Fach: Dafür steht er schon in der Reihe und bleibt dort.
+	var ways: Array[Vector3] = []
+	if _steps[0][0] == Step.DRIVE:
+		ways = [truck.global_basis.z.normalized(), -truck.global_basis.z.normalized()]
+	for way in ways:
+		for i in range(1, 9):
+			var at := truck.position + way * i * 0.4
+			if _touches(at, here):
+				break
+			var over := _left_over(at, yaw)
+			if over.x < best.x:
+				best = over
+				goal = at
+	if goal.is_finite():
+		_steps.push_front([Step.SLIDE, goal])
+		_bumped = 0.0
+		_swings = 0
+		_spin = best.y
+	elif best.y != _spin and not _touches(truck.position, here - 0.25 * (_spin if _spin else signf(angle_difference(here, yaw)))):
+		_spin = best.y
+		_swings += 1
+		if _swings > Balance.STOWER.swings:
+			_leaves_swinging(yaw)
+
+
+## Wie viel Drehung dort fehlte, wenn er bis zum ersten Hindernis drehte (x), und ob andersherum (y wie _spin).
+func _left_over(at: Vector3, yaw: float) -> Vector2:
+	var short := angle_difference(truck.rotation.y, yaw)
+	var best := Vector2(INF, 0.0)
+	for turn: float in [short, short - TAU * signf(short)]:
+		var steps := ceili(absf(turn) / 0.25)
+		var done := 0
+		while done < steps and not _touches(at, truck.rotation.y + turn * (done + 1) / steps):
+			done += 1
+		var over := absf(turn) * (steps - done) / steps
+		if over < best.x:
+			best = Vector2(over, 0.0 if turn == short else -signf(short))
+	return best
+
+
+## Steckt der Spieler in ihm, darf der heraus. Nur für ihn: Für alle anderen bleibt der Stapler immer fest, sonst sähe ihn
+## niemand mehr, sobald er jemanden streift, und alle führen durch ihn und seine Ladung.
+func _lets_out() -> void:
+	var stuck := _is_taken(truck.position, BODY, Layers.PLAYER)
+	if stuck == is_letting_out():
+		return
+	if stuck:
+		_game.player.add_collision_exception_with(truck)
+	else:
+		_game.player.remove_collision_exception_with(truck)
+
+
+func is_letting_out() -> bool:
+	return truck in _game.player.get_collision_exceptions()
+
+
+## Hielte ihn dieser Schritt neu an etwas fest? Dann bleibt er, wo er ist. Dauert es, setzt er zurück oder lässt den Auftrag liegen.
+func _bumps(at: Vector3, yaw: float, delta: float, mask := Layers.SOLID | Layers.LOOSE) -> bool:
+	if not _touches(at, yaw, mask):
+		_bumped = maxf(_bumped - delta, 0.0)
+		return false
+	_notes(_found)
+	_bumped += delta
+	if _bumped > Balance.STOWER.patience * 3.0:
+		_bumped = 0.0
+		var steps := _steps
+		_back_out()
+		if _steps == steps:
+			_give_up()
+	return true
+
+
+## Woran Stapler und Gabel samt Ladung dort tiefer hineinkämen als jetzt. Gerade in ein Fach hinein darf er, siehe _slide. Auf Leute
+## achtet schon _waits_for_people.
+func _touches(at: Vector3, yaw: float, mask := Layers.SOLID | Layers.LOOSE) -> bool:
+	var there := Transform3D(Basis(Vector3.UP, yaw), at)
+	for slim in StaffDrive.SLIMS:
+		var hits := _outline_hits(there, slim, mask)
+		if hits.is_empty():
+			return false
+		var known := _outline_hits(truck.transform, slim, mask).map(func(hit: Dictionary) -> Array: return [hit.rid, hit.shape, hit.part])
+		for hit in hits:
+			if [hit.rid, hit.shape, hit.part] not in known:
+				_found = hit.collider
+				return true
+	return false
+
+
+func _outline_hits(there: Transform3D, slim: float, mask: int) -> Array[Dictionary]:
+	var box := BoxShape3D.new()
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = box
+	query.collision_mask = mask
+	query.exclude = [truck.get_rid()]
+	var hits: Array[Dictionary] = []
+	for part: Array in [[Vector3(1.06, 1.0, 1.96), 0.2], [Vector3(0.84 if cargo() else 0.54, 1.0, 1.4), -1.45]]:
+		box.size = (part[0] - Vector3(slim, 0, slim)).maxf(0.04)
+		query.transform = there * Transform3D(Basis.IDENTITY, Vector3(0, StaffDrive.LOOKS, part[1]))
+		for hit in get_world_3d().direct_space_state.intersect_shape(query, StaffDrive.MOST):
+			hit.part = part[1]
+			hits.append(hit)
+		var room := StaffDrive._outline(query.transform, -box.size.x / 2.0, box.size.x / 2.0, -box.size.z / 2.0, box.size.z / 2.0)
+		for other in _game.crew.forks():
+			if is_instance_valid(other) and other != truck and other.global_position.distance_to(there.origin) < 7.0 \
+					and Geometry2D.intersect_polygons(room, StaffDrive.fork_outline(other)):
+				hits.append({"rid": other.get_rid(), "collider": other, "shape": -1, "part": part[1]})
+	return hits
 
 
 func _set_fork(height: float) -> void:
-	truck.fork_height = height
-	truck.fork.position.y = height
+	truck.set_fork(height)
+
+
+## Fährt er gerade eine Strecke, statt zu rangieren?
+func is_driving() -> bool:
+	return not _steps.is_empty() and _steps[0][0] == Step.DRIVE and not _way.is_empty()
+
+
+## Wartet kurz, siehe RightOfWay.
+func hold(seconds: float, on: Node3D = null) -> void:
+	_holds = maxf(_holds, seconds)
+	_notes(on)
+
+
+func _notes(thing: Variant) -> void:
+	_waits_on = thing
+	_waited_at = Engine.get_physics_frames()
+
+
+## Worauf er gerade wartet, sonst null, siehe Standoff.
+func waiting_on() -> Node3D:
+	return _waits_on if is_instance_valid(_waits_on) and Engine.get_physics_frames() - _waited_at < 20 else null
+
+
+## Kann er seine Stelle jetzt räumen? Mit der Gabel im Regal nicht.
+func can_clear() -> bool:
+	return not _steps.is_empty() and _steps[0][0] in [Step.DRIVE, Step.LIFT] and truck.fork_height <= TRAVEL_HEIGHT + 0.05
+
+
+func has_room_at(at: Vector3) -> bool:
+	var steps := ceili(truck.position.distance_to(at) / 0.4)
+	# Die erste Probe liegt noch bei ihm selbst.
+	return range(2, steps + 1).all(func(i: int) -> bool: return _grid.is_free(truck.position.lerp(at, float(i) / steps))) and not _is_taken(at, ROOM + Vector3(0.4, 0, 0.4), MASK)
+
+
+## Wohin er gerade einschiebt oder herausfährt, sonst unendlich.
+func slides_to() -> Vector3:
+	return _steps[0][1] if _steps and _steps[0][0] == Step.SLIDE else Vector3.INF
+
+
+## Dreht er sich gerade auf der Stelle, mit einem guten Stück vor sich?
+func swings() -> bool:
+	return _steps and _steps[0][0] == Step.LIFT and absf(angle_difference(truck.rotation.y, _steps[0][2])) > 0.2
+
+
+## Macht einem BT die Spur frei und überlegt danach neu, womit er weitermacht.
+func pull_over(at: Vector3, yaw: float) -> void:
+	_way = PackedVector3Array([at])
+	_steps = [[Step.DRIVE, at], [Step.LIFT, truck.fork_height, yaw]]
+	_pause = maxf(_pause, Balance.CREW_MEETS.lets_pass)
 
 
 ## Steht auf den nächsten Metern des Wegs jemand oder etwas?
 func _is_way_clear() -> bool:
 	for far in SIGHT:
 		var at := truck.position
+		var along := Vector3.ZERO
 		for next in _way:
 			var length := at.distance_to(next)
+			along = (next - at) * Vector3(1, 0, 1)
 			at = at.move_toward(next, far)
 			far -= length
 			if far <= 0.0:
 				break
-		if _is_taken(at, FRONT, MASK & ~Layers.WORLD):
+		if _is_taken(at, FRONT, MASK & ~Layers.WORLD, along):
 			return false
 		for member in _game.crew.members():
 			if not member.is_resting() and Vector2(member.global_position.x - at.x, member.global_position.z - at.z).length() < 1.1:
+				_found = member
 				return false
 	return true
 
@@ -620,47 +877,119 @@ func _is_manned(goal: Vector3, at: Vector3) -> bool:
 
 
 ## Steht jemand zu nah, dort wohin er fährt, dreht oder hebt, wartet er. Durch Leute fährt er nie; dauert es, bittet er um Platz.
-func _waits_for_people(way: Vector3, turns: bool, delta: float) -> bool:
+## turn: So weit (Bogenmaß) dreht er dabei noch, mit Vorzeichen. Es zählt nur, wer dort steht, wo die Gabel vorbeikommt.
+func _waits_for_people(way: Vector3, turn: float, delta: float) -> bool:
 	var ahead := way.dot(-truck.global_basis.z) >= 0.0
 	var close := func(who: Vector3) -> bool:
 		var local := truck.to_local(who)
-		if turns:
-			return Vector2(local.x, local.z).length() < 2.1 + Balance.STOWER_KEEPS
+		if turn:
+			return _is_in_swing(local, turn)
 		if absf(local.x) > 0.6 + Balance.STOWER_KEEPS:
 			return false
 		return local.z < 0.0 and local.z > -2.1 - Balance.STOWER_KEEPS if ahead else local.z > 0.0 and local.z < 1.3 + Balance.STOWER_KEEPS
+	if turn and _spin == 0.0 and _people().any(close):
+		# Andersherum steht vielleicht niemand.
+		var other := turn - TAU * signf(turn)
+		if not _people().any(func(who: Vector3) -> bool: return _is_in_swing(truck.to_local(who), other)) and _swings <= Balance.STOWER.swings \
+				and not _touches(truck.position, truck.rotation.y + signf(other) * 0.05):
+			_spin = signf(other)
+			_swings += 1
+			return false
 	if not _people().any(close):
 		_asks = 0.0
+		_vain = 0
 		return false
 	truck.speed = 0.0
+	for member in _game.crew.members():
+		if close.call(member.global_position):
+			_notes(member)
 	_asks += delta
 	if _asks > Balance.STOWER.patience * 3.0:
 		_asks = 0.0
 		for member in _game.crew.members():
 			if member.picking and not member.grip.is_busy() and member.grip.goods.is_empty() and close.call(member.global_position):
 				member.picking.make_room()
+		_vain += 1
+		if _vain > 1 and ahead:
+			var steps := _steps
+			_back_out()
+			if turn and _steps == steps:
+				# Zurück geht es auch nicht. Stünde er weiter hier, versperrte er allen die Gasse.
+				_vain = 0
+				_give_up()
 	return true
 
 
-## Beim Rangieren wartet er auf Leute und Fahrzeuge, aber nicht ewig: Sonst stünde er dort, bis man die Ameise wegfährt.
+## Wie weit er noch dreht, bis er so steht, mit Vorzeichen; 0, wenn es kaum der Rede wert ist.
+func _swing_left(yaw: float) -> float:
+	var left := angle_difference(truck.rotation.y, yaw)
+	if absf(left) <= 0.05:
+		return 0.0
+	return left - TAU * signf(left) if _spin and signf(left) != _spin else left
+
+
+## Steht jemand (in seinem Raum) dort, wo Gabel oder Heck beim Drehen vorbeikommen, mit etwas Abstand?
+func _is_in_swing(local: Vector3, turn: float) -> bool:
+	var far := Vector2(local.x, local.z).length()
+	if far < 1.2 + Balance.STOWER_KEEPS:
+		return true
+	if far > 2.1 + Balance.STOWER_KEEPS:
+		return false
+	var at := atan2(-local.x, -local.z)
+	var room := (0.5 + Balance.STOWER_KEEPS) / far
+	return [at - TAU, at, at + TAU].any(func(one: float) -> bool: return one > minf(turn, 0.0) - room and one < maxf(turn, 0.0) + room)
+
+
+## Wer vor ihm steht, kommt nicht weg: Dann setzt er selbst gerade zurück, lässt ihn heraus und nimmt danach neu Anlauf.
+func _back_out() -> void:
+	var out := truck.global_basis.z.normalized()
+	if _is_taken(truck.position + out * 1.4, FRONT, Layers.PLAYER | Layers.VEHICLE):
+		# Dort hielte ihn _slide gleich wieder an.
+		return
+	# So weit, wie hinter ihm frei ist. Das Heck reicht einen guten halben Meter hinter seine Mitte.
+	var far := 0.0
+	for step: float in Balance.STOWER_BACKS.far:
+		var clear := truck.position + out * (step + 0.6)
+		if _is_taken(clear, FRONT, MASK) or _people().any(func(who: Vector3) -> bool: return who.distance_to(clear) < 1.2):
+			break
+		far = step
+	if far == 0.0:
+		return
+	_vain = 0
+	_pallet = null
+	_slot = {}
+	_steps = [[Step.SLIDE, truck.position + out * far], [Step.LIFT, TRAVEL_HEIGHT, truck.rotation.y]]
+	_pause = Balance.STOWER_BACKS.pause
+
+
+## Beim Rangieren wartet er auf Leute und Fahrzeuge. Dauert es, setzt er zurück und nimmt neu Anlauf. Will er gerade rückwärts
+## heraus, bleibt ihm nur zu warten: Hindurch fährt er nie.
 func _waits(at: Vector3, room: Vector3, delta: float) -> bool:
 	if not _is_taken(at, room, Layers.PLAYER | Layers.VEHICLE):
 		_blocked = 0.0
 		return false
+	_notes(_found)
 	_blocked += delta
-	_yields = _yields or _blocked >= Balance.STOWER.patience * 3.0
-	return not _yields
+	if _blocked >= Balance.STOWER.patience * 3.0:
+		_blocked = 0.0
+		if (at - truck.position).dot(truck.global_basis.z) < 0.0:
+			_back_out()
+	return true
 
 
-func _is_taken(at: Vector3, room: Vector3, mask: int) -> bool:
+## along: Fahrtrichtung dort. Ohne sie gilt, wie er gerade steht.
+func _is_taken(at: Vector3, room: Vector3, mask: int, along := Vector3.ZERO) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	var box := BoxShape3D.new()
 	box.size = room
 	query.shape = box
 	query.collision_mask = mask
 	query.exclude = [truck.get_rid()]
-	query.transform = Transform3D(truck.global_basis, at + Vector3.UP * 0.75)
-	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+	# Gleich über dem Boden, damit auch eine leere Palette zählt.
+	query.transform = Transform3D(Basis(Vector3.UP, atan2(-along.x, -along.z)) if along else truck.global_basis, at + Vector3.UP * (0.1 + room.y / 2.0))
+	var hits := get_world_3d().direct_space_state.intersect_shape(query, 1)
+	_found = hits[0].collider if hits else null
+	return not hits.is_empty()
 
 
 ## Lässt den Auftrag liegen. Steckt er schon zwischen den Paletten, fährt er erst gerade zurück.

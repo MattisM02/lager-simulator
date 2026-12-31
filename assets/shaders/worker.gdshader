@@ -24,8 +24,6 @@ uniform int harness = 0;
 uniform int rank = 0;
 // So viel kleiner sind die Frauen; damit gelten für alle dieselben Höhen.
 uniform float raise = 0.0;
-// Aus den eigenen Augen über dem Lenker: Rumpf und Hals fehlen, Arme und Beine bleiben.
-uniform bool hollow = false;
 // Der Helm hängt noch im Spind.
 uniform bool stowed = false;
 // Eigene Jacke statt Weste: ohne Reflexstreifen.
@@ -159,16 +157,8 @@ void fragment() {
 	if (face && rest.z < neck && rest.y < 0.03) {
 		discard;
 	}
-	// Der Schatten bleibt ganz.
-	if (hollow && !IN_SHADOW_PASS && rest.z > 0.92 && abs(rest.x) < 0.245) {
-		discard;
-	}
-	// Nur im offenen Ärmel ist die Rückseite zu sehen, sonst klafft dort ein Loch.
 	if (!FRONT_FACING) {
-		if (!hollow) {
-			discard;
-		}
-		NORMAL = VIEW;
+		discard;
 	}
 	vec3 color = texture(colors, UV).rgb;
 	float high = max(color.r, max(color.g, color.b));
@@ -190,8 +180,7 @@ void fragment() {
 		blue *= 1.0 - knot;
 	}
 	color *= mix(vec3(1.0), skin, warm);
-	// Am Lenker liegt der Armausschnitt der Weste dicht vor den Augen: Dort zählt sie als Ärmel.
-	color = mix(color, hollow ? vec3(0.014, 0.085, 0.34) * min(high, 0.8) : vest.rgb * color.r * 1.15, orange * (hollow ? 1.0 : vest.a));
+	color = mix(color, vest.rgb * color.r * 1.15, orange * vest.a);
 	vec3 dyed = mix(cloth.rgb, legs.rgb, legs.a * step(rest.z, 0.98) * step(abs(rest.x), 0.24));
 	color = mix(color, dyed * color.b * 2.6, blue * cloth.a);
 	if (plain && rest.z > 0.86 && rest.z < 1.42 && abs(rest.x) < 0.22) {

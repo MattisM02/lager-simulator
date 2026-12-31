@@ -7,6 +7,7 @@ const SIDE := 128
 
 ## Ware -> Bild ihrer Kiste oder ihres Umkartons: das, was man in die Hand nimmt.
 var goods := {}
+var _rest := 0
 ## Schon verteilte, noch leere Bilder: Die Kachel steht sofort da, die Aufnahme folgt.
 var _asked: Array[StringName] = []
 ## So viele Aufnahmen je Bild, damit nichts stockt.
@@ -24,7 +25,8 @@ func _process(_delta: float) -> void:
 	while _asked and taken < PER_FRAME:
 		_take(_asked.pop_front())
 		taken += 1
-	if taken == PER_FRAME:
+	_rest -= 1
+	if taken == PER_FRAME or _rest > 0:
 		return
 	for good: StringName in Goods.listed():
 		if not goods.has(good):
@@ -32,6 +34,8 @@ func _process(_delta: float) -> void:
 			taken += 1
 			if taken == PER_FRAME:
 				return
+	# Alles da: So oft kommt keine neue Ware dazu.
+	_rest = 20
 
 
 ## Bild einer Ware, auch einer gesperrten. Es entsteht erst, wenn es jemand sehen will, und ist bis dahin durchsichtig.

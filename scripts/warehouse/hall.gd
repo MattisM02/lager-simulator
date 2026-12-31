@@ -99,8 +99,9 @@ const WALKS: Array[Rect2] = [Rect2(9.4, 23.9, 14.5, 1.2), Rect2(9.4, 11.4, 1.2, 
 const WAYS: Array[Rect2] = [Rect2(WEST, 13.5, 47.6, 5.0), Rect2(Areas.AISLE_WAY - 2.5, NORTH + 1.0, 5.0, 52.0)]
 const FLOOR_INK := Color(0.05, 0.05, 0.06)
 const EMPTY_STACK := Vector3(-31.0, 0, -5.6)
-## Zweiter Stapel gleich daneben, beide neben den Warenausgängen und von Osten anzufahren.
-const EMPTY_ASIDE := Vector3(-31.0, 0, -7.4)
+## Zweiter Stapel, beide neben den Warenausgängen und von Osten anzufahren. So weit auseinander, dass an jedem einer mit
+## seinem Gerät drehen kann, ohne auf den anderen zu warten.
+const EMPTY_ASIDE := Vector3(-31.0, 0, -10.1)
 ## Hier steht das Chefbüro mit seiner Treppe, in jeder Ausbaustufe frei von Regalen und Bodenreihen.
 const BOSS_OFFICE := Areas.BOSS_OFFICE
 ## Davon der Lagerraum, vom Flur aus zu betreten (siehe Entrance.STORE).
@@ -114,7 +115,7 @@ const LAYOUT_LARGE := 3
 ## Bis hier reichen Eingang und Parkplätze nach Süden.
 const PUBLIC_EDGE := 88.0
 ## Bleibt davor frei: Stapel und ein Stück Anfahrt.
-const ASIDE_AREA := Rect2(-32.2, -8.2, 5.0, 3.5)
+const ASIDE_AREA := Rect2(-32.2, -11.4, 5.0, 6.7)
 ## Platz der Scheuersaugmaschine mit Ladegerät und Ablauf
 const CLEANING_AREA := Rect2(EAST - 3.6, 28.8, 3.6, 2.2)
 
@@ -1671,7 +1672,7 @@ func _light_lantern(lantern: Node3D) -> void:
 	light.light_color = Color(1.0, 0.8, 0.52)
 	light.light_energy = 4.0
 	light.omni_range = 11.0
-	light.light_cull_mask = ~Layers.INDOOR & 0xFFFFFFFF
+	light.light_cull_mask = ~(Layers.INDOOR | Layers.OFFICE_FLOOR) & 0xFFFFFFFF
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 90.0
 	light.distance_fade_length = 20.0
@@ -1749,10 +1750,11 @@ func _build_lights() -> void:
 			light.shadow_enabled = true
 			light.shadow_blur = 0.8
 			light.shadow_bias = 0.06
-			# Weit weg sieht man die Lampenschatten kaum, sie kosten aber genauso viel.
+			# Weit weg sieht man die Lampenschatten nicht mehr. Jede Lampe, unter der sich etwas bewegt, kostet aber jedes Bild 0,2 ms.
 			light.distance_fade_enabled = true
 			light.distance_fade_begin = 400.0
-			light.distance_fade_shadow = 38.0
+			light.distance_fade_shadow = 16.0
+			light.light_cull_mask = ~Layers.OFFICE_FLOOR & 0xFFFFFFFF
 			light.add_to_group("lamps")
 			light.light_specular = _gleam
 			_lamps.append(light)

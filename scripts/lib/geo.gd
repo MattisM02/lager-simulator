@@ -691,6 +691,11 @@ static func collider(parent: Node, size: Vector3, at: Vector3, node_name := "Sha
 	return result
 
 
+## Schriftrand schwebender Schilder. Je Breite malt Godot jeden Buchstaben neu, darum für alle derselbe:
+## Der Vorhang malt sie vor.
+const OUTLINE := 30
+
+
 static func sign_text(parent: Node, text: String, at: Vector3, height: float, color := Color(0.08, 0.1, 0.16),
 		turn_y := 0.0) -> Label3D:
 	var label := Label3D.new()

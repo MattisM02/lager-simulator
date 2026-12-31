@@ -314,7 +314,7 @@ func _make_room(here: Vector2, others: Array[Surroundings.Walker]) -> Vector2:
 
 func _cost(here: Vector2, move: Vector2, near: Array[Surroundings.Block], others: Array[Surroundings.Walker], grid: WalkGrid) -> float:
 	var result := 0.0
-	const ROOM := Balance.CREW_BODY + 0.05
+	const ROOM := Balance.CREW_ROOM
 	for block in near:
 		var wide := ROOM + (Balance.CREW_CLEARANCE if block.drives else 0.0)
 		var now := block.gap(here)

@@ -21,6 +21,8 @@ const STAYS: Array[String] = ["Kistenbach", "Hofladen", "Eis", "Flohmarkt", "Blu
 	"Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Isabella", "Deutsch", "English", "WASD", "€/s", "Bold", "Medium", "TooltipPanel", "TooltipLabel",
 	# Suchwörter in Shadern, Aufgaben im Hintergrund
 	"ALPHA", "VERTEX +=", "VERTEX.", "Baustelle", "Spielstand",
+	# Alphabet zum Vormalen der Schrift
+	"0123456789+−.,!%×€ ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜabcdefghijklmnopqrstuvwxyzäöüß",
 	# Schlüssel im Spielstand
 	"Großer BT",
 	# Knochen im Gesicht
