@@ -469,7 +469,7 @@ const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.3
 ## Sekunden mit dem Arm auf der falschen Seite. lowered: Erst wenn die Deichsel so weit gesunken ist (rad), dreht man sich um. joins: Ab diesem Winkel zum Griff greift die zweite Hand zu (rad). steep: Steiler wird die
 ## Deichsel in den Händen nie (rad), sonst läge der Griff über den Schultern; näher als close (m) am Gelenk führt man sie so vor der Brust.
 ## Abgeleitet, in den Videos nicht zu sehen: Rennen, schwere Last, Rampe, Fahrt unter die Palette, Zusammenstoß.
-const HAND_POSE := {"beside": 0.35, "sidles": 0.7, "hurries": 2.4, "tight": 0.12, "gap": Vector4(0.32, 0.48, 0.44, 0.34), "lifts": 0.12, "lowest": 1.25, "outward": 0.05, "foresees": 0.6, "raised": 1.15, "backs": 0.7, "back_pace": 1.1, "slow": 0.6, "arms": 0.52, "waits": 0.5, "steps_in": 0.5, "stands": 1.32,
+const HAND_POSE := {"beside": 0.35, "sidles": 0.7, "hurries": 1.6, "tight": 0.12, "gap": Vector4(0.32, 0.48, 0.44, 0.34), "lifts": 0.12, "lowest": 1.25, "outward": 0.05, "foresees": 0.6, "raised": 1.15, "backs": 0.7, "back_pace": 1.1, "slow": 0.6, "arms": 0.52, "waits": 0.5, "steps_in": 0.5, "stands": 1.32,
 	"turns": 20.0, "turn": 3.4, "settles": 1.6, "tilt": 1.2, "overlap": 0.15, "joins": 0.8, "steep": 0.78, "lowered": 0.85, "close": 1.12, "puts_up": 0.3}
 ## Rennen mit der Hand-Ameise: so viel schneller als Gehen.
 const HAND_RUN := 1.2
