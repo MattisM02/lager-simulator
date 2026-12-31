@@ -36,6 +36,8 @@ var _joined := false
 ## In der Kurve übernimmt die linke Hand, sonst verdrehte sich der rechte Arm hinter dem Rücken.
 var _left_pulls := false
 var _loosened := 0.0
+## Einschlag im vorigen Bild.
+var _swung := 0.0
 ## So lange kommt man schon nicht dorthin, wohin man will (s).
 var _blocked := 0.0
 ## So viel schneller als Gehen ist Rennen. Einzige Stelle, an der Schuhe das Tempo mit der Hand-Ameise erhöhen.
@@ -301,6 +303,7 @@ func _animate(delta: float) -> void:
 		elif is_instance_valid(worker):
 			_spot = (global_transform.affine_inverse() * (worker as Node3D).global_position) * Vector3(1, 0, 1)
 		walker_turn = PI if _to_fork else 0.0
+		_swung = steer
 	_led = led
 	if led:
 		_face(delta)
@@ -308,7 +311,10 @@ func _animate(delta: float) -> void:
 		if driver:
 			_spot = (global_transform.affine_inverse() * _stand) * Vector3(1, 0, 1)
 		else:
-			_spot = _spot.move_toward(_goal(), maxf(Balance.CREW_AT_THE_DRAWBAR - absf(speed) * 0.5, 0.8) * delta if staffed else maxf(Walk.pace * delta, _spot.distance_to(_goal()) * 0.12))
+			# Die Deichsel verbindet: Schwenkt sie, geht die Person im selben Schritt mit. Nur was ihr zum Griff noch fehlt, holt sie auf.
+			var slack := _spot - _goal(_swung)
+			slack = slack.move_toward(Vector3.ZERO, maxf(Balance.CREW_AT_THE_DRAWBAR - absf(speed) * 0.5, 0.8) * delta if staffed else maxf(Walk.pace * delta, slack.length() * 0.12))
+			_spot = _goal() + slack
 		# Gezogen geht man neben der Deichsel, der Arm hängt nach hinten.
 		var beside := Basis(Vector3.UP, steer) * Vector3(0.0 if _to_fork else _beside() * (-1.0 if _left_pulls else 1.0), 0, 0) if driver else Vector3.ZERO
 		_aside = _aside.move_toward(beside, delta)
@@ -316,7 +322,9 @@ func _animate(delta: float) -> void:
 			_aside += _step_aside(_spot + _aside)
 		seat = _spot + _aside
 		_pace(last, delta)
-	var close := led and (_joined if driver else _spot.distance_to(_goal()) < Walk.close)
+	_swung = steer
+	# Wer schon hält, lässt nicht gleich los, wenn die Deichsel in der Kurve etwas vorauseilt.
+	var close := led and (_joined if driver else _spot.distance_to(_goal()) < Walk.close * (2.0 if hands else 1.0))
 	_walker.position = _middle(_spot)
 	_walker.disabled = not close
 	# Wer sich umdreht, lässt so lange los: Sonst verdreht es den Arm.
