@@ -944,6 +944,11 @@ func cleared() -> Vector3:
 	return _cleared if _moves and _moves[0][-1] is StringName and _moves[0][-1] == &"vorfahrt" else Vector3.INF
 
 
+## Lässt er gerade jemanden vorbei, im Stehen oder zur Seite?
+func gives_way() -> bool:
+	return _holds > 0.0 or cleared().is_finite()
+
+
 ## Kann er seine Stelle jetzt räumen? Halb in einem Platz oder unter einer Palette nicht.
 func can_clear() -> bool:
 	if result != &"" or _moves.is_empty() or _retreat > 0 or _creep:

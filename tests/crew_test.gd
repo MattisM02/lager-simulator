@@ -1406,7 +1406,7 @@ func test_who_waits_a_moment_for_a_hauler_keeps_his_work() -> void:
 		await _look(1)
 		if both.all(func(member: CrewMember) -> bool: return member.errand.rides()):
 			break
-	for i in 60 * 10:
+	for i in 60 * 14:
 		for member in both:
 			member.errand.drive.hold(0.1)
 		await _look(1)

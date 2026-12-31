@@ -185,7 +185,8 @@ func _fail(reason: StringName) -> void:
 ## Kommt sie nicht voran, legt sie zurück, was sie hat, und fängt neu an. Hilft auch das nicht, hört sie ganz auf.
 func watch(delta: float) -> void:
 	var mark := [_duty, _duty.at, who.grip.goods.size()] if _duty else []
-	_circles += delta
+	# Wer gerade Platz macht, rangiert nicht vergeblich.
+	_circles += 0.0 if drive.gives_way() else delta
 	if mark != _stall_mark or not _duty or not _duty.step() or _duty.step()[0] != Duty.Step.DRIVE \
 			or who.position.distance_to(_circles_at) > Balance.CREW_CIRCLES.within:
 		_circles = 0.0
