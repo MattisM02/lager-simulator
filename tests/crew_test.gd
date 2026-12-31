@@ -1897,6 +1897,34 @@ func test_picker_waits_for_a_stop_near_the_goods() -> void:
 		check(not Crew._is_where_haulers_turn(place), "Er wartet, wo die BT wenden: %s" % place)
 
 
+## Zwei brauchen gleichzeitig eine Leerpalette: Jeder nimmt seinen Stapel, keiner wartet auf den anderen.
+func test_two_pickers_fetch_empty_pallets_at_once() -> void:
+	await _start(2)
+	_send_player_away()
+	_game.orders.resize(2)
+	var both: Array[CrewMember] = []
+	for i in 60 * 30:
+		await _look(1)
+		both.assign(_game.crew.members().filter(func(member: CrewMember) -> bool: return member.picking != null and member.errand.rides()))
+		if both.size() == 2:
+			break
+	check(both.size() == 2, "Es sitzen nicht beide auf")
+	if both.size() < 2:
+		return
+	var waited := 0.0
+	var needs := [0.0, 0.0]
+	for i in 60 * 40:
+		await _look(1)
+		for k in 2:
+			var picking := both[k].picking
+			if picking == null or is_instance_valid(picking.pallet) and both[k].jack.load_pallet == picking.pallet:
+				continue
+			needs[k] = i / 60.0
+			waited += float(both[k].duty == null and picking.stuck == Duty.NO_SPACE) / 60.0
+	check(waited < 1.5, "Einer wartet %.0f s auf den anderen" % waited)
+	check(maxf(needs[0], needs[1]) < 30.0, "Es dauert %s s" % [needs])
+
+
 ## Einer holt sich vom anderen Ende der Halle aus eine Leerpalette. Wer am Stapel steht, ist längst weg, bis er kommt.
 func test_who_is_far_away_does_not_keep_the_stack() -> void:
 	var both := await _two_pickers()

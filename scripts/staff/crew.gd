@@ -640,7 +640,7 @@ func is_ours(thing: Object) -> bool:
 
 func _jack_of(member: CrewMember, kind: Vehicle = null) -> Vehicle:
 	if member.jack == null:
-		member.home = free_floor(_game.hall.empty_stacks()[0].origin, 5.5).origin
+		member.home = free_floor(_game.hall.empty_stacks()[0].origin, 5.5, false, BtModel.FORK_TIP if kind is LongJack else 0.0).origin
 		member.jack = kind if kind else HandJack.new()
 		member.jack.position = member.home
 		add_child(member.jack)
@@ -651,7 +651,8 @@ func _jack_of(member: CrewMember, kind: Vehicle = null) -> Vehicle:
 
 ## Der nächste freie Platz auf dem Boden, mindestens so weit weg, nicht auf einer Ladebahn und nicht auf einem Stellplatz.
 ## off_racks: auch nicht dort, wo jemand vor einem Regal halten will.
-func free_floor(from: Vector3, least := 0.0, off_racks := false) -> Transform3D:
+## long: So weit ragt die Gabel nach hinten, auch sie versperrt keinen Stapel.
+func free_floor(from: Vector3, least := 0.0, off_racks := false, long := 0.0) -> Transform3D:
 	var best := from
 	var nearest := INF
 	for x in range(-9, 10):
@@ -665,6 +666,8 @@ func free_floor(from: Vector3, least := 0.0, off_racks := false) -> Transform3D:
 			if _around.blocks.any(func(block: Surroundings.Block) -> bool: return block.gap(Surroundings.flat(at)) < 0.8):
 				continue
 			if off_racks and (_is_where_haulers_turn(at) or _members.any(func(member: CrewMember) -> bool: return member.picking != null and member.picking.waits_at.distance_to(at) < 2.9)):
+				continue
+			if long > 0.0 and [0.5, 1.0].any(func(part: float) -> bool: return _is_before_a_stack(at + Vector3(0, 0, long * part)) or not _lanes.is_free(at + Vector3(0, 0, long * part))):
 				continue
 			if off_racks and is_before_a_rack(_game, at):
 				continue
