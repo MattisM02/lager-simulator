@@ -350,6 +350,7 @@ func _ends(place: Transform3D, deep: float, pallet: Pallet = null) -> Array[Dict
 			var trap := vehicle is LongJack and not _turns_free(at, yaw)
 			if trap and pallet:
 				continue
+			trap = trap or _is_dead_end(at, yaw)
 			found.append({"at": at, "goal": goal, "yaw": yaw, "full": tight or pallet != null and _is_barred(pallet, out, absf(deep) + RUN_UP),
 					"trap": trap})
 	found.sort_custom(func(one: Dictionary, other: Dictionary) -> bool:
@@ -359,6 +360,14 @@ func _ends(place: Transform3D, deep: float, pallet: Pallet = null) -> Array[Dict
 			return other.full
 		return vehicle.position.distance_squared_to(one.at) < vehicle.position.distance_squared_to(other.at))
 	return found
+
+
+## Zwischen Stellplatz und Wand kommt auch die Hand-Ameise nicht herum. Dann lieber von der anderen Seite.
+func _is_dead_end(at: Vector3, yaw: float) -> bool:
+	if not vehicle is HandJack or absf(angle_difference(vehicle.rotation.y, yaw)) < 0.3 and vehicle.position.distance_to(at) < 1.0:
+		return false
+	var there := _turns_before(at, yaw)
+	return there == at and not _turns_free(at, yaw)
 
 
 ## Mit der langen Gabel dreht er erst dort ein, wo er herumkommt, und fährt das letzte Stück gerade. Zwischen den Paletten

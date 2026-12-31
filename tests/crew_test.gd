@@ -1347,6 +1347,37 @@ func test_hauler_and_picker_leave_their_places_face_to_face() -> void:
 	check(seconds < 25.0, "Es dauert %.0f s" % seconds)
 
 
+## Aus zwei Läufen mit Saat 3 und 7: Der Packer kam von Süden an den Versand und drehte dort eine Minute gegen die Torwand.
+func test_picker_does_not_turn_between_the_shipping_place_and_the_wall() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := _game.crew.members()[0]
+	member.picking = null
+	_game.orders.clear()
+	for i in 60 * 10:
+		await _look(1)
+		if member.order == null and member.duty == null:
+			break
+	member.drop_duty()
+	var jack := _game.crew._jack_of(member)
+	jack.position = Vector3(14, 0, 7.2)
+	jack.rotation.y = PI / 2
+	member.position = Vector3(15.6, 0, 7.2)
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, jack.load_z), 6))
+	var pallet := jack.load_pallet
+	var sets := Duty.new(&"probe").mount(jack).set_down(Transform3D(Basis.IDENTITY, Vector3(8, 0, 5)))
+	member.give(sets)
+	var seconds := 0.0
+	for i in 60 * 50:
+		await _look(1)
+		seconds = i / 60.0
+		if sets.is_over():
+			break
+	check(sets.reason == Duty.DONE and pallet.global_position.distance_to(Vector3(8, 0, 5)) < 0.3, "Nach %.0f s: %s, die Palette steht bei %s" % [seconds, sets.reason, pallet.global_position])
+	check(seconds < 40.0, "Absetzen dauert %.0f s" % seconds)
+
+
 ## Zwei BT: beladen vor leer, bei Gleichstand die niedrigere Nummer. Beide kommen an.
 func test_two_haulers_know_who_goes_first() -> void:
 	var both := await _two_haulers()
