@@ -1,8 +1,11 @@
 class_name Standoff
 extends RefCounted
-## Warten zwei Fahrzeuge aufeinander, auch über Dritte, kommt von selbst keiner mehr weg. Nach kurzer Zeit räumt dann genau
+## Warten zwei aufeinander, zu Fuß oder mit Fahrzeug, auch über Dritte, kommt von selbst keiner mehr weg. Nach kurzer Zeit räumt dann genau
 ## einer seine Stelle: der mit dem niedrigsten Rang, siehe RightOfWay.rank, und wenn der gerade nicht kann, der nächste.
 ## Er kommt zurück, sobald der andere vorbei ist. Vom Spieler wird nichts verlangt. Zeiten stehen in Balance.CREW_STANDOFF.
+
+## So nah (m) steht ein Fahrzeug jemandem zu Fuß im Weg.
+const NEAR := 1.3
 
 var _crew: Crew
 var _game: Game
@@ -23,7 +26,7 @@ func watch(delta: float) -> void:
 	_end_clearing(delta)
 	var everyone: Array[Node3D] = []
 	for member in _crew.members():
-		if member.jack and member.errand.rides():
+		if member.jack and member.errand.rides() or not member.errand.rides() and not member.is_resting():
 			everyone.append(member)
 	for stower in _game.stowers():
 		if stower.truck:
@@ -49,7 +52,7 @@ func is_clearing(who: Node3D) -> bool:
 func _ring(who: Node3D, everyone: Array[Node3D]) -> Array[Node3D]:
 	var ring: Array[Node3D] = [who]
 	for i in everyone.size():
-		var next := _owner(_waiting_on(ring[-1]), everyone)
+		var next := _owner(_waiting_on(ring[-1], everyone), everyone)
 		if next == who and i > 0:
 			return ring
 		if next == null or next in ring:
@@ -58,7 +61,9 @@ func _ring(who: Node3D, everyone: Array[Node3D]) -> Array[Node3D]:
 	return [] as Array[Node3D]
 
 
-static func _waiting_on(who: Node3D) -> Node3D:
+static func _waiting_on(who: Node3D, everyone: Array[Node3D]) -> Node3D:
+	if _walks(who):
+		return _in_his_way(who, everyone)
 	return (who as Stower).waiting_on() if who is Stower else (who as CrewMember).errand.drive.waiting_on()
 
 
@@ -68,19 +73,47 @@ static func _is_done(who: Node3D) -> bool:
 
 
 static func _vehicle(who: Node3D) -> Vehicle:
-	return (who as Stower).truck if who is Stower else (who as CrewMember).jack
+	return (who as Stower).truck if who is Stower else null if _walks(who) else (who as CrewMember).jack
 
 
-func _owner(thing: Node3D, everyone: Array[Node3D]) -> Node3D:
+static func _walks(who: Node3D) -> bool:
+	return who is CrewMember and not (who as CrewMember).errand.rides()
+
+
+static func _place(who: Node3D) -> Vector3:
+	return who.position if _vehicle(who) == null else _vehicle(who).position
+
+
+## Will er weitergehen und steht doch, dann wegen des besetzten Fahrzeugs dicht neben ihm. Hat er vor der Ware keinen Platz,
+## dann wegen dem, das davor steht.
+static func _in_his_way(member: CrewMember, everyone: Array[Node3D]) -> Node3D:
+	var lacks := member.errand.lacks_room()
+	if not lacks.is_finite() and (member.gait.is_there() or member.gait.speed > 0.1):
+		return null
+	var at := Surroundings.flat(lacks if lacks.is_finite() else member.position)
+	var least := NEAR
+	var found: Node3D = null
+	for block in member.around.blocks:
+		var gap := block.gap(at)
+		if gap < least and _owner(block.thing, everyone) != null:
+			least = gap
+			found = block.thing
+	return found
+
+
+static func _owner(thing: Node3D, everyone: Array[Node3D]) -> Node3D:
 	if thing == null:
 		return null
 	for who in everyone:
-		if thing == who or thing == _vehicle(who) or thing == _vehicle(who).load_pallet or who is CrewMember and thing == (who as CrewMember).gait.body:
+		var rides := _vehicle(who)
+		if thing == who or rides != null and thing in [rides, rides.load_pallet] or who is CrewMember and thing == (who as CrewMember).gait.body:
 			return who
 	return null
 
 
 static func _rank(who: Node3D) -> float:
+	if _walks(who):
+		return -2.0 - who.get_index() / 1000.0
 	# Stapler kommen nach allen, die am Boden arbeiten.
 	return -1.0 - who.get_index() / 1000.0 if who is Stower else RightOfWay.rank((who as CrewMember).errand.drive)
 
@@ -90,11 +123,15 @@ func _resolve(ring: Array[Node3D]) -> void:
 	for who in ring:
 		var other: Node3D = ring[-1] if ring[-1] != who else ring[0]
 		if not is_clearing(who) and _clear(who, _vehicle(other)):
-			_clears[who] = [other, _vehicle(who).position, 0.0]
+			_clears[who] = [other, _place(who), 0.0]
 			return
 
 
 func _clear(who: Node3D, other: Vehicle) -> bool:
+	if other == null:
+		return false
+	if _walks(who):
+		return _steps_aside(who, other)
 	var mine := _vehicle(who)
 	var ahead := -other.global_basis.z * Balance.CREW_STANDOFF.apart
 	var lane := PackedVector3Array([other.position - ahead * 0.3, other.position + ahead])
@@ -114,18 +151,38 @@ func _clear(who: Node3D, other: Vehicle) -> bool:
 	return true
 
 
+func _steps_aside(member: CrewMember, other: Vehicle) -> bool:
+	if not member.can_step_aside():
+		return false
+	var lane := PackedVector3Array([other.position, other.position - other.global_basis.z])
+	var at := RightOfWay.spot(member.position, lane, 0.5, func(spot: Vector3) -> bool:
+		if spot.distance_to(other.position) < Balance.CREW_STANDOFF.apart or not _crew._grid.is_free(spot) or not member.errand.fits(spot):
+			return false
+		# Das erste Stück führt noch am Fahrzeug entlang.
+		var steps := ceili(member.position.distance_to(spot) / 0.3)
+		return range(2, steps).all(func(i: int) -> bool: return member.errand.fits(member.position.lerp(spot, float(i) / steps))))
+	if at.is_finite():
+		member.step_aside(at)
+	return at.is_finite()
+
+
 ## Weiter geht es, sobald der andere von der geräumten Stelle weg ist, spätestens nach einer Weile.
 func _end_clearing(delta: float) -> void:
 	for who: Variant in _clears.keys():
 		var clears: Array = _clears[who]
 		clears[2] += delta
-		if not is_instance_valid(who) or not is_instance_valid(clears[0]) or _vehicle(who) == null or _vehicle(clears[0]) == null:
+		if not is_instance_valid(who) or not is_instance_valid(clears[0]) or _vehicle(clears[0]) == null:
 			_clears.erase(who)
 			continue
 		var gone: bool = _vehicle(clears[0]).position.distance_to(clears[1]) > Balance.CREW_STANDOFF.apart + 0.5 or _is_done(clears[0])
 		if gone or clears[2] > Balance.CREW_STANDOFF.longest:
 			_clears.erase(who)
-			if who is CrewMember:
+			if _walks(who):
+				(who as CrewMember).errand.starts_over()
+			elif who is CrewMember:
 				(who as CrewMember).errand.drive.drive_on()
+		elif _walks(who):
+			(who as CrewMember).stays_aside(RightOfWay.EVERY * 2.0)
+			(who as CrewMember).errand.starts_over()
 		elif who is CrewMember and not (who as CrewMember).errand.drive.cleared().is_finite():
 			(who as CrewMember).errand.drive.hold(RightOfWay.EVERY * 2.0)

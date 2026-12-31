@@ -1298,6 +1298,46 @@ func test_picker_and_stower_do_not_wait_for_each_other() -> void:
 	check(drive.result == Duty.DONE, "Der Packer endet mit %s bei %s" % [drive.result, jack.position])
 
 
+## Aus einem Lauf mit Saat 17: Der Stapler hob nicht, weil jemand zu nah stand. Der wartete vor der Ware darauf, dass der
+## Stapler wegfährt. Nach 8 s brach er die ganze Arbeit ab.
+func test_walker_and_stower_do_not_wait_for_each_other() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.orders.clear()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	var member := _game.crew.members()[0]
+	for i in 60 * 40:
+		await _look(1)
+		if member.order == null and member.duty == null and not member.errand.rides() and _game.stowers()[0].truck:
+			break
+	var goods := _pallet(FREE, 6)
+	for side: Vector3 in [Vector3(1.3, 0, 0), Vector3(-1.3, 0, 0), Vector3(0, 0, -1.3)]:
+		_pallet(FREE + side, 30)
+	var stower := _game.stowers()[0]
+	stower.truck.position = FREE + Vector3(0, 0, 1.7)
+	# Er muss erst drehen, dafür braucht er rundum Abstand.
+	stower.truck.rotation.y = 0.6
+	var away := FREE + Vector3(0, 0, 8)
+	stower._steps.assign([[Stower.Step.LIFT, 2.0, 0.0], [Stower.Step.LIFT, 0.15, 0.0], [Stower.Step.SLIDE, away]])
+	member.position = FREE + Vector3(1.6, 0, 2.6)
+	member.gait.stop()
+	await _look(2)
+	_game.crew._around._age = 0
+	_game.crew._around.refresh(_game, _game.crew.members())
+	var takes := Duty.new(&"probe").take(goods, 1, goods.crates[0])
+	member.give(takes)
+	var lifts := INF
+	for i in 60 * 40:
+		await _look(1)
+		if stower.truck.fork_height > 0.5 and is_inf(lifts):
+			lifts = i / 60.0
+		if takes.is_over():
+			break
+	check(lifts < 7.0, "Der Stapler hebt erst nach %.0f s" % lifts)
+	check(takes.reason == Duty.DONE, "Nimmt nichts: %s" % takes.reason)
+
+
 ## Ein beladener BT fährt nach Westen durch die Obstgasse bei z = 2,5 und hat dabei Gegenverkehr. So lange (s) steht er, wie nah es
 ## wurde, und wie weit neben seiner Spur der andere war, als er bis auf 4 m heran war.
 func _drives_against(other: Node3D, begins: Callable) -> Array[float]:

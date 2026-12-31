@@ -208,6 +208,18 @@ func circles() -> bool:
 	return _duty != null and _circles > Balance.CREW_CIRCLES.after
 
 
+## Er hat einem anderen Platz gemacht. Die Zeit zählt nicht als vergeblich.
+func starts_over() -> void:
+	_stalls = 0.0
+	_nearest = INF
+	_stall = 0.0
+
+
+## Vor dieser Palette wartet er, bis Platz wird, sonst unendlich.
+func lacks_room() -> Vector3:
+	return look if not _walks and _duty != null and Engine.get_physics_frames() < _looks_again else Vector3.INF
+
+
 func stalled() -> float:
 	return _stall if _duty else 0.0
 
