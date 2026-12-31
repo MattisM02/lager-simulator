@@ -545,7 +545,7 @@ func _drive(goal: Vector3, delta: float) -> void:
 		_blocked = 0.0
 		_brake(delta)
 		return
-	if waits_for_turn(goal):
+	if not _is_aside() and waits_for_turn(goal):
 		# Das ist kein Klemmen: Weg und Versuche fangen danach frisch an.
 		_queued += delta
 		_held = 0.0

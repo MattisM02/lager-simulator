@@ -1659,6 +1659,36 @@ func test_queueing_for_the_turning_place_does_not_block_who_is_in_it() -> void:
 	check(inside.errand.drive.result == Duty.DONE, "Nach %.0f s: %s bei %s" % [seconds, inside.errand.drive.result, inside.jack.position])
 
 
+## Derselbe Lauf: Er wollte Platz machen, die freie Stelle lag aber am Rand des Wendeplatzes. Da stellte er sich fürs Ausweichen
+## wieder an und blieb stehen.
+func test_making_room_does_not_queue_for_the_turning_place() -> void:
+	var both := await _two_haulers()
+	var inside := both[0]
+	var yields := both[1]
+	inside.jack.position = Vector3(8, 0, -0.2)
+	inside.jack.rotation.y = PI
+	inside.position = Vector3(9.2, 0, 0.8)
+	yields.jack.position = Vector3(8.72, 0, -4.2)
+	yields.jack.rotation.y = PI
+	yields.position = Vector3(10.0, 0, -3.8)
+	await physics_frames(5)
+	for member in both:
+		member.give(Duty.new(&"probe").mount(member.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if inside.errand.rides() and yields.errand.rides():
+			break
+	var drive := yields.errand.drive
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.DRIVE, Vector3(8, 0, -0.75)]] as Array[Array]
+	drive.pull_over(Vector3(12.41, 0, -2.67), yields.jack.rotation.y)
+	for i in 60 * 8:
+		await _look(1)
+		if yields.jack.position.distance_to(Vector3(8.72, 0, -4.2)) > 2.0:
+			break
+	check(yields.jack.position.distance_to(Vector3(8.72, 0, -4.2)) > 2.0, "Er bleibt stehen bei %s" % yields.jack.position)
+
+
 ## Zwei BT: beladen vor leer, bei Gleichstand die niedrigere Nummer. Beide kommen an.
 func test_two_haulers_know_who_goes_first() -> void:
 	var both := await _two_haulers()
