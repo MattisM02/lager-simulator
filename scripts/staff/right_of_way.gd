@@ -68,6 +68,10 @@ func _let_walk(member: CrewMember, lanes: Array[Array]) -> void:
 
 func _let_drive(member: CrewMember, lanes: Array[Array]) -> void:
 	var drive := member.errand.drive
+	var cleared := drive.cleared()
+	if cleared.is_finite() and not lanes.any(func(lane: Array) -> bool: return _is_on(cleared, lane[0], BtModel.HALF + 0.55)):
+		drive.drive_on()
+		return
 	if not drive.is_driving():
 		return
 	var wide := BtModel.HALF + 0.55

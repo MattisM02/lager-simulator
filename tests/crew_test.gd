@@ -1195,6 +1195,29 @@ func test_hauler_and_picker_pass_each_other_head_on() -> void:
 	check(there.reason == Duty.DONE and back.reason == Duty.DONE and seconds < 30, "Nach %d s: BT %s bei %s, Packer %s bei %s" % [seconds, there.reason, hauler.jack.position, back.reason, picker.jack.position])
 
 
+## Er macht einem BT Platz und richtet sich in der Lücke aus. Ist der vorbei, fährt er sofort weiter.
+func test_picker_drives_on_as_soon_as_the_hauler_is_past() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.drop_duty()
+	hauler.hauling._pause = INF
+	hauler.jack.position = Vector3(-30, 0, 9)
+	hauler.position = Vector3(-30, 0, 10.5)
+	picker.jack.position = FREE
+	picker.jack.rotation.y = PI / 2
+	picker.position = FREE + Vector3(-1.8, 0, 0)
+	picker.give(Duty.new(&"probe").mount(picker.jack).drive(FREE + Vector3(-12, 0, 0)))
+	for i in 60 * 10:
+		await _look(1)
+		if picker.errand.drive.is_driving() and picker.errand.rides():
+			break
+	var drive := picker.errand.drive
+	drive.pull_over(picker.jack.position + Vector3(0, 0, 1.7), 0.0)
+	check(drive.cleared().is_finite(), "Er macht nicht Platz")
+	await _look(60)
+	check(not drive.cleared().is_finite() and drive.heads(Vector3.LEFT), "Er räumt noch immer eine Spur, in der niemand fährt")
+
+
 ## Ein beladener BT fährt nach Westen durch die Obstgasse bei z = 2,5 und hat dabei Gegenverkehr. So lange (s) steht er, wie nah es
 ## wurde, und wie weit neben seiner Spur der andere war, als er bis auf 4 m heran war.
 func _drives_against(other: Node3D, begins: Callable) -> Array[float]:

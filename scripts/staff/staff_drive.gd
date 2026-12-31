@@ -46,6 +46,8 @@ var _blocked := 0.0
 ## Was ihm im Weg stand, wo und bis zu welchem Bild er darum herumfährt: Die Karte kennt nur, was immer dort steht.
 var _avoids: Array[Array] = []
 var _tries := 0
+## Hier stand er, als er für einen BT Platz machte.
+var _cleared := Vector3.INF
 ## So oft hat er an dieser Stelle schon vergeblich gedreht. Das Ausweichen unterwegs zählt nicht mit.
 var _swings := 0
 ## Beim Drehen gestreift: so lange schon, und ob er es gerade andersherum versucht.
@@ -624,6 +626,10 @@ func _get_loose(yaw: float) -> void:
 		_retreat = _trail.size()
 		_until_free = true
 		return
+	if _moves[0][0] != Move.DRIVE and cleared().is_finite():
+		# In der Lücke steht er gut genug, längs muss nicht sein.
+		_moves.pop_front()
+		return
 	if _moves[0][0] != Move.DRIVE:
 		_other_way = not _other_way
 		_swings += 1
@@ -873,12 +879,29 @@ func has_room_at(at: Vector3, yaw: float) -> bool:
 
 ## Fährt aus der Spur eines BT und danach weiter, wohin er wollte.
 func pull_over(at: Vector3, yaw: float) -> void:
-	_moves.push_front([Move.LIFT, vehicle.fork_height, yaw])
-	_moves.push_front([Move.DRIVE, at, &"beiseite"])
+	_cleared = vehicle.position
+	_moves.push_front([Move.LIFT, vehicle.fork_height, yaw, &"vorfahrt"])
+	_moves.push_front([Move.DRIVE, at, &"vorfahrt"])
 	_way.clear()
 	_creep = Vector3.ZERO
 	_retreat = 0
 	_tries = 0
+
+
+## Die Stelle, die er gerade für einen BT räumt, sonst unendlich.
+func cleared() -> Vector3:
+	return _cleared if _moves and _moves[0][-1] is StringName and _moves[0][-1] == &"vorfahrt" else Vector3.INF
+
+
+## Der BT ist vorbei: sofort weiter, auch wenn er noch gar nicht ganz in der Lücke steht.
+func drive_on() -> void:
+	while cleared().is_finite():
+		_moves.pop_front()
+	_cleared = Vector3.INF
+	_holds = 0.0
+	_way.clear()
+	_creep = Vector3.ZERO
+	_other_way = false
 
 
 ## Fährt er gerade ungefähr in diese Richtung?
