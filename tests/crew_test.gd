@@ -2009,6 +2009,49 @@ func test_picker_turns_before_the_stop_when_he_comes_around_the_rack() -> void:
 	check(seconds < 28.0, "Es dauert %.0f s" % seconds)
 
 
+## Aus einem Lauf mit Saat 13: Der BT schob sich rückwärts aus „Bereitgestellt“, und ein Packer stellte sich mit seiner Palette
+## genau dahinter. Beide BT standen fast eine halbe Minute.
+func test_picker_keeps_the_exit_free_while_a_hauler_backs_out() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.drop_duty()
+	hauler.hauling._pause = INF
+	hauler.jack.position = Vector3(4.8, 0, -4.18)
+	hauler.jack.rotation.y = PI
+	hauler.position = Vector3(5.6, 0, -2.5)
+	picker.jack.position = Vector3(1.5, 0, 2.8)
+	picker.jack.rotation.y = -PI / 2
+	picker.position = Vector3(2.5, 0, 3.8)
+	await physics_frames(5)
+	picker.jack.grab(_pallet(picker.jack.global_transform * Vector3(0, 0, picker.jack.load_z), 6))
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).wait(90.0))
+	var comes := Duty.new(&"probe").mount(picker.jack).drive(Vector3(4.8, 0, 2.8))
+	picker.give(comes)
+	for i in 60 * 20:
+		await _look(1)
+		if hauler.errand.rides() and picker.errand.rides() and picker.errand.drive.is_driving():
+			break
+	picker.jack.position = Vector3(1.5, 0, 2.8)
+	var drive := hauler.errand.drive
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.SLIDE, Vector3(4.8, 0, 0.7)]] as Array[Array]
+	drive._slid_from = Vector3(4.8, 0, -4.18)
+	hauler.jack.position = Vector3(4.8, 0, -4.18)
+	var out := INF
+	var ended := &""
+	for i in 60 * 40:
+		await _look(1)
+		if is_inf(out) and drive.result != &"":
+			out = i / 60.0
+			ended = drive.result
+			# Danach fährt er weiter, wie immer.
+			hauler.give(Duty.new(&"probe").mount(hauler.jack).drive(Vector3(14, 0, 0.7)))
+		if is_finite(out) and comes.is_over():
+			break
+	check(ended == Duty.DONE and out < 8.0, "Der BT ist nach %.0f s heraus (%s)" % [out, ended])
+	check(comes.reason == Duty.DONE, "Der Packer endet mit %s" % comes.reason)
+
+
 ## Einer holt sich vom anderen Ende der Halle aus eine Leerpalette. Wer am Stapel steht, ist längst weg, bis er kommt.
 func test_who_is_far_away_does_not_keep_the_stack() -> void:
 	var both := await _two_pickers()

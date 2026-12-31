@@ -828,7 +828,8 @@ const CREW_MEETS := {"near": 1.3, "apart": 0.65, "lets_pass": 2.5}
 ## die niedrigere Nummer im Team. sees = so viele Sekunden vor einem BT machen die anderen seine Spur frei, 0 = gar nicht; mindestens
 ## least Meter. near = so viel (m) vom eigenen Weg schauen sie dafür voraus, spare = so viele Sekunden vor ihm muss man vorbei sein, um noch zu gehen.
 ## waits = länger (s) wartet niemand am Stück, danach gilt es so lange (rest) nicht.
-const CREW_RIGHT_OF_WAY := {"bt": 4.0, "loaded": 2.0, "sees": 3.0, "least": 6.0, "near": 2.5, "spare": 1.0, "waits": 8.0, "rest": 6.0}
+## out = schiebt er sich aus einem Platz heraus, bleibt auch dahinter noch so viel (m) frei, 0 = gilt dann nicht.
+const CREW_RIGHT_OF_WAY := {"bt": 4.0, "loaded": 2.0, "sees": 3.0, "least": 6.0, "near": 2.5, "spare": 1.0, "waits": 8.0, "rest": 6.0, "out": 3.0}
 ## Kommt man der Ware so viele Sekunden nicht näher, gibt man sie frei und plant neu.
 const CREW_GIVES_UP := 20.0
 ## Sekunden für hinlangen, anheben, absetzen, loslassen, nach Grip.Phase.

@@ -816,6 +816,12 @@ func goes_before(other: StaffDrive) -> bool:
 ## Die nächsten Meter seines Wegs. Leer, wenn er rangiert, zurücksetzt oder selbst wartet.
 func lane(far: float) -> PackedVector3Array:
 	var result := PackedVector3Array()
+	if self.result == &"" and _moves and _moves[0][0] == Move.SLIDE and Balance.CREW_RIGHT_OF_WAY.out > 0.0:
+		# Aus einem Platz heraus oder hinein kann er nicht ausweichen, und dahinter braucht er noch Luft.
+		var to: Vector3 = _moves[0][1]
+		var way := (to - vehicle.position) * Vector3(1, 0, 1)
+		if way.length() > 0.05:
+			return PackedVector3Array([vehicle.position, to + way.normalized() * float(Balance.CREW_RIGHT_OF_WAY.out)])
 	if not is_driving() or _way.is_empty() or _retreat > 0 or is_queued():
 		return result
 	result.append(vehicle.position)
