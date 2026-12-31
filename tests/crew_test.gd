@@ -1627,6 +1627,38 @@ func test_picker_does_not_turn_between_the_shipping_place_and_the_wall() -> void
 	check(seconds < 40.0, "Absetzen dauert %.0f s" % seconds)
 
 
+## Aus einem Lauf mit Saat 3: Der eine wartete vor dem Wendeplatz und stand dabei genau in dem Stellplatz, in den der andere von
+## dort einfahren wollte. So standen beide eine Minute.
+func test_queueing_for_the_turning_place_does_not_block_who_is_in_it() -> void:
+	var both := await _two_haulers()
+	var inside := both[0]
+	var queues := both[1]
+	inside.jack.position = Vector3(8, 0, -2.2)
+	inside.jack.rotation.y = PI
+	inside.position = Vector3(9.2, 0, -1.2)
+	queues.jack.position = Vector3(8.72, 0, -4.9)
+	queues.jack.rotation.y = PI
+	queues.position = Vector3(10.0, 0, -4.4)
+	await physics_frames(5)
+	for member in both:
+		member.give(Duty.new(&"probe").mount(member.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if inside.errand.rides() and queues.errand.rides():
+			break
+	inside.errand.drive._begin()
+	inside.errand.drive._moves = [[StaffDrive.Move.SLIDE, Vector3(8, 0, -4.2)]] as Array[Array]
+	queues.errand.drive._begin()
+	queues.errand.drive._moves = [[StaffDrive.Move.DRIVE, Vector3(8, 0, -0.75)]] as Array[Array]
+	var seconds := 0.0
+	for i in 60 * 30:
+		await _look(1)
+		seconds = i / 60.0
+		if inside.errand.drive.result != &"":
+			break
+	check(inside.errand.drive.result == Duty.DONE, "Nach %.0f s: %s bei %s" % [seconds, inside.errand.drive.result, inside.jack.position])
+
+
 ## Zwei BT: beladen vor leer, bei Gleichstand die niedrigere Nummer. Beide kommen an.
 func test_two_haulers_know_who_goes_first() -> void:
 	var both := await _two_haulers()

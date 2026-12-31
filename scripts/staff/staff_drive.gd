@@ -609,12 +609,15 @@ func waits_for_turn(goal: Vector3) -> bool:
 		return false
 	if _queued > Balance.CREW_DRIVE.queue or not zone.grow(QUEUES_OFF).has_point(at):
 		return false
-	var taken := (who.get_parent() as Crew).haulers().any(func(other: CrewMember) -> bool:
+	var ahead := (who.get_parent() as Crew).haulers().filter(func(other: CrewMember) -> bool:
 		return other != who and other.jack != null and other.errand.rides() and other.duty != null \
 				and zone.has_point(Vector2(other.jack.position.x, other.jack.position.z)))
-	if not taken:
+	if ahead.is_empty():
 		_queued = 0.0
-	return taken
+		return false
+	# Steht er ihm dabei selbst im Weg, muss Standoff das merken.
+	_notes(ahead[0].jack)
+	return true
 
 
 ## Wartet er gerade vor dem Wendeplatz?
