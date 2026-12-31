@@ -1183,6 +1183,34 @@ func test_drawbar_does_not_follow_a_grazing_driver() -> void:
 	post.free()
 
 
+## Aus einem Lauf mit Saat 3: Beiden fehlten noch wenige Zentimeter aus der Palette, und beide warteten eine Minute auf den anderen.
+func test_the_last_centimetres_out_wait_for_nobody() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	var parked := HandJack.new()
+	_game.add_child(parked)
+	parked.position = FREE + Vector3(0.2, 0, 1.9)
+	parked.rotation.y = PI / 2
+	await physics_frames(3)
+	var drive := member.errand.drive
+	drive._moves = [[StaffDrive.Move.SLIDE, FREE + Vector3(0, 0, 0.05)]]
+	for i in 60 * 4:
+		await _look(1)
+		if drive._moves.is_empty():
+			break
+	check(drive._moves.is_empty(), "Er wartet auf den letzten Zentimetern: %s" % jack.position)
+
+
 ## Voller Versandplatz, und jemand steht in der freien Spur: Der BT-Fahrer fährt um ihn herum, statt ewig vor ihm zu rangieren.
 func test_hauler_drives_around_someone_in_his_lane() -> void:
 	var member := await _hauler()

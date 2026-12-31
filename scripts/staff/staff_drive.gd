@@ -13,6 +13,9 @@ const IN_FRONT := 3.2
 const MASK := Layers.SOLID | Layers.LOOSE | Layers.PLAYER | Layers.STAFF
 ## Mitte (m) aller Prüfkörper, die 1 m hoch sind: Sie beginnen 10 cm über dem Boden und sehen so auch eine leere Palette.
 const LOOKS := 0.6
+## Auf dem letzten Stück (m) in ein Fach oder heraus sieht er nicht mehr voraus: Dort steht, wer neben ihm steht, nicht im Weg.
+## Hinein fährt er trotzdem in nichts.
+const NEARLY := 0.2
 ## Wer steht und was hoch geladen ist, stößt auch an, was über Kopfhöhe des Geräts hängt, etwa eine angehobene Ladung: Mitte und
 ## Höhe (m) der Prüfform dafür.
 const LOOKS_TALL := 0.95
@@ -1285,7 +1288,7 @@ func _slide(goal: Vector3, delta: float) -> void:
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
 	_query.transform = Transform3D(vehicle.global_basis, vehicle.position + gap.normalized() * 1.5 + Vector3.UP * LOOKS)
 	var ahead := vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 1)
-	if ahead:
+	if ahead and gap.length() > NEARLY:
 		_notes(ahead[0].collider)
 		_brake(delta)
 		_blocked += delta

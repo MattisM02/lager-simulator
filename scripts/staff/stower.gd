@@ -580,7 +580,7 @@ func _drive(goal: Vector3, delta: float) -> void:
 
 func _slide(goal: Vector3, delta: float) -> void:
 	var gap := goal - truck.position
-	if _waits_for_people(gap, 0.0, delta) or _waits(truck.position + gap.normalized() * 1.4, FRONT, delta):
+	if _waits_for_people(gap, 0.0, delta) or gap.length() > StaffDrive.NEARLY and _waits(truck.position + gap.normalized() * 1.4, FRONT, delta):
 		return
 	_move(goal, _pace() * 0.4, delta)
 	if truck.position.distance_to(goal) < 0.01:
