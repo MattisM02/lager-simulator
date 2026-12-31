@@ -581,7 +581,16 @@ func _drive(goal: Vector3, delta: float) -> void:
 ## Nah genug an diesem Wegpunkt? Die Ecke kürzt er nur ab, wenn dort nichts steht, sonst führe er immer wieder dagegen.
 func _is_past(point: Vector3) -> bool:
 	var far := vehicle.position.distance_to(point)
-	return far < 0.15 or far < Balance.CREW_DRIVE.ahead and not grid.is_cut([_way[1]], vehicle.position)
+	return far < 0.15 or far < Balance.CREW_DRIVE.ahead and not grid.is_cut([_way[1]], vehicle.position) and not _grazes(_way[1])
+
+
+## Die Karte misst nur grob. Hielte er auf der Abkürzung gleich vor etwas an, das dort steht, fährt er die Ecke aus.
+func _grazes(to: Vector3) -> bool:
+	var way := (to - vehicle.position) * Vector3(1, 0, 1)
+	var far := minf(way.length(), SIGHT_ON_FOOT[-1] + 0.5)
+	if not vehicle is HandJack or far < 0.2:
+		return false
+	return _hit(vehicle.position + way.normalized() * (far + 0.1) / 2.0, atan2(-way.x, -way.z), Vector3(1.0, 1.0, far - 0.1)) is StaticBody3D
 
 
 ## Auf dem Wendeplatz ist nur Platz für einen BT: Er ist mit Gabel über fünf Meter lang und schwenkt weit aus. Wer später
