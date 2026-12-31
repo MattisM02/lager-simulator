@@ -190,6 +190,8 @@ func _follow(brake: bool, delta: float) -> void:
 		# Weiter schwenkt die Deichsel nicht: Dann nimmt sie das Gerät mit herum.
 		var beyond := absf(angle_difference(Drawbar.swing(joint, held), Drawbar.swing(joint, at)))
 		wanted = maxf(maxf(wanted, 0.0), beyond * wheelbase / delta if wish else 0.0)
+		# Es geht vom ersten Schritt an mit, nicht erst am gestreckten Arm: Kurz angetippt rückt es wenige Zentimeter.
+		wanted = maxf(wanted, (from.basis.inverse() * _walk).dot((at - joint).normalized() * Vector3(1, 0, 1)) * Walk.along)
 		# Das Gerät ist träge: Es ruckt nicht an, und losgelassen rollt es aus.
 		_drawn = move_toward(_drawn, clampf(wanted, -max_reverse, pace * 1.2), (braking if absf(wanted) < absf(_drawn) else acceleration * 3.0) * delta)
 		at = held
