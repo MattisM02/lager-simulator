@@ -25,6 +25,9 @@ const STILL := 0.0003
 ## Höhe (m) der Prüfform dafür.
 const LOOKS_TALL := 0.95
 const TALL := 1.6
+## Grundriss (m) des Rumpfs ohne Gabel, x quer und y längs.
+const HULL_BT := Rect2(-BtModel.HALF, BtModel.FRONT, BtModel.HALF * 2.0, BtModel.BACK - BtModel.FRONT)
+const HULL_JACK := Rect2(-0.3, -0.06, 0.6, 0.27)
 ## Halbe Breite (m) einer Gabel.
 const FORK := 0.27
 ## Um so viel (m) schmaler prüft er zusätzlich: Streifen ist erlaubt, tiefer hinein geht es auf keiner Stufe.
@@ -902,7 +905,7 @@ func _deepens(yaw: float, at: Vector3, mask := MASK) -> Array:
 	return []
 
 
-## Wie tief (m) er dort in anderen steckt: das Gerät und, wer davor geht, je für sich.
+## Wie tief (m) er dort in anderen steckt: das Gerät, sein Rumpf und, wer davor geht, je für sich.
 func _depths(yaw: float, at: Vector3, mask: int) -> Array[float]:
 	var turned := Basis(Vector3.UP, yaw)
 	var deep := _deep()
@@ -913,6 +916,11 @@ func _depths(yaw: float, at: Vector3, mask: int) -> Array[float]:
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
 	_query.transform = Transform3D(turned, at + turned * Vector3(0, LOOKS_TALL if cargo() else LOOKS, (tip + nose) * 0.5))
 	var result: Array[float] = [_deepest()]
+	# Den Rumpf für sich: Steht jemand über der Gabel, bleibt die Tiefe des Ganzen gleich, auch wenn der Rumpf auf ihn zufährt.
+	var rump := HULL_BT if vehicle is LongJack else HULL_JACK
+	_box.size = Vector3(rump.size.x, 1.0, rump.size.y)
+	_query.transform = Transform3D(turned, at + turned * Vector3(0, LOOKS, rump.get_center().y))
+	result.append(_deepest())
 	if vehicle is HandJack:
 		_box.size = Vector3(0.44, TALL, 0.44)
 		_query.collision_mask &= ~Layers.GOODS

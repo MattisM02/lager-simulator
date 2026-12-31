@@ -1470,6 +1470,53 @@ func test_two_at_the_drawbar_do_not_step_into_each_other() -> void:
 	check(deepest < 0.05, "Sie stehen %.1f cm ineinander" % (deepest * 100.0))
 
 
+## Aus Läufen mit Saat 23 und 3, Lagen und Winkel von dort: Eine Person trat über die leere Gabel eines anderen. Danach fuhr er
+## rückwärts oder drehte, und sein Rumpf ging 19 cm tief in sie hinein.
+func test_nobody_runs_into_who_stands_over_the_fork() -> void:
+	await _start(2)
+	_send_player_away()
+	_game.orders.clear()
+	var jacks: Array[HandJack] = []
+	for i in 2:
+		var member := _game.crew.members()[i]
+		member.drop_duty()
+		var jack := HandJack.new()
+		_game.add_child(jack)
+		jack.position = FREE + Vector3(i * 5.0, 0, 0)
+		member.position = jack.to_global(Vector3(0.9, 0, -1.6))
+		member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+		jacks.append(jack)
+	for i in 60 * 10:
+		await _look(1)
+		if _game.crew.members().all(func(member: CrewMember) -> bool: return member.errand.rides()) and jacks.all(func(jack: HandJack) -> bool: return jack._led):
+			break
+	await _look(60)
+	var drive := _game.crew.members()[0].errand.drive
+	# Je Fall: Lage und Winkel des einen, des anderen, wo dessen Person steht, dann Schritt und Drehung je Probe.
+	for case: Array in [
+		[Vector3(-27.01, 0, -9.58), -3.13, Vector3(-28.77, 0, -10.1), -1.57, Vector3(-0.16, 0, -1.8), Vector3(0, 0, -0.02), 0.0],
+		[Vector3(6.4, 0, 2.29), 0.08, Vector3(4.77, 0, 2.77), -1.64, Vector3(-0.16, 0, -1.62), Vector3.ZERO, 0.03]]:
+		jacks[0].position = FREE
+		jacks[0].rotation.y = case[1]
+		jacks[1].position = FREE + case[2] - case[0]
+		jacks[1].rotation.y = case[3]
+		jacks[1]._spot = case[4]
+		await physics_frames(3)
+		jacks[1]._walker.position = jacks[1]._middle(case[4])
+		var person := jacks[1].to_global(case[4])
+		var deepest := 0.0
+		for i in 25:
+			var at: Vector3 = jacks[0].position + case[5]
+			var yaw: float = jacks[0].rotation.y + case[6]
+			if not drive._deepens(yaw, at).is_empty():
+				break
+			jacks[0].position = at
+			jacks[0].rotation.y = yaw
+			var spot := (jacks[0].to_local(person) - Vector3(0, 0, 0.075)).abs()
+			deepest = maxf(deepest, minf(0.3 + 0.22 - spot.x, 0.135 + 0.22 - spot.z))
+		check(deepest < 0.05, "Der Rumpf steckt %.0f cm in der Person" % (deepest * 100.0))
+
+
 ## Aus einem Lauf mit Saat 17: Neben der eigenen Palette lag das letzte Feld der Karte halb in ihr. Dort wollte sie zuerst hin und
 ## stand mit der Ware in der Hand 20 Sekunden davor.
 func test_the_last_steps_lead_straight_to_the_spot() -> void:
