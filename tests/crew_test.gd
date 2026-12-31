@@ -3454,6 +3454,39 @@ func test_nobody_mounts_from_a_gap_too_narrow_to_enter() -> void:
 		near.free()
 
 
+## Neben der Ware ist Platz zum Stehen, aber eine Palette daneben lässt das Gerät nicht herum: Er hält dort, wo es geht.
+func test_picker_stops_where_the_jack_gets_round() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var picking := both[0].picking
+	var drive := both[0].errand.drive
+	var jack := both[0].jack
+	both[1].jack.position = Vector3(-14, 0, 14)
+	jack.position = FREE + Vector3(-5, 0, 0)
+	jack.rotation.y = PI / 2
+	var source := _pallet(FREE, 12)
+	await physics_frames(3)
+	var usual := picking._stop_beside(source)
+	check(not usual.is_empty(), "Kein Halteplatz an einer freien Palette")
+	var spoiled := 0
+	for turn in 12:
+		var block := _pallet(usual.at + Vector3(1.75, 0, 0).rotated(Vector3.UP, TAU * turn / 12.0), 12)
+		if block.position.distance_to(source.position) < 1.4:
+			block.free()
+			continue
+		await physics_frames(3)
+		both[0].lanes.scan(Hall.room_rect())
+		if both[0].lanes.is_free(usual.at) and not drive.has_room_to_turn(jack, usual.at, usual.look, usual.comes):
+			spoiled += 1
+			var stop := picking._stop_beside(source)
+			check(not stop.is_empty() and not stop.tight, "Kein besserer Halteplatz, Palette bei %s" % block.position)
+			if stop:
+				check(drive.has_room_to_turn(jack, stop.at, stop.look, stop.comes), "Hält bei %s und kommt dort nicht herum" % stop.at)
+		block.free()
+	check(spoiled > 0, "Der Platz war nie zu eng")
+
+
 ## Auf die andere Regalseite geht es außen herum. Er hält dort so, wie er ankommt, statt vor dem Regal zu wenden.
 func test_picker_stops_the_way_he_arrives() -> void:
 	var both := await _two_pickers()

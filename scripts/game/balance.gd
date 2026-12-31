@@ -897,6 +897,8 @@ const CREW_CIRCLES := {"after": 18.0, "within": 3.0}
 const CREW_JAM := {"after": 18.0, "near": 9.0, "rest": 10.0, "away": 6.0, "pause": 4.0}
 ## Abstand (m) zwischen zwei Halteplätzen an der Ware.
 const CREW_STAND_GAP := 1.7
+## So viele Halteplätze probt ein Packer, ob sein Gerät dort herumkommt, die nächsten zuerst. 0 = er probt nicht.
+const CREW_STOPS_CHECKED := 6
 ## Wer weiter als so viele Meter von seinem Halteplatz weg ist, hält ihn nicht gegen jemanden, der näher ist.
 const CREW_CLAIMS := 8.0
 ## So weit (m) vor der Regalmitte halten Packer noch. Wer sein Gerät länger abstellt, tut es weiter draußen.

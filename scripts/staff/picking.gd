@@ -294,9 +294,11 @@ func _pick(there: int) -> Duty:
 	if not walks or _walks_meanwhile:
 		# Ist vor der einen kein Platz, nimmt er dieselbe Ware von der nächsten.
 		for other in sources:
-			stop = _stop_beside(other)
-			if stop:
+			var here := _stop_beside(other)
+			if here and (stop.is_empty() or stop.tight and not here.tight):
+				stop = here
 				source = other
+			if stop and not stop.tight:
 				break
 	if walks and _walks_meanwhile and not stop.is_empty():
 		# Der Platz ist frei geworden: weiter mit dem Gerät.
@@ -345,10 +347,10 @@ func _come_close(source: Pallet) -> Duty:
 	return Duty.new(&"heran", order).mount(jack).drive(waits_at)
 
 
-## Wo das Gerät hält, damit seine Palette neben der Ware steht und man dazwischen Platz hat: {at, look}.
+## Wo das Gerät hält, damit seine Palette neben der Ware steht und man dazwischen Platz hat: {at, look, tight}.
+## tight = dort kommt es nicht herum. Das ist nur besser als gar kein Platz.
 func _stop_beside(source: Pallet) -> Dictionary:
-	var best := {}
-	var least := INF
+	var found: Array[Dictionary] = []
 	var sides: Array[Vector3] = [Vector3(0, 0, 1), Vector3(0, 0, -1)]
 	if source.rack == null:
 		sides += [Vector3(1, 0, 0), Vector3(-1, 0, 0)] as Array[Vector3]
@@ -375,10 +377,15 @@ func _stop_beside(source: Pallet) -> Dictionary:
 				if at.distance_to(jack.position) < 0.3:
 					# Steht schon richtig.
 					far = -1.0
-				if far < least:
-					least = far
-					best = {"at": at, "look": at - back, "stands": stands}
-	return best
+				found.append({"at": at, "look": at - back, "stands": stands, "far": far, "comes": trip.comes, "tight": false})
+	if found.is_empty():
+		return {}
+	found.sort_custom(func(one: Dictionary, other: Dictionary) -> bool: return one.far < other.far)
+	for stop: Dictionary in found.slice(0, Balance.CREW_STOPS_CHECKED):
+		if stop.far < 0.0 or who.errand.drive.has_room_to_turn(jack, stop.at, stop.look, stop.comes):
+			return stop
+	found[0].tight = Balance.CREW_STOPS_CHECKED > 0
+	return found[0]
 
 
 ## Wie weit es dorthin ist, und aus welcher Richtung er ankommt. Um ein Regal herum ist das eine andere als die Luftlinie.

@@ -129,6 +129,7 @@ var _query := PhysicsShapeQueryParameters3D.new()
 func _init(member: Node3D, lanes: WalkGrid) -> void:
 	who = member
 	grid = lanes
+	_query.shape = _box
 
 
 func board(target: Vehicle) -> void:
@@ -144,7 +145,6 @@ func board(target: Vehicle) -> void:
 		# Sie geht das letzte Stück selbst an die Deichsel.
 		led.staffed = true
 		led.seat = led.to_local(who.global_position) * Vector3(1, 0, 1)
-	_query.shape = _box
 
 
 func leave() -> void:
@@ -220,6 +220,26 @@ func _turns_before(to: Vector3, yaw: float) -> Vector3:
 			break
 	vehicle.seat = seat
 	return found
+
+
+## Kommt dieses Gerät dort mit allem, was darauf ist, in seine Richtung, wenn es aus comes ankommt, und vorwärts oder rückwärts wieder weg?
+func has_room_to_turn(on: Vehicle, at: Vector3, look: Vector3, comes: Vector3) -> bool:
+	if vehicle == null:
+		# Er sitzt noch nicht darauf und fragt schon vorher.
+		vehicle = on
+		var free := has_room_to_turn(on, at, look, comes)
+		vehicle = null
+		return free
+	var out := ((look - at) * Vector3(1, 0, 1)).normalized()
+	var yaw := atan2(-out.x, -out.z)
+	if not _touches(yaw, [], at).is_empty() or not _touches(yaw, [], at + out * CREEP).is_empty() and not _touches(yaw, [], at - out * CREEP).is_empty():
+		return false
+	if comes.is_zero_approx():
+		return true
+	if comes.dot(out) > 0.3:
+		var turn := angle_difference(yaw, atan2(-comes.x, -comes.z))
+		return range(1, 4).all(func(i: int) -> bool: return _touches(yaw + turn * i / 3.0, [], at).is_empty())
+	return _turns_before(at, yaw) != at or _turns_free(at, yaw)
 
 
 ## Kommt er hier aus der Gegenrichtung herum, links oder rechts? Dem BT genügt die Vierteldrehung, er kommt von der Seite.
