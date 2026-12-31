@@ -1853,6 +1853,73 @@ func test_hand_jack_keeps_off_the_posts() -> void:
 	check(jack.position.distance_to(Vector3(post.x + 1.0, 0, post.y + 7.0)) < 1.0, "Er kommt nicht weg: %s %s" % [jack.position, drive.result])
 
 
+## Der Blick voraus ist grob und bremst nur sanft: Fahrer rollten damit bis zu einem Meter in andere Geräte. Hier sieht er gar
+## nichts, und trotzdem hält ihn der eigene Umriss auf.
+func test_nobody_rolls_into_what_he_did_not_see() -> void:
+	await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.drop_duty()
+	hauler.hauling._pause = INF
+	hauler.jack.position = Vector3(6, 0, 11)
+	hauler.jack.rotation.y = PI / 2
+	hauler.position = Vector3(7, 0, 12)
+	var parked := HandJack.new()
+	_game.add_child(parked)
+	parked.position = Vector3(-1, 0, 11)
+	parked.rotation.y = 0.0
+	await physics_frames(5)
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).drive(Vector3(-12, 0, 11)))
+	var drive := hauler.errand.drive
+	for i in 60 * 10:
+		await _look(1)
+		if hauler.jack.speed > 0.1:
+			break
+	drive._way = PackedVector3Array([Vector3(-12, 0, 11)])
+	var near := INF
+	for i in 60 * 5:
+		drive._looks = 1000
+		drive._seen = null
+		await _look(1)
+		near = minf(near, hauler.jack.position.distance_to(parked.position))
+		if drive._retreat:
+			break
+	parked.queue_free()
+	check(near < 4.0, "Er kommt gar nicht hin: %.1f m" % near)
+	check(near > 0.25 - BtModel.FRONT, "Er rollt hinein, bis auf %.2f m" % near)
+
+
+## Er drehte Gabel und Ladung durch alles, was neben ihm stand. Jetzt dreht er andersherum und kommt trotzdem an.
+func test_stower_never_swings_his_load_through_something() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	var truck := stower.truck
+	truck.position = FREE
+	truck.rotation.y = 0.0
+	var parked := HandJack.new()
+	_game.add_child(parked)
+	# Dort schwenkt die Gabel vorbei, wenn er den kurzen Weg nimmt.
+	parked.position = FREE + Vector3(-1.9, 0, 0)
+	truck.grab(_pallet(FREE + Vector3(0, 0, -1.5), 12))
+	await physics_frames(5)
+	stower._steps.assign([[Stower.Step.LIFT, Stower.TRAVEL_HEIGHT, PI - 0.4]])
+	var near := INF
+	for i in 60 * 15:
+		if stower._steps.is_empty():
+			break
+		await _look(1)
+		near = minf(near, truck.load_pallet.global_position.distance_to(parked.global_position))
+	parked.queue_free()
+	check(near > 0.8, "Er schwenkt die Ladung durch das Gerät, bis auf %.2f m" % near)
+	check(absf(angle_difference(truck.rotation.y, PI - 0.4)) < 0.05, "Er kommt nicht herum: %.2f" % truck.rotation.y)
+
+
 ## Früher fuhr der Stapler nach 12 s mitten durch das Fahrzeug, das ihm im Weg stand. Jetzt setzt er zurück. Kommt er rückwärts
 ## nicht heraus, wartet er, bis Platz ist.
 func test_stower_never_drives_through_a_parked_vehicle() -> void:

@@ -63,6 +63,9 @@ var _way := PackedVector3Array()
 var _scanned := false
 var _pause := 0.0
 var _blocked := 0.0
+## So lange (s) hält ihn schon etwas auf, das sein Umriss sonst träfe, und andersherum als auf dem kurzen Weg dreht er so.
+var _bumped := 0.0
+var _spin := 0.0
 ## So lange (s) wartet er noch, bis ein BT vorbei ist.
 var _holds := 0.0
 var _full := false
@@ -575,7 +578,9 @@ func _slide(goal: Vector3, delta: float) -> void:
 
 func _move(goal: Vector3, pace: float, delta: float) -> void:
 	var before := truck.position
-	truck.position = truck.position.move_toward(goal, pace * delta)
+	var at := truck.position.move_toward(goal, pace * delta)
+	if _steps[0][0] == Step.SLIDE or not _bumps(at, truck.rotation.y, delta):
+		truck.position = at
 	truck.speed = (truck.position - before).dot(-truck.global_basis.z) / delta
 
 
@@ -583,9 +588,57 @@ func _pace() -> float:
 	return Balance.STOWER.speed * _game.progress.drive_factor(&"stapler")
 
 
+## Schwenkte er mit Gabel oder Ladung in etwas hinein, dreht er andersherum. Geht auch das nicht, wartet er.
 func _turn_to(yaw: float, delta: float) -> bool:
-	truck.rotation.y = rotate_toward(truck.rotation.y, yaw, deg_to_rad(Balance.STOWER.turn) * delta)
-	return absf(angle_difference(truck.rotation.y, yaw)) < 0.005
+	var left := angle_difference(truck.rotation.y, yaw)
+	if absf(left) < 0.005:
+		_spin = 0.0
+		return true
+	if signf(left) == _spin:
+		_spin = 0.0
+	var turn := minf(deg_to_rad(Balance.STOWER.turn) * delta, absf(left)) * (_spin if _spin else signf(left))
+	if not _bumps(truck.position, truck.rotation.y + turn, delta):
+		truck.rotation.y += turn
+	elif _spin == 0.0 and not _touches(truck.position, truck.rotation.y - turn):
+		_spin = -signf(left)
+	return false
+
+
+## Hielte ihn dieser Schritt neu an etwas fest? Dann bleibt er, wo er ist. Dauert es, setzt er zurück oder lässt den Auftrag liegen.
+func _bumps(at: Vector3, yaw: float, delta: float) -> bool:
+	if not _touches(at, yaw):
+		_bumped = maxf(_bumped - delta, 0.0)
+		return false
+	_notes(_found)
+	_bumped += delta
+	if _bumped > Balance.STOWER.patience * 3.0:
+		_bumped = 0.0
+		var steps := _steps
+		_back_out()
+		if _steps == steps:
+			_give_up()
+	return true
+
+
+## Woran Stapler und Gabel samt Ladung dort neu stoßen. Gerade in ein Fach hinein darf er, siehe _slide.
+func _touches(at: Vector3, yaw: float) -> bool:
+	var there := Transform3D(Basis(Vector3.UP, yaw), at)
+	var box := BoxShape3D.new()
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = box
+	query.collision_mask = MASK
+	var known := [truck.get_rid()]
+	for now: Transform3D in [truck.transform, there]:
+		for part: Array in [[Vector3(1.0, 1.0, 1.9), 0.2], [Vector3(0.8 if cargo() else 0.5, 1.0, 1.3), -1.4]]:
+			box.size = part[0]
+			query.transform = now * Transform3D(Basis.IDENTITY, Vector3(0, StaffDrive.LOOKS, part[1]))
+			query.exclude = known as Array[RID] if now == there else [truck.get_rid()] as Array[RID]
+			for hit in get_world_3d().direct_space_state.intersect_shape(query, 8):
+				if now == there:
+					_found = hit.collider
+					return true
+				known.append(hit.rid)
+	return false
 
 
 func _set_fork(height: float) -> void:
@@ -636,13 +689,15 @@ func pull_over(at: Vector3, yaw: float) -> void:
 func _is_way_clear() -> bool:
 	for far in SIGHT:
 		var at := truck.position
+		var along := Vector3.ZERO
 		for next in _way:
 			var length := at.distance_to(next)
+			along = (next - at) * Vector3(1, 0, 1)
 			at = at.move_toward(next, far)
 			far -= length
 			if far <= 0.0:
 				break
-		if _is_taken(at, FRONT, MASK & ~Layers.WORLD):
+		if _is_taken(at, FRONT, MASK & ~Layers.WORLD, along):
 			return false
 		for member in _game.crew.members():
 			if not member.is_resting() and Vector2(member.global_position.x - at.x, member.global_position.z - at.z).length() < 1.1:
@@ -732,14 +787,16 @@ func _waits(at: Vector3, room: Vector3, delta: float) -> bool:
 	return true
 
 
-func _is_taken(at: Vector3, room: Vector3, mask: int) -> bool:
+## along: Fahrtrichtung dort. Ohne sie gilt, wie er gerade steht.
+func _is_taken(at: Vector3, room: Vector3, mask: int, along := Vector3.ZERO) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	var box := BoxShape3D.new()
 	box.size = room
 	query.shape = box
 	query.collision_mask = mask
 	query.exclude = [truck.get_rid()]
-	query.transform = Transform3D(truck.global_basis, at + Vector3.UP * StaffDrive.LOOKS)
+	# Gleich über dem Boden, damit auch eine leere Palette zählt.
+	query.transform = Transform3D(Basis(Vector3.UP, atan2(-along.x, -along.z)) if along else truck.global_basis, at + Vector3.UP * (0.1 + room.y / 2.0))
 	var hits := get_world_3d().direct_space_state.intersect_shape(query, 1)
 	_found = hits[0].collider if hits else null
 	return not hits.is_empty()

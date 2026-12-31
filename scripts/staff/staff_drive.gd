@@ -84,6 +84,8 @@ var _tight_looks := 0
 ## Drehsinn auf dem langen Weg.
 var _spin := 0.0
 var _creep := Vector3.ZERO
+## So lange (s) hält ihn schon etwas auf, das sein Umriss sonst träfe.
+var _bumped := 0.0
 ## So lange (s) wartet er schon vor dem Wendeplatz.
 var _queued := 0.0
 ## So lange (s) wartet er noch, bis ein BT vorbei ist.
@@ -574,7 +576,7 @@ func _drive(goal: Vector3, delta: float) -> void:
 		left += _way[i - 1].distance_to(_way[i])
 	var want := minf(_top() * clampf(1.0 - off / 0.7, 0.0, 1.0), sqrt(2.0 * vehicle.braking * 0.5 * left) + 0.05)
 	_speed = move_toward(_speed, want, (vehicle.acceleration if want > _speed else vehicle.braking) * delta)
-	vehicle.position += gap.normalized() * minf(_speed * delta, gap.length())
+	_roll(gap.normalized() * minf(_speed * delta, gap.length()), MASK, delta)
 	if _way.size() == 1 and gap.length() <= 0.04:
 		_way.clear()
 
@@ -721,6 +723,27 @@ func _creep_on(delta: float) -> void:
 		_creep -= by
 	if _creep.length() < 0.005:
 		_creep = Vector3.ZERO
+		_way.clear()
+
+
+## Der einzige Weg voran: Käme der Umriss mit diesem Schritt neu in etwas hinein, bleibt er stehen. Der Blick voraus in _is_blocked
+## bremst nur sanft und kennt weder Ladung noch Gabel. Dauert es, setzt er zurück und sucht einen anderen Weg.
+func _roll(step: Vector3, mask: int, delta: float) -> void:
+	var hits := _touches(vehicle.rotation.y, [], vehicle.position + step).filter(func(what: Variant) -> bool:
+		return PhysicsServer3D.body_get_collision_layer(what[0] if what is Array else what) & mask != 0)
+	if hits:
+		var known := _touches(vehicle.rotation.y)
+		hits = hits.filter(func(what: Variant) -> bool: return what not in known)
+	if hits.is_empty():
+		vehicle.position += step
+		_bumped = maxf(_bumped - delta, 0.0)
+		return
+	_speed = 0.0
+	_notes_mate(hits)
+	_bumped += delta
+	if _bumped > Balance.CREW_DRIVE.patience + who.get_index() % 4 * 0.6 and _moves[0][0] == Move.DRIVE:
+		_bumped = 0.0
+		_retreat = BACK
 		_way.clear()
 
 
@@ -1100,7 +1123,8 @@ func _slide(goal: Vector3, delta: float) -> void:
 		return
 	# Der BT fährt so auch die lange Gerade vor dem Wareneingang.
 	_speed = move_toward(_speed, minf(_top() * (0.7 if vehicle is LongJack else 0.4), sqrt(1.5 * gap.length()) + 0.03), vehicle.acceleration * delta)
-	vehicle.position += gap.normalized() * minf(_speed * delta, gap.length())
+	# Unter Paletten und in Fächer gehört die Gabel hier hinein, in andere Geräte nicht.
+	_roll(gap.normalized() * minf(_speed * delta, gap.length()), Layers.VEHICLE, delta)
 
 
 ## Vor ihm kommt jemand nicht heraus, etwa am Versand: Dann fährt der BT dorthin ein Stück zurück, wo er eben herkam, und wartet.
