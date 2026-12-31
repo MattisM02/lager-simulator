@@ -66,13 +66,19 @@ static func _round_off(arrays: Array, tip: Vector3) -> void:
 		near.append(PackedInt32Array(others.keys()))
 	for turn in TURNS:
 		var next := reach.duplicate()
+		var next_ways := ways.duplicate()
 		for i in reach.size():
 			if share[i] > 0.0 and near[i]:
 				var sum := 0.0
+				var toward := Vector3.ZERO
 				for other in near[i]:
 					sum += reach[other]
+					toward += ways[other]
 				next[i] = lerpf(reach[i], sum / near[i].size(), 0.7 * share[i])
+				# Am Wulst liegt das Netz übereinander: Auch die Richtungen gleichen sich aus, sonst bliebe eine Falte.
+				next_ways[i] = ways[i].lerp(toward.normalized(), 0.7 * share[i]).normalized()
 		reach = next
+		ways = next_ways
 	for i in points.size():
 		if spot_of[i] >= 0 and share[spot_of[i]] > 0.0:
 			points[i] = middle + ways[spot_of[i]] * reach[spot_of[i]]
