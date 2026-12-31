@@ -1109,6 +1109,80 @@ func test_hauler_waits_calmly_for_someone_who_packs() -> void:
 	check(duty.reason == Duty.DONE, "Danach fährt er nicht weiter: %s bei %s" % [duty.reason, hauler.jack.position])
 
 
+## Aus einem Lauf mit Saat 7: Er bog mit Ladung in die Gasse ein, in der jemand packte, und kam dort eine Minute nicht herum.
+func test_hauler_takes_the_aisle_where_nobody_packs() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	picker.drop_duty()
+	picker.jack.position = Vector3(-14.3, 0, -2.0)
+	picker.jack.rotation.y = -PI / 2
+	picker.position = Vector3(-13.0, 0, -1.0)
+	picker.give(Duty.new(&"packen").wait(90.0))
+	hauler.jack.position = Vector3(-2, 0, -0.75)
+	hauler.jack.rotation.y = PI / 2
+	hauler.position = Vector3(-2, 0, 0.8)
+	await physics_frames(5)
+	hauler.jack.grab(_pallet(hauler.jack.global_transform * Vector3(0, 0, 0.86), 12))
+	await _look(60 * 6)
+	var duty := Duty.new(&"probe").mount(hauler.jack).drive(Vector3(-33.7, 0, -2))
+	hauler.give(duty)
+	var nearest := INF
+	for i in 60 * 40:
+		await _look(1)
+		nearest = minf(nearest, hauler.jack.position.distance_to(picker.jack.position))
+		if duty.is_over():
+			break
+	check(duty.reason == Duty.DONE and nearest > 2.0, "„%s“ bei %s, bis auf %.1f m am Packer" % [duty.reason, hauler.jack.position, nearest])
+
+
+## Aus Läufen mit Saat 3 und 7: Die Form der Ladung war kleiner als die Palette, und zwei Ladungen streiften einander bis zu 9 cm tief.
+func test_loads_of_the_crew_are_as_large_as_they_look() -> void:
+	await _start(1)
+	for truck: Vehicle in [HandJack.new(), Forklift.new(), LongJack.new()]:
+		_game.add_child(truck)
+		truck.position = FREE
+		await physics_frames(2)
+		truck.grab(_pallet(truck.to_global(Vector3(0, 0, truck.load_z)), 4))
+		await physics_frames(3)
+		var size := (truck._load_shape.shape as BoxShape3D).size
+		check(size.x >= Pallet.SIZE.x - 0.001 and size.z >= Pallet.SIZE.z - 0.001, "%s: Form der Ladung %s" % [truck.title, size])
+		_game.player.enter(truck)
+		size = (truck._load_shape.shape as BoxShape3D).size
+		check(size.x < Pallet.SIZE.x, "%s: Unter dem Spieler bleibt sie %s" % [truck.title, size])
+		_game.player.leave()
+		truck.queue_free()
+		await physics_frames(3)
+
+
+## Aus Läufen mit Saat 3 und 17: Die Person streifte das andere Gerät schon, und die Deichsel schwenkte unbemerkt hinterher.
+func test_drawbar_does_not_follow_a_grazing_driver() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	await _look(60)
+	var drive := member.errand.drive
+	var person := jack.stand()
+	var post := StaticBody3D.new()
+	_game.add_child(post)
+	post.collision_layer = Layers.VEHICLE
+	# Eine Platte neben der Deichsel: Mit der Person liegt sie schon über Kreuz, mit der Deichsel noch nicht.
+	Geo.collider(post, Vector3(0.6, 1.6, 1.0), Vector3(0, 0.8, 0))
+	post.position = jack.to_global(person) * Vector3(1, 0, 1) + Vector3(0.36, 0, 0.5)
+	await physics_frames(3)
+	check(not drive._touches(0.0).is_empty(), "Die Platte berührt niemanden")
+	check(not drive._deepens(0.0, jack.position + Vector3(0.12, 0, 0)).is_empty(), "Die Deichsel darf in die Platte")
+	post.free()
+
+
 ## Voller Versandplatz, und jemand steht in der freien Spur: Der BT-Fahrer fährt um ihn herum, statt ewig vor ihm zu rangieren.
 func test_hauler_drives_around_someone_in_his_lane() -> void:
 	var member := await _hauler()

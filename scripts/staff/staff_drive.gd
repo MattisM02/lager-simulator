@@ -20,7 +20,7 @@ const TALL := 1.6
 ## Halbe Breite (m) einer Gabel.
 const FORK := 0.27
 ## Um so viel (m) schmaler prüft er zusätzlich: Streifen ist erlaubt, tiefer hinein geht es auf keiner Stufe.
-const SLIMS: Array[float] = [0.08, 0.12, 0.16, 0.2, 0.26, 0.32, 0.4, 0.5, 0.6, 0.8]
+const SLIMS: Array[float] = [0.04, 0.08, 0.12, 0.16, 0.2, 0.26, 0.32, 0.4, 0.5, 0.6, 0.8]
 ## So weit voraus schaut er auf seinem Weg (m).
 const SIGHT: Array[float] = [0.6, 1.3, 2.1]
 ## Wer die Hand-Ameise zieht, geht weit vor ihr: Er muss auch vor sich selbst rechtzeitig halten.
@@ -887,6 +887,7 @@ func _avoid(thing: Node3D) -> void:
 ## es sonst, bis er zurückgesetzt hat.
 func _mind_others() -> void:
 	_mind_forks()
+	_mind_packers()
 	_avoids = _avoids.filter(func(entry: Array) -> bool:
 		return is_instance_valid(entry[0]) and entry[2] > Engine.get_physics_frames() \
 				and (entry[1].distance_to((entry[0] as Node3D).global_position) < 0.5 or _comes_towards(entry[0])))
@@ -901,6 +902,16 @@ func _mind_others() -> void:
 		if _tries % 3 != 0:
 			var left := Vector3.UP.cross((at - vehicle.position * Vector3(1, 0, 1)).normalized())
 			grid.bar(at + left * 1.6, 1.3)
+
+
+## Ein BT ist über fünf Meter lang. Neben einem abgestellten Gerät passt er gerade noch vorbei, kommt dort aber nicht mehr herum.
+## Er nimmt deshalb lieber eine Gasse, in der niemand packt.
+func _mind_packers() -> void:
+	if not vehicle is LongJack:
+		return
+	for mate in (who.get_parent() as Crew).members():
+		if mate != who and mate.jack is HandJack and not mate.errand.rides() and mate.jack.position.distance_to(vehicle.position) < FORKS_FROM:
+			grid.bar(mate.jack.position * Vector3(1, 0, 1), Balance.CREW_DRIVE.berth)
 
 
 ## Leere Gabeln haben keinen Körper, die Karte kennt sie nicht. Er sähe sie erst dicht davor und käme dort oft nicht mehr weg.
@@ -1219,17 +1230,23 @@ func _hit(at: Vector3, yaw: float, room: Vector3) -> Node3D:
 
 ## Die leere Gabel eines anderen BT ragt weit heraus, hat aber keinen Körper: Sie soll ja unter Paletten passen.
 ## Im Weg ist sie trotzdem.
-func _forks_at(there: Transform3D, room: Vector3, only_long := false) -> Array[Dictionary]:
+func _forks_at(there: Transform3D, room: Vector3, only_ridden := false) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	var box := PackedVector2Array()
 	for other in (who.get_parent() as Crew).forks():
-		if not is_instance_valid(other) or other == vehicle or only_long and not other is LongJack or other.global_position.distance_to(there.origin) > BtModel.FORK_TIP + room.length():
+		if not is_instance_valid(other) or other == vehicle or other.global_position.distance_to(there.origin) > BtModel.FORK_TIP + room.length():
+			continue
+		if only_ridden and not (other is LongJack and _is_ridden(other)):
 			continue
 		if box.is_empty():
 			box = _outline(there, -room.x / 2.0, room.x / 2.0, -room.z / 2.0, room.z / 2.0)
 		if not Geometry2D.intersect_polygons(box, fork_outline(other)).is_empty():
 			found.append({"rid": other.get_rid(), "collider": other})
 	return found
+
+
+func _is_ridden(what: Vehicle) -> bool:
+	return (who.get_parent() as Crew).members().any(func(mate: CrewMember) -> bool: return mate.jack == what and mate.errand.rides())
 
 
 ## Umriss der Gabel, beim BT samt allem, was darauf steht.
@@ -1371,8 +1388,20 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 		var reach := maxf(seat.length() - absf(nose), 0.0)
 		_box.size = Vector3(maxf(0.44 - slim, 0.05), TALL, maxf(reach + 0.22 - slim, 0.05))
 		_query.transform = Transform3D(turned, at) * Transform3D(Basis(Vector3.UP, atan2(seat.x, seat.z)), Vector3.UP * LOOKS_TALL).translated_local(Vector3(0, 0, absf(nose) + (reach + 0.22) / 2.0))
-		# Auch über die Gabel eines BT tritt sie nicht: Setzt der zurück, stünde sie sonst in ihm. Über eine kurze steigt sie.
+		# Auch über die Gabel eines BT, der gefahren wird, tritt sie nicht: Setzt der zurück, stünde sie sonst in ihm. Über eine
+		# kurze oder abgestellte steigt sie, das Vorderrad aber nicht.
+		var bar := maxf(reach - 0.22, 0.05)
+		var along := _query.transform.translated_local(Vector3(0, 0, (bar - reach - 0.22) / 2.0))
+		var pole := Vector3(maxf(0.3 - slim, 0.04), TALL, maxf(bar - slim, 0.04))
 		var near := space.intersect_shape(_query, MOST) + _forks_at(_query.transform, _box.size, true)
+		var touched := not near.is_empty()
+		if touched and slim:
+			# Deichsel und Person je für sich: Wo die Person etwas streift, schwenkte die Deichsel sonst unbemerkt mit hinein.
+			_box.size = pole
+			_query.transform = along
+			near = space.intersect_shape(_query, MOST)
+		var front := HandJackModel.footprint(vehicle.steer)
+		near += _forks_at(Transform3D(turned, at + turned * Vector3(front.get_center().x, LOOKS, front.get_center().y)), Vector3(maxf(front.size.x - slim, 0.04), 1.0, maxf(front.size.y - slim, 0.04)))
 		hits += near
 		var lags := vehicle.seat
 		if lags.distance_to(seat) > 0.1 and at.distance_to(vehicle.position) < 0.3:
@@ -1380,13 +1409,12 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 			_box.size = Vector3(maxf(0.44 - slim, 0.05), TALL, maxf(0.44 - slim, 0.05))
 			_query.transform = Transform3D(turned, at + turned * (lags + Vector3.UP * LOOKS_TALL))
 			hits += space.intersect_shape(_query, MOST)
-		if near and slim:
-			# Die Person noch einmal für sich: Was neben der schmalen Deichsel steht, darf sie deshalb noch nicht streifen.
+		if slim and touched:
 			_box.size = Vector3(maxf(0.44 - slim, 0.05), TALL, maxf(0.44 - slim, 0.05))
 			_query.transform = Transform3D(turned, at + turned * (seat + Vector3.UP * LOOKS_TALL))
 			own = hits.size()
-			hits += space.intersect_shape(_query, MOST)
-		if near and not slim:
+			hits += space.intersect_shape(_query, MOST) + _forks_at(_query.transform, _box.size, true)
+		if touched and not slim:
 			# Streifen darf sie, was sie schon streift, aber nicht tiefer hinein.
 			_query.transform = Transform3D(turned, at + turned * (seat + Vector3.UP * LOOKS))
 			_box.size = Vector3(0.2, 1.0, 0.2)
@@ -1395,7 +1423,7 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 			_box.size = Vector3(0.32, 1.0, 0.32)
 			_query.collision_mask = Layers.WORLD
 			inside += space.intersect_shape(_query, MOST)
-	elif slim:
+	elif slim and vehicle is LongJack:
 		# Rumpf für sich: Was über seiner Gabel steht, darf er deshalb noch nicht überfahren.
 		_box.size.z = maxf(BtModel.BACK - BtModel.FRONT - slim, 0.04)
 		_query.transform = Transform3D(turned, at + turned * Vector3(0, LOOKS, (BtModel.BACK + BtModel.FRONT) * 0.5))
