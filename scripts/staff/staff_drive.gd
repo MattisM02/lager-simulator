@@ -78,6 +78,9 @@ var _waits_on: Variant = null
 var _waited_at := -1000
 ## So oft hat er an dieser Stelle schon vergeblich gedreht. Das Ausweichen unterwegs zählt nicht mit.
 var _swings := 0
+var _shunting: Shunting = null
+var _plans := 0
+var _wedged_at := -100000
 var _nears: Array[Vehicle] = []
 var _nears_at := 0
 ## Beim Drehen gestreift: so lange schon, und ob er es gerade andersherum versucht.
@@ -364,6 +367,8 @@ func _begin() -> void:
 	_creep = Vector3.ZERO
 	_tries = 0
 	_swings = 0
+	_plans = 0
+	_shunting = null
 
 
 ## Wie weit er nach hinten reicht: bis hinter die Last, leer bis zur Gabelspitze.
@@ -478,7 +483,10 @@ func _is_barred(pallet: Pallet, out: Vector3, far: float) -> bool:
 
 func step(delta: float) -> void:
 	var before := vehicle.global_transform
-	if _moves and result == &"":
+	if _shunting:
+		_brake(delta)
+		_plan_on()
+	elif _moves and result == &"":
 		_do(_moves[0], delta)
 	else:
 		_brake(delta)
@@ -712,14 +720,90 @@ func is_turning() -> bool:
 	return swings() or _tugs > 0 or _stopped > 0.0
 
 
+## Kam er eben beim Drehen nicht herum?
+func is_wedged() -> bool:
+	return _shunting != null or Engine.get_physics_frames() - _wedged_at < Balance.CREW_DRIVE.lets_pass * Engine.physics_ticks_per_second
+
+
 ## Wartet er gerade vor dem Wendeplatz?
 func is_queued() -> bool:
 	return _queued > 0.0 and _queued <= Balance.CREW_DRIVE.queue
 
 
+## Mehrmals ging es nicht: Dann sucht er sich in Ruhe eine Folge aus Vor, Zurück und Drehen, siehe Shunting.
+func _starts_plan() -> bool:
+	if _shunting or _plans >= Balance.CREW_SHUNTS.plans or _moves.is_empty() or _is_aside() or _moves[0][0] not in [Move.DRIVE, Move.LIFT]:
+		return false
+	var to := vehicle.position
+	var faces := INF
+	if _moves[0][0] == Move.LIFT:
+		faces = _moves[0][2]
+	else:
+		# Reicht es so nah nicht, liegt das Ziel beim nächsten Mal weiter draußen.
+		var far: float = Balance.CREW_SHUNTS.ahead * (1.0 + 0.8 * _plans)
+		for next in grid.path(vehicle.position, _moves[0][1]):
+			var gap := to.distance_to(next)
+			var towards := to.direction_to(next)
+			to = to.move_toward(next, far)
+			far -= gap
+			if far <= 0.0:
+				# Von dort muss es weitergehen, also steht er dann schon in Fahrtrichtung.
+				faces = atan2(-towards.x, -towards.z)
+				break
+		if far > 0.0 and _moves.size() > 1 and _moves[1][0] == Move.LIFT:
+			faces = _moves[1][2]
+	_plans += 1
+	var here := vehicle.position
+	var known := _touches(vehicle.rotation.y)
+	_shunting = Shunting.new(here, vehicle.rotation.y, to, faces, func(at: Vector3, yaw: float) -> bool:
+		return _touches(yaw, known if at.distance_to(here) < 0.6 else [], at).is_empty(), vehicle is LongJack)
+	return true
+
+
+func _plan_on() -> void:
+	_shunting.think()
+	if not _shunting.is_done:
+		return
+	var planned: Array[Array] = []
+	for one: Array in _shunting.moves:
+		if one[0] in [Shunting.Step.LEFT, Shunting.Step.RIGHT]:
+			planned.append([Move.LIFT, vehicle.fork_height, one[2], &"rangiert"])
+		else:
+			planned.append([Move.BACK, one[1], &"rangiert"])
+	_shunting = null
+	_retreat = 0
+	_creep = Vector3.ZERO
+	_way.clear()
+	if planned.is_empty():
+		return
+	if _moves[0][0] == Move.LIFT:
+		# Zum Einschieben steht er danach wieder genau hier.
+		planned.append([Move.DRIVE, vehicle.position])
+	_moves = planned + _moves
+	_other_way = false
+	_tugs = 0
+	_tries = 0
+
+
+func _is_planned() -> bool:
+	return _moves and _moves[0][-1] is StringName and _moves[0][-1] == &"rangiert"
+
+
+## Der Plan geht nicht mehr auf, etwa weil jemand dazwischenkam.
+func _drops_plan() -> bool:
+	if not _is_planned():
+		return false
+	while _is_planned():
+		_moves.pop_front()
+	return true
+
+
 ## Kein Platz zum Drehen: erst gerade ein Stück heraus, vorwärts oder rückwärts, sonst auf der eigenen Spur zurück.
 func _get_loose(yaw: float, not_here := false) -> void:
 	_tugs += 1
+	_wedged_at = Engine.get_physics_frames()
+	if _drops_plan() or _tugs >= Balance.CREW_SHUNTS.after and _starts_plan():
+		return
 	if vehicle is LongJack and _tugs % 6 == 0 and not _trail.is_empty():
 		# So wird es nichts. Er setzt auf seiner Spur zurück, bis er wieder Platz zum Drehen hat.
 		_retreat = _trail.size()
@@ -856,6 +940,12 @@ func _roll(step: Vector3, mask: int, delta: float) -> void:
 		return
 	_speed = 0.0
 	_notes_mate(hits)
+	if _is_planned():
+		_bumped += delta
+		if _bumped > Balance.CREW_SHUNTS.gives_up:
+			_bumped = 0.0
+			_drops_plan()
+		return
 	var thing := instance_from_id(PhysicsServer3D.body_get_object_instance_id(hits[0])) as Node3D
 	if _moves[0][0] == Move.DRIVE and _waits_for_packing(thing, delta):
 		return
@@ -1152,6 +1242,8 @@ func has_room_at(at: Vector3, yaw: float) -> bool:
 ## Fährt aus der Spur eines BT und danach weiter, wohin er wollte.
 func pull_over(at: Vector3, yaw: float, back := false) -> void:
 	_cleared = vehicle.position
+	_drops_plan()
+	_shunting = null
 	if _is_nearly_out():
 		# Abgesetzt ist abgesetzt: Wer nur noch heraus wollte, kommt dafür nicht zurück. Dreht er sich dort wieder in die Lücke,
 		# steht womöglich längst etwas im Weg.
