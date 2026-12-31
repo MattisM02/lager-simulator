@@ -830,6 +830,9 @@ const CREW_MEETS := {"near": 1.3, "apart": 0.65, "lets_pass": 2.5}
 ## waits = länger (s) wartet niemand am Stück, danach gilt es so lange (rest) nicht.
 ## out = schiebt er sich aus einem Platz heraus, bleibt auch dahinter noch so viel (m) frei, 0 = gilt dann nicht.
 const CREW_RIGHT_OF_WAY := {"bt": 4.0, "loaded": 2.0, "sees": 3.0, "least": 6.0, "near": 2.5, "spare": 1.0, "waits": 8.0, "rest": 6.0, "out": 3.0}
+## Warten zwei aufeinander: after = nach so vielen Sekunden räumt einer die Stelle, 0 = nie; again = so lange (s) danach nicht
+## noch einmal. apart = so weit (m) geht er weg, longest = spätestens dann (s) fährt er weiter.
+const CREW_STANDOFF := {"after": 1.0, "again": 3.0, "apart": 3.0, "longest": 15.0}
 ## Kommt man der Ware so viele Sekunden nicht näher, gibt man sie frei und plant neu.
 const CREW_GIVES_UP := 20.0
 ## Sekunden für hinlangen, anheben, absetzen, loslassen, nach Grip.Phase.

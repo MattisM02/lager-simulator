@@ -70,6 +70,10 @@ var _full := false
 var _from: Vector3
 ## Er hat lange genug gewartet und fährt durch, bis niemand mehr in ihm steht.
 var _yields := false
+## Was dort stand, wo er zuletzt nachsah, und auf wen er deshalb wartet, zuletzt in diesem Bild.
+var _found: Variant = null
+var _waits_on: Variant = null
+var _waited_at := -1000
 ## So lange (s) steht ihm schon jemand im Weg.
 var _asks := 0.0
 ## Wie oft er schon vergebens um Platz gebeten hat.
@@ -547,6 +551,7 @@ func _drive(goal: Vector3, delta: float) -> void:
 	if _holds > 0.0:
 		return
 	if not _is_way_clear():
+		_notes(_found)
 		_blocked += delta
 		if _blocked > Balance.STOWER.patience:
 			# Neu nachsehen: Der Weg führt dann um das Hindernis herum.
@@ -597,8 +602,24 @@ func is_driving() -> bool:
 
 
 ## Wartet kurz, siehe RightOfWay.
-func hold(seconds: float) -> void:
+func hold(seconds: float, on: Node3D = null) -> void:
 	_holds = maxf(_holds, seconds)
+	_notes(on)
+
+
+func _notes(thing: Variant) -> void:
+	_waits_on = thing
+	_waited_at = Engine.get_physics_frames()
+
+
+## Worauf er gerade wartet, sonst null, siehe Standoff.
+func waiting_on() -> Node3D:
+	return _waits_on if is_instance_valid(_waits_on) and Engine.get_physics_frames() - _waited_at < 20 else null
+
+
+## Kann er seine Stelle jetzt räumen? Mit der Gabel im Regal nicht.
+func can_clear() -> bool:
+	return not _steps.is_empty() and _steps[0][0] in [Step.DRIVE, Step.LIFT] and truck.fork_height <= TRAVEL_HEIGHT + 0.05
 
 
 func has_room_at(at: Vector3) -> bool:
@@ -628,6 +649,7 @@ func _is_way_clear() -> bool:
 			return false
 		for member in _game.crew.members():
 			if not member.is_resting() and Vector2(member.global_position.x - at.x, member.global_position.z - at.z).length() < 1.1:
+				_found = member
 				return false
 	return true
 
@@ -664,6 +686,9 @@ func _waits_for_people(way: Vector3, turns: bool, delta: float) -> bool:
 		_vain = 0
 		return false
 	truck.speed = 0.0
+	for member in _game.crew.members():
+		if close.call(member.global_position):
+			_notes(member)
 	_asks += delta
 	if _asks > Balance.STOWER.patience * 3.0:
 		_asks = 0.0
@@ -700,6 +725,7 @@ func _waits(at: Vector3, room: Vector3, delta: float) -> bool:
 	if not _is_taken(at, room, Layers.PLAYER | Layers.VEHICLE):
 		_blocked = 0.0
 		return false
+	_notes(_found)
 	_blocked += delta
 	_yields = _yields or _blocked >= Balance.STOWER.patience * 3.0
 	return not _yields
@@ -713,7 +739,9 @@ func _is_taken(at: Vector3, room: Vector3, mask: int) -> bool:
 	query.collision_mask = mask
 	query.exclude = [truck.get_rid()]
 	query.transform = Transform3D(truck.global_basis, at + Vector3.UP * 0.75)
-	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+	var hits := get_world_3d().direct_space_state.intersect_shape(query, 1)
+	_found = hits[0].collider if hits else null
+	return not hits.is_empty()
 
 
 ## Lässt den Auftrag liegen. Steckt er schon zwischen den Paletten, fährt er erst gerade zurück.

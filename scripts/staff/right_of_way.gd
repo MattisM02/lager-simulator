@@ -14,6 +14,7 @@ const BESIDE: Array[float] = [2.3, 3.0, 1.7, 4.0, 1.2]
 var _crew: Crew
 var _game: Game
 var _rest := 0.0
+var standoff: Standoff
 ## Wer wartet: [so lange schon, danach so lange Ruhe].
 var _waits := {}
 
@@ -21,6 +22,7 @@ var _waits := {}
 func _init(crew: Crew, game: Game) -> void:
 	_crew = crew
 	_game = game
+	standoff = Standoff.new(crew, game)
 
 
 ## Rang im Fahrzeugverkehr: erst das Gerät, dann wer beladen ist, dann die niedrigere Nummer.
@@ -34,13 +36,14 @@ func watch(delta: float) -> void:
 	if _rest > 0.0 or Balance.CREW_RIGHT_OF_WAY.sees <= 0.0:
 		return
 	_rest = EVERY
+	standoff.watch(EVERY)
 	var lanes: Array[Array] = []
 	for hauler in _crew.haulers():
 		if hauler.jack and hauler.errand.rides():
 			var pace := hauler.errand.drive._top()
 			var lane := hauler.errand.drive.lane(maxf(Balance.CREW_RIGHT_OF_WAY.least, pace * Balance.CREW_RIGHT_OF_WAY.sees))
 			if lane.size() > 1:
-				lanes.append([lane, pace])
+				lanes.append([lane, pace, hauler.jack])
 	for member in _crew.members():
 		if member.errand.rides():
 			if member.jack and not member.jack is LongJack:
@@ -60,7 +63,7 @@ func _let_walk(member: CrewMember, lanes: Array[Array]) -> void:
 	if not _is_on(member.position, lane[0], wide):
 		member.hold(EVERY * 2.0)
 		return
-	var at := _spot(member.position, lane[0], wide + 0.1, func(spot: Vector3) -> bool:
+	var at := spot(member.position, lane[0], wide + 0.1, func(spot: Vector3) -> bool:
 		return _crew._grid.is_free(spot) and member.errand.fits(spot) and not _crew._grid.is_cut(PackedVector3Array([spot]), member.position))
 	if at.is_finite():
 		member.step_aside(at)
@@ -68,6 +71,8 @@ func _let_walk(member: CrewMember, lanes: Array[Array]) -> void:
 
 func _let_drive(member: CrewMember, lanes: Array[Array]) -> void:
 	var drive := member.errand.drive
+	if standoff.is_clearing(member):
+		return
 	var cleared := drive.cleared()
 	if cleared.is_finite() and not lanes.any(func(lane: Array) -> bool: return _is_on(cleared, lane[0], BtModel.HALF + 0.55)):
 		drive.drive_on()
@@ -79,10 +84,10 @@ func _let_drive(member: CrewMember, lanes: Array[Array]) -> void:
 	if lane.is_empty():
 		return
 	if not _is_on(drive.vehicle.position, lane[0], wide):
-		drive.hold(EVERY * 2.0)
+		drive.hold(EVERY * 2.0, lane[2])
 		return
 	var yaw := _along_it(drive.vehicle.rotation.y, lane[0])
-	var at := _spot(drive.vehicle.position, lane[0], wide + 0.05, func(spot: Vector3) -> bool: return drive.has_room_at(spot, yaw), BESIDE)
+	var at := spot(drive.vehicle.position, lane[0], wide + 0.05, func(spot: Vector3) -> bool: return drive.has_room_at(spot, yaw), BESIDE)
 	if at.is_finite():
 		drive.pull_over(at, yaw)
 
@@ -93,9 +98,9 @@ func _let_stower(stower: Stower, lanes: Array[Array]) -> void:
 	if lane.is_empty():
 		return
 	if not _is_on(stower.truck.position, lane[0], wide):
-		stower.hold(EVERY * 2.0)
+		stower.hold(EVERY * 2.0, lane[2])
 		return
-	var at := _spot(stower.truck.position, lane[0], wide + 0.05, stower.has_room_at, BESIDE)
+	var at := spot(stower.truck.position, lane[0], wide + 0.05, stower.has_room_at, BESIDE)
 	if at.is_finite():
 		stower.pull_over(at, _along_it(stower.truck.rotation.y, lane[0]))
 
@@ -151,7 +156,7 @@ static func _along_it(yaw: float, lane: PackedVector3Array) -> float:
 
 
 ## Der nächste Platz neben der Spur, nicht auf dem Wendeplatz und nicht am Versand.
-func _spot(from: Vector3, lane: PackedVector3Array, wide: float, is_open: Callable, tries: Array[float] = [0.8, 1.2, 1.7, 2.3, 3.0, 4.0]) -> Vector3:
+static func spot(from: Vector3, lane: PackedVector3Array, wide: float, is_open: Callable, tries: Array[float] = [0.8, 1.2, 1.7, 2.3, 3.0, 4.0]) -> Vector3:
 	for far in tries:
 		for i in 16:
 			var at := from + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 16) * far

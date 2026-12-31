@@ -48,6 +48,9 @@ var _avoids: Array[Array] = []
 var _tries := 0
 ## Hier stand er, als er für einen BT Platz machte.
 var _cleared := Vector3.INF
+## Auf wen oder was er gerade wartet, und in welchem Bild zuletzt.
+var _waits_on: Variant = null
+var _waited_at := -1000
 ## So oft hat er an dieser Stelle schon vergeblich gedreht. Das Ausweichen unterwegs zählt nicht mit.
 var _swings := 0
 ## Beim Drehen gestreift: so lange schon, und ob er es gerade andersherum versucht.
@@ -866,23 +869,44 @@ func next_way() -> PackedVector3Array:
 	return _way
 
 
-## Wartet kurz, bis der BT vorbei ist.
-func hold(seconds: float) -> void:
+## Wartet kurz, bis der andere vorbei ist.
+func hold(seconds: float, on: Node3D = null) -> void:
 	_holds = maxf(_holds, seconds)
+	_notes(on)
+
+
+func _notes(thing: Variant) -> void:
+	_waits_on = thing
+	_waited_at = Engine.get_physics_frames()
+
+
+## Worauf er gerade wartet, sonst null, siehe Standoff.
+func waiting_on() -> Node3D:
+	return _waits_on if is_instance_valid(_waits_on) and Engine.get_physics_frames() - _waited_at < 20 else null
 
 
 func has_room_at(at: Vector3, yaw: float) -> bool:
 	var way := at - vehicle.position
-	return grid.is_free(at) and not grid.is_cut(PackedVector3Array([at]), vehicle.position) \
-			and _touches(atan2(-way.x, -way.z), [], at).is_empty() and _touches(yaw, [], at).is_empty()
+	var along := atan2(-way.x, -way.z)
+	if not grid.is_free(at) or not _touches(along, [], at).is_empty() or not _touches(yaw, [], at).is_empty():
+		return false
+	# Mit seinen echten Maßen: Auf der Karte sind rings um ihn alle Felder belegt, sobald jemand dicht vor ihm steht.
+	var known := _touches(along)
+	var steps := ceili(way.length() / 0.5)
+	return range(1, steps).all(func(i: int) -> bool: return _touches(along, known, vehicle.position + way * i / steps).is_empty())
 
 
 ## Fährt aus der Spur eines BT und danach weiter, wohin er wollte.
 func pull_over(at: Vector3, yaw: float) -> void:
 	_cleared = vehicle.position
+	if _moves and _moves[0][0] == Move.SLIDE:
+		# Danach setzt er genau hier wieder an, sonst schöbe er schräg hinein.
+		_moves.push_front([Move.LIFT, vehicle.fork_height, vehicle.rotation.y])
+		_moves.push_front([Move.DRIVE, vehicle.position])
+		_slid_from = Vector3.INF
 	_moves.push_front([Move.LIFT, vehicle.fork_height, yaw, &"vorfahrt"])
 	_moves.push_front([Move.DRIVE, at, &"vorfahrt"])
-	_way.clear()
+	_way = PackedVector3Array([at])
 	_creep = Vector3.ZERO
 	_retreat = 0
 	_tries = 0
@@ -891,6 +915,15 @@ func pull_over(at: Vector3, yaw: float) -> void:
 ## Die Stelle, die er gerade für einen BT räumt, sonst unendlich.
 func cleared() -> Vector3:
 	return _cleared if _moves and _moves[0][-1] is StringName and _moves[0][-1] == &"vorfahrt" else Vector3.INF
+
+
+## Kann er seine Stelle jetzt räumen? Halb in einem Platz oder unter einer Palette nicht.
+func can_clear() -> bool:
+	if result != &"" or _moves.is_empty() or _retreat > 0 or _creep:
+		return false
+	if _moves[0][0] == Move.SLIDE:
+		return not _slid_from.is_finite() or vehicle.position.distance_to(_slid_from) < 0.1
+	return _moves[0][0] == Move.DRIVE
 
 
 ## Der BT ist vorbei: sofort weiter, auch wenn er noch gar nicht ganz in der Lücke steht.
@@ -924,6 +957,7 @@ func _is_blocked(delta: float) -> bool:
 		return false
 	_brake(delta)
 	_blocked += delta
+	_notes(thing)
 	var mate := _comes_towards(thing)
 	if mate and mate.errand.drive.goes_before(self):
 		# Er lässt den anderen vorbei und rangiert dabei nicht. Kommt der nicht durch, macht er nach einer Weile doch Platz.
@@ -1016,7 +1050,9 @@ func _slide(goal: Vector3, delta: float) -> void:
 	_query.collision_mask = Layers.PLAYER | Layers.STAFF | Layers.VEHICLE
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
 	_query.transform = Transform3D(vehicle.global_basis, vehicle.position + gap.normalized() * 1.5 + Vector3.UP * 0.75)
-	if vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 1):
+	var ahead := vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 1)
+	if ahead:
+		_notes(ahead[0].collider)
 		_brake(delta)
 		_blocked += delta
 		if _blocked > Balance.CREW_DRIVE.patience * 5.0:

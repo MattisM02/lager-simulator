@@ -1218,6 +1218,86 @@ func test_picker_drives_on_as_soon_as_the_hauler_is_past() -> void:
 	check(not drive.cleared().is_finite() and drive.heads(Vector3.LEFT), "Er räumt noch immer eine Spur, in der niemand fährt")
 
 
+## Aus einem Lauf mit Saat 13: Der Packer hielt neben der Spur, um dem BT Vorfahrt zu lassen, seine Palette ragte aber hinein.
+## Der BT hielt deshalb auch, und beide warteten aufeinander, bis einer aufgab.
+func test_picker_does_not_wait_for_a_hauler_who_waits_for_him() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	hauler.drop_duty()
+	hauler.hauling._pause = INF
+	hauler.jack.position = FREE + Vector3(3.5, 0, 0)
+	hauler.jack.rotation.y = PI / 2
+	hauler.position = FREE + Vector3(4.5, 0, -1.8)
+	picker.jack.position = FREE + Vector3(0, 0, -1.5)
+	picker.jack.rotation.y = 0.0
+	picker.position = FREE + Vector3(1.0, 0, -2.5)
+	await physics_frames(5)
+	picker.jack.grab(_pallet(picker.jack.global_transform * Vector3(0, 0, picker.jack.load_z), 6))
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).wait(60.0))
+	picker.give(Duty.new(&"probe").mount(picker.jack).wait(60.0))
+	for i in 60 * 10:
+		await _look(1)
+		if hauler.errand.rides() and picker.errand.rides():
+			break
+	var slides := hauler.errand.drive
+	slides._begin()
+	slides._moves = [[StaffDrive.Move.SLIDE, FREE + Vector3(-3, 0, 0)]] as Array[Array]
+	var crosses := picker.errand.drive
+	crosses.drive(FREE + Vector3(0, 0, 4))
+	var passes := INF
+	for i in 60 * 40:
+		await _look(1)
+		if is_inf(passes) and slides.result != &"":
+			passes = i / 60.0
+		if crosses.result != &"" and slides.result != &"":
+			break
+	check(slides.result == Duty.DONE and passes < 9.0, "Der BT endet nach %.0f s mit %s" % [passes, slides.result])
+	check(crosses.result == Duty.DONE, "Der Packer endet mit %s" % crosses.result)
+
+
+## Aus einem Lauf mit Saat 17: Der Packer schob sich an den Halteplatz, der Stapler wollte genau dort hinein. Beide warteten
+## aufeinander, bis der Packer nach 10 s aufgab, und das mehrmals nacheinander.
+func test_picker_and_stower_do_not_wait_for_each_other() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.orders.clear()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	var member := _game.crew.members()[0]
+	for i in 60 * 40:
+		await _look(1)
+		if member.order == null and member.duty == null and not member.errand.rides() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	var jack := _game.crew._jack_of(member)
+	jack.position = FREE
+	jack.rotation.y = PI / 2
+	member.position = FREE + Vector3(-1.0, 0, 1.0)
+	await physics_frames(5)
+	jack.grab(_pallet(jack.global_transform * Vector3(0, 0, jack.load_z), 6))
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	var drive := member.errand.drive
+	stower.truck.position = FREE + Vector3(1.6, 0, -1.1)
+	stower.truck.rotation.y = PI
+	stower._steps.assign([[Stower.Step.SLIDE, FREE + Vector3(1.6, 0, 3)], [Stower.Step.LIFT, 0.15, PI]])
+	stower._blocked = 0.0
+	drive._begin()
+	drive._moves = [[StaffDrive.Move.SLIDE, FREE + Vector3(4, 0, 0)]] as Array[Array]
+	var passes := INF
+	for i in 60 * 45:
+		await _look(1)
+		if stower.truck.position.z > FREE.z + 2.5 and is_inf(passes):
+			passes = i / 60.0
+		if drive.result != &"":
+			break
+	check(passes < 9.0, "Der Stapler ist erst nach %.0f s durch" % passes)
+	check(drive.result == Duty.DONE, "Der Packer endet mit %s bei %s" % [drive.result, jack.position])
+
+
 ## Ein beladener BT fährt nach Westen durch die Obstgasse bei z = 2,5 und hat dabei Gegenverkehr. So lange (s) steht er, wie nah es
 ## wurde, und wie weit neben seiner Spur der andere war, als er bis auf 4 m heran war.
 func _drives_against(other: Node3D, begins: Callable) -> Array[float]:
