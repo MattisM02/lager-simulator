@@ -74,6 +74,8 @@ var _retreat := 0
 var _passes := {}
 var _until_free := false
 var _tugs := 0
+## So lange (Sekunden) hat er auf dieser Fahrt schon ruhig gewartet, bis jemand fertig gepackt hat.
+var _patient := 0.0
 ## Bleibt er nach dem Aufnehmen mit der Gabel zwischen den Paletten, und steht er jetzt noch dort?
 var _stays_in := false
 var _inside := false
@@ -337,6 +339,7 @@ func _begin() -> void:
 	_other_way = false
 	_retreat = 0
 	_tugs = 0
+	_patient = 0.0
 	_creep = Vector3.ZERO
 	_tries = 0
 	_swings = 0
@@ -1085,6 +1088,11 @@ func _is_blocked(delta: float) -> bool:
 		if _blocked < Balance.CREW_DRIVE.lets_pass:
 			return true
 		_retreat = BACK
+	# Außen herum ging es mehrmals nicht, und der andere packt nur fertig: Dann wartet er ruhig, statt zu rangieren und aufzugeben.
+	if _tries >= Balance.CREW_DRIVE.looks and _patient < Balance.CREW_DRIVE.packs and _is_packing_at(thing):
+		_patient += delta
+		_blocked = 0.0
+		return true
 	# Stehen sich zwei gegenüber, gibt einer zuerst nach.
 	if _blocked > Balance.CREW_DRIVE.patience + who.get_index() % 4 * 0.6:
 		_blocked = 0.0
@@ -1093,6 +1101,13 @@ func _is_blocked(delta: float) -> bool:
 			_retreat = BACK
 		_way.clear()
 	return true
+
+
+## Steht dort jemand oder sein Gerät, weil er zu Fuß packt? Das geht von selbst vorbei.
+func _is_packing_at(thing: Node3D) -> bool:
+	return (who.get_parent() as Crew).members().any(func(mate: CrewMember) -> bool:
+		return mate != who and mate.duty and mate.duty.kind == &"packen" and not mate.errand.rides() \
+				and (thing == mate.jack or thing == mate.gait.body or mate.jack and thing == mate.jack.load_pallet))
 
 
 func _in_sight() -> Node3D:

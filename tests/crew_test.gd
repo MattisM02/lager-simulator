@@ -1068,6 +1068,45 @@ func _hauler() -> CrewMember:
 	return _game.crew.haulers()[0]
 
 
+## Aus einem Lauf mit Saat 5: Beide Gassen waren zu, weil dort gepackt wurde. Der BT rangierte davor 25 s, gab auf und fing von
+## vorn an. Er soll ruhig warten und danach weiterfahren.
+func test_hauler_waits_calmly_for_someone_who_packs() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	picker.drop_duty()
+	picker.jack.position = Vector3(-3, 0, 7)
+	picker.jack.rotation.y = 0.0
+	picker.position = Vector3(-3, 0, 9)
+	picker.give(Duty.new(&"packen").wait(90.0))
+	hauler.jack.position = Vector3(3.5, 0, 7)
+	hauler.jack.rotation.y = PI / 2
+	hauler.position = Vector3(3.5, 0, 8.5)
+	await physics_frames(5)
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).drive(Vector3(-12, 0, 7)))
+	var duty := hauler.duty
+	var drive := hauler.errand.drive
+	for i in 60 * 10:
+		await _look(1)
+		if hauler.errand.rides() and drive._way:
+			break
+	# Außen herum hat er es schon überall versucht.
+	drive._tries = Balance.CREW_DRIVE.tries
+	drive._way = PackedVector3Array([Vector3(-12, 0, 7)])
+	for i in 60 * 20:
+		await _look(1)
+		if duty.is_over():
+			break
+	check(not duty.is_over(), "Er gibt auf: %s bei %s" % [duty.reason, hauler.jack.position])
+	check(hauler.jack.position.x > -3.0, "Er ist schon vorbei, der Test prüft nichts")
+	picker.jack.position = Vector3(-3, 0, 2)
+	picker.position = Vector3(-5, 0, 2)
+	for i in 60 * 20:
+		await _look(1)
+		if duty.is_over():
+			break
+	check(duty.reason == Duty.DONE, "Danach fährt er nicht weiter: %s bei %s" % [duty.reason, hauler.jack.position])
+
+
 ## Voller Versandplatz, und jemand steht in der freien Spur: Der BT-Fahrer fährt um ihn herum, statt ewig vor ihm zu rangieren.
 func test_hauler_drives_around_someone_in_his_lane() -> void:
 	var member := await _hauler()
