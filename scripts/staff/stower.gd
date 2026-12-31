@@ -617,7 +617,7 @@ func _turn_to(yaw: float, delta: float) -> bool:
 		_swings += 1
 		if _swings > Balance.STOWER.swings:
 			_leaves_swinging(yaw)
-	elif _bumped > 1.0 and _steps[0][0] == Step.DRIVE:
+	elif _bumped > 1.0:
 		_shunt(yaw)
 	return false
 
@@ -666,7 +666,8 @@ func _turns_free(at: Vector3, from: float, yaw: float) -> bool:
 		return not range(1, steps + 1).any(func(i: int) -> bool: return _touches(at, from + turn * i / steps)))
 
 
-## Hier kommt er in keiner Richtung herum. Er rangiert: gerade vor oder zurück bis dorthin, wo er am weitesten weiterdrehen kann.
+## So herum kommt er hier nicht weiter. Er rangiert: gerade vor oder zurück bis dorthin, wo er am weitesten weiterdrehen kann. Steht er
+## dafür schon richtig, weil der Kollege auf der anderen Seite inzwischen weg ist, dreht er dort herum.
 func _shunt(yaw: float) -> void:
 	if Engine.get_physics_frames() < _shunts_at:
 		return
@@ -675,7 +676,11 @@ func _shunt(yaw: float) -> void:
 	var best := _left_over(truck.position, yaw)
 	best.x -= 0.2
 	var goal := Vector3.INF
-	for way: Vector3 in [truck.global_basis.z.normalized(), -truck.global_basis.z.normalized()]:
+	# Gleich geht es gerade in ein Fach: Dafür steht er schon in der Reihe und bleibt dort.
+	var ways: Array[Vector3] = []
+	if _steps[0][0] == Step.DRIVE:
+		ways = [truck.global_basis.z.normalized(), -truck.global_basis.z.normalized()]
+	for way in ways:
 		for i in range(1, 9):
 			var at := truck.position + way * i * 0.4
 			if _touches(at, here):
@@ -689,6 +694,11 @@ func _shunt(yaw: float) -> void:
 		_bumped = 0.0
 		_swings = 0
 		_spin = best.y
+	elif best.y != _spin and not _touches(truck.position, here - 0.25 * (_spin if _spin else signf(angle_difference(here, yaw)))):
+		_spin = best.y
+		_swings += 1
+		if _swings > Balance.STOWER.swings:
+			_leaves_swinging(yaw)
 
 
 ## Wie viel Drehung dort fehlte, wenn er bis zum ersten Hindernis drehte (x), und ob andersherum (y wie _spin).

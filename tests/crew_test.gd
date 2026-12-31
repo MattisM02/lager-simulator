@@ -2661,6 +2661,41 @@ func test_way_leads_around_an_empty_fork() -> void:
 
 ## Aus einem Lauf mit Saat 3: Er wollte in der Gasse drehen, daneben stand eine abgestellte Ameise und jemand packte. Er
 ## wartete ohne Ende, versperrte allen den Weg und hatte dabei auf der anderen Seite Platz.
+## Aus einem Lauf mit Saat 101: Er wollte andersherum drehen, dort stand inzwischen jemand mit der Hand-Ameise. Die kurze Seite war
+## längst wieder frei, trotzdem blieb er minutenlang stehen und versperrte die Gasse vor dem Regal.
+func test_stower_turns_back_when_the_other_way_round_gets_blocked() -> void:
+	await _start(1, 4)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_stapler"] = 1
+	_game.progress.changed.emit()
+	for i in 60 * 30:
+		await _look(1)
+		if _game.stowers() and _game.stowers()[0].truck:
+			break
+	var stower := _game.stowers()[0]
+	var truck := stower.truck
+	truck.position = FREE
+	truck.rotation.y = -0.44
+	var post := StaticBody3D.new()
+	_game.add_child(post)
+	post.collision_layer = Layers.VEHICLE
+	Geo.collider(post, Vector3(0.4, 1.6, 0.4), Vector3(0, 0.8, 0))
+	post.position = truck.to_global(Vector3(-0.74, 0, 1.0)) * Vector3(1, 0, 1)
+	await physics_frames(3)
+	stower._pause = 0.0
+	stower._blocked = 0.0
+	stower._steps = [[Stower.Step.DRIVE, FREE + Vector3(-3, 0, -3)]] as Array[Array]
+	stower._way = PackedVector3Array([FREE + Vector3(-3, 0, -3)])
+	stower._spin = -1.0
+	var seconds := 0.0
+	for i in 60 * 20:
+		await _look(1)
+		seconds = i / 60.0
+		if truck.position.distance_to(FREE) > 1.0:
+			break
+	check(seconds < 6.0, "Nach %.0f s steht er bei %s, gedreht %.1f" % [seconds, truck.position, truck.rotation.y])
+
+
 func test_stower_turns_the_free_way_round_past_a_picker() -> void:
 	await _start(1, 4)
 	_send_player_away()
