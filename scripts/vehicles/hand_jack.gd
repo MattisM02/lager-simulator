@@ -423,7 +423,8 @@ func _animate(delta: float) -> void:
 		_aside += _off_the_grip(_spot + _aside)
 		if not driver:
 			# Schieben Regal und Arm gegeneinander, geht das Personal zügig dorthin, statt zu springen. Gegriffen wird erst am Platz.
-			var to := _spot + _aside
+			# Beim Rangieren wartet StaffDrive, bis er am Platz steht. Weiter daneben ginge es nie los.
+			var to := _spot + (_aside.limit_length(Pose.tight) if near else _aside)
 			var at := (last * Vector3(1, 0, 1)).move_toward(to, float(Pose.hurries) * delta)
 			_aside = at - _spot
 			_reaches = _grips or at.distance_to(to) < 0.02
