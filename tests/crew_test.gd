@@ -988,6 +988,11 @@ func test_picker_leaves_a_rack_while_saving_and_at_the_end_of_the_day() -> void:
 	await physics_frames(120)
 	var member := await _only_one(Vector3(16, 0, 4.0))
 	var rack: Rack = get_tree().get_nodes_in_group("racks").filter(func(one: Rack) -> bool: return one.global_position.z > 0.0)[-1]
+	# Sitzt er noch auf seinem Gerät, nähme ihn das gleich wieder mit.
+	for k in 60 * 40:
+		if not member.errand.rides() and member.duty == null:
+			break
+		await _look(1)
 	member.position = rack.global_position * Vector3(1, 0, 1) + Vector3(0, 0, -0.3)
 	member.gait.stop()
 	await _look(20)
@@ -1818,7 +1823,8 @@ func test_picker_far_away_holds_no_stop() -> void:
 	var other := both[1]
 	var source := picking._sources(&"zitronen")[0]
 	var held := _hold_all(both[0], other, source)
-	both[0].jack.position = source.global_position * Vector3(1, 0, 1) + Vector3(0, 0, 6)
+	# So, dass keine andere Palette mit dieser Ware näher ist.
+	both[0].jack.position = source.global_position * Vector3(1, 0, 1) + Vector3(0, 0, -6)
 	other.jack.position = source.global_position * Vector3(1, 0, 1) + Vector3(38, 0, 0)
 	check(not picking._stop_beside(source).is_empty(), "Der Platz gilt als besetzt, obwohl der andere 38 m weg ist")
 	picking._pick(0)
