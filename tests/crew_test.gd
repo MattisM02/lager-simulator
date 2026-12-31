@@ -1401,6 +1401,16 @@ func test_two_at_the_drawbar_do_not_step_into_each_other() -> void:
 	check(deepest < 0.05, "Sie stehen %.1f cm ineinander" % (deepest * 100.0))
 
 
+## Aus einem Lauf mit Saat 17: Neben der eigenen Palette lag das letzte Feld der Karte halb in ihr. Dort wollte sie zuerst hin und
+## stand mit der Ware in der Hand 20 Sekunden davor.
+func test_the_last_steps_lead_straight_to_the_spot() -> void:
+	await _start(1)
+	var member := await _only_one(FREE)
+	member.take_way(PackedVector3Array([FREE, FREE + Vector3(2, 0, 0), FREE + Vector3(2, 0, 2), FREE + Vector3(2.3, 0, 1.95)]))
+	check(member.gait.way[-1].distance_to(FREE + Vector3(2.3, 0, 1.95)) < 0.01, "Endet bei %s" % member.gait.way[-1])
+	check(not Array(member.gait.way).any(func(at: Vector3) -> bool: return at.distance_to(FREE + Vector3(2, 0, 2)) < 0.01), "Geht erst zum Feld: %s" % member.gait.way)
+
+
 ## Aus einem Lauf mit Saat 102, Lage und Winkel von dort: Um Leuten auszuweichen, war der BT bis dicht vor die Palette am Lagerplatz
 ## zurückgefahren. Dort kam er mit der langen Gabel nicht herum und stand 14 Sekunden, bis er aufgab.
 func test_hauler_turns_nearer_when_there_is_no_room_behind() -> void:

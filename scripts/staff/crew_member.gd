@@ -267,6 +267,9 @@ func is_resting() -> bool:
 func take_way(path: PackedVector3Array) -> void:
 	_bound = aim()
 	wants = Vector3.INF
+	# Das letzte Feld der Karte ist nur die grobe Lage des Ziels und kann mitten in der Palette liegen, neben die man will.
+	if path.size() > 2 and path[-2].distance_to(path[-1]) < WalkGrid.CELL:
+		path.remove_at(path.size() - 2)
 	if gait.wants_way:
 		gait.reroute(path)
 	else:
