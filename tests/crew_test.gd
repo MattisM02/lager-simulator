@@ -726,6 +726,11 @@ func _loses_nothing(post: StringName, how: StringName, in_hands := false) -> voi
 	if post == &"fahrer_stapler":
 		_game.progress.owned[post] = 1
 		_game.progress.changed.emit()
+		# Unten ist alles voll, die neue Palette muss nach oben.
+		for rack: Rack in get_tree().get_nodes_in_group("racks"):
+			for index in Store.PER_LEVEL if rack.ware() == &"mehl" else 0:
+				if rack.slots[index] == null:
+					_game._store(rack, index, &"mehl", Goods.per_pallet(&"mehl"))
 		_game._spawn_inbound(&"mehl", 7)
 	_game.orders.resize(1)
 	_game.orders[0].lines = {&"zitronen": 6} as Dictionary[StringName, int]
