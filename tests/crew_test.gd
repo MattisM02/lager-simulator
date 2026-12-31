@@ -1092,11 +1092,13 @@ func test_hauler_waits_calmly_for_someone_who_packs() -> void:
 	# Außen herum hat er es schon überall versucht.
 	drive._tries = Balance.CREW_DRIVE.tries
 	drive._way = PackedVector3Array([Vector3(-12, 0, 7)])
-	for i in 60 * 20:
+	for i in 60 * 32:
 		await _look(1)
-		if duty.is_over():
+		# Er packt die ganze Zeit.
+		picker.errand._stall = 0.0
+		if duty.is_over() or hauler.errand._restarts:
 			break
-	check(not duty.is_over(), "Er gibt auf: %s bei %s" % [duty.reason, hauler.jack.position])
+	check(not duty.is_over() and hauler.errand._restarts == 0, "Er gibt auf: %s bei %s" % [duty.reason, hauler.jack.position])
 	check(hauler.jack.position.x > -3.0, "Er ist schon vorbei, der Test prüft nichts")
 	picker.jack.position = Vector3(-3, 0, 2)
 	picker.position = Vector3(-5, 0, 2)
@@ -1236,12 +1238,15 @@ func test_hauler_and_picker_pass_each_other_head_on() -> void:
 	await _look(5)
 	check(hauler.errand.drive.goes_before(picker.errand.drive) and not picker.errand.drive.goes_before(hauler.errand.drive), "Nicht genau einer hat Vorfahrt")
 	var seconds := 0
+	var track := ""
 	for i in 60 * 60:
 		await _look(1)
 		if there.is_over() and back.is_over():
 			break
 		seconds = i / 60
-	check(there.reason == Duty.DONE and back.reason == Duty.DONE and seconds < 30, "Nach %d s: BT %s bei %s, Packer %s bei %s" % [seconds, there.reason, hauler.jack.position, back.reason, picker.jack.position])
+		if i % 180 == 0:
+			track += " | %d s %s / %s %.1f" % [seconds, hauler.jack.position.snappedf(0.1), picker.jack.position.snappedf(0.1), picker.jack.rotation.y]
+	check(there.reason == Duty.DONE and back.reason == Duty.DONE and seconds < 30, "Nach %d s: BT %s bei %s, Packer %s bei %s%s" % [seconds, there.reason, hauler.jack.position, back.reason, picker.jack.position, track])
 
 
 ## Er macht einem BT Platz und richtet sich in der Lücke aus. Ist der vorbei, fährt er sofort weiter.
@@ -2281,6 +2286,33 @@ func test_driver_of_a_hand_jack_does_not_step_into_a_mate() -> void:
 	truck.position = jack.to_global(goal) * Vector3(1, 0, 1) + Vector3(-0.4, 0, 0)
 	await _look(60)
 	check(jack._spot.distance_to(goal) > 0.2 and not jack._walker.disabled, "Er tritt bis auf %.2f m in den Stapler, durchlässig %s" % [jack._spot.distance_to(goal), jack._walker.disabled])
+
+
+## Wer an der Deichsel noch die Seite wechselt, wird beim Zurücksetzen nicht durch jemanden hindurchgezogen.
+func test_hand_jack_minds_where_its_driver_still_is() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	await _look(60)
+	var drive := member.errand.drive
+	jack.seat = jack.stand() + Vector3(1.0, 0, 0)
+	var truck := Forklift.new()
+	_game.add_child(truck)
+	truck.position = jack.to_global(jack.seat) * Vector3(1, 0, 1) + Vector3(0, 0, 1.25)
+	await physics_frames(3)
+	jack.seat = jack.stand() + Vector3(1.0, 0, 0)
+	var back := jack.basis.z * 0.25
+	check(truck.get_rid() not in drive._touches(jack.rotation.y), "Er steht schon im Stapler, der Test prüft nichts")
+	check(truck.get_rid() in drive._touches(jack.rotation.y, [], jack.position + back), "Er zöge die Person in den Stapler")
 
 
 ## Er drehte Gabel und Ladung durch alles, was neben ihm stand. Jetzt dreht er andersherum und kommt trotzdem an.

@@ -76,6 +76,7 @@ var _until_free := false
 var _tugs := 0
 ## So lange (Sekunden) hat er auf dieser Fahrt schon ruhig gewartet, bis jemand fertig gepackt hat.
 var _patient := 0.0
+var _patient_at := 0
 ## Bleibt er nach dem Aufnehmen mit der Gabel zwischen den Paletten, und steht er jetzt noch dort?
 var _stays_in := false
 var _inside := false
@@ -1099,6 +1100,7 @@ func _is_blocked(delta: float) -> bool:
 	# Außen herum ging es mehrmals nicht, und der andere packt nur fertig: Dann wartet er ruhig, statt zu rangieren und aufzugeben.
 	if _tries >= Balance.CREW_DRIVE.looks and _patient < Balance.CREW_DRIVE.packs and _is_packing_at(thing):
 		_patient += delta
+		_patient_at = Engine.get_physics_frames()
 		_blocked = 0.0
 		return true
 	# Stehen sich zwei gegenüber, gibt einer zuerst nach.
@@ -1109,6 +1111,11 @@ func _is_blocked(delta: float) -> bool:
 			_retreat = BACK
 		_way.clear()
 	return true
+
+
+## Wartet er gerade ruhig, bis jemand fertig gepackt hat?
+func is_patient() -> bool:
+	return _patient_at > 0 and Engine.get_physics_frames() - _patient_at < 3
 
 
 ## Steht dort jemand oder sein Gerät, weil er zu Fuß packt? Das geht von selbst vorbei.
@@ -1302,6 +1309,12 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 		_query.transform = Transform3D(turned, at) * Transform3D(Basis(Vector3.UP, atan2(seat.x, seat.z)), Vector3.UP * LOOKS).translated_local(Vector3(0, 0, absf(nose) + (reach + 0.22) / 2.0))
 		var near := space.intersect_shape(_query, MOST)
 		hits += near
+		var lags := vehicle.seat
+		if lags.distance_to(seat) > 0.1 and at.distance_to(vehicle.position) < 0.3:
+			# Er rückt noch nach oder wechselt die Seite: Auch wo er gerade steht, muss Platz sein.
+			_box.size = Vector3(maxf(0.44 - slim, 0.05), 1.0, maxf(0.44 - slim, 0.05))
+			_query.transform = Transform3D(turned, at + turned * (lags + Vector3.UP * LOOKS))
+			hits += space.intersect_shape(_query, MOST)
 		if near and not slim:
 			# Streifen darf sie, was sie schon streift, aber nicht tiefer hinein.
 			_query.transform = Transform3D(turned, at + turned * (seat + Vector3.UP * LOOKS))

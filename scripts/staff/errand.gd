@@ -198,6 +198,9 @@ func watch(delta: float) -> void:
 		_stall_at = who.position
 		_stall_mark = mark
 		return
+	# Wer vor jemandem wartet, der packt, klemmt nicht. Das endet von selbst, spätestens nach Balance.CREW_DRIVE.packs.
+	if drive.is_patient():
+		return
 	_stall += delta
 	if _stall < Balance.CREW_STALLS:
 		return
