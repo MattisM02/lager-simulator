@@ -570,6 +570,7 @@ func enter(target: Vehicle) -> void:
 	_travel = 0.0
 	vehicle = target
 	vehicle.driver = self
+	vehicle.fit_load_shape()
 	getting_off = false
 	velocity = Vector3.ZERO
 	_shape.set_deferred("disabled", true)
@@ -597,6 +598,7 @@ func leave() -> void:
 			continue
 		var facing := vehicle.global_rotation.y + rig.yaw
 		vehicle.driver = null
+		vehicle.fit_load_shape()
 		velocity = -vehicle.global_basis.z * signf(moving) * minf(absf(moving) * Balance.HOP_PACE, Balance.HOP_MOST)
 		if vehicle.leave_speed > Assist.STEP_OFF:
 			vehicle.roll_out()
