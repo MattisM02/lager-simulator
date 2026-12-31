@@ -67,7 +67,10 @@ func test_handjack_case_changes_direction() -> void:
 		await _go(PI, 1.3, false, false)
 		await _go(0.5, 1.5, false, false)
 		await _go(PI + 0.5, 1.3)
-		await _wait(0.6))
+		await _wait(0.6)
+		# Hier rutschten die Füße früher am stärksten. Die Grenze liegt enger als bei den übrigen Fällen und gilt auch bei 15 Bildern.
+		var most := 20.0 if _rate >= 30 else 60.0
+		check(_watch.slip(0.95) < most, "Richtungswechsel, %d Bilder: Füße rutschen kurz mit %.0f cm/s, erlaubt %.0f" % [_rate, _watch.slip(0.95), most]))
 
 
 ## Rennen und loslassen: Das Gerät bremst, die Deichsel stellt sich auf.

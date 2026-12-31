@@ -52,6 +52,8 @@ var _both := false
 var _spin := 0.0
 ## Hält das Personal gerade, und bei welchem Einschlag zuletzt?
 var _grips := false
+## Reicht der Arm schon bis zum Griff?
+var _reaches := false
 ## Etwas schiebt die Person gerade weg: Wand, Regal oder jemand anderes.
 var _hemmed := false
 ## Wie weit der haltende Arm gestreckt ist, 0 bis 1: So weit hebt man den Griff an. Stufenlos, sonst pendelt es.
@@ -382,6 +384,9 @@ func _animate(delta: float) -> void:
 			_spot = (global_transform.affine_inverse() * driver.global_position) * Vector3(1, 0, 1)
 		elif is_instance_valid(worker):
 			_spot = (global_transform.affine_inverse() * (worker as Node3D).global_position) * Vector3(1, 0, 1)
+			# Der Versatz vom letzten Mal steckt darin schon.
+			_aside = Vector3.ZERO
+			seat = _spot
 		# Gegriffen wird die stehende Deichsel von vorn, mit Blick zum Gerät.
 		_to_fork = true
 		_backed = 0.0
@@ -416,11 +421,17 @@ func _animate(delta: float) -> void:
 		var gap: Vector4 = Pose.gap
 		_arm = move_toward(_arm, gap.w if _swaps else gap.z if _to_fork or _grip_ahead() else gap.y, Pose.sidles * delta)
 		_aside += _off_the_grip(_spot + _aside)
+		if not driver:
+			# Schieben Regal und Arm gegeneinander, geht das Personal zügig dorthin, statt zu springen. Gegriffen wird erst am Platz.
+			var to := _spot + _aside
+			var at := (last * Vector3(1, 0, 1)).move_toward(to, float(Pose.hurries) * delta)
+			_aside = at - _spot
+			_reaches = _grips or at.distance_to(to) < 0.02
 		seat = _spot + _aside
 		# Auf der Auffahrt steht man höher oder tiefer als das Gerät.
 		seat.y = Hall.ground_at(to_global(seat)) - global_position.y
 		_pace(last, delta)
-	var close := led and (_joined if driver else _spot.distance_to(_goal()) < Walk.close)
+	var close := led and (_joined if driver else _reaches and _spot.distance_to(_goal()) < Walk.close)
 	_grips = close
 	_swung = steer
 	_walker.position = _middle(_spot)
