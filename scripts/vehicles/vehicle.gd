@@ -54,6 +54,10 @@ var pause_note := {"page": {"head": "NORDHUB", "big": "Pause", "rows": [["Alles 
 var fork_max := 0.0
 var _fork_pace := FORK_SPEED
 var _fork_for := 0.0
+## So schnell läuft die Gabel gerade (m/s), über 0 nach oben.
+var _fork_go := 0.0
+## Dieser Tastendruck hat die Fahrt zur Ebene abgebrochen und löst keine neue aus.
+var _broke_off := false
 ## Zwischen diesen Höhen der Gabel sinkt das Tempo bis auf Balance.RAISED_PACE.
 var raised := Vector2(0.6, 2.5)
 ## Z-Lage der Lastmitte auf der Gabel.
@@ -84,6 +88,22 @@ var steer := 0.0
 ## Fahrwunsch von −1 (zurück) bis 1 (vor): Stellung von Daumenschalter oder Pedal. Danach richten sich Antrieb und Figur.
 var wish := 0.0
 var _wheel_pace := 0.0
+## Wie Tasten in Lenkung, Gas und Gabel übersetzt werden: Balance.FEEL, je Gerät angepasst.
+var feel: Dictionary = Balance.FEEL
+## Lenkwunsch aus den Tasten (-1 bis 1), und wie lange (s) sie schon gedrückt sind: x Lenken, y Gas.
+var _keyed := 0.0
+var _keys_for := Vector2.ZERO
+## Was der Fahrer gerade drückt: x Gas, y Lenkung. Nur mit _fine gerechnet.
+var _asks := Vector2.ZERO
+var _fine := false
+## Beschleunigung (m/s²), damit das Tempo weich beginnt und endet.
+var _haul := 0.0
+## Einschlag des Rads, -1 bis 1.
+var _turned := 0.0
+## Mittleres Tempo in diesem Schritt minus speed.
+var _lead := 0.0
+## So schnell (m/s) war es, als das Bremsen begann.
+var _brakes_from := 0.0
 ## 1 = die Gabel hebt sich gerade, −1 = sie senkt sich.
 var lifting := 0
 var fork_height := 0.0
@@ -223,11 +243,16 @@ func _physics_process(delta: float) -> void:
 	if driver and driver.can_move():
 		# Von oben gehören die Schultertasten dem Zoom und R und F der Planung.
 		var near := driver.has_control()
-		throttle = _press_wish(clampf(Input.get_axis("move_back", "move_forward") + (Pad.triggers() if near else 0.0), -1.0, 1.0), delta)
+		throttle = clampf(Input.get_axis("move_back", "move_forward") + (Pad.triggers() if near else 0.0), -1.0, 1.0)
 		turn = Input.get_axis("move_right", "move_left")
 		brake = Input.is_action_pressed("jump") or driver.getting_off
+		# Wer mit Gabel fährt, bekommt Tasten fein übersetzt. An der Deichsel geht man selbst.
+		_fine = has_fork and not walks
+		if not _fine:
+			throttle = _press_wish(throttle, delta)
 		if Assist.docks():
 			turn = Docking.steer(self, throttle, turn)
+		_asks = Vector2(throttle, turn)
 		lift = Input.get_axis("fork_down", "fork_up") if near else 0.0
 		if walks:
 			throttle = push_or_pull()
@@ -244,6 +269,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_press_wish(0.0, delta)
 	drive(throttle, turn, brake, delta)
+	_fine = false
 	if path:
 		var steers := driver != null and driver.has_control()
 		path.update(speed, throttle if steers else 1.0, delta)
@@ -268,10 +294,67 @@ func _press_wish(wanted: float, delta: float) -> float:
 	return wish
 
 
+## Tasten als Gas: Antippen kriecht, Halten gibt immer mehr. Stick und Trigger gelten direkt.
+func _press_gas(wanted: float, delta: float) -> float:
+	if Pad.active or absf(wanted) > 0.02 and absf(wanted) < 0.98 or is_zero_approx(wanted) or wish * wanted < 0.0:
+		_keys_for.y = 0.0
+		return _press_wish(wanted, delta)
+	wish = move_toward(wish, wanted, _ramp(_keys_for.y, feel.gas) * delta)
+	_keys_for.y += delta
+	# Der Schalter geht zügig mit dem Daumen mit, der Zug kommt erst sanft: So kriecht es beim Antippen.
+	return wish * absf(wish)
+
+
+## Tasten als Lenkung: Antippen gibt eine kleine Korrektur, Halten den vollen Einschlag, bei Tempo ruhiger. Losgelassen geht es
+## gleichmäßig zurück, und Gegenlenken nimmt den alten Einschlag sofort weg.
+func _press_turn(wanted: float, delta: float) -> float:
+	if Pad.active or absf(wanted) > 0.02 and absf(wanted) < 0.98:
+		_keys_for.x = 0.0
+		_keyed = wanted
+	elif is_zero_approx(wanted) or _keyed * wanted < 0.0:
+		_keys_for.x = 0.0
+		# Ab dort, wo das Rad wirklich steht. Sonst dreht es erst noch weiter.
+		_keyed = clampf(_keyed, -absf(_turned), absf(_turned))
+		_keyed = move_toward(_keyed, 0.0, (feel.turn_back if is_zero_approx(wanted) else feel.turn_over) * delta)
+	else:
+		var calm := lerpf(1.0, feel.turn_fast, clampf(absf(speed) / maxf(max_forward, 0.1), 0.0, 1.0))
+		_keyed = move_toward(_keyed, wanted, _ramp(_keys_for.x, feel.turn) * calm * delta)
+		_keys_for.x += delta
+	return _keyed
+
+
+## curve: x Wege von der Mitte zum Anschlag je Sekunde am Anfang, y nach z Sekunden.
+func _ramp(held: float, curve: Vector3) -> float:
+	return lerpf(curve.x, curve.y, clampf(held / curve.z, 0.0, 1.0))
+
+
+## Bremst um so viel kräftiger, dass der Weg trotz weichem Beginn nicht länger wird. late: So viel (s) geht dabei verloren.
+func _firm(rate: float, late: float) -> float:
+	if not _fine:
+		return rate
+	return rate * minf(_brakes_from / maxf(_brakes_from - 2.0 * rate * late, 0.01), Balance.BRAKE_FIRM)
+
+
+## Bringt das Tempo zum Ziel. Fein gerechnet beginnt und endet der Zug weich, ohne nachzulaufen.
+func _pull(goal: float, rate: float, delta: float, soft: float) -> void:
+	if not _fine:
+		speed = move_toward(speed, goal, rate * delta)
+		return
+	var left := goal - speed
+	if _haul * left < 0.0:
+		_haul = 0.0
+	var push := rate / soft
+	_haul = move_toward(_haul, signf(left) * minf(rate, sqrt(2.0 * push * absf(left))), push * delta)
+	speed = move_toward(speed, goal, maxf(absf(_haul), 0.05) * delta)
+
+
 ## Führt den Einschlag ans Ziel, mit weichem Anfang und Ende statt mit einem Ruck.
 func _turn_wheel(goal: float, rate: float, delta: float) -> void:
 	var push := rate / Balance.STEER_SOFT
 	var left := goal - steer
+	if _fine and _wheel_pace * left < 0.0:
+		# Gegenlenken kehrt sofort um.
+		_wheel_pace = 0.0
 	_wheel_pace = move_toward(_wheel_pace, signf(left) * minf(rate, sqrt(2.0 * push * absf(left))), push * delta)
 	if _wheel_pace * left >= 0.0 and absf(_wheel_pace) * delta >= absf(left):
 		steer = goal
@@ -299,46 +382,68 @@ func _set_drive(values: Dictionary) -> void:
 	steer_speed = deg_to_rad(values.steer_speed)
 	grip = values.grip
 	curve = lerpf(1.0, values.curve, Balance.CURVE_SLOW)
+	feel = Balance.FEEL.merged(values.get("feel", {}), true)
 
 
 ## Ein Fahrschritt. throttle und turn von -1 bis 1, turn > 0 lenkt nach links.
 func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var old_speed := speed
 	var slick := Spills.hold(global_position)
-	var hold := slick
 	_brakes = absf(speed) > 0.1 and (brake or speed * throttle < 0.0)
+	# In kleinen Schritten gerechnet, fährt man mit jeder Schrittweite dieselbe Spur.
+	var parts := ceili(delta * Balance.DRIVE_PARTS - 0.01) if _fine else 1
+	var part := delta / parts
+	var way := 0.0
+	var yaw_step := 0.0
+	for i in parts:
+		if _fine:
+			throttle = _press_gas(_asks.x, part)
+			turn = _press_turn(_asks.y, part)
+		_go(throttle, turn, brake, slick, part)
+		way += speed * part
+		yaw_step += speed * tan(steer) / wheelbase * part
+	_lead = way / delta - speed if _fine else 0.0
+	_roll(yaw_step, throttle, turn, brake, old_speed, delta)
+
+
+## Tempo und Einschlag ein Stück weiter.
+func _go(throttle: float, turn: float, brake: bool, slick: float, delta: float) -> void:
 	# Schwere Ladung fährt langsamer an, bremst länger und rutscht in Kurven eher; Leichtes merkt man kaum.
 	var heavy := heft() * load_share
 	var loaded := lerpf(Balance.LOAD_SPEED.x, Balance.LOAD_SPEED.y, heavy) if heavy > 0.0 else 1.0
-	hold *= lerpf(1.0, Balance.LOAD_BRAKE, heavy) * brake_factor
+	var hold := slick * lerpf(1.0, Balance.LOAD_BRAKE, heavy) * brake_factor
 	# Erst wer länger einschlägt, wird langsamer: Kurzes Gegenlenken und Rückwärtsfahren kosten kein Tempo.
 	_bend = move_toward(_bend, absf(turn), delta / Balance.CURVE_TIME)
 	# Mit hoher Gabel fährt man langsam.
 	var lifted := remap(clampf(fork_height, raised.x, raised.y), raised.x, raised.y, 1.0, Balance.RAISED_PACE)
 	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor * (lerpf(1.0, curve, _bend * curve_loss) if throttle > 0.0 else 1.0)
+	if not brake and speed * throttle >= 0.0:
+		_brakes_from = absf(speed)
 	if rolling > 0.0 and (driver or pilot or is_zero_approx(speed)):
 		rolling = 0.0
 	if rolling > 0.0:
 		speed = move_toward(speed, 0.0, rolling * (1.0 if _way_is_clear() else 8.0) * delta)
 		turn = steer / maxf(max_steer, 0.01)
 	elif brake:
-		speed = move_toward(speed, 0.0, braking * Balance.HARD_BRAKE * hold * delta)
+		# Die Notbremse packt sofort zu.
+		speed = move_toward(speed, 0.0, _firm(braking * Balance.HARD_BRAKE * hold, feel.late.y) * delta)
 	elif is_zero_approx(throttle):
-		speed = move_toward(speed, 0.0, coasting * delta)
+		_pull(0.0, coasting, delta, feel.brakes)
 	elif speed * throttle < 0.0:
-		speed = move_toward(speed, 0.0, braking * hold * delta)
+		_pull(0.0, _firm(braking * hold, feel.late.x), delta, feel.brakes)
 	elif absf(speed) > absf(target):
-		speed = move_toward(speed, target, coasting * 1.5 * delta)
+		_pull(target, coasting * 1.5, delta, feel.brakes)
 	else:
 		# Kräftiger Antritt, der zum Höchsttempo hin sanft ausläuft.
 		var left := 1.0 - absf(speed / target)
-		speed = move_toward(speed, target, acceleration * drive_factor * start_factor * lerpf(1.0, Balance.LOAD_START, heavy) * lerpf(0.35, 1.25, left) * delta)
+		var zeal: float = feel.zeal if _fine and not Pad.active else 1.0
+		_pull(target, zeal * acceleration * drive_factor * start_factor * lerpf(1.0, Balance.LOAD_START, heavy) * lerpf(0.35, 1.25, left), delta, feel.starts)
 
 	var limit := minf(max_steer, atan(grip * grip_factor * slick * lerpf(1.0, Balance.LOAD_GRIP, heavy) * wheelbase / maxf(speed * speed, 0.01)))
+	_turned = steer / maxf(limit, 0.01)
 	var rate := steer_speed * (Balance.STEER_BACK if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
-	_turn_wheel(turn * limit, rate, delta)
-
-	_roll(speed * tan(steer) / wheelbase * delta, throttle, turn, brake, old_speed, delta)
+	# Bei Tasten steckt die Ruhe schon im Lenkwunsch, das Rad folgt ihm dicht.
+	_turn_wheel(turn * limit, maxf(rate, deg_to_rad(feel.wheel)) if _fine and not Pad.active else rate, delta)
 
 
 ## Bewegt das Fahrzeug ein Bild weiter, so weit es geht. old_speed: Tempo davor.
@@ -351,6 +456,7 @@ func _roll(yaw_step: float, throttle: float, turn: float, brake: bool, old_speed
 			_tilt_velocity.x += speed * 0.25
 			var way := signf(speed)
 			speed = 0.0
+			_lead = 0.0
 			if contact.stuck and throttle * way > 0.0:
 				if not _veer(contact.stuck.at, turn, way, delta) and absf(turn) > Balance.VEER.steer:
 					_veer(_far_corner(turn, way), turn, way, delta)
@@ -374,7 +480,8 @@ func _roll(yaw_step: float, throttle: float, turn: float, brake: bool, old_speed
 			remove_collision_exception_with(pushed)
 		rest_on_ground()
 		if get_slide_collision_count() > 0:
-			var real := get_real_velocity().dot(-global_basis.z)
+			# Beim Anfahren liegt der Weg eines Schritts unter dem Tempo an seinem Ende. Das ist kein Aufprall.
+			var real := get_real_velocity().dot(-global_basis.z) - _lead
 			if absf(real) < absf(speed):
 				# Aufprall: Tempo ist weg, der Aufbau nickt.
 				_tilt_velocity.x += (speed - real) * 0.25
@@ -434,7 +541,7 @@ func _way_is_clear() -> bool:
 
 ## Wo das Fahrzeug nach diesem Schritt stünde.
 func _after(yaw_step: float, delta: float) -> Transform3D:
-	var axle := to_global(Vector3(0, 0, axle_z)) - global_basis.z.rotated(Vector3.UP, yaw_step / 2.0) * speed * delta
+	var axle := to_global(Vector3(0, 0, axle_z)) - global_basis.z.rotated(Vector3.UP, yaw_step / 2.0) * (speed + _lead) * delta
 	var turned := global_basis.rotated(Vector3.UP, yaw_step)
 	return Transform3D(turned, axle - turned * Vector3(0, 0, axle_z))
 
@@ -497,7 +604,7 @@ func set_fork_level(index: int) -> void:
 func _notice_tap(lift: float, delta: float) -> void:
 	if not is_zero_approx(lift):
 		if _pressed_for == 0.0 and not _fork_latched:
-			_press = signf(lift)
+			_press = 0.0 if _broke_off else signf(lift)
 		_pressed_for += delta
 		if _fork_latched:
 			_press = 0.0
@@ -505,8 +612,10 @@ func _notice_tap(lift: float, delta: float) -> void:
 	var tapped := _press if _pressed_for > 0.0 and _pressed_for < TAP else 0.0
 	_press = 0.0
 	_pressed_for = 0.0
+	_broke_off = false
 	if tapped > 0.0:
-		var level := next_level()
+		# Nur wer vor dem Fach steht, nicht im Vorbeifahren.
+		var level := next_level() if absf(speed) < Balance.TAP_STANDS else -1
 		if level >= 0:
 			set_fork_level(level)
 		elif _has_room() and Assist.docks():
@@ -850,9 +959,14 @@ func _move_fork(lift: float, delta: float) -> void:
 		if _fork_target < 0.0:
 			_fork_pace = FORK_SPEED
 			_fork_for = 0.0
+			_run_out(delta)
 			return
 		lift = signf(_fork_target - fork_height)
 	else:
+		if _fork_target >= 0.0:
+			_broke_off = true
+			_fork_for = 0.0
+			_fork_go = 0.0
 		_fork_target = -1.0
 		if lift < 0.0:
 			_pick_wait = 0.0
@@ -874,31 +988,56 @@ func _move_fork(lift: float, delta: float) -> void:
 			_drop(slot.rack.slot_transform(slot.index), slot)
 			return
 	_hasten(delta)
-	var step := _fork_pace * fork_factor * delta
-	var next := clampf(fork_height + lift * step, 0.0, fork_max)
-	if _fork_target >= 0.0:
-		next = move_toward(fork_height, _fork_target, step)
-		if is_equal_approx(next, _fork_target):
+	var goal := _fork_target if _fork_target >= 0.0 else fork_max if lift > 0.0 else 0.0
+	var pace := _fork_pace * fork_factor * absf(lift)
+	var push := pace / float(feel.fork_soft)
+	# Vor Ebene, Boden und Anschlag wird sie weich langsamer.
+	pace = minf(pace, sqrt(2.0 * push * absf(goal - fork_height)) + 0.02)
+	if _fork_go * lift < 0.0:
+		_fork_go = 0.0
+	var before := _fork_go
+	_fork_go = move_toward(_fork_go, signf(lift) * pace, push * delta)
+	var next := move_toward(fork_height, goal, absf(before + _fork_go) / 2.0 * delta)
+	if not _set_fork(next, lift):
+		_fork_go = 0.0
+		_fork_target = -1.0
+	elif is_equal_approx(next, goal):
+		_fork_go = 0.0
+		if _fork_target >= 0.0:
 			_fork_target = -1.0
 			_fork_for = 0.0
+
+
+## Losgelassen steht die Gabel nicht mit einem Schlag, sondern läuft wenige Millimeter aus.
+func _run_out(delta: float) -> void:
+	if _fork_go == 0.0:
+		return
+	var before := _fork_go
+	_fork_go = move_toward(_fork_go, 0.0, FORK_SPEED * fork_factor / float(feel.fork_stop) * delta)
+	if not _set_fork(clampf(fork_height + (before + _fork_go) / 2.0 * delta, 0.0, fork_max), signf(before)):
+		_fork_go = 0.0
+
+
+## Stellt die Gabel auf diese Höhe, wenn nichts im Weg ist. lift: Richtung.
+func _set_fork(next: float, lift: float) -> bool:
 	if next != fork_height and not contact.fork_free(next):
-		_fork_target = -1.0
-		return
+		return false
 	if next < fork_height and load_pallet and _load_blocked(next):
-		_fork_target = -1.0
-		return
+		return false
 	fork_height = next
 	fork.position.y = fork_height
 	_place_load_shape()
 	if load_pallet and lift < 0.0 and fork_height <= 0.0:
 		_drop(Transform3D(Basis(Vector3.UP, load_pallet.global_rotation.y), load_point()), {})
+	return true
 
 
 ## Kurze Hübe bleiben fein, auf langen holt die hohe Gabel auf.
 func _hasten(delta: float) -> void:
 	_fork_for += delta
-	if fork_max <= 1.0 or _fork_target < 0.0 and _fork_for < Balance.FORK_FINE:
-		_fork_pace = FORK_SPEED
+	if _fork_target < 0.0 and (fork_max <= 1.0 or _fork_for < Balance.FORK_FINE):
+		# Antippen hebt wenige Zentimeter, Halten fährt durch.
+		_fork_pace = lerpf(feel.fork_first, FORK_SPEED, clampf((_fork_for - delta / 2.0) / float(feel.fork_ramp), 0.0, 1.0))
 		return
 	var most := Balance.FORK_FAST
 	# Von selbst bremst sie vor der Ebene, und von Hand vor dem Boden und dem Anschlag.
