@@ -2048,6 +2048,66 @@ func test_stower_does_not_swing_to_and_fro_forever() -> void:
 	check(truck.position.distance_to(FREE) > 1.0, "Nach %.0f s steht er noch bei %s, gedreht %.1f" % [seconds, truck.position, truck.rotation.y])
 
 
+## Blieb er mit eingeschlagener Deichsel stehen, schwenkte sie zur Mitte zurück, auch durch die Ladung eines Staplers.
+func test_drawbar_swings_back_into_nobody() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	jack.steer = -0.55
+	await _look(60)
+	jack.steer = -0.55
+	await _look(1)
+	var truck := Forklift.new()
+	_game.add_child(truck)
+	truck.position = FREE + Vector3(3.0, 0, 3.0)
+	truck.rotation.y = 0.6
+	truck.grab(_pallet(truck.to_global(Vector3(0, 0, truck.load_z)), 12))
+	await physics_frames(3)
+	# Seine Ladung berührt die Person an der Deichsel eben so, auf der Seite der Mitte.
+	var load_at: Vector3 = truck.to_local(truck._load_shape.global_position)
+	var person: Vector3 = jack._walker.global_position
+	truck.global_position = (person + Vector3(signf(jack.global_position.x - person.x) * 0.6, 0, 0) - truck.global_basis * load_at) * Vector3(1, 0, 1)
+	await physics_frames(2)
+	var stood := jack._walker.global_position
+	await _look(60 * 2)
+	var gone := (jack._walker.global_position - stood).length()
+	check(gone < 0.15, "Die Person schwenkt %.2f m in die Ladung, Einschlag %.2f" % [gone, jack.steer])
+
+
+## Aus einem Lauf mit Saat 5: Wer die Deichsel einschlägt, rückt erst mit der Zeit nach. Geprüft wurde, wo er noch war.
+func test_hand_jack_looks_where_its_driver_will_stand() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	await _look(60)
+	var drive := member.errand.drive
+	jack.steer = 0.9
+	var truck := Forklift.new()
+	_game.add_child(truck)
+	truck.global_position = jack.to_global(jack.stand()) * Vector3(1, 0, 1) + Vector3(0, 0, -1.4)
+	await physics_frames(2)
+	check(jack.seat.distance_to(jack.stand()) > 0.2, "Er steht schon dort")
+	check(not drive._touches(jack.rotation.y, [], jack.position + Vector3(0, 0, -0.3)).is_empty(), "Er sieht den Stapler nicht, vor den er gleich tritt")
+
+
 ## Er drehte Gabel und Ladung durch alles, was neben ihm stand. Jetzt dreht er andersherum und kommt trotzdem an.
 func test_stower_never_swings_his_load_through_something() -> void:
 	await _start(1, 4)

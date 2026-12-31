@@ -159,7 +159,8 @@ func steps_into(before: float) -> bool:
 			return false
 		if not _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, _middle(_goal(before)))):
 			return true
-	return false
+	# Schon tief darin: Dann schwenkt er gar nicht, heraus kommt er mit dem Gerät.
+	return true
 
 
 func _middle(place: Vector3) -> Vector3:

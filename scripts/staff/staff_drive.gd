@@ -1271,8 +1271,8 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 		if slim:
 			# Zu Fuß rückt man vor Ware zur Seite, das hält das Gerät nicht auf.
 			_query.collision_mask &= ~Layers.GOODS
-		# Der Kasten reicht vom Gerät über die Deichsel bis zu ihm.
-		var seat := vehicle.seat * Vector3(1, 0, 1)
+		# Der Kasten reicht vom Gerät über die Deichsel bis dorthin, wohin er gerade nachrückt. Wo er noch ist, war schon frei.
+		var seat := (vehicle as HandJack).stand()
 		var reach := maxf(seat.length() - absf(nose), 0.0)
 		_box.size = Vector3(maxf(0.44 - slim, 0.05), 1.0, maxf(reach + 0.22 - slim, 0.05))
 		_query.transform = Transform3D(turned, at) * Transform3D(Basis(Vector3.UP, atan2(seat.x, seat.z)), Vector3.UP * LOOKS).translated_local(Vector3(0, 0, absf(nose) + (reach + 0.22) / 2.0))
