@@ -166,7 +166,7 @@ func follow(state: Dictionary) -> void:
 	if state.is_empty():
 		_leave()
 		return
-	_hire()
+	_hire(true)
 	truck.position = state.at
 	truck.rotation.y = state.yaw
 	_set_fork(state.fork)
@@ -194,11 +194,16 @@ func _leave() -> void:
 	truck = null
 
 
-func _hire() -> void:
+## anywhere: Wo er steht, bestimmt gleich jemand anders.
+func _hire(anywhere := false) -> void:
 	if truck:
 		return
+	# Jeder an seinem Platz, der vierte wartet, bis einer weg ist: Zwei Stapler ineinander kämen nicht mehr auseinander.
+	var start := HOMES[HOMES.size() - 1 - number % HOMES.size()]
+	if not anywhere and _game.stowers().any(func(other: Stower) -> bool: return other.truck != null and other.truck.position.distance_to(start) < 3.0):
+		return
 	truck = Forklift.new()
-	truck.position = HOMES[-1]
+	truck.position = start
 	truck.rotation.y = PI
 	add_child(truck)
 	# Er fährt auf Wegen statt mit Physik, und niemand sonst steigt hier auf.
@@ -234,6 +239,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_retiring = 0.0
 		_hire()
+		if truck == null:
+			return
 	truck.speed = 0.0
 	_pause = maxf(_pause - delta, 0.0)
 	if _steps:

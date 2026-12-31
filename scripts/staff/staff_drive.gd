@@ -16,7 +16,7 @@ const LOOKS := 0.6
 ## Halbe Breite (m) einer Gabel.
 const FORK := 0.27
 ## Um so viel (m) schmaler prüft er zusätzlich: Streifen ist erlaubt, tiefer hinein geht es auf keiner Stufe.
-const SLIMS: Array[float] = [0.08, 0.2, 0.4, 0.6, 0.8]
+const SLIMS: Array[float] = [0.08, 0.12, 0.16, 0.2, 0.4, 0.6, 0.8]
 ## So weit voraus schaut er auf seinem Weg (m).
 const SIGHT: Array[float] = [0.6, 1.3, 2.1]
 ## Wer die Hand-Ameise zieht, geht weit vor ihr: Er muss auch vor sich selbst rechtzeitig halten.
@@ -462,8 +462,8 @@ func step(delta: float) -> void:
 	var steered := lerpf(vehicle.steer, bend, 1.0 - exp(-8.0 * delta))
 	var held := vehicle.steer
 	vehicle.steer = move_toward(vehicle.steer, steered, Balance.CREW_STEERS * delta) if led else steered
-	if led and vehicle.steer != held and not led._room_at(led._goal()) and led._room_at(led._goal(held)):
-		# Auch zurück zur Mitte schwenkt niemand in etwas hinein.
+	if led and vehicle.steer != held and led.steps_into(held):
+		# Auch zurück zur Mitte schwenkt niemand in etwas hinein, auch nicht, wer es schon streift.
 		vehicle.steer = held
 	vehicle.wish = move_toward(vehicle.wish, clampf(vehicle.speed / maxf(_top(), 0.1), -1.0, 1.0), delta * 3.0)
 	vehicle.global_position.y = Hall.ground_at(vehicle.global_position)

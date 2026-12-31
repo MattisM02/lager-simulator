@@ -151,6 +151,17 @@ func _is_crowded() -> bool:
 	return _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, place))
 
 
+## Käme die Person mit diesem Einschlag irgendwo tiefer hinein als mit dem vorigen?
+func steps_into(before: float) -> bool:
+	for slim: float in [0.0, 0.04, 0.08, 0.2]:
+		_probe.size = (_walker.shape as BoxShape3D).size - Vector3(slim, 0.0, slim)
+		if not _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, _middle(_goal()))):
+			return false
+		if not _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, _middle(_goal(before)))):
+			return true
+	return false
+
+
 func _middle(place: Vector3) -> Vector3:
 	return place * Vector3(1, 0, 1) + Vector3.UP * (Walk.body.y / 2.0 + 0.06)
 

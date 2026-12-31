@@ -167,6 +167,20 @@ func test_two_drivers_share_the_work() -> void:
 	check(both, "Nur einer arbeitet")
 
 
+## Alle Stapler erschienen auf demselben Fleck und standen ineinander.
+func test_new_trucks_never_appear_in_each_other() -> void:
+	await _start()
+	_game.progress.owned[&"fahrer_stapler"] = 4
+	var near := INF
+	for i in 60 * 5:
+		await physics_frames(1)
+		var trucks := _game.stowers().filter(func(he: Stower) -> bool: return he.truck != null).map(func(he: Stower) -> Vector3: return he.truck.position)
+		for one in trucks.size():
+			for other in one:
+				near = minf(near, trucks[one].distance_to(trucks[other]))
+	check(near > 2.0, "Zwei stehen %.1f m voneinander" % near)
+
+
 func test_wages_are_paid_at_the_end_of_the_day() -> void:
 	await _start()
 	_game.progress.owned[&"personal"] = 2
