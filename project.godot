@@ -10,11 +10,20 @@ config_version=5
 
 [application]
 
-config/name="Lager Simulator"
+config/name="Pick’n Pack"
 config/description="3D-Spiel mit Lagerbau und First-Person-Modus."
 config/version="0.0.1"
+config/icon="res://assets/icon.png"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/Pick'n Pack Test"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
+boot_splash/bg_color=Color(0.045, 0.06, 0.09, 1)
+boot_splash/image="res://assets/boot.png"
+
+[autoload]
+
+HeadStart="*res://scripts/lib/head_start.gd"
 
 [display]
 
@@ -45,10 +54,138 @@ jump={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":32)]
 }
+sprint={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194325)]
+}
 capture_mouse={
 "deadzone": 0.2,
 "events": [Object(InputEventMouseButton,"device":-1,"button_index":1)]
 }
+interact={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":69)]
+}
+rotate_right={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":81)]
+}
+turn_pack={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":82)]
+}
+take_back={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":81)]
+}
+toggle_view={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":86)]
+}
+toggle_sound={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":77)]
+}
+toggle_guide={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":72)]
+}
+skip_way={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194309)]
+}
+horn={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":71)]
+}
+toggle_help={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194332)]
+}
+toggle_shop={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":85)]
+}
+quick_buy={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":66)]
+}
+toggle_plan={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194306)]
+}
+cycle_quality={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194334)]
+}
+fork_up={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":82)]
+}
+fork_down={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":70)]
+}
+call_jack={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":84)]
+}
+crouch={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":67)]
+}
+throw={
+"deadzone": 0.2,
+"events": [Object(InputEventMouseButton,"device":-1,"button_index":2)]
+}
+put_down={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":70)]
+}
+rotate_left={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":69)]
+}
+center_view={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":32)]
+}
+turn_object={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":82)]
+}
+take_advice={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":70)]
+}
+fork_level_1={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":49)]
+}
+fork_level_2={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":50)]
+}
+fork_level_3={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":51)]
+}
+fork_level_4={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":52)]
+}
+fork_level_5={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":53)]
+}
+scrub={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":82)]
+}
+
+[internationalization]
+
+locale/fallback="de"
 
 [physics]
 
@@ -57,5 +194,54 @@ common/physics_interpolation=true
 [rendering]
 
 renderer/rendering_method="forward_plus"
-anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=1
+lights_and_shadows/positional_shadow/atlas_quadrant_0_subdiv=3
+lights_and_shadows/positional_shadow/atlas_quadrant_1_subdiv=3
+lights_and_shadows/positional_shadow/atlas_quadrant_2_subdiv=3
+lights_and_shadows/positional_shadow/atlas_quadrant_3_subdiv=3
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+reflections/reflection_atlas/reflection_count=8
 anti_aliasing/quality/use_debanding=true
+
+[shader_globals]
+
+wear_stages={
+"type": "vec2",
+"value": Vector2(0.05, 0.6)
+}
+dirt_stages={
+"type": "vec2",
+"value": Vector2(0.12, 0.45)
+}
+medium_share={
+"type": "float",
+"value": 0.333
+}
+haze={
+"type": "color",
+"value": Color(0.214, 0.196, 0.119, 1)
+}
+rain={
+"type": "float",
+"value": 0.0
+}
+wet={
+"type": "float",
+"value": 0.0
+}
+clouds={
+"type": "float",
+"value": 0.0
+}
+day_sky={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}
+day_shaft={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}
+day_lean={
+"type": "vec2",
+"value": Vector2(0, 0)
+}

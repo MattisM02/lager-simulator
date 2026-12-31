@@ -1,0 +1,674 @@
+class_name PackModels
+extends RefCounted
+## Baut die Handelsverpackungen aus Packs: wenige Bauformen, ein Shader, je Ware ein Bild mit ihren Aufdrucken und Ansichten.
+## Eintrag „look“ einer Ware, danach tools/pack_prints.gd laufen lassen:
+##   form   karton, regalkarton (vorn ausgeschnitten), tablett, folie, sechser (bedruckte Folie um Runde),
+##          weinkarton, kasten, sack
+##   item   was darin steckt: dose, glas, flasche, rolle, block, beutel, flakon, eier, becher (auch Eimer), kanister
+##   grid   Stück nebeneinander, übereinander, hintereinander
+##   board  Farbe von Pappe oder Kasten; paper, accent Farben des Aufdrucks; tint Inhalt; cap Deckel
+##   low    Höhe des Ausschnitts bzw. des Randes als Anteil der Höhe
+##   motif  Bild auf dem Aufdruck, siehe tools/pack_motifs.gd
+##   brand, note  erfundene Marke und Inhalt; layout Aufteilung des Kartondrucks, siehe tools/pack_sheet.gd
+
+const KRAFT := Color(0.74, 0.56, 0.37)
+const WHITE := Color(0.93, 0.93, 0.91)
+## Stoffe, stehen in der Deckkraft der Punktfarbe (siehe pack.gdshader).
+const BOARD := 1.0
+const PAPER := 0.8
+const FILM := 0.6
+const GLASS := 0.4
+const METAL := 0.2
+
+## Aussehen für Packungen ohne Eintrag.
+const PLAIN := {"form": "karton", "board": KRAFT, "accent": Color(0.2, 0.2, 0.2), "motif": "", "brand": "", "note": ""}
+
+## Das Bild einer Ware: ihr voller Umkarton von vorn, von der Seite und von oben. Geladen wird es erst, wenn ihr erstes Netz entsteht.
+## Es liegt fertig für die Grafikkarte da (S3TC mit Verkleinerungen), nur noch gepackt: kein Import, halb so groß im Export.
+const PRINT := "res://assets/goods/%s.res"
+const SHEET := Vector2(512, 512)
+## Beim Malen ist das Bild doppelt so breit. Rechts steht, was nur dafür gebraucht wird: Vorderseite und Schmalseite der
+## einzelnen Packung, Etikett und Oberseite des einzelnen Produkts. Daraus entstehen die Fotos der Umkartons.
+const DRAFT := Vector2(1024, 512)
+const REGIONS := {
+	"vorn": Rect2(0, 0, 512, 256),
+	"seite": Rect2(0, 256, 256, 256),
+	"oben": Rect2(256, 256, 256, 256),
+	"front": Rect2(512, 0, 512, 288),
+	"side": Rect2(512, 288, 200, 224),
+	"label": Rect2(712, 288, 216, 224),
+	"top": Rect2(928, 288, 96, 224),
+}
+## Ohne Aufdruck: Der Shader nimmt dort nur die Punktfarbe.
+const BLANK := Vector2(-1, -1)
+## Rand, den die Grobstufen der Textur nicht zeigen sollen.
+const INSET := 3.0
+## Rundung an den Kanten von Pappe
+const SOFT := 0.004
+const TAPE := Color(0.7, 0.58, 0.38)
+
+## Schadensstufen nach einem Sturz oder Wurf.
+enum Damage { WHOLE, DENTED, TORN, BURST }
+## Wie ein Stoff nachgibt: dent = Tiefe der Beule, fold = Knicke, sag = wie weit er geplatzt zusammensackt,
+## gap = Breite des Risses, fill = was darin zu sehen ist (0 dunkles Inneres, 1 heller Inhalt wie Streu).
+const GIVE := {
+	"karton": {"dent": 1.0, "fold": 1.0, "sag": 0.2, "gap": 1.0, "fill": 0.0},
+	"regalkarton": {"dent": 0.9, "fold": 1.0, "sag": 0.18, "gap": 1.0, "fill": 0.0},
+	"tablett": {"dent": 0.8, "fold": 0.6, "sag": 0.14, "gap": 0.9, "fill": 0.0},
+	"weinkarton": {"dent": 0.8, "fold": 1.0, "sag": 0.16, "gap": 1.1, "fill": 0.0},
+	"folie": {"dent": 0.9, "fold": 0.2, "sag": 0.16, "gap": 0.8, "fill": 0.3},
+	"sechser": {"dent": 1.0, "fold": 0.2, "sag": 0.16, "gap": 0.8, "fill": 0.3},
+	"kasten": {"dent": 0.45, "fold": 0.0, "sag": 0.06, "gap": 0.14, "fill": 0.0},
+	"sack": {"dent": 1.0, "fold": 0.0, "sag": 0.3, "gap": 1.3, "fill": 1.0},
+}
+
+static var _meshes := {}
+## Ware -> Material
+static var _materials := {}
+## Bilder, die gerade erst entstehen, für tools/pack_prints.gd: Ware -> Texture2D.
+static var painting := {}
+
+## Breite und Höhe je Bereich in Metern, damit der Aufdruck unverzerrt gemalt werden kann.
+var panels := {}
+var _geo := Geo.new()
+var _look: Dictionary
+var _good := &""
+var _printed := false
+var _crushed := false
+var _stage := Damage.WHOLE
+
+
+static func mesh(id: StringName, size: Vector3, crushed := false) -> ArrayMesh:
+	var key := [id, size, crushed]
+	if not _meshes.has(key):
+		_meshes[key] = PackModels.new().build(id, size, crushed)
+	return _meshes[key]
+
+
+## Nach einem Sturz: derselbe Körper mit Schaden, siehe Damage. Jede Stufe wird nur einmal gebaut, das Material ist dasselbe.
+static func damaged(id: StringName, size: Vector3, stage: Damage) -> ArrayMesh:
+	if stage == Damage.WHOLE:
+		return mesh(id, size)
+	var key := [id, size, "s%d" % stage]
+	if not _meshes.has(key):
+		_meshes[key] = break_up(id, size, stage).call()
+	return _meshes[key]
+
+
+static func knows(id: StringName, size: Vector3, stage: Damage) -> bool:
+	return _meshes.has([id, size, "s%d" % stage])
+
+
+static func keep(id: StringName, size: Vector3, stage: Damage, made: ArrayMesh) -> void:
+	_meshes[[id, size, "s%d" % stage]] = made
+
+
+## Die Arbeit am beschädigten Modell. Sie geht vom fertigen heilen aus, greift auf nichts Gemeinsames zu und darf
+## deshalb auch in einem anderen Faden laufen: Sie dauert bis zu 50 ms.
+static func break_up(id: StringName, size: Vector3, stage: Damage) -> Callable:
+	var models := PackModels.new()
+	models._stage = stage
+	models._pick(id)
+	var part := models._part()
+	# Ganz kopieren: Sonst verbeult es die gemerkten Punkte des heilen Modells mit.
+	var whole: Array = (Geo.parts(mesh(id, size))[0] as Array).duplicate(true)
+	part.points = whole[Mesh.ARRAY_VERTEX]
+	part.normals = whole[Mesh.ARRAY_NORMAL]
+	part.uvs = whole[Mesh.ARRAY_TEX_UV]
+	if whole[Mesh.ARRAY_COLOR] != null:
+		part.colors = whole[Mesh.ARRAY_COLOR]
+	if whole[Mesh.ARRAY_TEX_UV2] != null:
+		part.marks = whole[Mesh.ARRAY_TEX_UV2]
+	part.indices = whole[Mesh.ARRAY_INDEX]
+	return func() -> ArrayMesh:
+		models._break(size)
+		return models._geo.mesh_with_lods()
+
+
+static func look_of(good: StringName) -> Dictionary:
+	return Packs.CATALOG[good].look if Packs.CATALOG.has(good) else PLAIN
+
+
+static func good_of(id: StringName) -> StringName:
+	return StringName(String(id).get_slice(CASE, 0))
+
+
+static func has_print(good: StringName) -> bool:
+	return painting.has(good) or ResourceLoader.exists(PRINT % good)
+
+
+## Alle Netze einer Ware teilen sich dieses Material; id darf auch ihr Umkarton sein.
+static func material(id := &"") -> ShaderMaterial:
+	var good := good_of(id)
+	if not _materials.has(good):
+		var result := ShaderMaterial.new()
+		result.shader = load("res://assets/shaders/pack.gdshader")
+		result.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+		if has_print(good):
+			result.set_shader_parameter("prints", painting[good] if painting.has(good) else _picture(good))
+		_materials[good] = result
+	return _materials[good]
+
+
+## Was ask() schon im Hintergrund holt.
+static var _asked := {}
+
+
+## Holt das Bild einer Ware im Hintergrund von der Platte.
+static func ask(good: StringName) -> void:
+	if not _asked.has(good) and not _materials.has(good) and has_print(good):
+		_asked[good] = true
+		ResourceLoader.load_threaded_request(PRINT % good)
+
+
+## Ist alles da, was material() braucht, ohne zu warten?
+static func is_here(good: StringName) -> bool:
+	return not _asked.has(good) or ResourceLoader.load_threaded_get_status(PRINT % good) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+
+
+static func _picture(good: StringName) -> Texture2D:
+	var path := PRINT % good
+	var image: Image = ResourceLoader.load_threaded_get(path) if _asked.erase(good) else load(path)
+	return ImageTexture.create_from_image(image)
+
+
+## Waren, deren Bild gerade im Speicher liegt.
+static func loaded() -> Array:
+	return _materials.keys()
+
+
+## Ändert sich das, muss tools/pack_prints.gd das Bild dieser Ware neu malen. EDITION: die Malweise selbst.
+const EDITION := 3
+static func print_key(good: StringName) -> String:
+	var pack: Dictionary = Packs.CATALOG[good]
+	return var_to_str([EDITION, pack.title, pack.size, pack.look, pack.get("spill"), Packs.case_of(good), Stack.cells(good)]).md5_text().left(12)
+
+
+func build(id: StringName, size: Vector3, crushed := false) -> ArrayMesh:
+	_pick(id)
+	_crushed = crushed
+	match _look.form:
+		"karton": _carton(size)
+		"regalkarton": _open_box(size, 1.0)
+		"tablett": _open_box(size, _look.low)
+		"folie": _items(size, Vector3.ZERO, FILM)
+		"sechser": _wrapped(size)
+		"weinkarton": _wine_box(size)
+		"kasten": _bottle_crate(size)
+		"sack": _sack(size)
+		"umkarton": _case(size, BOARD, SOFT)
+		"umtray": _case(size, FILM, SOFT * 1.5)
+		"umfolie": _case(size, FILM, SOFT * 3.0)
+		"umkasten": _case(size, PAPER, SOFT * 1.5)
+		"umsack": _case(size, FILM, 0.045)
+	_fit(size)
+	if crushed:
+		_geo.bend(_crush.bind(size))
+	return _geo.mesh_with_lods()
+
+
+## Die Kennung eines Umkartons: Die Ware mit CASE dahinter ist die geschlossene Umverpackung, mit CASE_FAR ihr Kasten für die Ferne.
+const CASE := "#"
+const CASE_FAR := "#~"
+
+
+func _pick(id: StringName) -> void:
+	_good = good_of(id)
+	_look = look_of(_good)
+	_printed = has_print(_good)
+	if String(id).contains(CASE):
+		_look = _look.duplicate()
+		_look.merge({"form": "um" + String(Packs.case_of(_good).hull), "plain": id.ends_with(CASE_FAR)}, true)
+
+
+## Geschlossene Umverpackung: ein Kasten mit drei Bildern. Was darauf zu sehen ist, malt tools/pack_prints.gd: bei Kartons den
+## Druck, bei Trays, Folienpacks, Kästen und Säcken die Ware selbst. Ohne Bild bleibt er einfarbig.
+func _case(size: Vector3, stuff: float, soft: float) -> void:
+	var color: Color = _look.get("board", _look.get("paper", KRAFT))
+	if _look.form in ["umfolie", "umsack"]:
+		color = _look.get("paper", color)
+	_body(size, Vector3(0, size.y / 2, 0), {"v": "vorn", "h": "vorn", "l": "seite", "r": "seite", "o": "oben"}, color, stuff, 0.0 if _look.plain else soft, "", 5 if _crushed else 0)
+
+
+## Schaden an der vorderen oberen Ecke, je nach Stoff: Pappe knickt und reißt faserig auf, Folie dehnt sich weiter
+## und reißt an der Kante entlang, ein Sack sackt zusammen und wird am Bauch aufgeschlitzt.
+func _break(size: Vector3) -> void:
+	var part := _part()
+	var soft: Dictionary = GIVE.get(_look.form.trim_prefix("um"), GIVE.karton)
+	var least := minf(size.x, minf(size.y, size.z))
+	var side := 1.0 if _good.hash() % 2 == 0 else -1.0
+	var corner := Vector3(side * size.x / 2, size.y, size.z / 2)
+	var radius: float = least * [0.0, 0.75, 0.95, 1.1][_stage]
+	var push: Vector3 = Vector3(-side * 0.55, -0.75, -0.6) * least * float(soft.dent) * [0.0, 0.3, 0.42, 0.5][_stage]
+	var zone := AABB(corner - Vector3.ONE * radius, Vector3.ONE * radius * 2.0)
+	Geo._split(part, maxf(radius / 5.5, 0.022), zone)
+	if _stage == Damage.BURST:
+		_geo.bend(_burst.bind(size, float(soft.sag)))
+	# Der Riss läuft von der Ecke die Kante hinunter und quer über die Vorderseite.
+	var from := corner
+	var to := Vector3(side * size.x * 0.5, size.y * 0.35, size.z / 2)
+	var over := Vector3(-side * size.x * (0.05 if _stage == Damage.TORN else 0.32), size.y * 0.92, size.z / 2)
+	var sack: bool = _look.form in ["sack", "umsack"]
+	if sack:
+		Geo._split(part, 0.045, AABB(Vector3(-size.x * 0.25, size.y * 0.5, -size.z * 0.3), Vector3(size.x * 0.65, size.y, size.z * 0.6)))
+		from = Vector3(side * size.x * 0.3, size.y, size.z * 0.12)
+		to = Vector3(-side * size.x * 0.1, size.y, -size.z * 0.1)
+		over = from
+	var width := least * float(soft.gap) * (0.16 if _stage == Damage.TORN else 0.3)
+	part.marks.resize(part.points.size())
+	var rest := part.points.duplicate()
+	for i in part.points.size():
+		var at := rest[i]
+		var give := pow(maxf(1.0 - at.distance_squared_to(corner) / (radius * radius), 0.0), 1.5)
+		# Kein glatter Trichter: Pappe faltet sich in Stufen.
+		give *= 1.0 + 0.22 * sin(at.x * 90.0 + at.y * 60.0) * float(soft.fold)
+		part.points[i] = at + push * give
+		if give > 0.0:
+			part.normals[i] = (part.normals[i] + push.normalized() * give * 0.9).normalized()
+		if _stage >= Damage.TORN:
+			if sack and at.y > size.y * 0.4:
+				at.y = size.y
+			var away := minf(_off_line(at, from, to), _off_line(at, from, over))
+			part.marks[i] = Vector2(clampf(1.0 - away / (width * 3.0), 0.0, 1.0), float(soft.fill))
+
+
+static func _off_line(at: Vector3, from: Vector3, to: Vector3) -> float:
+	return at.distance_to(Geometry3D.get_closest_point_to_segment(at, from, to))
+
+
+## Geplatzt: sackt zusammen, die Seiten quellen, der Deckel steht schief.
+static func _burst(at: Vector3, size: Vector3, sag: float) -> Vector3:
+	var t := at.y / size.y
+	var u := at.x / size.x * 2.0
+	var v := at.z / size.z * 2.0
+	var bulge := 1.0 + 0.09 * sin(t * PI) + 0.015 * sin(t * 17.0 + u * 4.0)
+	return Vector3(at.x * bulge, at.y * (1.0 - t * sag * (0.7 + 0.2 * u + 0.25 * maxf(1.0 - v * v, 0.0))), at.z * bulge)
+
+
+## Zieht das Modell auf den letzten halben Millimeter genau auf das Maß aus dem Katalog.
+func _fit(size: Vector3) -> void:
+	var part := _part()
+	var box := AABB(part.points[0], Vector3.ZERO)
+	for point in part.points:
+		box = box.expand(point)
+	var scale := size / box.size
+	part.points = Transform3D(Basis.from_scale(scale), Vector3(-size.x / 2, 0, -size.z / 2) - box.position * scale) * part.points
+
+
+## Zusammengesackt: oben eingedrückt, eine Ecke tiefer, die Seiten beulen aus.
+static func _crush(at: Vector3, size: Vector3) -> Vector3:
+	var u := at.x / size.x * 2.0
+	var v := at.z / size.z * 2.0
+	var t := at.y / size.y
+	var sag := 0.2 + 0.09 * u + 0.05 * v + 0.09 * maxf(1.0 - u * u, 0.0) * maxf(1.0 - v * v, 0.0)
+	var bulge := 1.0 + 0.05 * sin(t * PI) + 0.014 * sin(t * 19.0 + u * 3.0)
+	return Vector3(at.x * bulge + 0.05 * size.y * t * t, at.y * (1.0 - sag * t), at.z * bulge)
+
+
+func _part() -> Geo.Part:
+	var look := material(_good)
+	if not _geo._surfaces.has(look):
+		_geo._surfaces[look] = Geo.Part.new()
+	return _geo._surfaces[look]
+
+
+## Ort im Bild: at läuft im Bereich von links oben (0, 0) nach rechts unten (1, 1).
+func _uv(region: String, at := Vector2(0.5, 0.5)) -> Vector2:
+	if not _shows(region):
+		return BLANK
+	var area := (REGIONS[region] as Rect2).grow(-INSET)
+	return (area.position + at * area.size) / (DRAFT if painting.has(_good) else SHEET)
+
+
+## Eine einzelne Packung ist im Spiel nie zu sehen, ihr Aufdruck steht deshalb nur beim Malen bereit.
+func _shows(region: String) -> bool:
+	return region != "" and _printed and (painting.has(_good) or REGIONS[region].end.x <= SHEET.x)
+
+
+func _ink(region: String, tint: Color, stuff: float) -> Color:
+	var color := Color.WHITE if _shows(region) else tint.srgb_to_linear()
+	color.a = stuff
+	return color
+
+
+func _point(at: Vector3, normal: Vector3, uv: Vector2, color: Color) -> void:
+	var part := _part()
+	part.points.append(at)
+	part.normals.append(normal)
+	part.uvs.append(uv)
+	part.colors.append(color)
+
+
+## Ebenes Viereck: corners von links unten im Uhrzeigersinn, von außen gesehen. spots: Orte im Bereich.
+func _quad(corners: Array[Vector3], region: String, tint: Color, stuff: float, spots: Array[Vector2] = [Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)]) -> void:
+	var normal := (corners[2] - corners[0]).cross(corners[1] - corners[0]).normalized()
+	var part := _part()
+	var base := part.points.size()
+	for i in 4:
+		_point(corners[i], normal, _uv(region, spots[i]), _ink(region, tint, stuff))
+	part.indices.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+
+
+func _note_panel(region: String, size: Vector2) -> void:
+	if region != "" and not panels.has(region):
+		panels[region] = size
+
+
+## Quader mit gerundeten Kanten. regions und hide nennen Seiten: v vorn, h hinten, l, r, o, u.
+## cuts teilt große Flächen, damit sie sich verformen lassen.
+func _body(size: Vector3, at: Vector3, regions: Dictionary, tint: Color, stuff: float, soft := 0.0, hide := "", cuts := 0, warp := Callable()) -> void:
+	const SIDES := {
+		"v": [Vector3.BACK, Vector3.RIGHT, Vector3.UP], "h": [Vector3.FORWARD, Vector3.LEFT, Vector3.UP],
+		"r": [Vector3.RIGHT, Vector3.FORWARD, Vector3.UP], "l": [Vector3.LEFT, Vector3.BACK, Vector3.UP],
+		"o": [Vector3.UP, Vector3.RIGHT, Vector3.FORWARD], "u": [Vector3.DOWN, Vector3.RIGHT, Vector3.BACK],
+	}
+	var half := size / 2.0
+	var inner := (half - Vector3.ONE * soft).max(Vector3.ZERO)
+	var part := _part()
+	for side: String in SIDES:
+		if hide.contains(side):
+			continue
+		var out: Vector3 = SIDES[side][0]
+		var right: Vector3 = SIDES[side][1]
+		var up: Vector3 = SIDES[side][2]
+		var wide := absf(right.dot(half))
+		var high := absf(up.dot(half))
+		var columns := _steps(wide, soft, cuts)
+		var lines := _steps(high, soft, cuts)
+		var region: String = regions.get(side, "")
+		_note_panel(region, Vector2(wide, high) * 2.0)
+		var base := part.points.size()
+		var color := _ink(region, tint, stuff)
+		for b in lines:
+			for a in columns:
+				var spot := out * out.abs().dot(half) + right * a + up * b
+				var core := spot.clamp(-inner, inner)
+				var normal := (spot - core).normalized() if soft > 0.0 else out
+				var place := core + normal * soft if soft > 0.0 else spot
+				if warp.is_valid():
+					place = warp.call(place, half)
+				_point(at + place, normal, _uv(region, Vector2((a / wide + 1.0) / 2.0, (1.0 - b / high) / 2.0)), color)
+		var row := columns.size()
+		for j in lines.size() - 1:
+			for i in row - 1:
+				var corner := base + j * row + i
+				part.indices.append_array([corner, corner + row, corner + row + 1, corner, corner + row + 1, corner + 1])
+
+
+static func _steps(half: float, soft: float, cuts: int) -> PackedFloat32Array:
+	var inner := half - soft
+	var result := PackedFloat32Array([-half]) if soft > 0.0 else PackedFloat32Array()
+	for i in cuts + 2:
+		result.append(lerpf(-inner, inner, i / (cuts + 1.0)))
+	if soft > 0.0:
+		result.append(half)
+	return result
+
+
+## Drehkörper aus Ringen: [Radius unten, Höhe unten, Radius oben, Höhe oben, Farbe, Stoff, Bereich].
+## Der Aufdruck läuft zweimal herum.
+func _lathe(at: Vector3, rings: Array, segments := 12) -> void:
+	var part := _part()
+	var half := segments / 2
+	for ring: Array in rings:
+		var region: String = ring[6] if ring.size() > 6 else ""
+		_note_panel(region, Vector2(PI * ring[0], ring[3] - ring[1]))
+		var color := _ink(region, ring[4], ring[5])
+		var slope := Vector2(ring[3] - ring[1], ring[0] - ring[2]).normalized()
+		for turn in 2:
+			var base := part.points.size()
+			for i in half + 1:
+				var angle := (float(i) / half - 0.5 + turn) * PI
+				var out := Vector3(sin(angle), 0, cos(angle))
+				var normal := out * slope.x + Vector3.UP * slope.y
+				for end in 2:
+					_point(at + out * ring[end * 2] + Vector3.UP * ring[end * 2 + 1], normal, _uv(region, Vector2(float(i) / half, 1.0 - end)), color)
+			for i in half:
+				var corner := base + i * 2
+				if ring[2] == 0.0:
+					part.indices.append_array([corner, corner + 1, corner + 2])
+				else:
+					part.indices.append_array([corner, corner + 1, corner + 3, corner, corner + 3, corner + 2])
+
+
+## Stellt die Produkte in ihr Raster. Was niemand sieht, wird weggelassen.
+func _items(room: Vector3, at: Vector3, stuff: float, from := 0.0) -> void:
+	if not _look.has("item"):
+		return
+	var grid: Vector3i = _look.grid
+	var cell := room / Vector3(grid)
+	for y in grid.y:
+		for z in grid.z:
+			for x in grid.x:
+				var hide := ""
+				hide += "" if x == 0 else "l"
+				hide += "" if x == grid.x - 1 else "r"
+				hide += "" if z == 0 else "h"
+				hide += "" if z == grid.z - 1 else "v"
+				hide += "" if y == grid.y - 1 else "o"
+				hide += "u" if y > 0 or at.y > 0.0 else ""
+				var inside := hide.contains("lrhv")
+				if inside and y < grid.y - 1:
+					continue
+				var foot := at + Vector3((x + 0.5) * cell.x - room.x / 2, y * cell.y, (z + 0.5) * cell.z - room.z / 2)
+				_item(cell, foot, hide, maxf(from, 0.55 if inside else 0.0), stuff)
+
+
+func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float) -> void:
+	var h := cell.y
+	var r := minf(cell.x, cell.z) / 2.0
+	var paper: Color = _look.get("paper", WHITE)
+	var tint: Color = _look.get("tint", paper)
+	var cap: Color = _look.get("cap", WHITE)
+	var middle := foot + Vector3(0, h / 2, 0)
+	var rings := []
+	# Zwischen Beuteln und Flakons sieht man hindurch, nur der Boden fehlt.
+	var below := "u" if hide.contains("u") else ""
+	match _look.item:
+		"dose":
+			var tin := Color(0.78, 0.79, 0.8)
+			rings = [[r * 0.99, 0.0, r * 0.99, h * 0.96, tint, stuff, "label"], [r * 0.99, h * 0.96, r * 0.93, h, tin, METAL], [r * 0.93, h, r * 0.9, h - 0.003, tin * 0.6, METAL], [r * 0.9, h - 0.003, 0.0, h - 0.003, tin, METAL]]
+		"glas":
+			rings = [[r * 0.98, 0.0, r * 0.98, h * 0.16, tint, GLASS], [r * 0.985, h * 0.16, r * 0.985, h * 0.68, tint, PAPER, "label"], [r * 0.98, h * 0.68, r * 0.78, h * 0.82, tint, GLASS], [r * 0.84, h * 0.82, r * 0.84, h, cap, METAL], [r * 0.84, h, 0.0, h, cap, METAL]]
+		"flasche":
+			rings = [[r * 0.97, 0.0, r * 0.97, h * 0.2, tint, GLASS], [r * 0.98, h * 0.2, r * 0.98, h * 0.5, tint, PAPER, "label"], [r * 0.97, h * 0.5, r * 0.9, h * 0.62, tint, GLASS], [r * 0.9, h * 0.62, r * 0.34, h * 0.8, tint, GLASS], [r * 0.34, h * 0.8, r * 0.32, h * 0.91, tint, GLASS], [r * 0.38, h * 0.91, r * 0.38, h, cap, PAPER], [r * 0.38, h, 0.0, h, cap, PAPER]]
+		"becher":
+			rings = [[r * 0.76, 0.0, r * 0.94, h * 0.86, tint, PAPER, "label"], [r * 0.99, h * 0.86, r * 0.99, h * 0.97, cap, PAPER], [r * 0.99, h * 0.97, 0.0, h * 0.985, cap, PAPER]]
+		"rolle":
+			var layer: float = h / _look.layers
+			for i: int in _look.layers:
+				rings.append([r, layer * i, r, layer * (i + 0.97), tint, PAPER])
+			rings.append_array([[r, h, r * 0.4, h, tint, PAPER], [r * 0.4, h, r * 0.38, h - 0.03, KRAFT * 0.7, BOARD], [r * 0.38, h - 0.03, 0.0, h - 0.03, Color(0.1, 0.09, 0.08), BOARD]])
+		"block":
+			_body(cell, middle, {"v": "label", "h": "label", "l": "label", "r": "label", "o": "top"}, paper, stuff, 0.0, hide)
+		"beutel":
+			_body(cell * Vector3(0.99, 1, 0.99), middle, {"v": "label", "h": "label"}, paper, FILM, minf(cell.x, cell.z) * 0.24, below, 0, _bag)
+		"flakon":
+			_body(Vector3(cell.x * 0.92, h * 0.8, cell.z * 0.8), foot + Vector3(0, h * 0.4, 0), {"v": "label", "h": "label"}, tint, FILM, minf(cell.x, cell.z) * 0.22, below)
+			rings = [[r * 0.42, h * 0.78, r * 0.36, h, cap, PAPER], [r * 0.36, h, 0.0, h, cap, PAPER]]
+			from = 0.0
+		"kanister":
+			var body := Vector3(cell.x * 0.95, h * 0.86, cell.z * 0.95)
+			_body(body, foot + Vector3(0, body.y / 2, 0), {"v": "label", "h": "label", "l": "label", "r": "label"}, tint, PAPER, minf(cell.x, cell.z) * 0.06, below)
+			_body(Vector3(cell.x * 0.12, h * 0.1, cell.z * 0.5), foot + Vector3(-cell.x * 0.18, h * 0.92, 0), {}, cap, PAPER, 0.003, "u")
+			_lathe(foot + Vector3(cell.x * 0.26, h * 0.85, 0), [[r * 0.24, 0.0, r * 0.24, h * 0.13, cap, PAPER], [r * 0.24, h * 0.13, 0.0, h * 0.13, cap, PAPER]], 10)
+			from = 0.0
+		"eier":
+			var top := not hide.contains("o")
+			var tall := h * (0.8 if top else 0.99)
+			_body(Vector3(cell.x * 0.98, tall, cell.z * 0.96), foot + Vector3(0, tall / 2, 0), {"v": "label", "h": "label"}, tint, BOARD, 0.006, "u" if top else "uo")
+			if top:
+				for i in 10:
+					var dome := foot + Vector3((i % 5 - 2) * cell.x * 0.185, h * 0.78, (i / 5 - 0.5) * cell.z * 0.44)
+					_lathe(dome, [[cell.x * 0.085, 0.0, cell.x * 0.06, h * 0.17, tint, BOARD], [cell.x * 0.06, h * 0.17, 0.0, h * 0.22, tint, BOARD]], 8)
+	rings = rings.filter(func(ring: Array) -> bool: return maxf(ring[1], ring[3]) > from * h)
+	if hide.contains("o") and _look.item != "rolle":
+		# Unter der nächsten Lage sieht man nur den Mantel.
+		rings = rings.filter(func(ring: Array) -> bool: return ring[2] > 0.0)
+	_lathe(foot, rings, 10 if _look.item in ["flasche", "rolle"] else 12)
+
+
+## Oben zusammengedrückt und unten voll.
+static func _bag(at: Vector3, half: Vector3) -> Vector3:
+	var t := (at.y / half.y + 1.0) / 2.0
+	return Vector3(at.x * (1.0 - 0.1 * t), at.y, at.z * (1.0 - 0.45 * t * t))
+
+
+func _carton(size: Vector3) -> void:
+	const LIFT := 0.0006
+	var high := size.y - LIFT
+	_body(Vector3(size.x, high, size.z), Vector3(0, high / 2, 0), {"v": "front", "h": "front", "l": "side", "r": "side"}, _look.board, BOARD, SOFT, "", 5 if _crushed else 0)
+	# Klebeband über dem Stoß, ein Stück um die Kante herum
+	var x := size.x / 2 - SOFT
+	var tape := minf(0.024, size.z * 0.12)
+	_quad([Vector3(-x, size.y, tape), Vector3(-x, size.y, -tape), Vector3(x, size.y, -tape), Vector3(x, size.y, tape)], "", TAPE, FILM)
+
+
+## Offener Karton mit Ware darin. back: Höhe der Rückwand als Anteil; vorn gilt look.low.
+func _open_box(size: Vector3, back: float) -> void:
+	const FLOOR := 0.003
+	var w := size.x / 2
+	var d := size.z / 2
+	var low: float = size.y * _look.low
+	var high := size.y * back
+	var board: Color = _look.board
+	var dark := board * 0.55
+	_note_panel("front", Vector2(size.x, low))
+	_note_panel("side", Vector2(size.z, high))
+	_quad([Vector3(-w, 0, d), Vector3(-w, low, d), Vector3(w, low, d), Vector3(w, 0, d)], "front", board, BOARD)
+	_quad([Vector3(w, 0, d - 0.003), Vector3(w, low, d - 0.003), Vector3(-w, low, d - 0.003), Vector3(-w, 0, d - 0.003)], "", dark, BOARD)
+	_quad([Vector3(w, 0, -d), Vector3(w, high, -d), Vector3(-w, high, -d), Vector3(-w, 0, -d)], "front" if back < 1.0 else "", board, BOARD)
+	_quad([Vector3(-w, 0, -d + 0.003), Vector3(-w, high, -d + 0.003), Vector3(w, high, -d + 0.003), Vector3(w, 0, -d + 0.003)], "", dark, BOARD)
+	_quad([Vector3(-w, 0, -d), Vector3(-w, 0, d), Vector3(w, 0, d), Vector3(w, 0, -d)], "", board, BOARD)
+	# Seiten: vorn niedrig, dann schräg hoch zur Rückwand
+	var knee := d * 0.35
+	for side: float in [-1.0, 1.0]:
+		var ways: Array = [[d, low, knee, high], [knee, high, -d, high]]
+		for way: Array in ways:
+			for skin in 2:
+				var x := side * (w - skin * 0.003)
+				var corners: Array[Vector3] = [Vector3(x, 0, way[0]), Vector3(x, way[1], way[0]), Vector3(x, way[3], way[2]), Vector3(x, 0, way[2])]
+				var spots: Array[Vector2] = []
+				for corner in corners:
+					spots.append(Vector2(0.5 - side * corner.z / size.z, 1.0 - corner.y / high))
+				if (side < 0.0) != (skin == 1):
+					corners = [corners[3], corners[2], corners[1], corners[0]]
+					spots = [spots[3], spots[2], spots[1], spots[0]]
+				_quad(corners, "side" if skin == 0 else "", board if skin == 0 else dark, BOARD, spots)
+	var room := Vector3(size.x - 0.008, size.y * (1.0 if back < 1.0 else 0.965) - FLOOR, size.z - 0.008)
+	_items(room, Vector3(0, FLOOR, 0), FILM if _look.form == "tablett" else PAPER)
+
+
+## Runde Ware, von bedruckter Schrumpffolie zusammengehalten.
+func _wrapped(size: Vector3) -> void:
+	# Etwas schmaler, sonst flimmern Folie und Ware ineinander.
+	_items(size * Vector3(0.985, 1, 0.985), Vector3.ZERO, PAPER)
+	var grid: Vector3i = _look.grid
+	var r := minf(size.x / grid.x, size.z / grid.z) / 2.0
+	var band: Vector2 = _look.get("band", Vector2(0.06, 0.56)) * size.y
+	var w := size.x / 2 - r
+	var d := size.z / 2 - r
+	_note_panel("front", Vector2(w * 2 + r, band.y - band.x))
+	_note_panel("side", Vector2(d * 2 + r, band.y - band.x))
+	# Umriss mit runden Ecken; jede Seite reicht bis zur Mitte der Ecke.
+	const TURNS := 3
+	for side in 4:
+		var region := "front" if side % 2 == 0 else "side"
+		var out := Basis(Vector3.UP, side * PI / 2)
+		var wide := w if side % 2 == 0 else d
+		var deep := d if side % 2 == 0 else w
+		var spots: Array[Vector3] = []
+		for end: float in [-1.0, 1.0]:
+			for i in TURNS + 1:
+				var angle := end * PI / 4 * (1.0 - float(i) / TURNS if end < 0.0 else float(i) / TURNS)
+				spots.append(Vector3(end * wide, 0, deep) + Vector3(sin(angle), 0, cos(angle)) * r)
+		var part := _part()
+		var base := part.points.size()
+		var reach := spots[-1].x
+		for i in spots.size():
+			var middle := Vector3(-wide if i <= TURNS else wide, 0, deep)
+			for end in 2:
+				# Oben und unten legt sich die Folie an.
+				_point(out * (spots[i] + Vector3.UP * band[end]), out * (spots[i] - middle).normalized(), _uv(region, Vector2((spots[i].x / reach + 1.0) / 2.0, 1.0 - end)), _ink(region, _look.paper, FILM))
+		for i in spots.size() - 1:
+			var corner := base + i * 2
+			part.indices.append_array([corner, corner + 1, corner + 3, corner, corner + 3, corner + 2])
+	# Zwischen den Rundungen spannt sich die Folie oben zu.
+	var y := band.y - 0.004
+	_quad([Vector3(-w - r * 0.6, y, d + r * 0.6), Vector3(-w - r * 0.6, y, -d - r * 0.6), Vector3(w + r * 0.6, y, -d - r * 0.6), Vector3(w + r * 0.6, y, d + r * 0.6)], "", _look.paper * 0.7, FILM)
+
+
+## Weißer Karton für sechs Flaschen: vorn und hinten oben in der Mitte ein halbrunder Ausschnitt.
+func _wine_box(size: Vector3) -> void:
+	const STEPS := 12
+	const DEEP := 0.014
+	var w := size.x / 2
+	var d := size.z / 2
+	var h := size.y
+	var r := size.x * 0.36
+	var board: Color = _look.board
+	_note_panel("front", Vector2(size.x, h))
+	_body(size, Vector3(0, h / 2, 0), {"l": "side", "r": "side"}, board, BOARD, 0.0, "vh", 3 if _crushed else 0)
+	for side: float in [1.0, -1.0]:
+		var spots := PackedVector2Array([Vector2(-w, h)])
+		for i in STEPS + 1:
+			var angle := PI * (1.0 - float(i) / STEPS)
+			spots.append(Vector2(cos(angle) * r, h - sin(angle) * r))
+		spots.append(Vector2(w, h))
+		for i in spots.size() - 1:
+			var a := spots[i]
+			var b := spots[i + 1]
+			if a.x == b.x:
+				continue
+			var corners: Array[Vector3] = [Vector3(a.x, 0, d), Vector3(a.x, a.y, d), Vector3(b.x, b.y, d), Vector3(b.x, 0, d)]
+			var uvs: Array[Vector2] = []
+			for corner in corners:
+				uvs.append(Vector2(corner.x / size.x + 0.5, 1.0 - corner.y / h))
+			for j in 4:
+				corners[j] *= Vector3(side, 1, side)
+			_quad(corners, "front", board, BOARD, uvs)
+			# Schnittkante der Pappe
+			if i > 0 and i < spots.size() - 2:
+				_quad([corners[1], corners[1] - Vector3(0, 0, side * DEEP * 0.3), corners[2] - Vector3(0, 0, side * DEEP * 0.3), corners[2]], "", KRAFT, BOARD)
+	# Trennwand, damit man nicht hindurchsieht
+	var dark := KRAFT * 0.45
+	var top := h * (0.8 if _crushed else 1.0)
+	for side: float in [1.0, -1.0]:
+		_quad([Vector3(-w * side, h - r * 1.2, 0), Vector3(-w * side, top, 0), Vector3(w * side, top, 0), Vector3(w * side, h - r * 1.2, 0)], "", dark, BOARD)
+	_items(Vector3(size.x, h * 0.985, size.z) - Vector3(DEEP, 0, DEEP), Vector3.ZERO, PAPER, 0.62)
+
+
+## Kunststoffkasten: geschlossener Sockel, vier Eckpfosten, Griffrand.
+func _bottle_crate(size: Vector3) -> void:
+	const WALL := 0.012
+	var low: float = size.y * _look.low
+	var rim := size.y * 0.13
+	var board: Color = _look.board
+	var w := size.x / 2 - WALL / 2
+	var d := size.z / 2 - WALL / 2
+	for side: float in [-1.0, 1.0]:
+		_body(Vector3(size.x, low, WALL), Vector3(0, low / 2, side * d), {"v": "front"} if side > 0.0 else {"h": "front"}, board, PAPER)
+		_body(Vector3(WALL, low, size.z - WALL * 2), Vector3(side * w, low / 2, 0), {"r": "side"} if side > 0.0 else {"l": "side"}, board, PAPER)
+		_body(Vector3(size.x, rim, WALL), Vector3(0, size.y - rim / 2, side * d), {}, board, PAPER, 0.003)
+		_body(Vector3(WALL, rim, size.z - WALL * 2), Vector3(side * w, size.y - rim / 2, 0), {}, board, PAPER)
+		for end: float in [-1.0, 1.0]:
+			_body(Vector3(0.045, size.y - low - rim, WALL), Vector3(side * (size.x / 2 - 0.0225), (size.y + low - rim) / 2, end * d), {}, board, PAPER, 0.0, "ou")
+			_body(Vector3(WALL, size.y - low - rim, 0.045), Vector3(side * w, (size.y + low - rim) / 2, end * (size.z / 2 - 0.0225)), {}, board, PAPER, 0.0, "ou")
+	_quad([Vector3(-w, 0.006, d), Vector3(-w, 0.006, -d), Vector3(w, 0.006, -d), Vector3(w, 0.006, d)], "", board * 0.6, PAPER)
+	_quad([Vector3(-w, 0, -d), Vector3(-w, 0, d), Vector3(w, 0, d), Vector3(w, 0, -d)], "", board, PAPER)
+	_items(Vector3(size.x - WALL * 2, size.y * 0.93, size.z - WALL * 2), Vector3(0, 0.007, 0), PAPER, 0.45)
+
+
+## Liegender Sack mit Naht an beiden Enden, der Aufdruck liegt oben.
+func _sack(size: Vector3) -> void:
+	var fin := 0.022
+	var body := Vector3(size.x, size.y, size.z - fin * 2)
+	_body(body, Vector3(0, size.y / 2, 0), {"o": "front", "u": "front"}, _look.paper, FILM, 0.02, "", 5, func(at: Vector3, half: Vector3) -> Vector3:
+		var u := absf(at.x / half.x)
+		var v := absf(at.z / half.z)
+		var full := lerpf(0.16, 1.0, sqrt(maxf(1.0 - pow(v, 5.0), 0.0))) * lerpf(0.5, 1.0, sqrt(maxf(1.0 - pow(u, 6.0), 0.0)))
+		# Unten liegt er platt auf, die Füllung zeichnet sich in flachen Beulen ab.
+		var lump := 1.0 - 0.05 * absf(sin(at.x * 31.0) * sin(at.z * 23.0 + 1.0))
+		return Vector3(at.x * (1.0 - 0.07 * pow(v, 4.0)), (at.y + half.y) * full * lump - half.y, at.z))
+	for side: float in [-1.0, 1.0]:
+		_body(Vector3(size.x * 0.92, 0.004, fin * 1.6), Vector3(0, size.y * 0.08, side * (size.z / 2 - fin * 0.8)), {}, _look.accent, PAPER)
