@@ -99,8 +99,9 @@ const WALKS: Array[Rect2] = [Rect2(9.4, 23.9, 14.5, 1.2), Rect2(9.4, 11.4, 1.2, 
 const WAYS: Array[Rect2] = [Rect2(WEST, 13.5, 47.6, 5.0), Rect2(Areas.AISLE_WAY - 2.5, NORTH + 1.0, 5.0, 52.0)]
 const FLOOR_INK := Color(0.05, 0.05, 0.06)
 const EMPTY_STACK := Vector3(-31.0, 0, -5.6)
-## Zweiter Stapel gleich daneben, beide neben den Warenausgängen und von Osten anzufahren.
-const EMPTY_ASIDE := Vector3(-31.0, 0, -7.4)
+## Zweiter Stapel, beide neben den Warenausgängen und von Osten anzufahren. So weit auseinander, dass an jedem einer mit
+## seinem Gerät drehen kann, ohne auf den anderen zu warten.
+const EMPTY_ASIDE := Vector3(-31.0, 0, -10.1)
 ## Hier steht das Chefbüro mit seiner Treppe, in jeder Ausbaustufe frei von Regalen und Bodenreihen.
 const BOSS_OFFICE := Areas.BOSS_OFFICE
 ## Davon der Lagerraum, vom Flur aus zu betreten (siehe Entrance.STORE).
@@ -114,7 +115,7 @@ const LAYOUT_LARGE := 3
 ## Bis hier reichen Eingang und Parkplätze nach Süden.
 const PUBLIC_EDGE := 88.0
 ## Bleibt davor frei: Stapel und ein Stück Anfahrt.
-const ASIDE_AREA := Rect2(-32.2, -8.2, 5.0, 3.5)
+const ASIDE_AREA := Rect2(-32.2, -11.4, 5.0, 6.7)
 ## Platz der Scheuersaugmaschine mit Ladegerät und Ablauf
 const CLEANING_AREA := Rect2(EAST - 3.6, 28.8, 3.6, 2.2)
 

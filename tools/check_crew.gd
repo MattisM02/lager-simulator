@@ -24,6 +24,8 @@ func _run() -> void:
 		if "=" in arg:
 			values[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
 	seed(int(values.saat))
+	# Auch das Spiel selbst fängt damit an, sonst ist jeder Lauf anders.
+	Game.start_seed = int(values.saat)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(_game)
 	_game.player.capture_mouse = false

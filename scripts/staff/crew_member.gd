@@ -57,6 +57,8 @@ var lanes: WalkGrid
 var grip: Grip
 ## Wohin sie will und noch keinen Weg hat; unendlich heißt nichts. Crew sucht je Bild einen Weg.
 var wants := Vector3.INF
+## Wohin er mit seinem jetzigen Weg eigentlich will. Der Weg selbst endet manchmal vorher, wenn gerade alles zugestellt ist.
+var _bound := Vector3.INF
 var _walked := 0.0
 var _speed := 0.0
 ## Eigenes Tempo, damit niemand im Gleichschritt geht.
@@ -89,6 +91,8 @@ var _spur: Label3D
 var pointed := false
 var _speech: Speech
 var _wait := 0.0
+## So lange (s) lässt er noch einen Kollegen vorbei, bevor es zum eigenen Ziel weitergeht.
+var _lets_pass := 0.0
 ## Die Besprechung hat angefangen, während man noch unterwegs ist.
 var _late := false
 
@@ -261,23 +265,52 @@ func is_resting() -> bool:
 
 ## Den Weg, den Crew gefunden hat. Führt keiner näher heran, bleibt man, wo man ist.
 func take_way(path: PackedVector3Array) -> void:
+	_bound = aim()
 	wants = Vector3.INF
+	# Das letzte Feld der Karte ist nur die grobe Lage des Ziels und kann mitten in der Palette liegen, neben die man will.
+	if path.size() > 2 and path[-2].distance_to(path[-1]) < WalkGrid.CELL:
+		path.remove_at(path.size() - 2)
 	if gait.wants_way:
 		gait.reroute(path)
 	else:
 		gait.go(path)
 
 
+## Tritt zur Seite und geht erst danach weiter, wohin er wollte.
+func step_aside(at: Vector3) -> void:
+	wants = aim()
+	gait.go(PackedVector3Array([position, at]))
+	_lets_pass = Balance.CREW_MEETS.lets_pass
+
+
+## Bleibt noch so lange dort, wohin er getreten ist.
+func stays_aside(seconds: float) -> void:
+	_lets_pass = maxf(_lets_pass, seconds)
+
+
+## Kann er jetzt beiseite treten? Mitten im Griff nicht, an der Tür auch nicht.
+func can_step_aside() -> bool:
+	return _lets_pass <= 0.0 and _wait <= 0.0 and not grip.is_busy() and not errand.reaches() and not errand.is_climbing() and not Entrance.covers(position)
+
+
+## Bleibt kurz stehen und geht danach denselben Weg weiter.
+func hold(seconds: float) -> void:
+	_wait = maxf(_wait, seconds)
+	gait.waits()
+
+
 ## Sucht gerade einen anderen Weg, weil es hier nicht weitergeht?
 func needs_way() -> bool:
-	return wants.is_finite() and _wait <= 0.0 or gait.wants_way
+	return wants.is_finite() and _wait <= 0.0 and _lets_pass <= 0.0 or gait.wants_way
 
 
 ## Wohin der nächste Weg führen soll.
 func aim() -> Vector3:
 	if wants.is_finite():
 		return wants
-	return gait.way[-1] if gait.way else position
+	if gait.way.is_empty():
+		return position
+	return _bound if _bound.is_finite() else gait.way[-1]
 
 
 func can_be_cheered() -> bool:
@@ -312,6 +345,7 @@ func work(delta: float) -> void:
 	_boost_rest = maxf(_boost_rest - delta, 0.0)
 	_alarmed = maxf(_alarmed - delta, 0.0)
 	_wait -= delta
+	_lets_pass -= delta
 	var before := position
 	errand.step(delta)
 	if errand.rides():

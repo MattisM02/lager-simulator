@@ -587,7 +587,7 @@ func _plan_supply(arrived: Array[Pallet], ready: Array[Pallet], pick: Dictionary
 	# Der BT holt nur, wenn es den Bereitstellplatz gibt und jemand dafür da ist. Sonst lagert man direkt ein.
 	var stowing := ready.duplicate()
 	if has(BEREIT) and hands(HOLEN) > 0:
-		var spots := _spots_taken(BEREIT)
+		var spots := _spots_taken(BEREIT) + _spots_promised()
 		for pallet in arrived:
 			var work := _work(HOLEN, pallet, found)
 			if work.taker == NOBODY:
@@ -706,6 +706,23 @@ func _spots_taken(id: StringName) -> Array:
 		if pallet.collision_layer != 0 and pallet.rack == null and station_at(pallet.global_position) == id:
 			result.append(pallet.global_position)
 	return result
+
+
+## Was ein BT schon auf der Gabel hat, steht nicht mehr im Wareneingang, behält aber seinen Platz auf der Bereitstellfläche.
+func _spots_promised(but: Work = null) -> Array:
+	var result := []
+	for member in _game.crew.haulers():
+		# Ohne Fahrt und ohne Last gilt die Zusage nicht mehr.
+		if member.hauling and (member.duty or member.hauling.jack.load_pallet):
+			for work: Work in member.hauling._works:
+				if work != but and work.task == HOLEN and work.to.is_finite() and is_instance_valid(work.pallet):
+					result.append(work.to)
+	return result
+
+
+## Sein Platz ist inzwischen verstellt: ein anderer freier, sonst unendlich.
+func other_spot(work: Work) -> Vector3:
+	return _free_spot(BEREIT, _spots_taken(BEREIT) + _spots_promised(work))
 
 
 func _free_spot(id: StringName, taken: Array) -> Vector3:

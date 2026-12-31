@@ -57,6 +57,8 @@ var _at_gate := false
 var _goal := Vector3.INF
 var _path := PackedVector3Array()
 var _stuck := 0
+var _rest := Vector3.INF
+var _rested := 0
 var _since := 0
 var _bound := Vector3.INF
 var _last := Vector3.ZERO
@@ -614,6 +616,9 @@ func _means(step: Dictionary) -> bool:
 	if step.sign == &"bt" and tr("E  %s führen").trim_prefix("E  ") % Words.inside("Hand-Ameise") in text:
 		return true
 	var wanted := "E  %s abstellen   ·   %s%s" if step.sign == &"abstellen" else "E  %s zurücknehmen   ·   %s%s" if step.get("wrong", false) else "E  %s nehmen   ·   %s%s" if step.good != &"" else "E  %s fahren"
+	# An der eigenen Ware heißt es „zurücklegen“ statt „abstellen“.
+	if step.sign == &"abstellen" and step.good != &"" and tr("E  %s zurücklegen").trim_prefix("E  ") % Goods.title(step.good) in text:
+		return true
 	# Derselbe Satz, den das Spiel schreibt, in der eingestellten Sprache; ohne Taste und ohne das, was dahinter steht.
 	var words := tr(wanted).trim_prefix("E  ").get_slice("   ·   ", 0)
 	if step.good != &"":
@@ -795,6 +800,13 @@ func _steer_to(point: Vector3, back: bool) -> void:
 	var vehicle := _player.vehicle
 	_stuck = _stuck + 1 if vehicle.global_position.distance_to(_last) < 0.004 else 0
 	_last = vehicle.global_position
+	# Zittert er nur auf der Stelle, zählt das nach drei Sekunden auch als fest.
+	if _rest.distance_to(_last) > 0.25:
+		_rest = _last
+		_rested = _frame
+	elif _frame - _rested > 180:
+		_rested = _frame
+		_stuck = maxi(_stuck, 41)
 	var way := point - vehicle.global_position
 	var nose := vehicle.global_basis.z if back else -vehicle.global_basis.z
 	var off := wrapf(atan2(way.x, way.z) - atan2(nose.x, nose.z), -PI, PI)

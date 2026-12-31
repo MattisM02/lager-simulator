@@ -35,6 +35,11 @@ const LOOKS := [
 ]
 ## Stehtische der Pausenecke an der Westwand neben den Warenausgängen, je vier Leute.
 const TABLES: Array[Vector3] = [Vector3(-37.0, 0, -13.9), Vector3(-37.0, 0, -11.6)]
+## Sind alle Tische voll, steht der Rest daneben, jeder für sich: in der Halle in Reihen ab hier, in der Kantine an diesen Stellen
+## neben dem ersten Tisch, die Tür bleibt frei.
+const BREAK_STANDS := Vector3(-34.6, 0, -15.3)
+const CANTEEN_STANDS: Array[Vector3] = [Vector3(-2, 0, 0.6), Vector3(-2, 0, 1.7), Vector3(-2.95, 0, 0.6), Vector3(-2.95, 0, 1.7), Vector3(-2, 0, -3),
+		Vector3(-2.95, 0, -3), Vector3(-2, 0, -2), Vector3(-2.95, 0, -2), Vector3(-2, 0, 2.8), Vector3(1.5, 0, -3)]
 
 ## So viele Stufen Schulung bringen einen Rang, den man an Weste und Helm sieht.
 const RANK_STEP := 3
@@ -59,6 +64,7 @@ const KNOWS := 15
 ## Was im Weg ist, für alle zusammen, und wer als Nächstes einen Weg bekommt.
 var _around := Surroundings.new()
 var _jam_rest := 0.0
+var _right_of_way: RightOfWay
 var _turn := 0
 ## Wo Fahrzeuge durchkommen. Wird laufend neu abgetastet, solange jemand vom Personal fährt.
 var _lanes := WalkGrid.new(Vector3(1.4, 1.2, 1.4), Layers.SOLID | Layers.LOOSE, 200)
@@ -78,9 +84,12 @@ var _leaving: Array[Array] = []
 var arrive_at := Vector3.INF
 
 @onready var _game: Game = get_parent()
+var _forks: Array[Vehicle] = []
+var _forks_at := -1
 
 
 func _ready() -> void:
+	_right_of_way = RightOfWay.new(self, _game)
 	_grid.avoid = _around
 	_grid.roomy = true
 	add_child(_grid)
@@ -249,7 +258,7 @@ func _run(delta: float) -> void:
 				fresh.hauling.note(duty, reason)
 				return
 			# Kommt gleich nichts Neues, geht sie an den Stehtisch.
-			if fresh.duty == null and fresh.order == null:
+			if fresh.duty == null and fresh.order == null and fresh in _members:
 				_send_to_break(_members.find(fresh), Balance.CREW_STAGGER))
 		fresh.show_rank(_rank)
 		var place := _pickers if packs else _members.size()
@@ -277,6 +286,7 @@ func _run(delta: float) -> void:
 	else:
 		_find_a_way()
 	_watch_jams(delta)
+	_right_of_way.watch(delta)
 	_watch_lanes()
 	for i in _members.size():
 		var member := _members[i]
@@ -327,9 +337,62 @@ func _find_a_way() -> void:
 			_checked[member] = _around.version
 			member.gait.wants_way = not Entrance.covers(member.position) and _grid.is_cut(member.gait.way, member.position)
 		if member.needs_way():
-			member.take_way(way(member.position, member.aim()))
+			_find_way_for(member)
 			_checked[member] = _around.version
 			return
+
+
+## Zwischen Regal und Gerät passt nur einer durch. Stehen sich dort zwei gegenüber, fände jeder immer wieder denselben Weg
+## und beide blieben stehen. Einer tritt deshalb zur Seite, bis der andere vorbei ist. Um stehende Kollegen geht es außen herum.
+func _find_way_for(member: CrewMember) -> void:
+	var usual := way(member.position, member.aim())
+	if member.gait.blocked == 0 or usual.size() < 2 or Entrance.covers(member.position) or Entrance.covers(member.aim()):
+		member.take_way(usual)
+		return
+	var ahead := member.position.direction_to(usual[1])
+	var spots: Array[Vector3] = []
+	for other in _members:
+		var gap := other.position - member.position
+		if other == member or gap.length() > Balance.CREW_MEETS.near or gap.normalized().dot(ahead) < 0.3:
+			continue
+		if other.gait.is_there():
+			spots.append(other.position)
+		# Findet der eine keinen Platz, versucht es nach dem nächsten Halt der andere.
+		elif _yields(member, other) or member.gait.blocked > 1:
+			var aside := _spot_aside(member, other)
+			if aside.is_finite():
+				member.step_aside(aside)
+				return
+	member.take_way(_grid.path_off(member.position, member.aim(), spots, Balance.CREW_MEETS.apart) if spots else usual)
+
+
+## Der nächste freie Platz neben dem Weg des anderen, geradeaus zu erreichen und nicht an ihm vorbei.
+func _spot_aside(member: CrewMember, other: CrewMember) -> Vector3:
+	var towards := member.position.direction_to(other.position)
+	for far: float in [0.6, 1.0, 1.5, 2.0, 2.5, 3.0]:
+		for i in 16:
+			var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 16)
+			var at := member.position + out * far
+			if out.dot(towards) < 0.2 and _is_beside_way(at, other) and member.errand.fits(at) and _grid.is_straight(member.position, at):
+				return at
+	return Vector3.INF
+
+
+func _is_beside_way(at: Vector3, other: CrewMember) -> bool:
+	var from := other.position
+	for point in other.gait.way:
+		if Geometry3D.get_closest_point_to_segment(at, from, point).distance_to(at) < Balance.CREW_MEETS.apart:
+			return false
+		from = point
+	return true
+
+
+## Wer nichts trägt, geht dem anderen aus dem Weg, sonst der Hintere der Liste.
+func _yields(member: CrewMember, other: CrewMember) -> bool:
+	var carries := not member.grip.goods.is_empty()
+	if carries == other.grip.goods.is_empty():
+		return not carries
+	return _members.find(member) > _members.find(other)
 
 
 ## Warten zwei aufeinander, macht genau einer Platz: wer auf dem Gerät sitzt vor dem, der zu Fuß ist, dann der Hintere der Liste.
@@ -338,10 +401,11 @@ func _watch_jams(delta: float) -> void:
 	if _jam_rest > 0.0:
 		return
 	_jam_rest = 1.0
-	var waits := _members.filter(func(member: CrewMember) -> bool: return maxf(member.errand.stalled(), member.picking.waits if member.picking else 0.0) > Balance.CREW_JAM.after)
+	var waits := _members.filter(func(member: CrewMember) -> bool: return member.errand.circles() or maxf(member.errand.stalled(), member.picking.waits if member.picking else 0.0) > Balance.CREW_JAM.after)
 	waits = waits.filter(func(member: CrewMember) -> bool:
 		return waits.any(func(other: CrewMember) -> bool: return other != member and other.position.distance_to(member.position) < Balance.CREW_JAM.near))
-	waits = waits.filter(func(member: CrewMember) -> bool: return member.picking != null and not member.grip.goods and not member.errand.drive.is_committed())
+	waits = waits.filter(func(member: CrewMember) -> bool: return member.picking != null and not member.grip.goods and not member.errand.drive.is_committed() \
+			and not _right_of_way.standoff.is_clearing(member))
 	if waits.is_empty():
 		return
 	var riding := waits.filter(func(member: CrewMember) -> bool: return member.errand.rides())
@@ -357,7 +421,7 @@ func way_out(member: CrewMember) -> Vector3:
 	var most := 0.0
 	for i in 12:
 		var at := from + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12) * float(Balance.CREW_JAM.away)
-		if not _lanes.is_free(at) or not _lanes.is_free(at + (at - from).normalized() * 0.8):
+		if not _lanes.is_free(at) or not _lanes.is_free(at + (at - from).normalized() * 0.8) or _is_before_a_stack(at):
 			continue
 		var gap := 8.0
 		for other in _members:
@@ -383,6 +447,32 @@ func _let_haul(member: CrewMember, number: int, delta: float) -> void:
 			# Nach dem letzten Auftrag fährt nur noch hinaus, was fertig ist.
 			tasks = tasks.filter(func(task: StringName) -> bool: return task == Flow.VERLADEN)
 		member.hauling.step(delta, tasks)
+
+
+## Alle BT in der Halle, auch der des Spielers.
+## Alles mit einer Gabel, die gerade tief und leer herausragt, dazu jeder BT. Einmal je Bild zusammengesucht.
+func forks() -> Array[Vehicle]:
+	if _forks_at != Engine.get_physics_frames():
+		_forks_at = Engine.get_physics_frames()
+		_forks.assign(long_jacks())
+		var all: Array = get_tree().get_nodes_in_group("vehicles")
+		all.append_array(_members.map(func(member: CrewMember) -> Vehicle: return member.jack))
+		all.append_array(_game.stowers().map(func(stower: Stower) -> Vehicle: return stower.truck))
+		for vehicle: Vehicle in all:
+			if vehicle and vehicle.has_fork and vehicle.fork_height < 0.5 and vehicle not in _forks and vehicle.loads().is_empty():
+				_forks.append(vehicle)
+	return _forks
+
+
+func long_jacks() -> Array[LongJack]:
+	var result: Array[LongJack] = []
+	for member in _members:
+		if member.jack is LongJack:
+			result.append(member.jack)
+	for vehicle: Node in get_tree().get_nodes_in_group("vehicles"):
+		if vehicle is LongJack and vehicle not in result:
+			result.append(vehicle)
+	return result
 
 
 func lanes() -> WalkGrid:
@@ -416,7 +506,8 @@ func send_away(index: int, to: Vector3) -> CrewMember:
 		member.order = null
 	if member.hauling:
 		member.hauling.quit()
-		member.drop_duty()
+		if not _brings_away(member):
+			member.drop_duty()
 	_members.remove_at(index)
 	_pickers -= 1 if index < _pickers else 0
 	for order in _game.orders:
@@ -427,15 +518,79 @@ func send_away(index: int, to: Vector3) -> CrewMember:
 		if number != index:
 			bays[number - 1 if number > index else number] = Flow.bays[number]
 	Flow.bays = bays
-	member.rest(to)
+	if not _brings_away(member):
+		member.rest(to)
 	member.remove_from_group("crew")
-	_leaving.append([member, 40.0])
+	_leaving.append([member, 40.0, to, Balance.HAULER_BRINGS_AWAY])
 	return member
+
+
+## Für den Spielstand: was das Team auf Gabeln und in den Händen hat, als stünde es am Boden. Beim Laden fangen alle neu an.
+func cargo() -> Array[Array]:
+	var result: Array[Array] = []
+	for member: CrewMember in _members + _leaving.map(func(entry: Array) -> CrewMember: return entry[0]):
+		if member.hauling and member.jack:
+			for pallet in (member.jack as LongJack).loads():
+				# Am liebsten zurück an den alten Platz: Dort findet sie der Nächste.
+				var place := member.hauling.home_of(pallet)
+				if place == Transform3D.IDENTITY or not is_bay_free(place, member):
+					place = _on_the_floor(pallet)
+				result.append([place, pallet.data(), pallet.fresh, pallet.begun >= 0.0, pallet.by_crew])
+			continue
+		var picking := member.picking
+		var hands := member.grip.goods.duplicate()
+		if picking and is_instance_valid(picking.pallet) and picking.pallet.collision_layer == 0:
+			var goods := _with(picking.pallet, hands)
+			if goods:
+				hands.clear()
+			else:
+				goods = picking.pallet.data()
+			if goods:
+				result.append([_on_the_floor(picking.pallet), goods, false, true, true])
+		if hands:
+			result.append([Transform3D(Basis.IDENTITY, member.position * Vector3(1, 0, 1)), hands, false, false, true])
+	return result
+
+
+## Die Ladung samt dem, was er gerade noch in den Händen hält; leer, wenn es nicht mehr darauf passt.
+func _with(pallet: Pallet, hands: Array[StringName]) -> Array:
+	if hands.is_empty() or pallet.stack == null and not Goods.is_pack(hands[0]):
+		return pallet.data() + hands
+	var stack := pallet.stack.copy() if pallet.stack else Stack.new()
+	var left := hands.size()
+	while left > 0:
+		var grip := mini(left, Goods.grip(hands[0]))
+		if stack.place(hands[0], grip) == null:
+			return []
+		left -= grip
+	return stack.pieces.map(func(piece: Stack.Piece) -> Array: return piece.to_data())
+
+
+func _on_the_floor(pallet: Pallet) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, pallet.global_rotation.y), pallet.global_position * Vector3(1, 0, 1))
+
+
+## Ein BT-Fahrer mit Ware auf der Gabel.
+func _brings_away(member: CrewMember) -> bool:
+	return member.hauling != null and member.jack != null and not (member.jack as LongJack).loads().is_empty()
 
 
 func _see_off(delta: float) -> void:
 	for i in range(_leaving.size() - 1, -1, -1):
 		var member: CrewMember = _leaving[i][0]
+		if _brings_away(member):
+			# Erst bringt er zu Ende, was er geladen hat. Kommt er nicht durch, stellt er es ab, wo er steht.
+			_leaving[i][3] -= delta
+			if _leaving[i][3] > 0.0:
+				member.hauling.step(delta, [])
+			else:
+				member.drop_duty()
+				member.jack._drop(Transform3D.IDENTITY, {})
+			member.work(delta)
+			if not _brings_away(member):
+				member.drop_duty()
+				member.rest(_leaving[i][2])
+			continue
 		_leaving[i][1] -= delta
 		member.work(delta)
 		member.show_tag(0.0)
@@ -471,7 +626,7 @@ func _close(member: CrewMember) -> void:
 	if picking.jack.load_pallet != pallet:
 		pallet.set_carried(false)
 	else:
-		member.give(Duty.new(&"wegstellen").mount(picking.jack).set_down(free_floor(picking.jack.position)))
+		member.give(Duty.new(&"wegstellen").mount(picking.jack).set_down(free_floor(picking.jack.position, 0.0, true)))
 
 
 ## Ohne Auftrag: das Gerät wegstellen und an den Stehtisch.
@@ -488,16 +643,9 @@ func jacks() -> Array[Vehicle]:
 	return _jacks
 
 
-## Eine Kraft, ihr Gerät oder die Palette, die sie gerade packt.
-func is_ours(thing: Object) -> bool:
-	if thing is Vehicle:
-		return thing in _jacks
-	return thing is CollisionObject3D and thing.collision_layer & Layers.STAFF or _members.any(func(member: CrewMember) -> bool: return thing != null and member.pallet == thing)
-
-
 func _jack_of(member: CrewMember, kind: Vehicle = null) -> Vehicle:
 	if member.jack == null:
-		member.home = free_floor(_game.hall.empty_stacks()[0].origin, 5.5).origin
+		member.home = free_floor(_game.hall.empty_stacks()[0].origin, 5.5, false, BtModel.FORK_TIP if kind is LongJack else 0.0).origin
 		member.jack = kind if kind else HandJack.new()
 		member.jack.position = member.home
 		add_child(member.jack)
@@ -507,7 +655,9 @@ func _jack_of(member: CrewMember, kind: Vehicle = null) -> Vehicle:
 
 
 ## Der nächste freie Platz auf dem Boden, mindestens so weit weg, nicht auf einer Ladebahn und nicht auf einem Stellplatz.
-func free_floor(from: Vector3, least := 0.0) -> Transform3D:
+## off_racks: auch nicht dort, wo jemand vor einem Regal halten will.
+## long: So weit ragt die Gabel nach hinten, auch sie versperrt keinen Stapel.
+func free_floor(from: Vector3, least := 0.0, off_racks := false, long := 0.0) -> Transform3D:
 	var best := from
 	var nearest := INF
 	for x in range(-9, 10):
@@ -520,15 +670,32 @@ func free_floor(from: Vector3, least := 0.0) -> Transform3D:
 				continue
 			if _around.blocks.any(func(block: Surroundings.Block) -> bool: return block.gap(Surroundings.flat(at)) < 0.8):
 				continue
+			if off_racks and (_is_where_haulers_turn(at) or _members.any(func(member: CrewMember) -> bool: return member.picking != null and member.picking.waits_at.distance_to(at) < 2.9)):
+				continue
+			if long > 0.0 and [0.5, 1.0].any(func(part: float) -> bool: return _is_before_a_stack(at + Vector3(0, 0, long * part)) or not _lanes.is_free(at + Vector3(0, 0, long * part))):
+				continue
+			if off_racks and is_before_a_rack(_game, at):
+				continue
 			nearest = far
 			best = at
 	return Transform3D(Basis.IDENTITY, best)
+
+
+## Vor einem Regal, wo Packer halten.
+static func is_before_a_rack(game: Game, at: Vector3) -> bool:
+	return game.get_tree().get_nodes_in_group("stores").any(func(store: Store) -> bool:
+		var there := (store.global_transform.affine_inverse() * at).abs()
+		return store.kind() == &"regal" and there.x < 3.5 and there.z < Balance.CREW_RACK_FRONT)
 
 
 func _is_before_a_stack(at: Vector3) -> bool:
 	return _game.hall.empty_stacks().any(func(stack: Transform3D) -> bool:
 		var there := (stack.affine_inverse() * at).abs()
 		return there.x < 1.6 and there.z < 9.0)
+
+
+static func _is_where_haulers_turn(at: Vector3) -> bool:
+	return [Areas.TURNING, Areas.STAGING, Areas.SHIPPING].any(func(area: Rect2) -> bool: return area.grow(1.0).has_point(Vector2(at.x, at.z)))
 
 
 static func _is_on_a_lane(at: Vector3) -> bool:
@@ -716,6 +883,9 @@ func _canteen_table(index: int) -> Vector3:
 
 
 func canteen_spot(index: int) -> Vector3:
+	var more := index - Entrance.CANTEEN_TABLES.size() * 4
+	if more >= 0:
+		return Entrance.CANTEEN_TABLES[0] + CANTEEN_STANDS[more % CANTEEN_STANDS.size()]
 	return _canteen_table(index) + Vector3(0.95 if index % 2 else -0.95, 0, 0.3 if index % 4 < 2 else -0.3)
 
 
@@ -746,6 +916,9 @@ func _scan_rooms() -> void:
 
 
 func _break_spot(index: int) -> Vector3:
+	var more := index - TABLES.size() * 4
+	if more >= 0:
+		return BREAK_STANDS + Vector3(more / 3 * 1.1, 0, more % 3 * 1.2)
 	return _table_of(index) + Vector3(0, 0, 0.9).rotated(Vector3.UP, (index % 4 + 0.5) * PI / 2)
 
 

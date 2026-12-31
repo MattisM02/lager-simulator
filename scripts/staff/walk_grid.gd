@@ -45,7 +45,7 @@ var skip: Array[RID] = []
 var avoid: Surroundings
 var _blocked := {}
 ## So viel Abstand halten Wege von dem, was herumsteht.
-var margin := Balance.CREW_BODY + 0.05
+var margin := Balance.CREW_ROOM
 var _blocks_seen := -1
 ## Hält Abstand von Wänden und Regalen, wo Platz ist: Felder direkt daneben, und bis wohin sie bestimmt sind.
 var roomy := false
@@ -248,6 +248,21 @@ func bar(at: Vector3, radius: float) -> void:
 				_weigh(cell)
 
 
+## Ein Weg, der diesen Stellen fernbleibt. Für alle anderen bleiben sie frei.
+func path_off(from: Vector3, to: Vector3, spots: Array[Vector3], radius: float) -> PackedVector3Array:
+	if avoid:
+		_note_blocks()
+	var before := _blocked.duplicate()
+	for at in spots:
+		bar(at, radius)
+	var way := path(from, to)
+	for cell: Vector2i in _blocked.keys():
+		if not before.has(cell):
+			_blocked.erase(cell)
+			_weigh(cell)
+	return way
+
+
 ## Steht inzwischen etwas auf diesem Weg?
 func is_cut(way: PackedVector3Array, from: Vector3) -> bool:
 	_note_blocks()
@@ -259,6 +274,12 @@ func is_cut(way: PackedVector3Array, from: Vector3) -> bool:
 				return true
 		at = point
 	return false
+
+
+## Kommt man geradeaus dorthin, ohne durch Regal, Wand oder Gerät zu müssen? Die ersten Schritte zählen nicht, man steht oft eng.
+func is_straight(from: Vector3, to: Vector3) -> bool:
+	var steps := ceili(from.distance_to(to) / (CELL / 2.0))
+	return is_free(to) and range(2, steps).all(func(i: int) -> bool: return is_free(from.lerp(to, i / float(steps)))) and not is_cut(PackedVector3Array([to]), from)
 
 
 ## Wegpunkte auf dem Boden, Start und Ziel eingeschlossen. Ohne Weg geht es geradeaus.
@@ -379,12 +400,17 @@ func _free_cell(at: Vector3) -> Vector2i:
 
 func _sees(from: Vector2i, to: Vector2i) -> bool:
 	var steps := maxi(absi(to.x - from.x), absi(to.y - from.y)) * 2
+	# Wer dicht neben etwas losgeht, darf dort heraus, aber nicht quer hindurch und nicht weiter vorn wieder hinein.
+	var leaves := _blocked.has(from)
+	var out := margin / CELL + 0.5
 	for i in range(1, steps):
 		var at := Vector2(from).lerp(Vector2(to), i / float(steps))
 		var cell := Vector2i(at.round())
+		leaves = leaves and at.distance_to(from) < out
 		if _grid.is_point_solid(cell) or (_wet.has(cell) and not _wet.has(from)) or (_piled.has(cell) and not _piled.has(from)) \
-				or (_blocked.has(cell) and not _blocked.has(from)) or (_edges.has(cell) and not _edges.has(from)):
+				or (_blocked.has(cell) and not leaves) or (_edges.has(cell) and not _edges.has(from)):
 			return false
+		leaves = leaves and _blocked.has(cell)
 	return true
 
 
