@@ -1398,6 +1398,9 @@ func _load_in_view(hit: Dictionary) -> Object:
 	for pallet: Pallet in on.loads():
 		if piece_in_view(pallet) if pallet.stack else _crate_seen(pallet) >= 0:
 			return pallet
+		# Neben der letzten Kiste einer angebrochenen Lage: Auch das ist die Ware, nicht das Fahrzeug.
+		if pallet.stack == null and not pallet.is_sorted() and pallet.crates.size() % Pallet.LAYER:
+			return pallet
 	return on
 
 
