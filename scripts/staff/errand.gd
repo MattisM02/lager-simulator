@@ -31,6 +31,8 @@ var _tries := 0
 ## So nah kam sie der Ware schon, und so lange geht es nicht weiter.
 var _nearest := INF
 var _stalls := 0.0
+## Ab diesem Bild sieht er wieder nach, ob vor der Ware Platz ist.
+var _looks_again := 0
 ## Stellen am Gerät, die er nicht erreicht hat: Beim nächsten Mal geht er an eine andere Seite.
 var _shut: Array[Vector3] = []
 var _mount_at := Vector3.INF
@@ -349,9 +351,14 @@ func _do_crates(now: Array, delta: float) -> void:
 		return
 	if not _walks:
 		_from = pallet if takes else _from
+		if Engine.get_physics_frames() < _looks_again:
+			return
 		var spot := stand_beside(pallet)
 		if not spot.is_finite():
-			_give_up(Duty.NO_WAY)
+			# Davor steht gerade ein Kollege oder sein Gerät, der ist gleich fertig. Wegfahren und neu planen dauert viel länger.
+			_looks_again = Engine.get_physics_frames() + 15
+			if _stalls > Balance.CREW_WAITS_BESIDE:
+				_give_up(Duty.NO_WAY)
 			return
 		_walk(spot, 0.45)
 		return

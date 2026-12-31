@@ -868,6 +868,8 @@ const CREW_REPLANS := 45.0
 ## höchstens so weit (m) von der Ware steht; sonst fährt er es erst heran.
 const CREW_QUEUES := 25.0
 const CREW_WALKS_FAR := 10.0
+## Ist vor der Ware kein Platz zum Stehen, wartet man so lange (s), bis der Kollege fertig ist.
+const CREW_WAITS_BESIDE := 8.0
 ## Um so viel (m) näher oder weiter weg vom Leerstapel zu sein als ein anderer genügt, damit sich beide dort nicht treffen.
 const CREW_APART_AT_STACK := 12.0
 ## So lange (s) darf ein BT-Fahrer seinem Ziel nicht näher kommen. Dann setzt er neu an, beim zweiten Mal bringt er die Palette
