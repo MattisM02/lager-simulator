@@ -91,8 +91,13 @@ func part() -> float:
 func step(delta: float) -> void:
 	_pause -= delta
 	_watch(delta)
-	waits = waits + delta if stuck == Duty.NO_SPACE and who.duty == null else 0.0
+	# Wer für eine Leerpalette ansteht, steht bei sich zu Hause und niemandem im Weg.
+	waits = waits + delta if stuck == Duty.NO_SPACE and who.duty == null and is_instance_valid(pallet) else 0.0
 	if _is_outrun():
+		who.drop_duty()
+	if who.duty and who.duty.kind == &"parken" and not is_instance_valid(pallet) and Engine.get_physics_frames() % 30 == 0 and _may_fetch():
+		# Er fährt noch heim, und ein Leerstapel ist frei: gleich dorthin.
+		who.duty.stays = true
 		who.drop_duty()
 	if delivered or who.duty or _pause > 0.0 or not who.lanes.is_usable():
 		return
@@ -219,6 +224,10 @@ func _is_my_turn(at: Vector3) -> bool:
 			stuck = Duty.NO_SPACE
 			return false
 	return true
+
+
+func _may_fetch() -> bool:
+	return game.hall.empty_stacks().any(func(stack: Transform3D) -> bool: return _is_my_turn(stack.origin))
 
 
 ## Die unterste vom Stapel; er ist nie leer.

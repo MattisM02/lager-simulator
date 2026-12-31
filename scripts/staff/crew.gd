@@ -419,7 +419,7 @@ func way_out(member: CrewMember) -> Vector3:
 	var most := 0.0
 	for i in 12:
 		var at := from + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12) * float(Balance.CREW_JAM.away)
-		if not _lanes.is_free(at) or not _lanes.is_free(at + (at - from).normalized() * 0.8):
+		if not _lanes.is_free(at) or not _lanes.is_free(at + (at - from).normalized() * 0.8) or _is_before_a_stack(at):
 			continue
 		var gap := 8.0
 		for other in _members:
@@ -477,10 +477,6 @@ func _let_pick(index: int, delta: float) -> void:
 		if not _lanes.is_usable():
 			return
 		member.picking = Picking.new(_game, member, _jack_of(member), member.order)
-		if member.duty and member.duty.kind == &"parken":
-			# Der nächste Auftrag ist da: nicht erst heim, sondern gleich zur Leerpalette.
-			member.duty.stays = true
-			member.drop_duty()
 	member.picking.step(delta)
 	member.pallet = member.picking.pallet
 

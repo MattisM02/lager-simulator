@@ -1897,6 +1897,59 @@ func test_picker_waits_for_a_stop_near_the_goods() -> void:
 		check(not Crew._is_where_haulers_turn(place), "Er wartet, wo die BT wenden: %s" % place)
 
 
+## Vor der Ware steht noch das Gerät eines Kollegen: Er wartet die paar Sekunden, statt wegzufahren und neu zu planen.
+func test_picker_waits_a_moment_until_there_is_room_before_the_goods() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := _game.crew.members()[0]
+	_game.orders.clear()
+	for i in 60 * 10:
+		await _look(1)
+		if member.order == null and member.duty == null:
+			break
+	member.drop_duty()
+	var goods := _pallet(FREE, 6)
+	var around: Array[Pallet] = []
+	for side: Vector3 in [Vector3(1.3, 0, 0), Vector3(-1.3, 0, 0), Vector3(0, 0, 1.3), Vector3(0, 0, -1.3)]:
+		around.append(_pallet(FREE + side, 30))
+	member.position = FREE + Vector3(0, 0, 3.5)
+	await _look(2)
+	_game.crew._around._age = 0
+	_game.crew._around.refresh(_game, _game.crew.members())
+	var takes := Duty.new(&"probe").take(goods, 1, goods.crates[0])
+	member.give(takes)
+	check(not member.errand.stand_beside(goods).is_finite(), "Es ist doch Platz davor")
+	await _look(60 * 4)
+	check(not takes.is_over() and member.errand._ending == &"", "Er gibt sofort auf: %s" % takes.reason)
+	around[2].free()
+	_game.crew._around._age = 0
+	for i in 60 * 12:
+		await _look(1)
+		if takes.is_over():
+			break
+	check(takes.reason == Duty.DONE, "Nimmt nichts: %s" % takes.reason)
+
+
+## Wer Platz macht, stellt sich nicht vor einen Leerstapel, und wer dort ansteht, muss gar nicht weg.
+func test_nobody_makes_room_in_front_of_the_empty_pallets() -> void:
+	var both := await _two_pickers()
+	if both.is_empty():
+		return
+	var member := both[0]
+	for place: Vector3 in [Vector3(-32.1, 0, -13.1), Vector3(-28, 0, -12), Vector3(-26.5, 0, -10.1), Vector3(-26, 0, -4)]:
+		member.jack.position = place
+		await _look(2)
+		var out := _game.crew.way_out(member)
+		check(not _game.crew._is_before_a_stack(out), "Von %s weicht er vor den Stapel aus: %s" % [place, out])
+	member.drop_duty()
+	member.picking.pallet = null
+	member.picking._pause = INF
+	member.picking.stuck = Duty.NO_SPACE
+	for i in 5:
+		member.picking.step(1.0)
+	check(member.picking.waits == 0.0, "Anstehen gilt als Stau")
+
+
 ## Einer holt sich vom anderen Ende der Halle aus eine Leerpalette. Wer am Stapel steht, ist längst weg, bis er kommt.
 func test_who_is_far_away_does_not_keep_the_stack() -> void:
 	var both := await _two_pickers()
