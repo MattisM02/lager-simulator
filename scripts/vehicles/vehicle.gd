@@ -1057,6 +1057,13 @@ func _far_corner(turn: float, way: float) -> Vector3:
 	return to_global(Vector3(signf(turn) * _half_wide(), 0, end * way))
 
 
+## Steckt es mit dem Rumpf im zweiten Leerstapel? Gabel und Palette darauf kommen von selbst wieder heraus.
+func is_in_aside() -> bool:
+	return _shapes.any(func(shape: CollisionShape3D) -> bool:
+		var size := (shape.shape as BoxShape3D).size
+		return shape != _load_shape and not shape.disabled and Hall.is_in_aside(shape.global_transform.translated(Vector3.DOWN * size.y / 2), size))
+
+
 func _half_wide() -> float:
 	var result := 0.0
 	for shape in _shapes:

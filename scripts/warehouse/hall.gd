@@ -307,6 +307,13 @@ func empty_stacks() -> Array[Transform3D]:
 	return result
 
 
+## Steckt etwas dieser Größe im zweiten Leerstapel? place: seine Mitte oder sein Fuß. Was nur daran stößt, zählt nicht,
+## auch nicht, was darauf liegt.
+static func is_in_aside(place: Transform3D, size: Vector3) -> bool:
+	var stack := Shoving.rect(Transform3D(Basis(Vector3.UP, PI / 2), EMPTY_ASIDE), Vector2(Pallet.SIZE.x, Pallet.SIZE.z))
+	return place.origin.y < Pallet.SIZE.y * 3 - 0.05 and Shoving.overlap(Shoving.rect(place, Vector2(size.x, size.z)), stack).get("depth", 0.0) > 0.05
+
+
 ## Ladebahn vor einem Warenausgang: Hier sammeln sich alle Paletten eines Auftrags, hinten packt das Personal.
 static func outbound_lane(index: int) -> Rect2:
 	return Rect2(WEST + 0.8, gate_z((OUTBOUND_GATES + [EXPRESS_GATE])[index]) - 1.5, 10.0, 3.0)

@@ -3034,6 +3034,8 @@ func from_save(data: Dictionary) -> void:
 		var seat: int = data.player[3]
 		player.resume(data.player[0], data.player[1], data.player[2], seats[seat] if seat >= 0 and seat < seats.size() else null)
 	get_tree().call_group("litter", "tidy")
+	if hall.has_aside and _is_in_aside():
+		hall.keep_aside(false)
 	if old or not data.has("fallen"):
 		_move_in(old, data.has("fallen"))
 
@@ -3052,6 +3054,20 @@ func _open_zones(data: Dictionary) -> void:
 		_give_zone(hall.next_zone())
 	for entry: Array in data.racks + data.get("floors", []):
 		_give_zone(Areas.zone_at(Vector2(entry[0].origin.x, entry[0].origin.z)))
+
+
+## In älteren Spielständen kann dort etwas stehen, wo jetzt der zweite Leerstapel ist. Es bliebe darin stecken,
+## deshalb fehlt der Stapel, bis der Platz beim Laden frei ist.
+func _is_in_aside() -> bool:
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.rack == null and pallet.collision_layer != 0 and Hall.is_in_aside(pallet.global_transform, Pallet.SIZE):
+			return true
+	for thing: Node3D in _lying(false) + _lying(true):
+		if Hall.is_in_aside(thing.global_transform, Vector3.ONE * 0.4):
+			return true
+	if player.vehicle == null and Hall.is_in_aside(player.global_transform, Vector3.ONE * 0.6):
+		return true
+	return get_tree().get_nodes_in_group("vehicles").any(func(vehicle: Vehicle) -> bool: return vehicle.is_in_aside())
 
 
 func _is_built_over(place: Transform3D, layout: int) -> bool:
