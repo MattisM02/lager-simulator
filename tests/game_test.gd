@@ -941,7 +941,7 @@ func test_building_survives_saving() -> void:
 	check(other.money == money and other.progress.count(&"vertraege") == 1, "Geld oder Ausbau verloren")
 	var hurried := other.rush_order()
 	check(hurried != null and hurried.rush > 70.0 and hurried.rush <= 80.0, "Eilauftrag nach dem Laden weg")
-	check(_racks().size() == 5, "Regale: %d" % _racks().size())
+	check(_racks().size() == Game.FIRST_RACKS + 1, "Regale: %d" % _racks().size())
 	check(other.stock() == stock, "Bestand %s statt %s" % [other.stock(), stock])
 	check(other.orders.size() == data.orders.size(), "Aufträge verloren")
 	check(get_tree().get_nodes_in_group("vehicles").size() == 4, "Fahrzeuge verloren")
@@ -3505,17 +3505,17 @@ func test_whole_cool_room_opens_its_shutter() -> void:
 	_game.progress.owned[&"personal"] = 1
 	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
 	await physics_frames(120)
-	check(not crew._grid.path(Vector3(-28, 0, -14), Vector3(-28, 0, -24)).is_empty(), "Das Personal findet nicht in die Kühle")
+	check(not crew._grid.path(Vector3(Areas.COOL_DOOR, 0, -14), Vector3(Areas.COOL_DOOR, 0, -22)).is_empty(), "Das Personal findet nicht in die Kühle")
 
 
 ## Wenige Stützen: gleichmäßig, keine in Fahrwegen, Stellplätzen, vor Toren oder auf den ersten Bodenplätzen.
 func test_plan_columns_keep_the_ways_clear() -> void:
 	await _start(true)
 	var posts := Hall.columns()
-	check(posts.size() == 10, "%d Stützen" % posts.size())
+	check(posts.size() == 17, "%d Stützen" % posts.size())
 	var kept: Array = Hall.KEPT_CLEAR + Hall.WAYS + [Hall.INBOUND_AREA, Hall.ASIDE_AREA, Areas.STAGING, Areas.SHIPPING, Areas.TURNING, Areas.OUTBOUND, Areas.INBOUND,
 			Areas.CHARGING, Areas.WASTE, Areas.WORKSHOP, Areas.BOSS_OFFICE,
-			Rect2(Areas.AISLE_WAY - Areas.AISLE_WAY_WIDTH / 2, Areas.AISLE_2.position.y, Areas.AISLE_WAY_WIDTH, 45.0),
+			Areas.WEST_WAY, Areas.EAST_WAY,
 			Rect2(Areas.COOL_DOOR - 2.5, Areas.COOL.end.y - 4.0, 5.0, 8.0)]
 	for store: Store in get_tree().get_nodes_in_group("stores"):
 		kept.append(Planner.area_of(store))
@@ -4611,7 +4611,7 @@ func test_plan_rack_under_the_mouse_shows_its_goods() -> void:
 	var racks := get_tree().get_nodes_in_group("racks")
 	planner.hover(racks[0])
 	await physics_frames(3)
-	check("28× " in racks[0].tag.text, "Inhalt fehlt: %s" % racks[0].tag.text)
+	check("56× " in racks[0].tag.text, "Inhalt fehlt: %s" % racks[0].tag.text)
 	planner.hover(racks[1])
 	await physics_frames(3)
 	check(not "×" in racks[0].tag.text and "×" in racks[1].tag.text, "Das falsche Regal zeigt seinen Inhalt")
@@ -5728,10 +5728,10 @@ func test_plan_tiles_say_what_they_bring() -> void:
 		check(bar.get_global_rect().is_equal_approx(place) and first.is_equal_approx(bar._tools[&"regal"].get_global_rect()),
 				"Bei %s wandert die Leiste" % tile._title.text)
 	bar._tools[&"regal"].mouse_entered.emit()
-	check(bar._info_text.text == "55 frei", "Regal kurz: %s" % bar._info_text.text)
+	check(bar._info_text.text == "85 frei", "Regal kurz: %s" % bar._info_text.text)
 	bar.full = true
 	bar._show_info()
-	check("5 von 60" in bar._info_text.text and "+15" in bar._info_gain.text, "Regal: %s %s" % [bar._info_gain.text, bar._info_text.text])
+	check("5 von 90" in bar._info_text.text and "+15" in bar._info_gain.text, "Regal: %s %s" % [bar._info_gain.text, bar._info_text.text])
 	bar.point_at(bar._goods[&"aepfel"])
 	var apple: Dictionary = Goods.CATALOG[&"aepfel"]
 	check(bar._info_gain.text == "+%s je Palette" % Ui.euro(roundi((apple.sell - apple.buy) * Pallet.MAX_CRATES)), "Äpfel: %s" % bar._info_gain.text)

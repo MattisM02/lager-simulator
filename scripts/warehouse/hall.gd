@@ -3,17 +3,19 @@ extends Node3D
 ## Lagerhalle aus Code, Aufteilung siehe Areas. Die Lkw-Tore liegen in der Westwand, freigeschaltet wird nach Bereichen.
 ## Dach und obere Wände blenden aus, sobald die Kamera darüber steigt.
 
-const WEST := -40.0
-const EAST := 24.0
-const NORTH := -42.0
+const WEST := Areas.HALL.position.x
+const EAST := Areas.HALL.position.x + Areas.HALL.size.x
+const NORTH := Areas.HALL.position.y
 ## Mitte und halbe Breite der Halle in x.
+## So weit ist die Westwand mit der breiteren Halle nach Westen gerückt. Hof, Straße und Flügelhalle dahinter rücken mit.
+const SHIFT := WEST + 40.0
 const MIDDLE := (WEST + EAST) / 2
 const HALF := (EAST - WEST) / 2
 ## Dachunterkante. Die Binder reichen bis Areas.CLEAR_HEIGHT herunter, darunter hängt nichts.
 const HEIGHT := 12.6
 ## Die Torwand ist in eigenen Koordinaten gebaut: x läuft an ihr entlang nach Norden, z in die Halle hinein,
 ## sie steht bei z = FRONT. DOCKS dreht das an die Westwand.
-const DOCKS := Transform3D(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(-22, 0, 16))
+const DOCKS := Transform3D(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(WEST + 18.0, 0, 16))
 const FRONT := -18.0
 const DOCKS_FROM := -36.0
 const DOCKS_TO := 58.0
@@ -27,7 +29,7 @@ const DIMMED := 0.3
 ## So viele Leuchtenreihen fasst eine Lichtfläche höchstens zusammen.
 const LAMP_ROWS := 4
 ## Reihen der Leuchten: Zahl und Abstand in x.
-const LAMP_LINES := 6
+const LAMP_LINES := 7
 const LAMP_STEP := (EAST - WEST) / LAMP_LINES
 const SOLAR_STEPS := 10
 ## Lüftungsgeräte auf dem Dach: links und rechts der Mitte, in den Reihen, die Solarmodule frei lassen.
@@ -36,11 +38,13 @@ const ROOF_UNIT_X := 12.0
 const ROOF_NAME_Z := NORTH + 9.5
 const ROOF_UNIT_Z := 15.6
 const ROOF_UNIT_STEP := 15.75
-const SKYLIGHTS: Array[float] = [-31.0, -15.0, 1.5, 17.0]
+const SKYLIGHTS: Array[float] = [-47.0, -31.0, -15.0, 1.5, 17.0]
 ## Stützen: x, dazu die erste Reihe und der Abstand in z. Die Halle steht von Anfang an ganz da.
 ## Wer das Raster ändert, ändert es nur hier. Die Reihe bei x 8 steht zwischen den Regalen der Gänge, x gleichmäßig verteilt.
-const COLUMNS: Array[float] = [-16.0, 8.0]
-const COLUMN_FROM := -27.0
+const COLUMNS: Array[float] = [-32.0, -12.0, 8.0]
+const COLUMN_FROM := -25.0
+## Hier fehlt eine Säule, damit am Wendeplatz nichts im Weg steht. Der Unterzug darüber trägt.
+const NO_COLUMN := Vector2(8.0, 7.0)
 const COLUMN_STEP := 2 * Areas.ROW_STEP
 ## Dicke einer Stütze und ihres Sockels.
 const COLUMN := 0.6
@@ -52,7 +56,7 @@ const DRIVE_GATE_WIDTH := 5.0
 ## Mitte des Leitstands an der Torwand, zwischen Wareneingang und Fahrtor.
 const OFFICE_X := -6.9
 ## Hier steht man, um am Leitstand zu telefonieren (x, z).
-const DESK_SPOT := Rect2(-39.2, 21.7, 1.7, 3.9)
+const DESK_SPOT := Rect2(WEST + 0.8, 21.7, 1.7, 3.9)
 ## Mitte der Tore an der Torwand (x in DOCKS): Wareneingang im Süden, Warenausgang im Norden.
 const INBOUND_GATES: Array[float] = [-18.0, -12.0]
 const OUTBOUND_GATES: Array[float] = [12.0, 18.0]
@@ -94,14 +98,14 @@ const SOUTH_EXITS: Array[float] = [-12.5, 6.0]
 const SOUTH_GATES: Array[float] = [-16.0, 2.6]
 const SOUTH_GATE := Vector2(4.0, 3.4)
 ## Gehweg von der Öffnung zum Eingang in den Arbeitsbereich: erst nach Westen, dann nach Norden zum Hauptweg.
-const WALKS: Array[Rect2] = [Rect2(9.4, 23.9, 14.5, 1.2), Rect2(9.4, 11.4, 1.2, 12.5), Rect2(-28.0, 11.4, 37.4, 1.2)]
+const WALKS: Array[Rect2] = [Rect2(-14.4, 23.9, 38.3, 1.2), Rect2(-14.4, 11.4, 1.2, 12.5), Rect2(-44.0, 11.4, 29.6, 1.2)]
 ## Hauptweg vom Fahrtor quer durch die Halle und Mittelweg der Gänge.
-const WAYS: Array[Rect2] = [Rect2(WEST, 13.5, 47.6, 5.0), Rect2(Areas.AISLE_WAY - 2.5, NORTH + 1.0, 5.0, 52.0)]
+const WAYS: Array[Rect2] = [Rect2(WEST, 13.5, 74.0, 5.0), Rect2(Areas.WEST_WAY.position.x + Areas.WEST_WAY.size.x / 2 - 2.5, NORTH + 1.0, 5.0, 54.5)]
 const FLOOR_INK := Color(0.05, 0.05, 0.06)
-const EMPTY_STACK := Vector3(-31.0, 0, -5.6)
+const EMPTY_STACK := Vector3(-47.0, 0, -5.6)
 ## Zweiter Stapel, beide neben den Warenausgängen und von Osten anzufahren. So weit auseinander, dass an jedem einer mit
 ## seinem Gerät drehen kann, ohne auf den anderen zu warten.
-const EMPTY_ASIDE := Vector3(-31.0, 0, -10.1)
+const EMPTY_ASIDE := Vector3(-47.0, 0, -10.1)
 ## Hier steht das Chefbüro mit seiner Treppe, in jeder Ausbaustufe frei von Regalen und Bodenreihen.
 const BOSS_OFFICE := Areas.BOSS_OFFICE
 ## Davon der Lagerraum, vom Flur aus zu betreten (siehe Entrance.STORE).
@@ -115,7 +119,7 @@ const LAYOUT_LARGE := 3
 ## Bis hier reichen Eingang und Parkplätze nach Süden.
 const PUBLIC_EDGE := 88.0
 ## Bleibt davor frei: Stapel und ein Stück Anfahrt.
-const ASIDE_AREA := Rect2(-32.2, -11.4, 5.0, 6.7)
+const ASIDE_AREA := Rect2(-48.2, -11.4, 5.0, 6.7)
 ## Platz der Scheuersaugmaschine mit Ladegerät und Ablauf
 const CLEANING_AREA := Rect2(EAST - 3.6, 28.8, 3.6, 2.2)
 
@@ -344,7 +348,8 @@ static func columns() -> Array[Vector2]:
 	var result: Array[Vector2] = []
 	for z in _rows(COLUMN_FROM, COLUMN_STEP):
 		for x in COLUMNS:
-			result.append(Vector2(x, z))
+			if Vector2(x, z) != NO_COLUMN:
+				result.append(Vector2(x, z))
 	return result
 
 
@@ -1151,7 +1156,7 @@ func _build_columns_and_roof() -> void:
 	for row in _rows(COLUMN_FROM, Areas.ROW_STEP):
 		var strong := at_column(COLUMNS[0], row, 0.1)
 		high.box(white, Vector3(EAST - WEST, 0.7, 0.55 if strong else 0.35), Vector3(MIDDLE, HEIGHT - 0.45, row), Vector3.ZERO, 0.03)
-	for i in 9:
+	for i in int((EAST - WEST) / 7.0):
 		high.box(white, Vector3(0.22, 0.4, length), Vector3(WEST + 3 + i * 7.0, HEIGHT - 0.2, middle))
 	high.box(sheet, Vector3(EAST - WEST, 0.05, length), Vector3(MIDDLE, HEIGHT + 0.1, middle))
 	for i in int((EAST - WEST) / 0.5):
@@ -1470,7 +1475,7 @@ func _build_signs() -> void:
 		var at := Vector3(posts[i].x, 3.5, posts[i].y)
 		plates.box(blue, Vector3(0.85, 0.85, COLUMN + 0.05), at, Vector3.ZERO, 0.02)
 		for face: float in [-1.0, 1.0]:
-			_fade(Geo.sign_text(_content, "%s%d" % ["ABC"[i % COLUMNS.size()], i / COLUMNS.size() + 1],
+			_fade(Geo.sign_text(_content, "%s%d" % ["ABC"[COLUMNS.find(posts[i].x)], roundi((posts[i].y - posts[0].y) / COLUMN_STEP) + 1],
 					at + Vector3(0, 0, face * (COLUMN / 2 + 0.037)), Lettering.HALL, Color.WHITE, 0.0 if face > 0 else 180.0))
 	_fade(_indoor(plates.instance(_content, "Signs")))
 
@@ -1719,7 +1724,9 @@ func _floor_material() -> ShaderMaterial:
 	_floor_look = result
 	result.set_shader_parameter("polish", _polish)
 	result.shader = load("res://assets/shaders/floor.gdshader")
-	result.set_shader_parameter("columns", Vector4(COLUMNS[-1], COLUMNS[-1] - COLUMNS[0], COLUMN_FROM, COLUMN_STEP))
+	result.set_shader_parameter("columns", Vector4(COLUMNS[-1], COLUMNS[-1] - COLUMNS[-2], COLUMN_FROM, COLUMN_STEP))
+	result.set_shader_parameter("first_column", COLUMNS[0])
+	result.set_shader_parameter("no_column", NO_COLUMN)
 	result.set_shader_parameter("column_foot", COLUMN_FOOT / 2)
 	result.set_shader_parameter("detail_diff", load("res://assets/textures/floor_diff.jpg"))
 	result.set_shader_parameter("detail_nor", load("res://assets/textures/floor_nor.jpg"))

@@ -4,7 +4,7 @@ extends Node3D
 ## Förderbrücke verbindet sie über die Ringstraße mit der Haupthalle. Die Rampen liegen außen,
 ## im Hof rangieren die Lkw.
 
-const EAST := -54.4
+const EAST := Hall.SHIFT - 54.4
 const WIDTH := 24.0
 const SOUTH := -35.0
 ## Länge und Zahl der Abschnitte.

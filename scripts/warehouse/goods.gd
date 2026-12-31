@@ -51,6 +51,11 @@ static var _listed_for := []
 static var _index := {}
 
 
+## Ware -> ihr Abteil. homed: Es läuft ein Spiel, das sie verteilt; sonst gilt alles als untergebracht.
+static var homes := {}
+static var homed := false
+
+
 ## Der ganze Katalog, auch was erst später dazukommt: Ware -> {name, color, mark, buy, sell, store}.
 static func all() -> Dictionary:
 	if _all.is_empty():
@@ -149,6 +154,15 @@ static func is_pack(good: StringName) -> bool:
 
 
 ## Wo die Ware lagert: &"boden" oder &"regal".
+## Was Kunden bestellen: Regalware nur, wenn sie ein Abteil hat (Homes).
+static func on_sale(kind: StringName) -> Array[StringName]:
+	return of(kind).filter(func(good: StringName) -> bool: return is_on_sale(good))
+
+
+static func is_on_sale(good: StringName) -> bool:
+	return not homed or store(good) != &"regal" or homes.has(good)
+
+
 static func store(good: StringName) -> StringName:
 	return moved.get(good, all()[good].store)
 

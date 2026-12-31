@@ -726,6 +726,11 @@ func _loses_nothing(post: StringName, how: StringName, in_hands := false) -> voi
 	if post == &"fahrer_stapler":
 		_game.progress.owned[post] = 1
 		_game.progress.changed.emit()
+		# Unten ist alles voll, die neue Palette muss nach oben.
+		for rack: Rack in get_tree().get_nodes_in_group("racks"):
+			for index in Store.PER_LEVEL if rack.ware() == &"mehl" else 0:
+				if rack.slots[index] == null:
+					_game._store(rack, index, &"mehl", Goods.per_pallet(&"mehl"))
 		_game._spawn_inbound(&"mehl", 7)
 	_game.orders.resize(1)
 	_game.orders[0].lines = {&"zitronen": 6} as Dictionary[StringName, int]
@@ -740,7 +745,8 @@ func _loses_nothing(post: StringName, how: StringName, in_hands := false) -> voi
 			ready = not stower.cargo().is_empty() and stower.truck.fork_height > (0.8 if in_hands else 0.1)
 		if ready:
 			break
-	check(ready, "%s hat noch nichts" % post)
+	check(ready, "%s hat noch nichts: %s" % [post, _game.stowers().filter(func(one: Stower) -> bool: return one.truck != null).map(func(one: Stower) -> Array:
+		return [one.doing, one.waits, one.truck.position, one.cargo(), get_tree().get_nodes_in_group("racks").map(func(rack: Rack) -> StringName: return rack.ware())])])
 	var before := _all_goods()
 	match how:
 		&"entlassen":

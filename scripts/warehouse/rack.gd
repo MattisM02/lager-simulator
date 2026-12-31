@@ -1,6 +1,6 @@
 class_name Rack
 extends Store
-## Palettenregal: 5 Ebenen mit je 3 Plätzen, unten Ware zum Packen, darüber Nachschub.
+## Regalabteil: 5 Ebenen mit je 3 Plätzen für eine einzige Ware, unten zum Packen, darüber ihr Nachschub. Siehe Homes.
 
 const DEPTH := 1.1
 const LEVELS := Balance.RACK_LEVELS
@@ -10,6 +10,13 @@ const TAG_HEIGHT := 11.0
 const POST := 10.2
 ## Mitte des Nummernschilds am unteren Holm.
 const PLATE_Y := LEVELS[1] - 0.118
+
+## Breite des Schilds, links die Nummer, rechts die Ware.
+const PLATE := 1.66
+const NUMBER_X := -0.52
+const NAME_X := 0.28
+const NAME_WIDTH := 1.0
+const INK := Color(0.08, 0.1, 0.16)
 
 static var _strips: ArrayMesh
 static var _paints := {}
@@ -21,6 +28,8 @@ static var _plate: ArrayMesh
 ## Wie viel das Regal schon mitgemacht hat, siehe RackWear. Gekaufte fangen bei 0 an.
 var use := RackWear.USED
 var _visual := MeshInstance3D.new()
+## Name der Ware auf dem Schild, je Seite.
+var _names: Array[Label3D] = []
 ## Das fertige Regal mit Schild, verborgen solange es auf- oder abgebaut wird.
 var _finished: Array[VisualInstance3D] = []
 
@@ -44,6 +53,65 @@ func depth() -> float:
 ## Unten wird gegriffen, darüber steht nur Reserve.
 func pick_levels() -> int:
 	return 1
+
+
+## Die Ware, der das Abteil gehört, oder &"".
+func ware() -> StringName:
+	return wares[0]
+
+
+func claim(good: StringName) -> void:
+	wares.fill(good)
+	show_name()
+
+
+## Schreibt die Ware aufs Schild, auch nach einem Wechsel der Sprache.
+func show_name() -> void:
+	var title := Goods.title(ware()) if ware() else ""
+	for label in _names:
+		if label.text == title:
+			continue
+		label.text = title
+		var wide := label.font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x
+		# Lange Namen werden kleiner statt über das Schild zu laufen.
+		label.pixel_size = minf(Lettering.RACK / label.font_size, NAME_WIDTH / maxf(wide, 1.0))
+
+
+## Gemischte Reserve: Hier darf oben alles stehen.
+func is_mixed() -> bool:
+	return false
+
+
+## Ein freies Abteil gehört der ersten Ware, die noch keines hat. Falsch Abgestelltes ändert nichts.
+func _learn(_index: int, good: StringName) -> void:
+	if ware() == &"" and not is_mixed() and not is_instance_valid(Goods.homes.get(good)):
+		claim(good)
+		Goods.homes[good] = self
+
+
+## Reserve derselben Spalte zuerst, dann die übrige im Abteil.
+func reserve_for(column: int) -> Array[Pallet]:
+	var result := reserve_above(column)
+	for other in PER_LEVEL:
+		if other != column:
+			result.append_array(reserve_above(other))
+	return result
+
+
+## Gezählt wird das ganze Abteil. Gemeldet wird nur eine Spalte: die erste, in die Nachschub passt.
+func pick_state(column: int) -> StringName:
+	if ware() == &"":
+		return &""
+	var there := 0
+	var open := -1
+	for i in PER_LEVEL:
+		if slots[i] == null or slots[i].crates.is_empty():
+			open = i if open < 0 else open
+		else:
+			there += slots[i].crates.count(ware())
+	if there == 0:
+		return &"leer" if column == open else &""
+	return &"knapp" if column == maxi(open, 0) and there <= Balance.REFILL_AT * Goods.per_pallet(ware()) else &""
 
 
 func tag_height() -> float:
@@ -151,9 +219,8 @@ static func _plate_mesh() -> ArrayMesh:
 		var geo := Geo.new()
 		for side: float in [-1.0, 1.0]:
 			# Unter der Auflage: Höher stünden die Füße der Paletten davor.
-			geo.box(Geo.material(Color(0.95, 0.95, 0.93)), Vector3(0.74, 0.22, 0.008), Vector3(0, PLATE_Y, side * 0.534), Vector3.ZERO, 0.003)
-			geo.box(Geo.material(Color(1.0, 0.72, 0.03)), Vector3(0.05, 0.22, 0.002), Vector3(side * -0.345, PLATE_Y, side * 0.539))
-			geo.sheet(Geo.paper(true), Vector2(0.15, 0.17), Vector3(side * 0.275, PLATE_Y, side * 0.5395), Vector3(0, 0 if side > 0 else 180, 0))
+			geo.box(Geo.material(Color(0.95, 0.95, 0.93)), Vector3(PLATE, 0.22, 0.008), Vector3(0, PLATE_Y, side * 0.534), Vector3.ZERO, 0.003)
+			geo.box(Geo.material(Color(1.0, 0.72, 0.03)), Vector3(0.05, 0.22, 0.002), Vector3(side * (0.025 - PLATE / 2), PLATE_Y, side * 0.539))
 			# Stehen Regale nebeneinander, wird daraus eine durchgehende Linie.
 			geo.box(Geo.paint(Color(1.0, 0.72, 0.03)), Vector3(LENGTH + 0.1, 0.004, 0.07), Vector3(0, 0.004, side * 0.74))
 		_plate = geo.mesh()
@@ -240,7 +307,9 @@ func _ready() -> void:
 	for level in LEVELS.slice(1):
 		Geo.collider(self, Vector3(LENGTH, 0.11, DEPTH), Vector3(0, level - 0.055, 0))
 	for side: float in [-1.0, 1.0]:
-		Geo.sign_text(self, _place, Vector3(side * -0.06, PLATE_Y, side * 0.5405), Lettering.RACK, Color(0.08, 0.1, 0.16), 0.0 if side > 0 else 180.0)
+		Geo.sign_text(self, _place, Vector3(side * NUMBER_X, PLATE_Y, side * 0.5405), Lettering.RACK, INK, 0.0 if side > 0 else 180.0)
+		_names.append(Geo.sign_text(self, "", Vector3(side * NAME_X, PLATE_Y, side * 0.5405), Lettering.RACK, INK, 0.0 if side > 0 else 180.0))
+	show_name()
 	var plate := MeshInstance3D.new()
 	plate.mesh = _plate_mesh()
 	plate.layers = Layers.INDOOR

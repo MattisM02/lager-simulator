@@ -94,12 +94,8 @@ static func rows(places: Array[Transform3D]) -> Array[Array]:
 
 static func _beside(from: Transform3D, side: float, others: Array[Transform3D]) -> int:
 	var spot := from * Vector3(side * Planner.ROW_STEP, 0, 0)
-	# In den Gängen läuft die Reihe über den Mittelweg weiter.
-	var across := from * Vector3(side * Areas.ACROSS, 0, 0)
-	if absf((from.origin.x + across.x) / 2 - Areas.AISLE_WAY) > SLACK or from.origin.z > Areas.AISLE_1.end.y:
-		across = spot
 	for i in others.size():
-		if minf(others[i].origin.distance_to(spot), others[i].origin.distance_to(across)) < SLACK and absf(others[i].basis.x.dot(from.basis.x)) > 0.99:
+		if others[i].origin.distance_to(spot) < SLACK and absf(others[i].basis.x.dot(from.basis.x)) > 0.99:
 			return i
 	return -1
 

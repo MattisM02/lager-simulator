@@ -18,7 +18,7 @@ const RUN_UP := 1.45
 ## Stellplätze der Stapler, wenn die Ladestation sie vorgibt; leer: HOMES. Dort steht das Gerät nach Feierabend.
 static var parking: Array[Vector3] = []
 ## Wo er wartet: der erste freie Platz. Auf dem letzten, im Fahrweg, darf nie ein Regal stehen.
-const HOMES: Array[Vector3] = [Vector3(-27.0, 0, 22.0), Vector3(-27.0, 0, 26.0), Vector3(-27.0, 0, 30.0)]
+const HOMES: Array[Vector3] = [Vector3(-6.0, 0, 28.0), Vector3(-6.0, 0, 32.0), Vector3(-6.0, 0, 36.0)]
 const TRAVEL_HEIGHT := 0.15
 ## So hoch hebt er die Palette über das Fach, bevor er hineinfährt.
 const CLEARANCE := 0.1
@@ -434,8 +434,7 @@ func is_needed(pallet: Pallet) -> bool:
 	return false
 
 
-## Erst der leere Greifplatz dieser Ware, dann Reserve über ihrem Greifplatz, dann ein Greifplatz ohne Ware, dann
-## irgendeine Reserve; zuletzt nah. Fremde Greifplätze bleiben frei: Dort wird etwas anderes gegriffen.
+## Erst das eigene Abteil, unten vor oben, dann andere Reserve, siehe Homes.rank; zuletzt nah.
 func _best_slot(pallet: Pallet, from: Vector3) -> Dictionary:
 	var good := pallet.crates[0] if pallet.crates else &""
 	var found := []
@@ -448,12 +447,9 @@ func _best_slot(pallet: Pallet, from: Vector3) -> Dictionary:
 		for index in store.slots.size():
 			if store.slots[index] == null and not _is_slot_claimed(store, index) and not Shoving.is_covered(get_tree(), store.slot_transform(index)):
 				var place := store.slot_transform(index).origin
-				var ware := store.wares[index % Store.PER_LEVEL]
-				var rank := 0
-				if store.is_pick(index):
-					rank = 0 if ware == good else (1 if not has_pick else 5) if ware == &"" else 6
-				else:
-					rank = 2 if ware == good else 3 if ware == &"" else 4
+				var rank := Homes.rank(store, index, good, has_pick)
+				if rank < 0:
+					continue
 				found.append([rank * 10000.0 + place.y * 100.0 + Vector2(place.x - from.x, place.z - from.z).length(), store, index])
 	found.sort_custom(func(one: Array, other: Array) -> bool: return one[0] < other[0])
 	for entry: Array in found:

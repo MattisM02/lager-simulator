@@ -72,10 +72,10 @@ const DELIVERY_TIME := Balance.DELIVERY_TIME
 const DELIVERY_CRATES := Balance.DELIVERY_CRATES
 ## Die Bodenreihen am ersten Tag: Mitte des südwestlichen Stücks, so viele Stücke je Reihe, und was von
 ## Süden nach Norden und von Westen nach Osten auf jedem Stück steht: [Ware, Kisten] oder leer.
-const FIRST_FLOOR := Vector3(-17.0, 0, 5.0)
+const FIRST_FLOOR := Vector3(-35.2, 0, 5.0)
 const FIRST_ROW := 3
 ## So viele Regale stehen in Gang 1, sobald eine Ware hineingehört.
-const FIRST_RACKS := 4
+const FIRST_RACKS := 6
 const FIRST_STOCK: Array[Array] = [
 	[[&"zitronen", 28], [&"zitronen", 12], [&"zitronen", 28]], [[&"gurken", 28], [&"gurken", 28], [&"gurken", 20]], [[&"aepfel", 28], [&"aepfel", 28], [&"aepfel", 8]],
 	[[&"nektarinen", 8], [&"nektarinen", 28], [&"nektarinen", 20]], [[&"aepfel", 28], [&"aepfel", 24], []], [[&"zitronen", 28], [], []],
@@ -89,7 +89,7 @@ const SAVE_PATH := "user://spielstand.dat"
 const SAVE_VERSION := 1
 const SAVE_INTERVAL := 20.0
 ## Der Müllbehälter steht zwischen Leitstand und Warenausgang an der Wand.
-const BIN := Vector3(-39.1, 0, 12.6)
+const BIN := Vector3(Hall.WEST + 0.9, 0, 12.6)
 ## So viele heruntergefallene Griffe bleiben höchstens liegen, die ältesten verschwinden.
 const MOST_FALLEN := 24
 
@@ -107,6 +107,7 @@ var guide_on := true
 var marks: PlanMarks
 var _seat: Vehicle
 var rack_rows := RackRows.new(self)
+var homes := Homes.new(self)
 var spills := Spills.new()
 ## Angefangener Meter am Steuer.
 var _driven := 0.0
@@ -233,6 +234,7 @@ func _ready() -> void:
 	progress.changed.connect(_show_storing_pay)
 	_show_storing_pay()
 	add_child(rack_rows)
+	add_child(homes)
 	add_child(entrance)
 	add_child(day)
 	player.day = day
@@ -254,6 +256,7 @@ func _ready() -> void:
 	if not fresh_start:
 		from_save(_saved)
 		rack_rows.count()
+		homes.settle()
 	else:
 		progress.variety.start(rng.randi())
 		progress.from_save(_saved.get("progress", {}))
@@ -1002,8 +1005,8 @@ func fit_out_aisle(empty := false) -> void:
 			racks.append(add_rack(at, 0.0))
 	if racks.is_empty():
 		return
-	for i in mini(shelved.size(), racks.size() * 2):
-		_store(racks[i / 2], i % 2 * 2, shelved[i], Goods.per_pallet(shelved[i]))
+	for i in mini(shelved.size(), racks.size()):
+		_store(racks[i], 0, shelved[i], Goods.per_pallet(shelved[i]))
 	# Die Reserve steht über ihrem Greifplatz.
 	_store(racks[0], Store.PER_LEVEL, shelved[0], Goods.per_pallet(shelved[0]))
 
@@ -1233,11 +1236,11 @@ func refill_needs() -> Array[Dictionary]:
 			if not Goods.all().has(good):
 				store.wares[column] = &""
 				continue
-			var above := store.reserve_above(column).filter(func(pallet: Pallet) -> bool: return pallet.crates and pallet.crates[0] == good)
+			var above := store.reserve_for(column).filter(func(pallet: Pallet) -> bool: return pallet.crates and pallet.crates[0] == good)
 			if state == &"leer" and above.is_empty():
 				# Dieselbe Ware wird woanders gegriffen: kein Mangel. Ist die Spalte ganz leer, gehört sie wieder niemandem.
 				if picked.get(good, 0) > 0 or asked.has(good):
-					if store.slots[column] == null and store.reserve_above(column).is_empty() and picked.get(good, 0) > 0:
+					if store is not Rack and store.slots[column] == null and store.reserve_above(column).is_empty() and picked.get(good, 0) > 0:
 						store.wares[column] = &""
 					continue
 				asked[good] = true
@@ -1651,7 +1654,7 @@ func _run_demand(delta: float) -> void:
 	if _demand_timer > 0.0 or progress.stat(&"shipped") < 3:
 		return
 	var there := stock()
-	var goods := Goods.listed().filter(func(good: StringName) -> bool: return good != _last_demand and (there.has(good) or not Goods.is_pack(good)))
+	var goods := Goods.listed().filter(func(good: StringName) -> bool: return good != _last_demand and Goods.is_on_sale(good) and (there.has(good) or not Goods.is_pack(good)))
 	start_demand(goods[rng.randi_range(0, goods.size() - 1)])
 
 
@@ -1831,7 +1834,7 @@ func _has_mix() -> bool:
 
 
 func _listed_packs() -> Array[StringName]:
-	return Goods.of(&"regal").filter(Goods.is_pack)
+	return Goods.on_sale(&"regal").filter(Goods.is_pack)
 
 
 func _think_ahead() -> void:
@@ -3155,8 +3158,13 @@ func _fill_store(store: Store, slots: Array, wares := []) -> void:
 	for index in mini(slots.size(), store.slots.size()):
 		if slots[index] != null:
 			store.put(_add_pallet(slots[index], store.slot_transform(index)), index)
-	if wares.size() == store.wares.size():
+	if store is Rack:
+		# Früher gehörte jede Spalte einer eigenen Ware. Solche Abteile teilt Homes nach dem Inhalt neu zu.
+		if wares and wares[0] and wares.count(wares[0]) == wares.size():
+			(store as Rack).claim(wares[0])
+	elif wares.size() == store.wares.size():
 		store.wares.assign(wares)
+	if wares:
 		return
 	for column in Store.PER_LEVEL:
 		var above := store.reserve_above(column)
@@ -3188,9 +3196,9 @@ func _welcome_packs() -> void:
 		var crates: Array[StringName] = []
 		crates.resize(Goods.per_pallet(good))
 		crates.fill(good)
-		var racks := get_tree().get_nodes_in_group("racks").filter(func(rack: Rack) -> bool: return null in rack.slots.slice(0, Store.PER_LEVEL))
+		var racks := get_tree().get_nodes_in_group("racks").filter(func(rack: Rack) -> bool: return rack.slots[0] == null and rack.ware() in [&"", good])
 		if racks:
-			var index: int = racks[0].slots.find(null)
+			var index := 0
 			racks[0].put(_add_pallet(crates, racks[0].slot_transform(index)), index)
 		elif _free_inbound_slot() >= 0:
 			_add_pallet(crates, Hall.inbound_place(_free_inbound_slot()))

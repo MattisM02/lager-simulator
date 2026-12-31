@@ -32,7 +32,7 @@ const GOODS_IN := Vector3(Areas.INBOUND.position.x + Areas.INBOUND.size.x + 6.0,
 ## Mitte des Versandstellplatzes.
 const SHIPPING := Vector3(Areas.SHIPPING.position.x + Areas.SHIPPING.size.x / 2, 0.8, Areas.SHIPPING.position.y + Areas.SHIPPING.size.y / 2)
 ## Vor Gang 1, am Anfang des Mittelwegs.
-const GANG := Vector3(Areas.AISLE_WAY, 0, Areas.AISLE_1.position.y + Areas.AISLE_1.size.y + 2.5)
+const GANG := Vector3(Areas.WEST_WAY.position.x + Areas.WEST_WAY.size.x / 2, 0, Areas.AISLE_1.position.y + Areas.AISLE_1.size.y + 2.5)
 ## Platz am Stehtisch der Kantine, an dem er später seinen Kaffee trinkt.
 const SEAT := Vector3(Entrance.CANTEEN_TABLES[2].x - 0.9, 0, Entrance.CANTEEN_TABLES[2].z)
 const LANDING := Vector3(Entrance.LANDING.position.x + 0.6, 0, Entrance.LANDING.position.y + 0.4)

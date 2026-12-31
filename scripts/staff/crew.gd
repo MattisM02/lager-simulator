@@ -34,10 +34,10 @@ const LOOKS := [
 		"habit": &"ruecken", "mood": {"smile": 0.3, "brows": 0.2, "squint": 0.2}}],
 ]
 ## Stehtische der Pausenecke an der Westwand neben den Warenausgängen, je vier Leute.
-const TABLES: Array[Vector3] = [Vector3(-37.0, 0, -13.9), Vector3(-37.0, 0, -11.6)]
+const TABLES: Array[Vector3] = [Vector3(Hall.WEST + 3.0, 0, -13.9), Vector3(Hall.WEST + 3.0, 0, -11.6)]
 ## Sind alle Tische voll, steht der Rest daneben, jeder für sich: in der Halle in Reihen ab hier, in der Kantine an diesen Stellen
 ## neben dem ersten Tisch, die Tür bleibt frei.
-const BREAK_STANDS := Vector3(-34.6, 0, -15.3)
+const BREAK_STANDS := Vector3(Hall.WEST + 5.4, 0, -15.3)
 const CANTEEN_STANDS: Array[Vector3] = [Vector3(-2, 0, 0.6), Vector3(-2, 0, 1.7), Vector3(-2.95, 0, 0.6), Vector3(-2.95, 0, 1.7), Vector3(-2, 0, -3),
 		Vector3(-2.95, 0, -3), Vector3(-2, 0, -2), Vector3(-2.95, 0, -2), Vector3(-2, 0, 2.8), Vector3(1.5, 0, -3)]
 
