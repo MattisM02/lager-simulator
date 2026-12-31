@@ -1258,6 +1258,30 @@ func test_who_makes_room_stands_along_the_lane_beside_him() -> void:
 	check(absf(sin(yaw - PI / 2)) < 0.01, "Er steht schräg zur Spur: %.2f" % yaw)
 
 
+## Aus einem Lauf mit Saat 7: Die Prüfform endete 30 cm vor der leeren Gabelspitze, und die fuhr beim Drehen durch ein Gerät.
+func test_the_empty_fork_counts_up_to_its_tip() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	member.position = FREE + Vector3(0.9, 0, -1.6)
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides():
+			break
+	var post := StaticBody3D.new()
+	_game.add_child(post)
+	post.collision_layer = Layers.VEHICLE
+	Geo.collider(post, Vector3(0.1, 0.6, 0.1), Vector3(0, 0.3, 0))
+	post.position = jack.to_global(Vector3(0, 0, jack.fork_tip - 0.08)) * Vector3(1, 0, 1)
+	await physics_frames(3)
+	check(post.get_rid() in member.errand.drive._touches(jack.rotation.y), "Die Gabelspitze steckt darin, und er merkt es nicht")
+	post.free()
+
+
 ## Führte der Weg nicht ganz hin, vergaß er beim nächsten Ausweichen, wohin er wollte.
 func test_stepping_aside_keeps_the_goal() -> void:
 	await _start(1)

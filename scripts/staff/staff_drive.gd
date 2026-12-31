@@ -358,6 +358,14 @@ func _begin() -> void:
 	_swings = 0
 
 
+## Wie weit er nach hinten reicht: bis hinter die Last, leer bis zur Gabelspitze.
+func _tip() -> float:
+	if vehicle is LongJack:
+		return BtModel.FORK_TIP + 0.1
+	var deep := _deep()
+	return deep + signf(deep) * 0.7 if cargo() else vehicle.fork_tip
+
+
 ## Wo die Palette auf der Gabel sitzt. Eine einzelne trägt der BT an der Spitze: Dann fährt er nicht unter die dahinter.
 func _deep() -> float:
 	if cargo():
@@ -844,7 +852,7 @@ func _deepens(yaw: float, at: Vector3, mask := MASK) -> Array:
 func _depths(yaw: float, at: Vector3, mask: int) -> Array[float]:
 	var turned := Basis(Vector3.UP, yaw)
 	var deep := _deep()
-	var tip := BtModel.FORK_TIP + 0.1 if vehicle is LongJack else deep + signf(deep) * (0.7 if cargo() else 0.3)
+	var tip := _tip()
 	var nose := BtModel.FRONT if vehicle is LongJack else -signf(deep) * 0.3
 	_box.size = Vector3(BtModel.HALF * 2.0 if vehicle is LongJack else 0.84, TALL if cargo() else 1.0, absf(tip - nose))
 	_query.collision_mask = MASK & mask
@@ -1407,7 +1415,7 @@ func _touches(yaw: float, known: Array = [], at := vehicle.position, slim := 0.0
 	# Von der Stirn bis hinter die Last.
 	var high := LOOKS_TALL if cargo() else LOOKS
 	var size := TALL if cargo() else 1.0
-	var tip := BtModel.FORK_TIP + 0.1 if vehicle is LongJack else deep + signf(deep) * (0.7 if cargo() else 0.3)
+	var tip := _tip()
 	var nose := BtModel.FRONT if vehicle is LongJack else -signf(deep) * 0.3
 	_box.size = Vector3((BtModel.HALF * 2.0 if vehicle is LongJack else 0.84) - slim, size, maxf(absf(tip - nose) - slim, 0.04))
 	_query.collision_mask = MASK
