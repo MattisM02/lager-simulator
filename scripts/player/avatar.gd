@@ -554,6 +554,14 @@ static func _hair_job(geo: Geo, style: StringName, tint: Color, low: bool, head:
 		_comb.unlock()
 
 
+## Beim Laden: Die Schädel zum Rasieren glätten, sonst stockt das Bild, wenn mitten im Spiel jemand mit Glatze anfängt.
+static func warm_up() -> void:
+	for small: bool in Looks.HEADS:
+		for head: String in Looks.HEADS[small]:
+			if head not in Looks.FULL_HAIR:
+				HeadShape.round_ahead(_with_rest_pose(_part_mesh(head, "head"), AABB(), Looks.TAILS.get(head, 0.0)))
+
+
 ## Der Kopf in der Ruhepose, um etwas genau auf die Haut zu setzen.
 static func _head_shape(person: Dictionary) -> TriangleMesh:
 	var mesh := _part_mesh(person.get("head", "m107"), "head")

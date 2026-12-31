@@ -2,25 +2,72 @@ class_name HeadShape
 ## Verformt einen Kopf in der Ruhepose. Gemessen wird ab der Nasenspitze, dem vordersten Punkt: So gilt alles für jeden Kopf.
 ## Augen und Lider bleiben, wo sie sind, sonst passen die Augäpfel nicht mehr.
 
+## Geglättete Schädel: je Kopf die Punkte und Normalen über der Stirn. Das Glätten dauert, darum nur einmal je Kopf.
+static var _domes := {}
+
+
+## Glättet den Schädel dieses Kopfs schon beim Laden.
+static func round_ahead(source: Mesh) -> void:
+	var arrays := source.surface_get_arrays(0)
+	_dome(arrays, _tip(arrays[Mesh.ARRAY_VERTEX]))
+
+
 ## Ruhepose: x quer, y nach hinten, z nach oben, in Metern.
 static func apply(source: ArrayMesh, shape: Dictionary) -> ArrayMesh:
 	var result := ArrayMesh.new()
 	for surface in source.get_surface_count():
 		var arrays := source.surface_get_arrays(surface)
+		var tip := _tip(arrays[Mesh.ARRAY_VERTEX])
+		# Vor allem Persönlichen, damit jeder Kopf mit seinem fertigen Schädel auskommt.
+		if shape.has(&"dome"):
+			_dome(arrays, tip)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var tip := points[0]
-		for at in points:
-			if at.y < tip.y:
-				tip = at
 		for i in points.size():
 			points[i] += _push(points[i], tip, shape)
 		_turn_normals(arrays, points)
 		arrays[Mesh.ARRAY_VERTEX] = points
-		if shape.has(&"dome"):
-			_round_off(arrays, tip)
 		var format := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], source.get_meta("lods", {}), format)
 	return result
+
+
+static func _tip(points: PackedVector3Array) -> Vector3:
+	var tip := points[0]
+	for at in points:
+		if at.y < tip.y:
+			tip = at
+	return tip
+
+
+## Setzt den geglätteten Schädel ein. Erkannt wird ein Kopf an seinen Punkten über den Brauen: Darunter unterscheiden
+## sich die Netze zum Zeigen und zum Aufsetzen der Haare.
+static func _dome(arrays: Array, tip: Vector3) -> void:
+	const OVER := 0.038
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var upper := PackedInt32Array()
+	var skull := PackedVector3Array()
+	for i in points.size():
+		if points[i].z - tip.z >= OVER:
+			upper.append(i)
+			skull.append(points[i])
+	var key := hash(skull)
+	if not _domes.has(key):
+		_round_off(arrays, tip)
+		var round_points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var round_normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var turned := PackedVector3Array()
+		for k in upper.size():
+			skull[k] = round_points[upper[k]]
+			turned.append(round_normals[upper[k]])
+		_domes[key] = [skull, turned]
+		return
+	var ready: Array = _domes[key]
+	for k in upper.size():
+		points[upper[k]] = ready[0][k]
+		normals[upper[k]] = ready[1][k]
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
 
 
 ## Unter dem gemalten Haar hat jeder Kopf einen Wulst: Rasiert stand er als Stufe quer über der Stirn.
