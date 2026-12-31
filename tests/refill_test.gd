@@ -27,6 +27,7 @@ func _start(hired := false) -> void:
 		_game.add_rack(Vector3(15, 0, 1), 0.0)
 	_rack = get_tree().get_nodes_in_group("racks")[0]
 	_good = Goods.all().keys().filter(func(good: StringName) -> bool: return Goods.store(good) == &"regal")[0]
+	_game.homes.give(_rack, _good)
 	await physics_frames(3)
 
 
@@ -54,7 +55,7 @@ func test_only_the_bottom_is_picked() -> void:
 	check(_game.pick_sources(_good) == [below], "Gegriffen wird nur unten: %s" % [_game.pick_sources(_good)])
 	check(_game.reserve_of(_good) == [above], "Reserve wird nicht gefunden")
 	check(_game.player._usable(below) and not _game.player._usable(above), "Von der Reserve nimmt man einzelne Packungen")
-	check(_rack.wares[0] == _good and _rack.wares[1] == &"", "Die Spalte kennt ihre Ware nicht: %s" % [_rack.wares])
+	check(_rack.ware() == _good, "Das Abteil kennt ihre Ware nicht: %s" % [_rack.wares])
 	for block: FloorBlock in get_tree().get_nodes_in_group("floors"):
 		check(block.is_pick(0) and block.is_pick(2), "Bodenreihen sind Greifplätze")
 
@@ -64,7 +65,7 @@ func test_an_empty_place_shows_what_is_missing() -> void:
 	_game._store(_rack, 1, _good, 2)
 	_game._store(_rack, Store.PER_LEVEL + 1, _good, Goods.per_pallet(_good))
 	var needs := _needs()
-	check(needs.size() == 1 and needs[0].state == &"knapp" and needs[0].column == 1, "Zwei Packungen sind knapp: %s" % [needs])
+	check(needs.size() == 1 and needs[0].state == &"knapp" and needs[0].column == 0, "Zwei Packungen sind knapp: %s" % [needs])
 	var pallet := _rack.slots[1]
 	pallet.set_carried(true)
 	pallet.free()
@@ -73,10 +74,10 @@ func test_an_empty_place_shows_what_is_missing() -> void:
 			"Leerer Greifplatz mit Reserve darüber: %s" % [needs])
 	_game._needs_at = -1
 	_game._show_needs()
-	var mark := _rack.get_node_or_null("Need1") as MeshInstance3D
+	var mark := _rack.get_node_or_null("Need0") as MeshInstance3D
 	check(mark != null and mark.visible, "Am Regal ist nichts zu sehen")
 	check(mark != null and (mark.material_override as ShaderMaterial).get_shader_parameter("tint") == Balance.NEED_REFILL, "Falsche Farbe fürs Nachstellen")
-	check(_rack.get_node_or_null("Need0") == null, "Auch der Nachbar leuchtet")
+	check(_rack.get_node_or_null("Need1") == null, "Auch der Nachbar leuchtet")
 	var above := _rack.slots[Store.PER_LEVEL + 1]
 	above.set_carried(true)
 	above.free()
@@ -85,9 +86,9 @@ func test_an_empty_place_shows_what_is_missing() -> void:
 	_game._needs_at = -1
 	_game._show_needs()
 	check((mark.material_override as ShaderMaterial).get_shader_parameter("tint") == Balance.NEED_MISSING, "Falsche Farbe, wenn Nachschub fehlt")
-	# Steht dieselbe Ware woanders zum Greifen, gehört die leere Spalte wieder niemandem.
+	# Eine Palette unten genügt, das Abteil behält seine Ware.
 	_game._store(_rack, 2, _good, Goods.per_pallet(_good))
-	check(_needs().is_empty() and _rack.wares[1] == &"", "Leere Spalte mahnt weiter: %s" % [_rack.wares])
+	check(_needs().is_empty() and _rack.ware() == _good, "Leere Spalte mahnt weiter: %s" % [_rack.wares])
 	_game._needs_at = -1
 	_game._show_needs()
 	check(not mark.visible, "Das Zeichen bleibt stehen")
@@ -123,7 +124,7 @@ func test_old_saves_move_down() -> void:
 	check(_rack.slots[0] != null and _rack.slots[0].global_position.distance_to(_rack.slot_transform(0).origin) < 0.01, "Sie steht nicht im Fach")
 	check(_rack.slots[1].crates.size() == 3 and _rack.slots[Store.PER_LEVEL + 1] != null, "Was schon unten stand, bleibt nicht")
 	check(_rack.amount_of(_good) == Goods.per_pallet(_good) * 3 + 3, "Ware geht verloren: %d" % _rack.amount_of(_good))
-	check(_rack.wares[0] == _good and _rack.wares[1] == _good, "Spalten kennen ihre Ware nicht")
+	check(_rack.ware() == _good, "Das Abteil kennt ihre Ware nicht")
 	# Neue Spielstände merken sich die Ware je Spalte, auch für leere Greifplätze.
 	var saved: Array = _game.to_save().racks.filter(func(entry: Array) -> bool: return entry[0].origin.distance_to(_rack.global_position) < 0.01)[0]
 	check(saved.size() > 3 and saved[3][0] == _good, "Ware der Spalte steht nicht im Spielstand")
@@ -149,13 +150,12 @@ func test_he_refills_and_clears_empties() -> void:
 
 func test_he_stows_below_first_then_above() -> void:
 	await _start(true)
-	_rack.wares[2] = _good
 	var first := _game._spawn_inbound(_good, 0)
 	var second := _game._spawn_inbound(_good, 3)
 	check(await _until(func() -> bool: return first.rack != null and second.rack != null), "Nicht eingelagert")
 	var slots := [first.rack_slot, second.rack_slot]
 	slots.sort()
-	check(first.rack == _rack and second.rack == _rack and slots == [2, Store.PER_LEVEL + 2], "Erst der Greifplatz, dann die Reserve darüber: %s" % [slots])
+	check(first.rack == _rack and second.rack == _rack and slots == [0, 1], "Erst alle Greifplätze: %s" % [slots])
 
 
 ## Der Einlagerer nutzt alle fünf Ebenen.
@@ -179,6 +179,5 @@ func test_he_refills_from_the_highest_level() -> void:
 	var top := (Rack.LEVELS.size() - 1) * Store.PER_LEVEL
 	_game._store(_rack, top + 1, _good, Goods.per_pallet(_good))
 	var reserve := _rack.slots[top + 1]
-	_rack.wares[1] = _good
-	check(await _until(func() -> bool: return reserve.rack_slot == 1), "Holt nicht von Ebene 5: Fach %d" % reserve.rack_slot)
-	check(_rack.slots[1] == reserve and _rack.slots[top + 1] == null, "Fächer stimmen nicht")
+	check(await _until(func() -> bool: return reserve.rack_slot == 0), "Holt nicht von Ebene 5: Fach %d" % reserve.rack_slot)
+	check(_rack.slots[0] == reserve and _rack.slots[top + 1] == null, "Fächer stimmen nicht")

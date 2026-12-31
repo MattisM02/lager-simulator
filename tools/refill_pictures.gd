@@ -25,9 +25,7 @@ func _run() -> void:
 	_game._store(rack, 0, goods[0], Goods.per_pallet(goods[0]) / 2)
 	_game._store(rack, 3, goods[0], Goods.per_pallet(goods[0]))
 	_game._store(rack, 6, goods[0], Goods.per_pallet(goods[0]))
-	_game._store(rack, 4, goods[1], Goods.per_pallet(goods[1]))
-	rack.wares[1] = goods[1]
-	rack.wares[2] = goods[2]
+	_game._store(rack, 4, goods[0], Goods.per_pallet(goods[0]))
 	player.global_position = rack.global_position + Vector3(0.6, 0, 6.2)
 	player.rig.yaw = 0.08
 	player.rig.pitch = 0.2

@@ -578,7 +578,7 @@ func _plan_supply(arrived: Array[Pallet], ready: Array[Pallet], pick: Dictionary
 				spots.append(work.to)
 	else:
 		stowing.append_array(arrived)
-	# Ins Regal: nach unten, wenn dort nichts von der Ware liegt, sonst nach oben.
+	# Ins eigene Abteil: erst nach unten, dann nach oben.
 	var coming := {}
 	for pallet in stowing:
 		var work := _work(EINLAGERN, pallet, found)
@@ -587,10 +587,7 @@ func _plan_supply(arrived: Array[Pallet], ready: Array[Pallet], pick: Dictionary
 			if is_pick(work.store, work.slot):
 				coming[good] = int(coming.get(good, 0)) + pallet.crates.size()
 			continue
-		var down: bool = int(pick.get(good, 0)) + int(coming.get(good, 0)) == 0
-		var place := _best(free_pick if down else free_reserve, pallet)
-		if place.is_empty():
-			place = _best(free_reserve if down else free_pick, pallet)
+		var place := _best(free_pick + free_reserve, pallet)
 		_aim(work, place)
 		if not place.is_empty():
 			free_pick.erase(place)
@@ -645,15 +642,20 @@ static func _strike(free: Array, store: Store, index: int) -> void:
 			return
 
 
-## Das nächste freie Fach, in das diese Palette darf: [Lagerplatz, Fach] oder leer. Neben gleicher Ware zuerst.
+## Das beste freie Fach für diese Palette, siehe Homes.rank: [Lagerplatz, Fach] oder leer. Bei gleichem Rang das nächste.
 func _best(free: Array, pallet: Pallet) -> Array:
 	var best := []
 	var least := INF
+	var good := pallet.crates[0]
+	var picked := _game.get_tree().get_nodes_in_group("stores").any(func(store: Store) -> bool: return good in store.wares)
 	for place: Array in free:
 		var store: Store = place[0]
 		if not store.takes(pallet):
 			continue
-		var far := store.slot_transform(place[1]).origin.distance_to(pallet.global_position) - (15.0 if store.amount_of(pallet.crates[0]) > 0 else 0.0)
+		var rank := Homes.rank(store, place[1], good, picked)
+		if rank < 0:
+			continue
+		var far := rank * 10000.0 + store.slot_transform(place[1]).origin.distance_to(pallet.global_position)
 		if far < least:
 			least = far
 			best = place

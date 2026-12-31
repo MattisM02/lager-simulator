@@ -696,7 +696,16 @@ static func _store(game: Game) -> Dictionary:
 	return _step(Words.of("Einlagern: %s holen") % Words.inside((truck as Vehicle).title), truck.global_position, 1.2, &"", _sign_of(truck)) if truck else {}
 
 
+## So viele Meter weiter weg zählt ein Fach, das nicht zur Ware gehört.
+static func _astray(rack: Store, index: int, what: Pallet) -> float:
+	if rack is not Rack or what == null or what.crates.is_empty():
+		return 0.0
+	var rank := Homes.rank(rack, index, what.crates[0], false)
+	return 0.0 if rank in [0, 1, 2] else 40.0 if rank in [3, 4] else 120.0
+
+
 ## Das nächste freie Fach, das dieses Fahrzeug erreicht, oder INF. Nur der Stapler hebt über den Boden.
+## Regalware gehört in ihr eigenes Abteil, unten oder oben.
 ## An kept hält es fest, solange dort frei ist und kein anderes deutlich näher liegt.
 static func _free_place(vehicle: Vehicle, kept := Vector3.INF, what: Pallet = null) -> Vector3:
 	what = what if what else vehicle.load_pallet
@@ -710,7 +719,7 @@ static func _free_place(vehicle: Vehicle, kept := Vector3.INF, what: Pallet = nu
 				var at := rack.slot_transform(index).origin
 				if at.y > vehicle.fork_max:
 					break
-				var away := vehicle.global_position.distance_to(at) - (LOYALTY if at == kept else 0.0)
+				var away := vehicle.global_position.distance_to(at) - (LOYALTY if at == kept else 0.0) + _astray(rack, index, what)
 				if away < least and not Shoving.is_covered(vehicle.get_tree(), rack.slot_transform(index)):
 					least = away
 					best = at

@@ -352,8 +352,13 @@ func put(pallet: Pallet, index: int) -> void:
 	pallet.rack = self
 	pallet.rack_slot = index
 	# Der Greifplatz bestimmt die Ware der Spalte; Reserve nur, solange dort noch keine feststeht.
-	if not pallet.crates.is_empty() and (is_pick(index) or wares[index % PER_LEVEL] == &""):
-		wares[index % PER_LEVEL] = pallet.crates[0]
+	if not pallet.crates.is_empty():
+		_learn(index, pallet.crates[0])
+
+
+func _learn(index: int, good: StringName) -> void:
+	if is_pick(index) or wares[index % PER_LEVEL] == &"":
+		wares[index % PER_LEVEL] = good
 
 
 # --- Greifplatz unten, Reserve oben -----------------------------------------------------------------
@@ -380,6 +385,11 @@ func reserve_above(column: int) -> Array[Pallet]:
 		if slots[level * PER_LEVEL + column]:
 			result.append(slots[level * PER_LEVEL + column])
 	return result
+
+
+## Nachschub für den Greifplatz dieser Spalte, das Nächste zuerst.
+func reserve_for(column: int) -> Array[Pallet]:
+	return reserve_above(column)
 
 
 ## Wie es um den Greifplatz dieser Spalte steht: &"" in Ordnung oder ohne Ware, &"knapp" unter Balance.REFILL_AT,
