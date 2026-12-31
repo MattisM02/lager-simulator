@@ -1198,7 +1198,8 @@ func _give_back(delta: float) -> void:
 	_gives -= delta
 	var back := (_slid_from - vehicle.position) * Vector3(1, 0, 1)
 	var by := back.limit_length(_top() * 0.4 * delta)
-	if vehicle.position.distance_to(_moves[0][1]) < Balance.CREW_DRIVE.back and _touches(vehicle.rotation.y, _touches(vehicle.rotation.y), vehicle.position + by).is_empty():
+	if vehicle.position.distance_to(_moves[0][1]) < Balance.CREW_DRIVE.back and _touches(vehicle.rotation.y, _touches(vehicle.rotation.y), vehicle.position + by).is_empty() \
+			and _deepens(vehicle.rotation.y, vehicle.position + by).is_empty():
 		vehicle.position += by
 	_speed = 0.0
 

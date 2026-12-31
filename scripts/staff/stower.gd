@@ -219,7 +219,7 @@ func _process(_delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if truck:
 		truck._animate(delta)
-		truck.collision_layer = 0 if _is_taken(truck.position, BODY, Layers.PLAYER | Layers.VEHICLE) else Layers.VEHICLE
+		_lets_out()
 	if remote:
 		return
 	if not is_hired():
@@ -580,7 +580,8 @@ func _slide(goal: Vector3, delta: float) -> void:
 func _move(goal: Vector3, pace: float, delta: float) -> void:
 	var before := truck.position
 	var at := truck.position.move_toward(goal, pace * delta)
-	if at != before and (_steps[0][0] == Step.SLIDE or not _bumps(at, truck.rotation.y, delta)):
+	# Unter Paletten und in Fächer gehört die Gabel beim Einschieben hinein, in andere Geräte nicht.
+	if at != before and not _bumps(at, truck.rotation.y, delta, Layers.VEHICLE if _steps[0][0] == Step.SLIDE else Layers.SOLID | Layers.LOOSE):
 		truck.position = at
 	truck.speed = (truck.position - before).dot(-truck.global_basis.z) / delta
 
@@ -646,9 +647,25 @@ func _left_over(at: Vector3, yaw: float) -> Vector2:
 	return best
 
 
+## Steckt der Spieler in ihm, darf der heraus. Nur für ihn: Für alle anderen bleibt der Stapler immer fest, sonst sähe ihn
+## niemand mehr, sobald er jemanden streift, und alle führen durch ihn und seine Ladung.
+func _lets_out() -> void:
+	var stuck := _is_taken(truck.position, BODY, Layers.PLAYER)
+	if stuck == is_letting_out():
+		return
+	if stuck:
+		_game.player.add_collision_exception_with(truck)
+	else:
+		_game.player.remove_collision_exception_with(truck)
+
+
+func is_letting_out() -> bool:
+	return truck in _game.player.get_collision_exceptions()
+
+
 ## Hielte ihn dieser Schritt neu an etwas fest? Dann bleibt er, wo er ist. Dauert es, setzt er zurück oder lässt den Auftrag liegen.
-func _bumps(at: Vector3, yaw: float, delta: float) -> bool:
-	if not _touches(at, yaw):
+func _bumps(at: Vector3, yaw: float, delta: float, mask := Layers.SOLID | Layers.LOOSE) -> bool:
+	if not _touches(at, yaw, mask):
 		_bumped = maxf(_bumped - delta, 0.0)
 		return false
 	_notes(_found)
@@ -664,13 +681,13 @@ func _bumps(at: Vector3, yaw: float, delta: float) -> bool:
 
 ## Woran Stapler und Gabel samt Ladung dort tiefer hineinkämen als jetzt. Gerade in ein Fach hinein darf er, siehe _slide. Auf Leute
 ## achtet schon _waits_for_people.
-func _touches(at: Vector3, yaw: float) -> bool:
+func _touches(at: Vector3, yaw: float, mask := Layers.SOLID | Layers.LOOSE) -> bool:
 	var there := Transform3D(Basis(Vector3.UP, yaw), at)
 	for slim in StaffDrive.SLIMS:
-		var hits := _outline_hits(there, slim)
+		var hits := _outline_hits(there, slim, mask)
 		if hits.is_empty():
 			return false
-		var known := _outline_hits(truck.transform, slim).map(func(hit: Dictionary) -> Array: return [hit.rid, hit.shape])
+		var known := _outline_hits(truck.transform, slim, mask).map(func(hit: Dictionary) -> Array: return [hit.rid, hit.shape])
 		for hit in hits:
 			if [hit.rid, hit.shape] not in known:
 				_found = hit.collider
@@ -678,11 +695,11 @@ func _touches(at: Vector3, yaw: float) -> bool:
 	return false
 
 
-func _outline_hits(there: Transform3D, slim: float) -> Array[Dictionary]:
+func _outline_hits(there: Transform3D, slim: float, mask: int) -> Array[Dictionary]:
 	var box := BoxShape3D.new()
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = box
-	query.collision_mask = Layers.SOLID | Layers.LOOSE
+	query.collision_mask = mask
 	query.exclude = [truck.get_rid()]
 	var hits: Array[Dictionary] = []
 	for part: Array in [[Vector3(1.06, 1.0, 1.96), 0.2], [Vector3(0.84 if cargo() else 0.54, 1.0, 1.4), -1.45]]:
