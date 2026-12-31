@@ -662,9 +662,11 @@ func _grazes(to: Vector3) -> bool:
 func waits_for_turn(goal: Vector3) -> bool:
 	var zone := Areas.TURNING.grow(1.0)
 	var at := Vector2(vehicle.position.x, vehicle.position.z)
-	if not vehicle is LongJack or zone.has_point(at) or not zone.has_point(Vector2(goal.x, goal.z)):
+	if zone.has_point(at) or not zone.has_point(Vector2(goal.x, goal.z)):
 		_queued = 0.0
 		return false
+	if not vehicle is LongJack:
+		return _keeps_off_who_turns(zone)
 	if _queued > Balance.CREW_DRIVE.queue or not zone.grow(QUEUES_OFF).has_point(at):
 		return false
 	var ahead := (who.get_parent() as Crew).haulers().filter(func(other: CrewMember) -> bool:
@@ -677,6 +679,27 @@ func waits_for_turn(goal: Vector3) -> bool:
 	# Steht er ihm dabei selbst im Weg, muss Standoff das merken.
 	_notes(ahead[0].jack)
 	return true
+
+
+## Dreht dort gerade ein BT, wartet auch ein Packer weit genug weg: Stünde er am Rand, käme der mit seiner langen Gabel nicht herum.
+func _keeps_off_who_turns(zone: Rect2) -> bool:
+	if _queued > Balance.CREW_DRIVE.queue:
+		return false
+	for other in (who.get_parent() as Crew).haulers():
+		if other.jack == null or not other.errand.rides() or not other.errand.drive.is_turning() or not zone.has_point(Vector2(other.jack.position.x, other.jack.position.z)):
+			continue
+		var gap := other.jack.position.distance_to(vehicle.position)
+		# Wer schon näher ist, bleibt nicht stehen, sondern fährt weiter.
+		if gap < Balance.CREW_DRIVE.off and gap > Balance.CREW_DRIVE.off - 1.5:
+			_notes(other.jack)
+			return true
+	_queued = 0.0
+	return false
+
+
+## Dreht er gerade, oder versucht er es und kommt nicht herum?
+func is_turning() -> bool:
+	return swings() or _tugs > 0 or _stopped > 0.0
 
 
 ## Wartet er gerade vor dem Wendeplatz?

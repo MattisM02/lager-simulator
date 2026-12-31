@@ -1282,6 +1282,40 @@ func test_the_empty_fork_counts_up_to_its_tip() -> void:
 	post.free()
 
 
+## Aus einem Lauf mit Saat 17: Der BT kam auf dem Wendeplatz nicht herum, weil am Rand jemand auf seinen Platz am Versand wartete.
+func test_picker_keeps_off_while_a_hauler_turns() -> void:
+	var picker := await _with_hauler()
+	var hauler := _game.crew.haulers()[0]
+	picker.drop_duty()
+	picker.jack.position = Vector3(-3, 0, 1)
+	picker.jack.rotation.y = -PI / 2
+	picker.position = Vector3(-1.2, 0, 1)
+	hauler.jack.position = Vector3(6.5, 0, 0)
+	hauler.jack.rotation.y = PI / 2
+	hauler.position = Vector3(5, 0, 1.4)
+	hauler.give(Duty.new(&"probe").mount(hauler.jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if hauler.errand.rides():
+			break
+	await _look(30)
+	var duty := Duty.new(&"probe").mount(picker.jack).drive(Vector3(9.6, 0, 2.77))
+	picker.give(duty)
+	var nearest := INF
+	for i in 60 * 8:
+		# Er versucht es und kommt noch nicht herum.
+		hauler.errand.drive._tugs = 1
+		await _look(1)
+		nearest = minf(nearest, hauler.jack.position.distance_to(picker.jack.position))
+	check(nearest > 4.2 and nearest < 7.0, "Bis auf %.1f m an den drehenden BT" % nearest)
+	hauler.errand.drive._tugs = 0
+	for i in 60 * 25:
+		await _look(1)
+		if duty.is_over():
+			break
+	check(duty.reason == Duty.DONE, "Danach kommt er nicht an: %s bei %s" % [duty.reason, picker.jack.position])
+
+
 ## Führte der Weg nicht ganz hin, vergaß er beim nächsten Ausweichen, wohin er wollte.
 func test_stepping_aside_keeps_the_goal() -> void:
 	await _start(1)
