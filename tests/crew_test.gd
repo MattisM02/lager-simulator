@@ -1517,6 +1517,45 @@ func test_nobody_runs_into_who_stands_over_the_fork() -> void:
 		check(deepest < 0.05, "Der Rumpf steckt %.0f cm in der Person" % (deepest * 100.0))
 
 
+## Aus Läufen mit Saat 19 und 17, Winkel und Abstand von dort: Zum Halteplatz vor dem Regal fehlten 12 cm, aber die Person vor dem Gerät
+## stand schon am Regal. Man setzte zurück und versuchte dasselbe wieder, sechsmal.
+func test_a_stop_is_near_enough_when_the_rack_is_in_the_way() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE
+	jack.rotation.y = 2.75
+	member.position = jack.to_global(Vector3(0.9, 0, -1.6))
+	member.give(Duty.new(&"probe").mount(jack).wait(90.0))
+	for i in 60 * 10:
+		await _look(1)
+		if member.errand.rides() and jack._led:
+			break
+	await _look(60)
+	jack.position = FREE
+	jack.rotation.y = 2.75
+	jack._spot = jack.stand()
+	await physics_frames(2)
+	var rack := StaticBody3D.new()
+	_game.add_child(rack)
+	rack.collision_layer = Layers.WORLD
+	Geo.collider(rack, Vector3(6, 2, 0.6), Vector3(0, 1, 0))
+	rack.position = Vector3(FREE.x, 0, jack.to_global(jack.stand()).z + 0.22 + 0.3 + 0.03)
+	await physics_frames(3)
+	var drive := member.errand.drive
+	drive._moves = [[StaffDrive.Move.DRIVE, FREE + Vector3(-0.02, 0, 0.12)], [StaffDrive.Move.LIFT, 0.12, -PI / 2.0]]
+	drive._way.clear()
+	var seconds := 0.0
+	for i in 60 * 40:
+		await _look(1)
+		seconds = i / 60.0
+		if drive._moves.is_empty() or drive.result != &"":
+			break
+	check(drive._moves.is_empty() and seconds < 8.0, "Nach %.0f s noch nicht fertig: %s, %s bei %s" % [seconds, drive.result, drive._moves, jack.position])
+
+
 ## Aus einem Lauf mit Saat 17: Neben der eigenen Palette lag das letzte Feld der Karte halb in ihr. Dort wollte sie zuerst hin und
 ## stand mit der Ware in der Hand 20 Sekunden davor.
 func test_the_last_steps_lead_straight_to_the_spot() -> void:

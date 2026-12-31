@@ -869,8 +869,8 @@ func _roll(step: Vector3, mask: int, delta: float) -> void:
 	var thing := instance_from_id(PhysicsServer3D.body_get_object_instance_id(hits[0])) as Node3D
 	if _moves[0][0] == Move.DRIVE and _waits_for_packing(thing, delta):
 		return
-	if _moves[0][0] == Move.DRIVE and vehicle.position.distance_to(_moves[0][1]) < 0.5 and (_moves.size() == 1 or _moves[1][0] == Move.DRIVE):
-		# Nur ein Punkt unterwegs, und näher kommt er nicht heran.
+	if _moves[0][0] == Move.DRIVE and vehicle.position.distance_to(_moves[0][1]) < 0.5 and not _must_fit():
+		# Nur ein Punkt unterwegs oder ein Halteplatz, und näher kommt er nicht heran. Den Rest geht man zu Fuß.
 		_way.clear()
 		_moves.pop_front()
 		return
@@ -882,6 +882,16 @@ func _roll(step: Vector3, mask: int, delta: float) -> void:
 			_avoid(thing)
 		_retreat = BACK
 		_way.clear()
+
+
+## Kommt es danach auf Zentimeter an, weil er gleich etwas aufnimmt, absetzt oder einschiebt?
+func _must_fit() -> bool:
+	for move in _moves.slice(1):
+		if move[0] == Move.DRIVE:
+			return false
+		if move[0] != Move.LIFT:
+			return true
+	return false
 
 
 ## Woran er damit tiefer hineinkäme als jetzt. Was er nur streift, zählt nicht: Sonst käme er daran nie wieder vorbei.
