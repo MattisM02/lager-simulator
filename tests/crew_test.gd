@@ -33,6 +33,16 @@ func _start(people: int, saat := -1) -> void:
 	_watch = CrewWatch.new(_game)
 
 
+## Zwei Aufträge, die das Personal sofort bekommt: kein eigener Großauftrag, kein Sonderwunsch, und die Ware steht bereit.
+## Sonst bleibt einer je nach Startlage liegen, bis nachgestellt ist.
+func _keep_two_orders() -> void:
+	_game.orders.resize(2)
+	for i in 2:
+		_game.orders[i].job = null
+		_game.orders[i].quirks.clear()
+		_game.orders[i].lines = {[&"zitronen", &"aepfel"][i]: 8} as Dictionary[StringName, int]
+
+
 func _look(frames: int, each := Callable()) -> void:
 	for i in frames:
 		await get_tree().process_frame
@@ -1728,7 +1738,7 @@ func _two_pickers() -> Array[CrewMember]:
 	var both: Array[CrewMember] = []
 	await _start(2)
 	_send_player_away()
-	_game.orders.resize(2)
+	_keep_two_orders()
 	_game.orders[0].lines = {&"zitronen": 2} as Dictionary[StringName, int]
 	_game.orders[1].lines = {&"aepfel": 2} as Dictionary[StringName, int]
 	Picking.replanned.clear()
@@ -2140,7 +2150,7 @@ func test_nobody_makes_room_in_front_of_the_empty_pallets() -> void:
 func test_two_pickers_fetch_empty_pallets_at_once() -> void:
 	await _start(2)
 	_send_player_away()
-	_game.orders.resize(2)
+	_keep_two_orders()
 	var both: Array[CrewMember] = []
 	for i in 60 * 30:
 		await _look(1)
