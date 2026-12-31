@@ -982,8 +982,27 @@ func _aligned(yaw: float, most := STORE_ANGLE) -> bool:
 	return minf(angle, PI - angle) < most
 
 
+## Stellt die Gabel auf diese Höhe. Die Form der Ladung geht mit, sonst fahren andere durch sie hindurch.
+func set_fork(height: float) -> void:
+	fork_height = height
+	fork.position.y = height
+	fit_load_shape()
+
+
+func fit_load_shape() -> void:
+	if load_pallet:
+		_place_load_shape()
+
+
+## Unter dem Spieler etwas kleiner als die Palette, damit er leichter ins Fach und durch Lücken kommt. Alle anderen fahren mit dem
+## wahren Maß, sonst streifen zwei Ladungen einander sichtbar.
+func _load_room() -> Vector2:
+	return Vector2(0.74, 1.1) if driver else Vector2(Pallet.SIZE.x, Pallet.SIZE.z)
+
+
 func _place_load_shape() -> void:
-	var size := Vector3(0.74, (load_pallet.height() if load_pallet else 0.2) - 0.04, 1.1)
+	var room := _load_room()
+	var size := Vector3(room.x, (load_pallet.height() if load_pallet else 0.2) - 0.04, room.y)
 	(_load_shape.shape as BoxShape3D).size = size
 	_load_shape.position = Vector3(0, fork_height + size.y / 2.0 + 0.04, load_pallet.position.z if load_pallet else load_z)
 
@@ -1036,6 +1055,13 @@ func _far_corner(turn: float, way: float) -> Vector3:
 		if not shape.disabled:
 			end = maxf(end, shape.position.z * way + (shape.shape as BoxShape3D).size.z / 2.0)
 	return to_global(Vector3(signf(turn) * _half_wide(), 0, end * way))
+
+
+## Steckt es mit dem Rumpf im zweiten Leerstapel? Gabel und Palette darauf kommen von selbst wieder heraus.
+func is_in_aside() -> bool:
+	return _shapes.any(func(shape: CollisionShape3D) -> bool:
+		var size := (shape.shape as BoxShape3D).size
+		return shape != _load_shape and not shape.disabled and Hall.is_in_aside(shape.global_transform.translated(Vector3.DOWN * size.y / 2), size))
 
 
 func _half_wide() -> float:

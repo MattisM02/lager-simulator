@@ -702,6 +702,40 @@ func test_handling_old_racks_keep_their_place_beside_the_gates() -> void:
 	check(_game.hall.has_aside, "Der Platz ist frei, der Stapel fehlt")
 
 
+## Palette, Fahrzeug, Ware oder Figur aus einem älteren Stand stecken nicht im Stapel: Er kommt erst, wenn der Platz
+## frei ist. Wer beim Speichern nur mit der Gabel darin steht oder daneben, behält ihn.
+func test_handling_old_things_keep_their_place_beside_the_gates() -> void:
+	await _start()
+	var side := Basis(Vector3.UP, PI / 2)
+	var clean := _game.to_save()
+	clean.pallets = clean.pallets.filter(func(entry: Array) -> bool: return entry[0].origin.distance_to(Hall.EMPTY_ASIDE) > 4.0)
+	var crates: Array = clean.pallets[0][1]
+	var jack: int = clean.vehicles.map(func(entry: Array) -> String: return entry[0]).find("BT")
+	var reach := _vehicle("Ameise").load_z
+	for case: Array in [
+			["Palette", Transform3D(side, Hall.EMPTY_ASIDE), false],
+			["Palette", Transform3D(side.rotated(Vector3.UP, 0.7), Hall.EMPTY_ASIDE + Vector3(0.6, 0, 0.4)), false],
+			["Palette", Transform3D(side, Hall.EMPTY_ASIDE + Vector3(0, 0, 0.85)), true],
+			["Ameise", Transform3D(side, Hall.EMPTY_ASIDE), false],
+			["Ameise", Transform3D(side, Hall.EMPTY_ASIDE - side.z * reach), true],
+			["Figur", Transform3D(side, Hall.EMPTY_ASIDE), false],
+			["Figur", Transform3D(side, Hall.EMPTY_ASIDE + Vector3(0, 0, 1.0)), true]]:
+		var save := clean.duplicate(true)
+		match case[0]:
+			"Palette": save.pallets.append([case[1], crates, false, false, false])
+			"Ameise": save.vehicles[jack][1] = case[1]
+			"Figur": save.player = [case[1].origin, 0.0, 0.0, -1]
+		var told := "%s bei %s" % [case[0], case[1].origin - Hall.EMPTY_ASIDE]
+		await _restart(save)
+		check(_game.hall.has_aside == case[2], "%s: zweiter Stapel %s" % [told, _game.hall.has_aside])
+		var now := _game.to_save()
+		check(now.pallets.size() == save.pallets.size() and now.vehicles.size() == save.vehicles.size(), "%s: Etwas fehlt" % told)
+		if case[0] == "Ameise":
+			check(now.vehicles[jack][1].origin.distance_to(case[1].origin) < 0.05, "%s: verrückt" % told)
+	await _restart(clean)
+	check(_game.hall.has_aside, "Der Platz ist frei, der Stapel fehlt")
+
+
 ## Kurzes Gegenlenken und Rückwärtsfahren kosten kein Tempo, erst ein gehaltener Einschlag. Ladung wackelt nicht
 ## schon in der Kurve, wohl aber, wer darin hart bremst.
 func test_handling_only_held_curves_slow_down() -> void:

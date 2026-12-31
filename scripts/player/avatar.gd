@@ -11,8 +11,10 @@ const RUN_FROM := 2.4
 const GRIP_UP := 0.08
 ## So weit steht der Körper aus den eigenen Augen zurück, wenn er Packungen seitlich hält: geradeaus, und mehr je Radiant nach unten.
 const HUG := Vector2(0.08, 0.08)
-## Dasselbe im Quersitz; das zweite nur beim Blick nach unten in den eigenen Schoß.
-const ASIDE := Vector2(0.03, 0.12)
+## So weit steht der Körper mit einer Kiste hinter dem Auge: Männer, Frauen. Weiter weg reichen die Arme beim Atmen nicht immer hin.
+const AT_CRATE := Vector2(0.05, 0.01)
+## Dasselbe im Quersitz: in Fahrtrichtung, und beim Umsehen gegen den Blick, mehr je Radiant nach unten.
+const ASIDE := Vector3(0.03, 0.045, 0.5)
 ## [ab Stufe von „Leichte Schuhe“, Farbe]
 const SHOES := [[1, Color(0.04, 0.2, 0.75)], [4, Color(0.75, 0.04, 0.03)], [7, Color(0.95, 0.6, 0.08)]]
 const GLOW_FROM := 6
@@ -88,11 +90,11 @@ var has_break := false
 const SIP_EVERY := 8.0
 const SIP_TIME := 2.4
 var _cup: Node3D
+## Der Becher, den jemand immer dabeihat.
+var _mug: Node3D
 var _cup_hands: Array[Node3D] = []
 var _sip := randf() * SIP_EVERY
 ## Körper und Helm, an denen man Ausrüstung und Rang sieht.
-var _hollow_looks: Array[ShaderMaterial] = []
-var _hollow := false
 var _body_look: ShaderMaterial
 var _helmet_look: ShaderMaterial
 ## Netze mit Ruhepose, je Teil einmal für alle.
@@ -114,7 +116,6 @@ func _ready() -> void:
 		for i in 3:
 			mesh.set_surface_override_material(i, _material("m107", ["body", "head", "helmet"][i]))
 		_body_look = mesh.get_surface_override_material(0)
-		_hollow_looks = [_body_look, mesh.get_surface_override_material(1)]
 		_helmet_look = mesh.get_surface_override_material(2)
 		_helmet_look.set_shader_parameter("shell", true)
 		# Der Körper reicht mit IK weit über die Ruhepose hinaus.
@@ -341,6 +342,8 @@ func _add_gear(item: StringName) -> void:
 	holder.bone_name = bone
 	skeleton.add_child(holder)
 	var piece := geo.instance(holder, "Gear")
+	if item == &"becher":
+		_mug = holder
 	# Die Frauen sind kleiner, ihr Kopf sitzt tiefer und weiter hinten.
 	var shift := Vector3(0, -0.073, -0.064) if woman and bone == "Bip01 Head" else Vector3.ZERO
 	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * place.translated(shift)
@@ -679,6 +682,11 @@ var low := 0.0
 var flat := 0.0
 
 
+## Wo der Hals gerade ist, mit allen Anpassungen der Haltung.
+func neck() -> Vector3:
+	return _rig.get_skeleton().get_global_transform_interpolated() * _rig.neck
+
+
 func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_person: bool, pitch := 0.0) -> void:
 	# Die Spielfigur rechnet im Takt der Physik, das Personal im Takt der Bilder.
 	var step := get_physics_process_delta_time() if Engine.is_in_physics_frame() else get_process_delta_time()
@@ -694,6 +702,9 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_rig.palms_inward = vehicle == null
 	if _cup:
 		_cup.hide()
+	if _mug:
+		# Am Steuer und mit Ware braucht man beide Hände.
+		_mug.visible = vehicle == null and not carrying
 	var led := vehicle as HandJack
 	_rig.on_floor = vehicle == null or led != null
 	_rig.low = maxf(low, stoop if not first_person else 0.0) if vehicle == null else 0.0
@@ -768,20 +779,14 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_pace = speed
 	_heading = rotation.y
 	_rig.hide_head = first_person
-	# Auf dem Rad sitzt der Rücken fast in der Kamera.
-	var hollow := first_person and vehicle is Bicycle
-	if hollow != _hollow:
-		_hollow = hollow
-		for part in _hollow_looks:
-			part.set_shader_parameter("hollow", hollow)
 	# Innen sitzt die Kamera in den Augen, also etwas vor dem Hals.
 	# Beim Blick nach unten rückt der Körper zurück, sonst sieht man in den Kragen.
 	_model.position.z = 0.13 + 0.2 * maxf(0.0, -pitch) if first_person else 0.0
-	# Quer sitzend steht der Kragen seitlich vom Blick, und die Hände müssen bis an Kurbel und Hebel reichen.
-	if first_person and vehicle and vehicle.seat_turn != 0.0:
-		_model.position.z = ASIDE.x + ASIDE.y * maxf(0.0, -pitch) * absf(sin(look))
 	# Mit Packungen im Arm bleibt er näher dran, sonst reichen die Hände nicht hin.
-	if first_person and hugs and carrying:
+	if first_person and carrying and not hugs:
+		# Eine Kiste hält er vor sich: Der Kopf beugt sich darüber, siehe Player._past_neck.
+		_model.position.z = AT_CRATE.y if _rig.smaller > 0.0 else AT_CRATE.x
+	elif first_person and carrying:
 		_model.position.z = HUG.x + HUG.y * maxf(0.0, -pitch)
 	# Lehnt sich das Auge zurück, geht der Körper halb mit; weiter reichen die Arme nicht.
 	if first_person and vehicle:
@@ -791,6 +796,13 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_model.position.x = behind * sin(look) if first_person and led else 0.0
 	if first_person and led:
 		_model.position.z = behind * cos(look)
+	# Quer sitzend müssen die Hände bis an Kurbel und Hebel reichen. Erst beim Umsehen weicht der Körper dem Blick aus.
+	if first_person and vehicle and vehicle.seat_turn != 0.0:
+		var turned := absf(wrapf(look + vehicle.seat_turn, -PI, PI))
+		var around := smoothstep(0.3, 1.0, turned)
+		var down := clampf(-pitch - 0.2, 0.0, 0.3) * ASIDE.z * smoothstep(0.1, 0.4, turned)
+		_model.position.x = (ASIDE.y * around + down) * sin(look)
+		_model.position.z = lerpf(ASIDE.x, ASIDE.y * cos(look), around) + down * cos(look)
 	_model.position.y = eye_lag.y if first_person else 0.0
 	_model.position.z += eye_lag.z if first_person else 0.0
 	if thrifty and not outfit.is_empty():

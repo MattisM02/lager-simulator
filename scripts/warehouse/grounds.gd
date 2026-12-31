@@ -42,7 +42,7 @@ const PIPE_STEP := 12.0
 ## Nachbarhallen: Mitte (x/z), Größe, Drehung in Grad (0 = Tore nach Süden), Farbe, Schriftzug.
 const NEIGHBOURS := [
 	[Vector2(-36, -122), Vector3(58, 10, 26), 0.0, Color(0.13, 0.3, 0.5), "KÜHLHAUS WEST"],
-	[Vector2(34, -125), Vector3(46, 8.5, 24), 0.0, Color(0.55, 0.16, 0.08), "MÖBEL-DEPOT"],
+	[Vector2(34, -125), Vector3(46, 8.5, 24), 0.0, Color(0.55, 0.16, 0.08), "MÖBELLAGER"],
 	[Vector2(108, 14), Vector3(64, 11, 30), -90.0, Color(0.12, 0.36, 0.24), "PAKETZENTRUM"],
 	[Vector2(-52, 122), Vector3(52, 9, 26), 180.0, Color(0.5, 0.33, 0.06), "BAUSTOFFE"],
 	[Vector2(44, 124), Vector3(60, 10, 28), 180.0, Color(0.2, 0.24, 0.3), "GETRÄNKELOGISTIK"],

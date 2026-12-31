@@ -111,6 +111,8 @@ var spills := Spills.new()
 ## Angefangener Meter am Steuer.
 var _driven := 0.0
 var rng := RandomNumberGenerator.new()
+## Für wiederholbare Proben: Damit beginnt das nächste Spiel. Unter 0 würfelt es.
+static var start_seed := -1
 ## Hinter dem Startbild: Alles zeigen, was sonst erst in der Planung oder im Fahrzeug erscheint.
 var warm_up := false
 var weather := Weather.new(self)
@@ -221,7 +223,10 @@ func _ready() -> void:
 	# Vor den ersten Regalen: Das Licht vom vorigen Spiel gilt nicht mehr.
 	Store.lit = false
 	add_to_group("game")
-	rng.randomize()
+	if start_seed < 0:
+		rng.randomize()
+	else:
+		rng.seed = start_seed
 	get_window().size_changed.connect(_fit_lines)
 	Site.light(($WorldEnvironment as WorldEnvironment).environment, $Sun, $EveningSun)
 	progress.changed.connect(_apply_upgrades)
@@ -2861,6 +2866,8 @@ func to_save() -> Dictionary:
 		for pallet in he.strays():
 			var there := he.truck.global_transform
 			pallets.append([Transform3D(there.basis, Vector3(there.origin.x, 0, there.origin.z)), pallet.data(), pallet.fresh, pallet.begun >= 0.0, pallet.by_crew])
+	for entry in crew.cargo():
+		pallets.append(entry)
 	# Bestellte Ware ist bezahlt: Sie steht beim nächsten Mal auf ihrem Platz.
 	for slot: int in _reserved:
 		var coming: Array[StringName] = []
@@ -3027,6 +3034,8 @@ func from_save(data: Dictionary) -> void:
 		var seat: int = data.player[3]
 		player.resume(data.player[0], data.player[1], data.player[2], seats[seat] if seat >= 0 and seat < seats.size() else null)
 	get_tree().call_group("litter", "tidy")
+	if hall.has_aside and _is_in_aside():
+		hall.keep_aside(false)
 	if old or not data.has("fallen"):
 		_move_in(old, data.has("fallen"))
 
@@ -3045,6 +3054,20 @@ func _open_zones(data: Dictionary) -> void:
 		_give_zone(hall.next_zone())
 	for entry: Array in data.racks + data.get("floors", []):
 		_give_zone(Areas.zone_at(Vector2(entry[0].origin.x, entry[0].origin.z)))
+
+
+## In älteren Spielständen kann dort etwas stehen, wo jetzt der zweite Leerstapel ist. Es bliebe darin stecken,
+## deshalb fehlt der Stapel, bis der Platz beim Laden frei ist.
+func _is_in_aside() -> bool:
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.rack == null and pallet.collision_layer != 0 and Hall.is_in_aside(pallet.global_transform, Pallet.SIZE):
+			return true
+	for thing: Node3D in _lying(false) + _lying(true):
+		if Hall.is_in_aside(thing.global_transform, Vector3.ONE * 0.4):
+			return true
+	if player.vehicle == null and Hall.is_in_aside(player.global_transform, Vector3.ONE * 0.6):
+		return true
+	return get_tree().get_nodes_in_group("vehicles").any(func(vehicle: Vehicle) -> bool: return vehicle.is_in_aside())
 
 
 func _is_built_over(place: Transform3D, layout: int) -> bool:

@@ -181,6 +181,6 @@ func _place_load_shape() -> void:
 		size.y = maxf(size.y, pallet.height() - 0.04)
 	var inner: float = on[0].position.z if on else load_z
 	var outer: float = on.back().position.z if on else load_z
-	size.z = 1.1 + outer - inner
+	size.z = _load_room().y + outer - inner
 	(_load_shape.shape as BoxShape3D).size = size
 	_load_shape.position = Vector3(0, fork_height + size.y / 2.0 + 0.04, (inner + outer) / 2.0)
