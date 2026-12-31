@@ -1052,6 +1052,8 @@ func _find_way(goal: Vector3) -> bool:
 	_mind_others()
 	var way := grid.path(vehicle.position, goal)
 	way.remove_at(0)
+	if _tries > Balance.CREW_SHUNTS.after + 1 and _starts_plan():
+		return true
 	var first := (way[0] if way else goal) - vehicle.position
 	if _tries == 1 and first.length() > 1.0 and -vehicle.basis.z.dot(first.normalized()) < -0.2:
 		# Umkehren geht nicht gleich neben dem Regal: erst schräg hinaus in die Mitte.
