@@ -1146,3 +1146,14 @@ const INCIDENT_WAITS := 105.0
 const INCIDENT_LASTS := 120.0
 const INCIDENT_THANKS := 0.03
 const INCIDENT_THANKS_LEAST := 15
+
+
+## Ladekabel (PowerCable). Längen in m; damping bremst das Schwingen (1/s), bend: Anteil, auf den zwei Glieder höchstens zusammenknicken,
+## snap: Sekunden vom Loslassen bis zum Sitz im Griff, quiet: darunter (m/s) gilt es als ruhig und schläft ein.
+const CABLE := {"length": 2.8, "points": 36, "radius": 0.011, "twin": 0.0, "plug": 0.13, "plug_radius": 0.03, "plug_lightness": 0.15,
+	"damping": 1.1, "bend": 0.965, "snap": 0.16, "quiet": 0.012, "bounce": 0.22, "top_speed": 9.0}
+## Kurzes dickes Batteriekabel im Gerät, zwei Leitungen (twin: halber Abstand) mit der Buchse am Ende.
+const BATTERY_LEAD := {"length": 0.56, "points": 13, "radius": 0.0105, "twin": 0.012, "plug": 0.1, "plug_radius": 0.03, "plug_lightness": 0.2,
+	"damping": 3.0, "bend": 0.95, "snap": 0.2, "quiet": 0.012, "bounce": 0.12, "top_speed": 6.0}
+## Ladehaube vorn: Öffnungswinkel in Grad, Kraft und Dämpfung des Scharniers. blink: So lange zeigt sie, warum nichts fährt (s).
+const CHARGE_LID := {"angle": 118.0, "pull": 70.0, "brake": 13.0, "shut_brake": 9.0, "blink": 0.9}
