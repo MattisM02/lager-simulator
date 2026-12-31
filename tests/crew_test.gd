@@ -2315,6 +2315,34 @@ func test_hand_jack_minds_where_its_driver_still_is() -> void:
 	check(truck.get_rid() in drive._touches(jack.rotation.y, [], jack.position + back), "Er zöge die Person in den Stapler")
 
 
+## Aus einem Lauf mit Saat 7: Zum Drehen kommt die Person an die Deichsel heran. Dort stand etwas, und er wartete darauf für immer.
+func test_driver_who_cannot_step_up_to_the_drawbar_backs_off() -> void:
+	await _start(1)
+	_send_player_away()
+	var member := await _only_one(FREE)
+	var jack := HandJack.new()
+	_game.add_child(jack)
+	jack.position = FREE + Vector3(0, 0, 3)
+	member.position = FREE + Vector3(0.9, 0, 1.4)
+	member.give(Duty.new(&"probe").mount(jack).drive(FREE).drive(FREE + Vector3(6, 0, 0)))
+	var duty := member.duty
+	for i in 60 * 20:
+		await _look(1)
+		if jack.position.distance_to(FREE) < 0.3:
+			break
+	var seconds := 0.0
+	for i in 60 * 40:
+		if jack.position.distance_to(FREE) < 0.3:
+			# Dort steht etwas: Er kommt nicht an die Deichsel heran.
+			jack._spot = jack.stand() + Vector3(0.5, 0, 0)
+			jack.seat = jack._spot
+		await _look(1)
+		seconds = i / 60.0
+		if duty.is_over():
+			break
+	check(duty.reason == Duty.DONE and seconds < 24.0, "Nach %.0f s: %s bei %s" % [seconds, duty.reason, jack.position])
+
+
 ## Er drehte Gabel und Ladung durch alles, was neben ihm stand. Jetzt dreht er andersherum und kommt trotzdem an.
 func test_stower_never_swings_his_load_through_something() -> void:
 	await _start(1, 4)

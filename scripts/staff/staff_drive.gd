@@ -77,6 +77,8 @@ var _tugs := 0
 ## So lange (Sekunden) hat er auf dieser Fahrt schon ruhig gewartet, bis jemand fertig gepackt hat.
 var _patient := 0.0
 var _patient_at := 0
+## So lange (Sekunden) wartet er schon darauf, dass die Person zum Drehen an die Deichsel herankommt.
+var _closing := 0.0
 ## Bleibt er nach dem Aufnehmen mit der Gabel zwischen den Paletten, und steht er jetzt noch dort?
 var _stays_in := false
 var _inside := false
@@ -341,6 +343,7 @@ func _begin() -> void:
 	_retreat = 0
 	_tugs = 0
 	_patient = 0.0
+	_closing = 0.0
 	_creep = Vector3.ZERO
 	_tries = 0
 	_swings = 0
@@ -585,7 +588,16 @@ func _drive(goal: Vector3, delta: float) -> void:
 	# Ganz kurze Stücke rollt er so, wie er steht.
 	var turns := gap.length() > 0.3
 	if turns and _is_close_in(yaw):
+		_closing = 0.0
 		_turn_to(yaw, delta)
+	elif turns:
+		# Kommt die Person nicht an die Deichsel heran, weil dort etwas steht, dreht er hier nicht: erst ein Stück zurück.
+		_closing += delta
+		if _closing > Balance.CREW_DRIVE.closes:
+			_closing = 0.0
+			_retreat = BACK
+			_way.clear()
+			return
 	var off := absf(angle_difference(vehicle.rotation.y, yaw)) if turns else 0.0
 	var left := gap.length()
 	for i in range(1, _way.size()):

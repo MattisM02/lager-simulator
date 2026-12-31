@@ -916,7 +916,7 @@ const CREW_CLIMB := 0.6
 ## lets_pass = so lange (s) hält er bei Gegenverkehr an und lässt den mit Vorfahrt vorbei,
 ## apart = näher (m) sollen sich zwei Wege nicht kommen, sonst zieht er nach rechts, passes = so lange (s) bleibt er dann dabei,
 ## queue = so lange (s) wartet ein BT höchstens vor dem Wendeplatz, wenn dort schon einer steht.
-const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12, "lets_pass": 5.0, "queue": 45.0, "passes": 6.0, "apart": 1.5, "wedged": 0.4, "back": 2.0, "gives": 6.0, "looks": 4, "packs": 40.0}
+const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12, "lets_pass": 5.0, "queue": 45.0, "passes": 6.0, "apart": 1.5, "wedged": 0.4, "back": 2.0, "gives": 6.0, "looks": 4, "packs": 40.0, "closes": 2.5}
 ## So viel später als der Vordermann geht jeder nach der Ansage oder zur Pause los (Sekunden).
 const CREW_STAGGER := 0.3
 ## Näher als so viele Meter sieht man das Team auch von draußen, etwa durch die Glastür.
