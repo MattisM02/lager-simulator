@@ -1777,11 +1777,12 @@ func test_crew_notices_someone_who_only_shuffles_back_and_forth() -> void:
 	member.set_physics_process(false)
 	member.set_process(false)
 	var at := member.position
-	for i in 60 * 11:
+	var long := int(60 * (Balance.CREW_CIRCLES.after + 1.0))
+	for i in long:
 		member.position = at + Vector3(sin(i / 60.0 * TAU / 4.0) * 1.2, 0, 0)
 		member.errand.watch(1.0 / 60.0)
 	check(member.errand.circles() and member.errand.stalled() < 6.0, "Rangieren fällt nicht auf")
-	for i in 60 * 11:
+	for i in long:
 		member.position = at + Vector3(i / 60.0, 0, 0)
 		member.errand.watch(1.0 / 60.0)
 	check(not member.errand.circles(), "Wer vorankommt, steht nicht im Stau")
