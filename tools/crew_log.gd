@@ -11,6 +11,8 @@ const NONE := &"ohne_auftrag"
 const LOST: Array[String] = ["wartet", "steht", "steht_an", "rangiert", "zurueck"]
 
 var game: Game
+## Schreibt je Sekunde auch, was jeder BT vorhat und wer in 3 m um ihn steht (spur=1).
+var traces := false
 var _last := {}
 var _sums := {}
 var _whom := {}
@@ -18,6 +20,8 @@ var _whom := {}
 var _short_grips := 0
 ## So viele Sekunden stand ein BT auf der Fahrt vor jemandem oder setzte seinetwegen zurück, nach dem, der dort war.
 var _bt_waits := {}
+## Dasselbe für die Staplerfahrer, nach dem Grund. Ohne Arbeit zu sein zählt nicht.
+var _stower_waits := {}
 
 
 func _init(watched: Game) -> void:
@@ -25,6 +29,10 @@ func _init(watched: Game) -> void:
 
 
 func second(number: int) -> void:
+	if traces:
+		_trace(number)
+	for stower in game.stowers():
+		_note_stower(stower)
 	for hauler in game.crew.haulers():
 		_note_bt(hauler)
 	for member in game.crew.members():
@@ -51,6 +59,14 @@ func second(number: int) -> void:
 		_last[member] = now
 
 
+func _note_stower(stower: Stower) -> void:
+	if stower.truck == null:
+		return
+	var why := "hält für BT" if float(stower.get("_holds") if stower.get("_holds") != null else 0.0) > 0.0 else "jemand im Weg" if stower.doing != &"" and stower._blocked > 0.0 else "kein " + stower.waits if stower.waits in [&"platz", &"weg"] else ""
+	if why:
+		_stower_waits[why] = _stower_waits.get(why, 0) + 1
+
+
 func _note_bt(hauler: CrewMember) -> void:
 	var drive := hauler.errand.drive
 	if not hauler.errand.rides() or drive._moves.is_empty() or drive._moves[0][0] != StaffDrive.Move.DRIVE:
@@ -61,6 +77,7 @@ func _note_bt(hauler: CrewMember) -> void:
 
 
 func close() -> void:
+	print("STAPLER GEWARTET %d s, %s" % [_stower_waits.values().reduce(func(sum: int, each: int) -> int: return sum + each, 0), str(_stower_waits)])
 	print("BT GEWARTET %d s, auf %s" % [_bt_waits.values().reduce(func(sum: int, each: int) -> int: return sum + each, 0), str(_bt_waits)])
 	var all := 0
 	var lost := 0
@@ -119,3 +136,26 @@ func _name_of(thing: Node) -> String:
 
 func _hands(member: CrewMember) -> Vector2i:
 	return Vector2i(member.grip.goods.size(), member.picking.pallet.crates.size() if is_instance_valid(member.picking.pallet) else 0)
+
+
+func _trace(number: int) -> void:
+	for hauler in game.crew.haulers():
+		var drive := hauler.errand.drive
+		var body: Node3D = drive.vehicle if drive.vehicle else hauler
+		var move: String = str(drive._moves[0]).left(90) if drive._moves else "-"
+		print("SPUR %d %s (%.2f %.2f) %.0f° auftrag=%s laedt=%d zug=%s weg=%s tempo=%.2f blockiert=%.1f ruecksetzen=%d versuche=%d haelt=%.1f sieht=%s ergebnis=%s" % [number, hauler.nickname, body.global_position.x, body.global_position.z,
+				rad_to_deg(body.global_rotation.y), hauler.duty.kind if hauler.duty else &"-", drive.loads().size() if drive.vehicle else 0, move, str(Array(drive._way).slice(0, 3)), drive._speed, drive._blocked, drive._retreat, drive._tries, float(drive.get("_holds") if drive.get("_holds") != null else 0.0),
+				_name_of(drive._seen) if is_instance_valid(drive._seen) else "-", drive.result])
+		var query := PhysicsShapeQueryParameters3D.new()
+		var shape := CylinderShape3D.new()
+		shape.radius = 3.0
+		shape.height = 1.6
+		query.shape = shape
+		query.transform = Transform3D(Basis.IDENTITY, Vector3(body.global_position.x, 1.0, body.global_position.z))
+		var near: Array[String] = []
+		for hit: Dictionary in body.get_world_3d().direct_space_state.intersect_shape(query, 40):
+			var thing := hit.collider as Node3D
+			if thing == null or thing == body or thing == hauler or body.is_ancestor_of(thing):
+				continue
+			near.append("%s[%s](%.1f %.1f %.0f°)" % [_name_of(thing), thing.get_class() + ":" + String(thing.get_parent().name).left(14), thing.global_position.x, thing.global_position.z, rad_to_deg(thing.global_rotation.y)])
+		print("  NAH %d %s: %s" % [number, hauler.nickname, ", ".join(near)])
