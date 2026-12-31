@@ -9,6 +9,16 @@ float wear_dice(ivec2 cell) {
 	return step(float((n ^ (n >> 16u)) & 65535u) / 65536.0, medium_share);
 }
 
+/** Biegt die Normale nach einer Höhe in Metern. Die Steigung kommt aus den Nachbarpunkten, ohne weiteren Blick in eine Textur. */
+vec3 dented(vec3 normal, vec3 at, float height) {
+	vec3 across = dFdx(at);
+	vec3 up = dFdy(at);
+	vec3 one = cross(up, normal);
+	vec3 two = cross(normal, across);
+	float size = dot(across, one);
+	return normalize(abs(size) * normal - sign(size) * (dFdx(height) * one + dFdy(height) * two));
+}
+
 /** 0 = leicht, 1 = mittel. Felder von size Metern würfeln für sich und gehen weich ineinander über. */
 float wear_at(vec2 at, float size) {
 	// Verbogen, damit man das Raster nicht sieht.

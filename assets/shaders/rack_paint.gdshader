@@ -3,6 +3,8 @@ shader_type spatial;
 
 #include "res://assets/shaders/wear.gdshaderinc"
 
+/** Grafikstufe: 2 hoch, 1 mittel, 0 niedrig. */
+global uniform float detail;
 uniform sampler2D chips : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 color : source_color = vec3(0.05, 0.1, 0.45);
 /** Wie stark die Holme leiden, 0 für Teile, die nur unten etwas abbekommen. */
@@ -60,6 +62,12 @@ void fragment() {
 	float dust = smoothstep(0.7, 0.95, up) * dirt_level * used * (0.35 + rough);
 	result = mix(result, vec3(0.3, 0.28, 0.25), dust * 0.6);
 	ALBEDO = result;
+	// Abgeplatzter Lack hat eine Kante, und pulverbeschichteter Stahl ist nie ganz glatt.
+	float pixel = max(length(fwidth(spot)), 0.00001);
+	float near = 1.0 - smoothstep(0.0015, 0.006, pixel);
+	if (detail > 0.5 && near > 0.0) {
+		NORMAL = dented(NORMAL, VERTEX, (rough * 0.003 + fine * 0.0012 - bare * 0.0007) * near);
+	}
 	METALLIC = bare * 0.7 * (1.0 - max(black, yellow));
-	ROUGHNESS = mix(mix(mix(0.34, 0.55, dull), 0.45, bare), 0.85, max(black, dust));
+	ROUGHNESS = mix(mix(mix(0.26 + 0.2 * fine, 0.55, dull), 0.45, bare), 0.85, max(black, dust));
 }

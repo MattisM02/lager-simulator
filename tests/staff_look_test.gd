@@ -97,3 +97,21 @@ func test_far_vehicles_are_one_mesh_per_part() -> void:
 
 func _apart(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+
+
+## Fängt mitten im Spiel jemand mit Glatze an, ist sein Schädel schon beim Laden geglättet.
+func test_bald_heads_are_ready_after_loading() -> void:
+	Avatar.warm_up()
+	var ready := HeadShape._domes.size()
+	check(ready > 0, "Beim Laden wird kein Schädel geglättet")
+	for small: bool in Looks.HEADS:
+		for i in Looks.HEADS[small].size():
+			# Diese lassen sich nicht rasieren.
+			if Looks.HEADS[small][i] in Looks.FULL_HAIR:
+				continue
+			for hairdo: StringName in [&"rasiert", &"irokese"]:
+				var avatar := Avatar.new()
+				add_child(avatar)
+				avatar.wear({"look": {&"body": 2 if small else 0, &"head": i, &"hairdo": HairStyles.LIST.find(hairdo), &"bare": 1, &"jaw": 2, &"ears": 7}})
+				avatar.queue_free()
+	check(HeadShape._domes.size() == ready, "Ein Schädel wird erst mitten im Spiel geglättet")

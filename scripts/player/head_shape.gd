@@ -2,16 +2,26 @@ class_name HeadShape
 ## Verformt einen Kopf in der Ruhepose. Gemessen wird ab der Nasenspitze, dem vordersten Punkt: So gilt alles für jeden Kopf.
 ## Augen und Lider bleiben, wo sie sind, sonst passen die Augäpfel nicht mehr.
 
+## Geglättete Schädel: je Kopf die Punkte und Normalen über der Stirn. Das Glätten dauert, darum nur einmal je Kopf.
+static var _domes := {}
+
+
+## Glättet den Schädel dieses Kopfs schon beim Laden.
+static func round_ahead(source: Mesh) -> void:
+	var arrays := source.surface_get_arrays(0)
+	_dome(arrays, _tip(arrays[Mesh.ARRAY_VERTEX]))
+
+
 ## Ruhepose: x quer, y nach hinten, z nach oben, in Metern.
 static func apply(source: ArrayMesh, shape: Dictionary) -> ArrayMesh:
 	var result := ArrayMesh.new()
 	for surface in source.get_surface_count():
 		var arrays := source.surface_get_arrays(surface)
+		var tip := _tip(arrays[Mesh.ARRAY_VERTEX])
+		# Vor allem Persönlichen, damit jeder Kopf mit seinem fertigen Schädel auskommt.
+		if shape.has(&"dome"):
+			_dome(arrays, tip)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var tip := points[0]
-		for at in points:
-			if at.y < tip.y:
-				tip = at
 		for i in points.size():
 			points[i] += _push(points[i], tip, shape)
 		_turn_normals(arrays, points)
@@ -19,6 +29,120 @@ static func apply(source: ArrayMesh, shape: Dictionary) -> ArrayMesh:
 		var format := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], source.get_meta("lods", {}), format)
 	return result
+
+
+static func _tip(points: PackedVector3Array) -> Vector3:
+	var tip := points[0]
+	for at in points:
+		if at.y < tip.y:
+			tip = at
+	return tip
+
+
+## Setzt den geglätteten Schädel ein. Erkannt wird ein Kopf an seinen Punkten über den Brauen: Darunter unterscheiden
+## sich die Netze zum Zeigen und zum Aufsetzen der Haare.
+static func _dome(arrays: Array, tip: Vector3) -> void:
+	const OVER := 0.038
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var upper := PackedInt32Array()
+	var skull := PackedVector3Array()
+	for i in points.size():
+		if points[i].z - tip.z >= OVER:
+			upper.append(i)
+			skull.append(points[i])
+	var key := hash(skull)
+	if not _domes.has(key):
+		_round_off(arrays, tip)
+		var round_points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var round_normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var turned := PackedVector3Array()
+		for k in upper.size():
+			skull[k] = round_points[upper[k]]
+			turned.append(round_normals[upper[k]])
+		_domes[key] = [skull, turned]
+		return
+	var ready: Array = _domes[key]
+	for k in upper.size():
+		points[upper[k]] = ready[0][k]
+		normals[upper[k]] = ready[1][k]
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+
+
+## Unter dem gemalten Haar hat jeder Kopf einen Wulst: Rasiert stand er als Stufe quer über der Stirn.
+## Der Abstand zur Schädelmitte wird über etwa 2 cm gemittelt, so bleibt die Wölbung und die Stufe geht.
+static func _round_off(arrays: Array, tip: Vector3) -> void:
+	const FROM := 0.058
+	const FULL := 0.092
+	const TURNS := 45
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var middle := tip + Vector3(-tip.x, 0.135, 0.05)
+	# Punkte an Bildnähten liegen doppelt und müssen zusammenbleiben.
+	var spot_of := PackedInt32Array()
+	spot_of.resize(points.size())
+	spot_of.fill(-1)
+	var spots := {}
+	var ways := PackedVector3Array()
+	var reach := PackedFloat32Array()
+	var share := PackedFloat32Array()
+	for i in points.size():
+		if points[i].z - tip.z < FROM - 0.02:
+			continue
+		var key := Vector3i((points[i] * 20000.0).round())
+		if not spots.has(key):
+			spots[key] = ways.size()
+			var away := points[i] - middle
+			ways.append(away.normalized())
+			reach.append(away.length())
+			share.append(smoothstep(FROM, FULL, points[i].z - tip.z))
+		spot_of[i] = spots[key]
+	var beside: Array[Dictionary] = []
+	for i in ways.size():
+		beside.append({})
+	for i in range(0, corners.size(), 3):
+		for k in 3:
+			var a := spot_of[corners[i + k]]
+			var b := spot_of[corners[i + (k + 1) % 3]]
+			if a >= 0 and b >= 0 and a != b:
+				beside[a][b] = true
+				beside[b][a] = true
+	var near: Array[PackedInt32Array] = []
+	for others in beside:
+		near.append(PackedInt32Array(others.keys()))
+	for turn in TURNS:
+		var next := reach.duplicate()
+		var next_ways := ways.duplicate()
+		for i in reach.size():
+			if share[i] > 0.0 and near[i]:
+				var sum := 0.0
+				var toward := Vector3.ZERO
+				for other in near[i]:
+					sum += reach[other]
+					toward += ways[other]
+				next[i] = lerpf(reach[i], sum / near[i].size(), 0.7 * share[i])
+				# Am Wulst liegt das Netz übereinander: Auch die Richtungen gleichen sich aus, sonst bliebe eine Falte.
+				next_ways[i] = ways[i].lerp(toward.normalized(), 0.7 * share[i]).normalized()
+		reach = next
+		ways = next_ways
+	for i in points.size():
+		if spot_of[i] >= 0 and share[spot_of[i]] > 0.0:
+			points[i] = middle + ways[spot_of[i]] * reach[spot_of[i]]
+	var turned := PackedVector3Array()
+	turned.resize(ways.size())
+	for i in range(0, corners.size(), 3):
+		var a := points[corners[i]]
+		var face := (points[corners[i + 2]] - a).cross(points[corners[i + 1]] - a)
+		for k in 3:
+			if spot_of[corners[i + k]] >= 0:
+				turned[spot_of[corners[i + k]]] += face
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in points.size():
+		if spot_of[i] >= 0:
+			normals[i] = normals[i].lerp(turned[spot_of[i]].normalized(), share[spot_of[i]]).normalized()
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
 
 
 static func _bell(away: float, wide: float) -> float:

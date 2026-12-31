@@ -6,6 +6,9 @@ extends Node
 ## Himmel, Scheiben und Lichtstrahlen lesen day_sky, day_shaft, day_lean und clouds selbst (project.godot).
 ## So ändert sich nur, was billig ist: Lampen, Sonne und eine Handvoll Werte, kein Netz und kein Material.
 
+## Farbe und Stärke, mit der der Himmel mittags Schatten im Freien aufhellt.
+const SKY_FILL := Color(0.72, 0.84, 1.0)
+const SKY_FILL_POWER := 0.7
 const NO_CLOCK := -1.0
 ## Alles ist ein Faktor auf den Standort, 1 oder Weiß heißt unverändert (AS_IS).
 ## Schichtende ist 15 Uhr: bis dahin warm und hell, kräftig orange erst um 16:30, Dämmerung um 18 Uhr.
@@ -163,6 +166,7 @@ func _light() -> void:
 	sun.rotation_degrees.x = minf(Site.value("sun_height") + now.height, LOWEST)
 	sun.rotation_degrees.y = 200.0 + now.turn
 	sun.visible = sun.light_energy > 0.01
+	_brighten_shade(now, environment)
 	var day: Light3D = _game.get_node("Sun")
 	day.light_energy = Site.value("day_light") * now.day * (1.0 - 0.14 * _clouds if minutes != NO_CLOCK else 1.0)
 	day.light_color = _times(Site.color("day"), now.day_tint)
@@ -174,6 +178,18 @@ func _light() -> void:
 	elif is_inside_tree() and (state.distance_to(_mirrored) >= MIRROR_STEP or (_rain != _mirrored.x and _rain in [0.0, 1.0])):
 		_mirrored = state
 		_waiting = get_tree().get_nodes_in_group("sky_probes") + get_tree().get_nodes_in_group("hall_probe")
+
+
+## Draußen hellt der Himmel jeden Schatten bläulich auf. Das hängt an den Sonden des Hofs, in der Halle bleibt alles gleich.
+func _brighten_shade(now: Dictionary, environment: Environment) -> void:
+	if not is_inside_tree():
+		return
+	var sky: Vector3 = now.sky
+	var bright := 0.0 if Site.value("night") else clampf(sky.y, 0.0, 1.0)
+	for probe: ReflectionProbe in get_tree().get_nodes_in_group("sky_probes"):
+		probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+		probe.ambient_color = environment.ambient_light_color.lerp(SKY_FILL, bright * (1.0 - 0.6 * _clouds))
+		probe.ambient_color_energy = maxf(environment.ambient_light_energy, lerpf(0.3, SKY_FILL_POWER, bright))
 
 
 func _switch_lamps(power: float) -> void:

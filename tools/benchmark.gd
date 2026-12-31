@@ -67,6 +67,10 @@ var _draw := 0.0
 var _frames: Array[PackedFloat32Array] = []
 
 
+## Nummer des Standorts, siehe Site.
+var _site := 0
+
+
 func _initialize() -> void:
 	for word in OS.get_cmdline_user_args():
 		match word:
@@ -81,7 +85,9 @@ func _initialize() -> void:
 			"skripte": _scripts = true
 			"zaehlen": _count = true
 			_:
-				if word.begins_with("werte="):
+				if word.begins_with("standort="):
+					_site = int(word.trim_prefix("standort="))
+				elif word.begins_with("werte="):
 					_values = FileAccess.open(word.trim_prefix("werte="), FileAccess.WRITE)
 				else:
 					_wanted.append(word)
@@ -394,7 +400,7 @@ func _full_warehouse() -> Dictionary:
 	return {
 		"version": Game.SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": 1000000, "layout": Hall.LAYOUT, "zones": Areas.ZONES.keys(),
 		"order_count": orders.size(), "orders": orders, "pallets": [], "racks": racks if _shelves else [], "floors": fruit if _shelves else racks, "vehicles": vehicles, "carried": [] as Array[StringName],
-		"progress": {"pack": Repack.NOW, "level": 20, "owned": owned, "goal": Progress.GOALS.size(), "learned": {&"folge": 0.0},
+		"progress": {"site": _site, "pack": Repack.NOW, "level": 20, "owned": owned, "goal": Progress.GOALS.size(), "learned": {&"folge": 0.0},
 				"stats": {&"shipped": 260, &"crates": 1500, &"earned": 1200000, &"own": 60, &"stored": 80, &"bought": 100}},
 	}
 

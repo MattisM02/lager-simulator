@@ -554,6 +554,14 @@ static func _hair_job(geo: Geo, style: StringName, tint: Color, low: bool, head:
 		_comb.unlock()
 
 
+## Beim Laden: Die Schädel zum Rasieren glätten, sonst stockt das Bild, wenn mitten im Spiel jemand mit Glatze anfängt.
+static func warm_up() -> void:
+	for small: bool in Looks.HEADS:
+		for head: String in Looks.HEADS[small]:
+			if head not in Looks.FULL_HAIR:
+				HeadShape.round_ahead(_with_rest_pose(_part_mesh(head, "head"), AABB(), Looks.TAILS.get(head, 0.0)))
+
+
 ## Der Kopf in der Ruhepose, um etwas genau auf die Haut zu setzen.
 static func _head_shape(person: Dictionary) -> TriangleMesh:
 	var mesh := _part_mesh(person.get("head", "m107"), "head")
@@ -929,6 +937,8 @@ static func _add_posed(result: ArrayMesh, source: Mesh, without: AABB, cut: floa
 	if fit:
 		arrays[Mesh.ARRAY_VERTEX] = source.get_meta("fit")
 		arrays[Mesh.ARRAY_NORMAL] = source.get_meta("fit_turn")
+		arrays[Mesh.ARRAY_BONES] = source.get_meta("fit_bones")
+		arrays[Mesh.ARRAY_WEIGHTS] = source.get_meta("fit_weights")
 	# Fernstufen aus tools/refine_people.gd
 	var lods: Dictionary = source.get_meta("lods", {}).duplicate()
 	if without.has_volume():

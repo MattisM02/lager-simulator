@@ -10,6 +10,8 @@ varying float card;
 varying vec3 place;
 // Kein Glanz direkt am Scheitel
 varying float sheen;
+// Wie viel Licht diese Strähne fängt, aus dem Bild
+varying float catching;
 
 void vertex() {
 	along = normalize((MODELVIEW_MATRIX * vec4(COLOR.rgb * 2.0 - 1.0, 0.0)).xyz);
@@ -26,6 +28,8 @@ void fragment() {
 		NORMAL = -NORMAL;
 	}
 	float base = 1.0 - card;
+	// Gleichmäßiger Glanz sieht nach Plastik aus: Tiefe Strähnen bleiben dunkel, einzelne Karten glänzen mehr.
+	catching = mix(0.12, 1.5, hair.r * hair.r) * mix(0.6, 1.25, UV2.y) * mix(1.0, 0.45, base);
 	// Dunkles Haar ist nie ganz schwarz, sonst verschwinden die Strähnen.
 	vec3 color = tint + vec3(0.038, 0.03, 0.025) * (1.0 - smoothstep(0.0, 0.12, dot(tint, vec3(0.33))));
 	color = mix(color, vec3(0.46, 0.45, 0.43), step(hair.b, gray));
@@ -64,6 +68,6 @@ void light() {
 	vec3 between = normalize(LIGHT + VIEW);
 	vec3 upper = normalize(along + NORMAL * 0.08);
 	vec3 lower = normalize(along - NORMAL * 0.12);
-	float lit = clamp(facing * 1.6 + 0.2, 0.0, 1.0) * ATTENUATION * sheen;
+	float lit = clamp(facing * 1.6 + 0.2, 0.0, 1.0) * ATTENUATION * sheen * catching;
 	SPECULAR_LIGHT += LIGHT_COLOR / PI * lit * (band(upper, between, 150.0) * 0.032 + band(lower, between, 22.0) * (ALBEDO * 0.8 + 0.003));
 }

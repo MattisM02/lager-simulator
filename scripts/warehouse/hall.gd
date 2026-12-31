@@ -254,6 +254,8 @@ func _show_open() -> void:
 
 func _show_cool_room() -> void:
 	var wanted := &"kuehle" in open_zones
+	if _floor_look:
+		_floor_look.set_shader_parameter("cool", _field(Areas.COOL) if wanted else Vector4.ZERO)
 	if wanted == (cool_room != null):
 		return
 	if wanted:
@@ -529,7 +531,9 @@ func _build_probe() -> void:
 	probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 	probe.box_projection = true
 	probe.intensity = 0.8
+	probe.cull_mask = Layers.MIRRORED
 	probe.add_to_group("hall_probe")
+	Layers.mirror(self)
 	_content.add_child(probe)
 
 
@@ -1301,6 +1305,8 @@ func _build_shafts() -> void:
 	const LEAN := Vector3(1.9, 0, 1.3)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var spots := SurfaceTool.new()
+	spots.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var z := NORTH + 5.0
 	var count := 0
 	while z < MAX_SOUTH - 2.0:
@@ -1315,23 +1321,24 @@ func _build_shafts() -> void:
 				var a: Vector3 = corners[i]
 				var b: Vector3 = corners[(i + 1) % 4]
 				_quad(tool, [top + a, top + b, bottom + b * 1.35, bottom + a * 1.35], Vector2(0, count + i * 0.7))
-			_quad(tool, corners.map(func(at: Vector3) -> Vector3: return bottom + at * 1.6), Vector2(1, 0))
+			_quad(spots, corners.map(func(at: Vector3) -> Vector3: return bottom + at * 1.6), Vector2(1, 0))
 			count += 1
 		z += 9.0
-	var light := ShaderMaterial.new()
-	light.shader = load("res://assets/shaders/shaft.gdshader")
-	# Nach den Markierungen, aber vor den Lachen: Sonst läge der Lichtfleck wie Milch auf dunklem Wein.
-	light.render_priority = -3
-	light.set_shader_parameter("tint", Color(0.6, 0.7, 1.0) if Site.value("night") else Color(1.0, 0.94, 0.82))
-	light.set_shader_parameter("strength", Site.value("glass_light"))
-	tool.set_material(light)
-	var shafts := MeshInstance3D.new()
-	shafts.name = "Shafts"
-	shafts.mesh = tool.commit()
-	shafts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shafts.layers = Layers.INDOOR
-	_content.add_child(shafts)
-	_fade(shafts)
+	for part: Array in [[&"Shafts", tool, "shaft"], [&"ShaftSpots", spots, "shaft_spot"]]:
+		var light := ShaderMaterial.new()
+		light.shader = load("res://assets/shaders/%s.gdshader" % part[2])
+		# Nach den Markierungen, aber vor den Lachen: Sonst läge der Lichtfleck wie Milch auf dunklem Wein.
+		light.render_priority = -3
+		light.set_shader_parameter("tint", Color(0.6, 0.7, 1.0) if Site.value("night") else Color(1.0, 0.94, 0.82))
+		light.set_shader_parameter("strength", Site.value("glass_light"))
+		part[1].set_material(light)
+		var shafts := MeshInstance3D.new()
+		shafts.name = part[0]
+		shafts.mesh = part[1].commit()
+		shafts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shafts.layers = Layers.INDOOR
+		_content.add_child(shafts)
+		_fade(shafts)
 
 
 func _quad(tool: SurfaceTool, at: Array, kind: Vector2) -> void:
@@ -1485,9 +1492,11 @@ func _build_outside() -> void:
 	# Der Himmel spiegelt sich nur draußen; sonst scheint die Sonne durch die Wände auf den Boden.
 	var yard := ReflectionProbe.new()
 	yard.size = Vector3(150, 30, 100)
-	yard.position = Vector3(0, 10, FRONT - 50.5)
+	yard.blend_distance = 0.05
+	yard.position = Vector3(0, 10, FRONT - 50.1)
 	yard.origin_offset = Vector3(0, -6, 30)
 	yard.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	yard.cull_mask = Layers.MIRRORED | Layers.OUTSIDE
 	yard.add_to_group("sky_probes")
 	_content.add_child(yard)
 

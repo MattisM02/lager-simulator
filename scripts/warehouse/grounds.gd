@@ -78,16 +78,23 @@ func _ready() -> void:
 	add_child(Tufts.new())
 	Geo.join_shadows(self)
 	_shade.instance(self, "Shade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Himmel in Fenstern und Autoscheiben, links und rechts der Halle. Drinnen spiegelt er nicht.
-	for side: float in [-1.0, 1.0]:
-		var probe := ReflectionProbe.new()
-		probe.size = Vector3(80, 40, 110)
-		probe.position = Vector3((Hall.EAST if side > 0.0 else Hall.WEST) + side * 40.1, 15, 37)
-		probe.origin_offset = Vector3(side * -28.0, -10, -30)
-		probe.blend_distance = 0.05
-		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
-		probe.add_to_group("sky_probes")
-		add_child(probe)
+	# Himmel in Fenstern und Autoscheiben: links und rechts der Halle und an den Straßen davor und dahinter. Drinnen spiegelt er nicht.
+	_mirror(Vector3(Hall.EAST + 40.1, 15, 37), Vector3(80, 40, 110), Vector3(-28, -10, -30))
+	_mirror(Vector3(Hall.WEST - 40.1, 15, 37), Vector3(80, 40, 110), Vector3(28, -10, -30))
+	_mirror(Vector3(-10, 15, Hall.NORTH - 50.6), Vector3(300, 40, 100), Vector3(0, -8, -4))
+	_mirror(Vector3(-10, 15, Hall.MAX_SOUTH + 50.6), Vector3(300, 40, 100), Vector3(0, -8, -10))
+
+
+func _mirror(at: Vector3, size: Vector3, eye: Vector3) -> void:
+	var probe := ReflectionProbe.new()
+	probe.size = size
+	probe.position = at
+	probe.origin_offset = eye
+	probe.blend_distance = 0.05
+	probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	probe.cull_mask = Layers.MIRRORED | Layers.OUTSIDE
+	probe.add_to_group("sky_probes")
+	add_child(probe)
 
 
 ## Wiese bis zum Horizont und der Boden darunter, ausgespart um Parkplatz und Zufahrt: Die liegen tiefer.
@@ -490,7 +497,7 @@ func _build_street_lamps() -> void:
 	# Warmes Licht aus den Leuchten neben jedem Tor, an der Wand entlang nach unten
 	for x: float in Hall.INBOUND_GATES + Hall.outbound_gates():
 		for side: float in [-1.5, 1.5]:
-			_spot(Vector3(x + side, 4.4, Hall.FRONT - 0.75), -84, 50, 6.5, Color(1.0, 0.78, 0.5), 7.0, docks)
+			_spot(Vector3(x + side, 4.4, Hall.FRONT - 0.75), -84, 50, 6.5, Color(1.0, 0.78, 0.5), 3.0, docks, 0.2)
 
 
 ## Flutlichtmasten an Hof, Parkplatz und Aufliegerplatz: [Fuß, worauf sie zielen].
@@ -577,6 +584,7 @@ static func flood(parent: Node3D, at: Vector3, way: Vector3, angle: float, reach
 	light.spot_range = reach
 	light.spot_angle = angle
 	light.spot_attenuation = 0.9
+	light.light_specular = 0.35
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 130.0
 	light.distance_fade_length = 30.0
@@ -607,7 +615,7 @@ static func headlights(parent: Node3D, at: Vector3) -> Node3D:
 	return mount
 
 
-func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color, energy := 16.0, parent: Node3D = self) -> void:
+func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color, energy := 16.0, parent: Node3D = self, falloff := 0.8) -> void:
 	var light := SpotLight3D.new()
 	light.position = at
 	light.rotation_degrees.x = tilt
@@ -615,7 +623,8 @@ func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color, e
 	light.light_energy = energy
 	light.spot_range = reach
 	light.spot_angle = angle
-	light.spot_attenuation = 0.8
+	# Hängt die Lampe dicht über etwas, muss der Wert klein sein, sonst brennt es dort weiß aus.
+	light.spot_attenuation = falloff
 	Daylight.lamp(light)
 	parent.add_child(light)
 

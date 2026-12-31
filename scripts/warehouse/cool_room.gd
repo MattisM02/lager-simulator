@@ -38,7 +38,7 @@ func door() -> RID:
 func _ready() -> void:
 	var low := Geo.new()
 	var upper := Geo.new()
-	var panel := Geo.textured("panel", Color(0.93, 0.96, 0.98), 0.35, 0.9, 0.0, true)
+	var panel := Geo.textured("panel", Color(0.86, 0.93, 0.98), 0.35, 0.7, 0.0, true)
 	var steel := Geo.material(Color(0.66, 0.69, 0.72), 0.4, 0.6)
 	var blue := Wear.lacquer(Color(0.12, 0.36, 0.62), 0.4)
 	for wall in walls():

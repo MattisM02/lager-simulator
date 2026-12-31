@@ -351,6 +351,7 @@ func _ready() -> void:
 	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
 	Rack.steps()
 	Pallet.warm_up()
+	Avatar.warm_up()
 	Dust.puff(self, Vector3(0, -30, 0), Vector2.ONE)
 	Confetti.rain(self, Vector3(0, -30, 0), 1.0, 4).name = "WarmUp"
 	# Bricht hier oben etwas ab, bleibt es dabei: Gesichert wird nur, was ganz geladen ist.
@@ -706,7 +707,9 @@ func set_quality(quality: Quality) -> void:
 	environment.ssil_enabled = quality == Quality.HIGH
 	environment.ssr_enabled = quality != Quality.LOW
 	environment.ssao_enabled = quality != Quality.LOW
-	environment.ambient_light_energy = 1.0 if quality == Quality.LOW else 0.32
+	environment.ambient_light_energy = 1.0 if quality == Quality.LOW else 0.25
+	# Shader mit teuren Feinheiten richten sich danach: 2 hoch, 1 mittel, 0 niedrig.
+	RenderingServer.global_shader_parameter_set(&"detail", float(Quality.LOW - quality))
 	for lamp: Light3D in get_tree().get_nodes_in_group("lamps"):
 		lamp.visible = quality != Quality.LOW
 		lamp.shadow_enabled = quality == Quality.HIGH

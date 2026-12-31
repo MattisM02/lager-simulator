@@ -40,7 +40,14 @@ uniform float skid_share : hint_range(0.0, 1.0) = 0.85;
 uniform float skid_strength : hint_range(0.0, 1.0) = 0.75;
 
 /** Gewischte Bahnen aus FloorCare: r sauber, g noch feucht. Das Feld beginnt bei (-24, -18). */
+/** Kühlbereich: Mitte und halbe Größe, alles 0 = keiner da. */
+uniform vec4 cool = vec4(0.0);
+/** Wie feucht der Boden dort beschlägt. */
+uniform float cool_damp = 0.75;
 uniform sampler2D care : filter_linear, repeat_disable, hint_default_black;
+
+/** Grafikstufe: 2 hoch, 1 mittel, 0 niedrig, siehe Game.set_quality(). */
+global uniform float detail;
 
 varying vec3 world;
 
@@ -156,12 +163,22 @@ void fragment() {
 	vec3 base = mix(mix(mix(tint, lane_color, to_lane * 0.85), inbound_color, to_in * 0.85), outbound_color, to_out * 0.85);
 	vec3 color = base * mix(1.0, scratches, mix(0.55, 0.3, coat));
 	color *= mix(0.72, 1.18, spots) * mix(0.7, 1.22, clouds);
+	// Wolkiger Beton: große, weiche Unterschiede im Ton, mal eine Spur wärmer, mal kühler. Lack hat das kaum.
+	float broad = smoothstep(0.38, 0.52, textureLod(stains, world.xz * 0.011 + 0.61, 4.0).r);
+	color *= mix(vec3(1.0), mix(vec3(0.86, 0.84, 0.81), vec3(1.05, 1.06, 1.08), broad), 1.0 - 0.7 * coat);
 	// Vor den Toren kommen kürzere, kräftigere Bögen und die Spur aus dem Tor heraus dazu.
 	float dock = 1.0 - smoothstep(13.0, 19.0, world.x - hall.x + 3.0 * (spots - 0.45));
 	// Nur wo wirklich gefahren wird: vor den Toren, auf den Fahrwegen und wo man von ihnen abbiegt.
 	float driven = max(dock, 1.0 - smoothstep(1.5, 6.0, min(reach(ways[0]), reach(ways[1]))));
-	float skid = max(skids(world.xz + 2.1, 7.3, skid_share), skids(world.zx + 3.7, 5.3, skid_share) * step(0.5, driven)) * mix(0.1, 1.0, driven);
-	skid = max(skid, max(skids(world.zx + 1.3, 3.9, 0.5), skids(world.xz + 4.0, 5.1, 0.5)) * dock);
+	float skid = skids(world.xz + 2.1, 7.3, skid_share) * mix(0.1, 1.0, driven);
+	// Teures nur dort rechnen, wo man es sieht, und auf niedriger Stufe gar nicht.
+	bool close = detail > 0.5 && -VERTEX.z < 10.0 + 12.0 * detail;
+	if (detail > 0.5 && driven > 0.5) {
+		skid = max(skid, skids(world.zx + 3.7, 5.3, skid_share) * driven);
+	}
+	if (detail > 0.5 && dock > 0.0) {
+		skid = max(skid, max(skids(world.zx + 1.3, 3.9, 0.5), skids(world.xz + 4.0, 5.1, 0.5)) * dock);
+	}
 	float away = min(min(abs(world.z - outbound[0].y), abs(world.z - outbound[1].y)), min(abs(world.z - inbound.y - 3.0), abs(world.z - inbound.y + 3.0)));
 	skid = max(skid, (1.0 - smoothstep(0.06, 0.3, abs(away - 0.42 - 0.2 * (clouds - 0.4)))) * dock * smoothstep(0.36, 0.55, tracks) * 0.75);
 	skid *= mix(0.45, 1.0, smoothstep(0.2, 0.5, spots)) * mix(1.0, 0.25, polish);
@@ -184,7 +201,9 @@ void fragment() {
 	color = mix(color, vec3(0.26, 0.235, 0.2), dust * 0.85 * (1.0 - polish));
 	float oil = spill(world.xz, 3.7, ragged) * (1.0 - 0.8 * clean);
 	color *= 1.0 - oil * 0.5;
-	color = mix(color, color * 1.45, drags(world.xz + 0.9, 4.3) * smoothstep(0.38, 0.5, ragged) * 0.8 * (1.0 - polish));
+	if (close) {
+		color = mix(color, color * 1.45, drags(world.xz + 0.9, 4.3) * smoothstep(0.38, 0.5, ragged) * 0.8 * (1.0 - polish));
+	}
 	// Trittschmutz: verwischte dunklere Schleier
 	float trodden = smoothstep(0.4, 0.56, spots * 0.6 + clouds * 0.4);
 	color *= 1.0 - dirt_level * trodden * (0.28 + 0.5 * smoothstep(0.42, 0.56, ragged));
@@ -200,12 +219,21 @@ void fragment() {
 	ROUGHNESS = mix(mix(ROUGHNESS, 0.85, dust), 0.14, oil * 0.5);
 	ALBEDO *= mix(1.0, 0.68, polish);
 	// Glanz ist nie gleichmäßig: Bögen vom Flügelglätter, getrocknete Ränder der Kehrmaschine.
-	vec2 pan = floor(world.xz / 2.4);
-	float ring = length(world.xz - (pan + 0.5 + 0.4 * (vec2(plate(pan + 5.0), plate(pan + 9.0)) - 0.5)) * 2.4);
-	float swirl = sin(ring * 44.0 + ragged * 6.0) * clamp(1.0 - fwidth(ring) * 14.0, 0.0, 1.0) * smoothstep(1.25, 0.6, ring);
-	float run = abs(fract((world.x + 0.1 * sin(world.z * 0.35) + 0.12 * spots) / 0.85) - 0.5);
-	float rim = smoothstep(0.455, 0.495, run) * smoothstep(0.36, 0.5, ragged);
-	ROUGHNESS = clamp(ROUGHNESS + (swirl * gloss_swirl + rim * gloss_rims) * (1.0 - 0.6 * polish), 0.05, 0.9);
+	if (close) {
+		vec2 pan = floor(world.xz / 2.4);
+		float ring = length(world.xz - (pan + 0.5 + 0.4 * (vec2(plate(pan + 5.0), plate(pan + 9.0)) - 0.5)) * 2.4);
+		float swirl = sin(ring * 44.0 + ragged * 6.0) * clamp(1.0 - fwidth(ring) * 14.0, 0.0, 1.0) * smoothstep(1.25, 0.6, ring);
+		float run = abs(fract((world.x + 0.1 * sin(world.z * 0.35) + 0.12 * spots) / 0.85) - 0.5);
+		float rim = smoothstep(0.455, 0.495, run) * smoothstep(0.36, 0.5, ragged);
+		ROUGHNESS = clamp(ROUGHNESS + (swirl * gloss_swirl + rim * gloss_rims) * (1.0 - 0.6 * polish), 0.05, 0.9);
+	}
+	if (cool.z > 0.0) {
+		// In der Kühle beschlägt der Beton hauchdünn: Er glänzt gleichmäßiger, und sein Ton wird kalt.
+		vec2 inside = cool.zw - abs(world.xz - cool.xy);
+		float chill = smoothstep(0.0, 1.2, min(inside.x, inside.y));
+		ROUGHNESS = mix(ROUGHNESS, ROUGHNESS * 0.55 + 0.03, chill * cool_damp);
+		ALBEDO *= mix(vec3(1.0), vec3(0.86, 0.94, 1.0), chill);
+	}
 	// Feuchter Film: dunkler und spiegelnd, er trocknet fleckig weg.
 	float film = smoothstep(0.0, 0.35, damp - 0.8 * spots * (1.0 - damp));
 	ALBEDO *= 1.0 - 0.3 * film;

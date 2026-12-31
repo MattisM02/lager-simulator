@@ -264,6 +264,9 @@ void fragment() {
 	float orange = smoothstep(0.82, 0.92, strong) * step(color.g, color.r) * step(color.b, color.g) * smoothstep(0.1, 0.25, color.r);
 	if (shell) {
 		orange = smoothstep(0.2, 0.4, strong);
+	} else if (tailored) {
+		// Das rote Etikett an der Hosentasche gehört nicht zur Weste.
+		orange *= step(0.8, rest.z);
 	}
 	float blue = smoothstep(0.3, 0.55, strong) * step(color.r, color.b) * step(color.g, color.b);
 	float tape = 0.0;
@@ -272,9 +275,9 @@ void fragment() {
 		float tie = step(abs(rest.x), 0.08) * step(1.13, rest.z) * step(rest.z, 1.21) * step(rest.y, -0.155) * smoothstep(0.62, 0.5, strong) * smoothstep(0.15, 0.2, strong) * smoothstep(0.25, 0.4, high);
 		color = mix(color, vec3(0.42, 0.43, 0.42) * (0.5 + 0.6 * high), tie);
 		strong *= 1.0 - tie;
-		tape = (1.0 - smoothstep(0.24, 0.36, strong)) * smoothstep(0.22, 0.34, high) * (1.0 - tie) * step(rest.z, 1.2);
+		tape = (1.0 - smoothstep(0.36, 0.52, strong)) * smoothstep(0.22, 0.34, high) * (1.0 - tie) * step(rest.z, 1.2);
 		// Auch der schmale Saum am Reflexband nimmt die Farbe der Weste an.
-		orange = max(orange, smoothstep(0.3, 0.5, strong) * step(color.g, color.r) * step(color.b, color.g));
+		orange = max(orange, smoothstep(0.3, 0.5, strong) * step(color.g, color.r) * step(color.b, color.g) * (1.0 - tape));
 	}
 	float warm = smoothstep(0.12, 0.25, strong) * step(color.g, color.r) * (1.0 - orange);
 	float leather = warm;
@@ -294,6 +297,8 @@ void fragment() {
 	float gold_here = vest_gold && !hollow ? orange : 0.0;
 	color = mix(color, hollow ? vec3(0.014, 0.085, 0.34) * min(high, 0.8) : vest.rgb * color.r * 1.15, orange * (hollow ? 1.0 : vest.a));
 	vec3 dyed = mix(cloth.rgb, legs.rgb, legs.a * step(rest.z, 0.98) * step(abs(rest.x), 0.24));
+	// Auch schwarzer Stoff wirft etwas Licht zurück, sonst verschwinden seine Falten.
+	dyed += 0.045 * (1.0 - smoothstep(0.0, 0.06, dot(dyed, vec3(0.33))));
 	color = mix(color, dyed * color.b * 2.6, blue * cloth.a);
 	if (plain && rest.z > 0.86 && rest.z < 1.42 && abs(rest.x) < 0.22) {
 		color = mix(color, vest.rgb * 0.62, (1.0 - blue) * (1.0 - orange) * smoothstep(0.1, 0.25, high));
@@ -381,8 +386,9 @@ void fragment() {
 			if (blue > 0.0) {
 				// Nähte bleiben, die weichen Beulen nur dort, wo sich der Stoff staut.
 				joint = cloth_creases(rest, arm(rest) - wrist, raise > 0.0);
-				vec2 broad = textureLod(bumps, UV, 4.5).rg;
-				NORMAL_MAP.rg -= (broad - 0.5) * (1.0 - mix(leftover, 0.5, joint.y)) * blue;
+				// An den Hosenbeinen sind die Beulen kleiner als am Ärmel und sähen wie Dellen aus.
+				vec2 broad = textureLod(bumps, UV, mix(4.5, 3.2, smoothstep(0.8, 0.72, rest.z))).rg;
+				NORMAL_MAP.rg -= (broad - 0.5) * (1.0 - mix(leftover, 0.3, joint.y)) * blue;
 			}
 		}
 		if (under) {
@@ -408,7 +414,8 @@ void fragment() {
 			color *= 1.0 + (tailored ? 0.4 * smoothstep(-0.45, -1.0, height) * -1.0 : 0.16 * height) * seen * cloth_only;
 		}
 		if (tailored) {
-			near = cloth_seen(UV, 1.5) * cloth_only;
+			// Die Rippen des Köpers sind feiner als die Maschen und verschwinden früher.
+			near = cloth_seen(UV, orange > 0.5 ? 1.5 : 0.8) * cloth_only;
 			weave = tape > 0.5 ? vec3(0.0, 0.0, 0.5) : orange > 0.5 ? cloth_knit(UV) : cloth_twill(UV);
 			if (orange + tape > 0.4) {
 				vec2 hang = cloth_lean(stains, UV) * drape;
@@ -416,12 +423,15 @@ void fragment() {
 				color *= clamp(1.0 + 0.35 * (hang.x + hang.y), 0.8, 1.12);
 			}
 			NORMAL_MAP.xy += weave.xy * threads * near;
-			color *= mix(1.0, 0.72 + 0.5 * weave.z, near * (1.0 - tape));
+			color *= mix(1.0, orange > 0.5 ? 0.72 + 0.5 * weave.z : 0.86 + 0.26 * weave.z, near * (1.0 - tape));
+			// Ungleich gefärbtes Garn, längs des Fadens gezogen: Nahe Flächen sind nie ganz einfarbig.
+			float yarn = texture(stains, UV * vec2(34.0, 9.0)).r - 0.5;
+			color *= 1.0 + 0.22 * yarn * blue * cloth_seen(UV, 6.0);
 			// Baumwolle schluckt Licht, das Gewirk schimmert am Rand, das Band glänzt matt.
 			ROUGHNESS = mix(mix(0.95, 0.66, orange), 0.42, tape);
 			SPECULAR = mix(mix(0.22, 0.38, orange), 0.6, tape);
 			float edge_on = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-			color *= 1.0 + 0.35 * edge_on * cloth_only;
+			color = color * (1.0 + 0.35 * edge_on * cloth_only) + 0.012 * edge_on * blue;
 			if (tape > 0.0) {
 				// Glasperlen werfen das Licht zum Betrachter zurück: am hellsten von vorn, fein gerastert.
 				vec2 cell = UV * CLOTH_MM / 1.1;
@@ -478,7 +488,8 @@ void fragment() {
 			color = mix(color, vec3(0.17, 0.165, 0.15), shine * worn * smoothstep(0.32, 0.62, rub) * 0.8);
 			color *= 1.0 - 0.45 * orange * worn * smoothstep(0.5, 0.72, texture(stains, rest.xz * 2.3 + 0.37).r);
 		}
-		color = mix(color, vec3(0.075, 0.065, 0.052), grime * 0.62 * (1.0 - hand * 0.5));
+		// Staub hellt dunklen Stoff nur wenig auf, sonst sieht er gesprenkelt aus.
+		color = mix(color, min(vec3(0.075, 0.065, 0.052), color * 1.5 + 0.012), grime * 0.62 * (1.0 - hand * 0.5));
 	}
 	float ball = 0.0;
 	if (face) {
@@ -531,12 +542,14 @@ void fragment() {
 		float oily = clamp(0.8 * nose + 0.7 * brow + 0.3 * cheek, 0.0, 1.0);
 		// Wo die Haut glänzt, sagt die Karte; Stirn und Nase etwas mehr.
 		float shine_here = smoothstep(0.02, 0.5, texture(gloss, UV).r + 0.07 * oily);
-		ROUGHNESS = mix(mix(0.66, 0.36, shine_here), 0.85, 1.0 - skin_only) + 0.12 * (0.5 - tip) * close;
+		// Auf dunkler Haut fällt derselbe Glanz stärker auf: Ohne ihn verliert das Gesicht seine Form.
+		float deep = skin_only * (1.0 - smoothstep(0.02, 0.16, dot(color, vec3(0.33))));
+		ROUGHNESS = mix(mix(0.6, 0.36, shine_here) - 0.08 * deep, 0.85, 1.0 - skin_only) + 0.12 * (0.5 - tip) * close;
 		ROUGHNESS = mix(ROUGHNESS, 0.4, lips);
 		// Lippen sind besser durchblutet als die Haut darum.
 		color *= mix(vec3(1.0), vec3(1.02, 0.84, 0.86), lips);
 		ROUGHNESS = mix(ROUGHNESS, 0.05, eyes);
-		SPECULAR = mix(mix(0.22, 0.5, shine_here), 0.55, eyes);
+		SPECULAR = mix(mix(0.3, 0.5, shine_here) + 0.12 * deep, 0.55, eyes);
 		SSS_STRENGTH = soft_skin * skin_only * (1.0 - eyes);
 		if (freckles > 0.0) {
 			float dots = smoothstep(0.62, 0.72, texture(stains, rest.xz * 34.0).r) * smoothstep(0.075, 0.03, length(mid - vec2(0.025, 1.66)));
@@ -560,8 +573,8 @@ void fragment() {
 			color *= mix(vec3(1.0), vec3(0.78, 0.66, 0.68), old * (1.0 - smoothstep(0.5, 1.0, length((mid - vec2(0.034, 1.6675)) / vec2(0.024, 0.0075)))) * front * (1.0 - eyes));
 			color *= mix(vec3(1.0), vec3(0.56, 0.44, 0.4), min(folds_here * age, 1.0) * skin_only * front * (1.0 - eyes));
 		}
-		// Licht dringt in die Haut: Schattenkanten werden warm statt grau.
-		BACKLIGHT = color * vec3(0.12, 0.05, 0.035) * skin_only * (1.0 - eyes);
+		// Licht dringt in die Haut, und heller Boden wirft Deckenlicht von unten zurück: Schatten bleiben lesbar.
+		BACKLIGHT = color * mix(vec3(0.2), vec3(0.21, 0.19, 0.185), skin_only) * (1.0 - eyes);
 	}
 	if (face) {
 		// Haare: Strähnen von oben nach unten mit eigenem Glanz statt einer matten Fläche
@@ -613,7 +626,7 @@ void fragment() {
 			if (shaved) {
 				// Rasiert: nur ein Hauch Stoppeln unter der Haut, Poren und Farbe kommen aus dem Bild.
 				float speck = texture(stains, rest.xz * 46.0 + rest.y * 31.0).r;
-				color = mix(color, hair_tint.rgb * 0.8 + 0.01, smoothstep(-0.04, 0.16, over) * mix(0.08, 0.3, speck));
+				color = mix(color, hair_tint.rgb * 0.8 + 0.01, smoothstep(-0.35, 0.45, over) * mix(0.08, 0.26, speck));
 				ink = 0.0;
 				dense = 0.0;
 			}
@@ -625,8 +638,20 @@ void fragment() {
 			SSS_STRENGTH *= 1.0 - dense;
 			BACKLIGHT *= 1.0 - dense;
 			// Das Relief zeigt noch das alte gemalte Haar.
-			NORMAL_MAP_DEPTH *= 1.0 - smoothstep(-0.22, -0.08, over);
-			SPECULAR *= mix(1.0, shaved ? 0.9 : 0.35, smoothstep(-0.05, 0.05, over));
+			if (shaved) {
+				// Rasiert läuft die Haut ohne Kante weiter: dieselben Poren, derselbe Glanz wie auf der Stirn.
+				float bare_top = smoothstep(-0.5, 0.1, over);
+				vec2 pore_at = vec2(atan(rest.x, -rest.y) * 0.09, rest.z) * 13.0;
+				float pore = texture(stains, pore_at).r;
+				vec2 pit = vec2(texture(stains, pore_at + vec2(0.004, 0.0)).r, texture(stains, pore_at + vec2(0.0, 0.004)).r) - pore;
+				float near_by = (1.0 - smoothstep(0.0004, 0.0016, fwidth(rest.z))) * pores;
+				NORMAL_MAP = mix(NORMAL_MAP, vec3(vec2(0.5) + pit * near_by * 0.9, 1.0), smoothstep(-0.3, 0.05, over));
+				ROUGHNESS = mix(ROUGHNESS, 0.44 + 0.12 * (0.5 - pore) * near_by, bare_top);
+				SPECULAR = mix(SPECULAR, 0.46, bare_top);
+			} else {
+				NORMAL_MAP_DEPTH *= 1.0 - smoothstep(-0.22, -0.08, over);
+				SPECULAR *= mix(1.0, 0.35, smoothstep(-0.05, 0.05, over));
+			}
 		}
 		if (shaved && !on_scalp) {
 			// Der kleine Kopf sitzt weiter hinten.
@@ -650,7 +675,10 @@ void fragment() {
 			}
 			color = mix(color, mix(bald, hair_tint.rgb * 0.8, shadow_here), bare_here);
 			NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), bare_here * 0.85);
-			ROUGHNESS = mix(ROUGHNESS, 0.5, bare_here);
+			// Rasierte Kopfhaut spannt und glänzt, mit etwas Unruhe aus Poren und Stoppeln.
+			ROUGHNESS = mix(ROUGHNESS, 0.36 + 0.2 * speck_here, bare_here);
+			SPECULAR = mix(SPECULAR, 0.5, bare_here);
+			color *= 1.0 + 0.16 * (texture(stains, rest.xz * 13.0 + back * 9.0).r - 0.5) * bare_here;
 			hair *= 1.0 - bare_here;
 		}
 		vec3 forehead = color;
@@ -806,4 +834,13 @@ void fragment() {
 		}
 	}
 	ALBEDO = min(color, vec3(1.0));
+	if (!FRONT_FACING) {
+		// Das offene Ende des Ärmels bekommt das Licht seiner Oberseite: So wirkt es geschlossen statt wie ein kantiges Loch.
+		NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz + VIEW * 0.35);
+		NORMAL_MAP_DEPTH = 0.0;
+	}
+	if (!face) {
+		// Rückwurf vom Boden, wie im Gesicht
+		BACKLIGHT = ALBEDO * 0.2 * (1.0 - gold_here);
+	}
 }

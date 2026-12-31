@@ -571,7 +571,7 @@ func _build_model(geo: Geo, x: float, color: Color) -> void:
 	side_tarp.set_shader_parameter("color", color)
 	side_tarp.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 	var strap := Geo.material(color.darkened(0.35), 0.7)
-	var cab := Geo.material(color.lerp(Color.WHITE, 0.06), 0.24, 0.12)
+	var cab := Geo.gloss(color.lerp(Color.WHITE, 0.06))
 	var inside := Geo.textured("panel", Color(0.75, 0.76, 0.76), 0.6, 1.0, 0.0, true)
 	var wood := Geo.textured("wood", Color(0.62, 0.5, 0.38), 0.7)
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
@@ -743,7 +743,8 @@ func _trailer_details(geo: Geo, fine: Geo, x: float, back: float, dark: Material
 		# Rahmen, Planengurte, Seitenleuchten
 		geo.box(steel, Vector3(0.17, 0.14, 11), Vector3(x + side * 1.325, 1.04, back - 5.5))
 		geo.box(chrome, Vector3(0.05, 0.09, 11), Vector3(x + side * 1.405, 1.13, back - 5.5))
-		geo.box(chrome, Vector3(0.05, 0.09, 11), Vector3(x + side * 1.405, BED + 2.82, back - 5.5))
+		# Stumpfes Aluminium: Poliert brannte die Kante im Flutlicht weiß aus.
+		geo.box(Geo.material(Color(0.5, 0.51, 0.53), 0.75, 0.2), Vector3(0.05, 0.09, 11), Vector3(x + side * 1.405, BED + 2.82, back - 5.5))
 		for i in 13:
 			var strap := back - 0.5 - i * 0.83
 			fine.box(chrome, Vector3(0.016, 0.09, 0.05), Vector3(x + side * 1.42, 1.22, strap))
@@ -835,9 +836,11 @@ func _tractor(geo: Geo, fine: Geo, x: float, z: float, cab: Material, dark: Mate
 			geo.box(cab, Vector3(GRILLE.x - 0.02, 0.075, 0.07), Vector3(x, y, front - 0.035), Vector3(-14, 0, 0), 0.02)
 		else:
 			geo.box(slat, Vector3(GRILLE.x - 0.08, 0.045, 0.012), Vector3(x, y, front - 0.045), Vector3(32, 0, 0))
-	geo.cylinder(dark, 0.125, 0.04, Vector3(x, EMBLEM_Y, front - 0.02), Vector3(90, 0, 0), -1.0, 28)
-	geo.ring(chrome, 0.115, 0.014, Vector3(x, EMBLEM_Y, front - 0.045), Vector3(90, 0, 0))
-	geo.box(chrome, Vector3(0.035, 0.15, 0.02), Vector3(x, EMBLEM_Y, front - 0.045), Vector3(0, 0, 35))
+	# Schlichtes Typenschild mit „NH“, aus Leisten gelegt. Von vorn gesehen ist links +x.
+	geo.box(chrome, Vector3(0.36, 0.19, 0.03), Vector3(x, EMBLEM_Y, front - 0.03), Vector3.ZERO, 0.008)
+	geo.box(dark, Vector3(0.335, 0.165, 0.03), Vector3(x, EMBLEM_Y, front - 0.034), Vector3.ZERO, 0.006)
+	for bar: Array in [[0.125, 0.1, 0.0], [0.035, 0.1, 0.0], [0.08, 0.122, -42.0], [-0.035, 0.1, 0.0], [-0.125, 0.1, 0.0], [-0.08, 0.085, 90.0]]:
+		geo.box(chrome, Vector3(0.02, bar[1], 0.012), Vector3(x + bar[0], EMBLEM_Y, front - 0.052), Vector3(0, 0, bar[2]))
 	geo.hull(cab, [Vector2(-0.02, 0.36), Vector2(-0.12, 0.6), Vector2(-0.1, 1.0), Vector2(0.06, 1.14), Vector2(0.72, 1.14),
 			Vector2(0.72, 0.36)], 2.5, Vector3(x, 0, front), 0.06, 0.16)
 	geo.box(dark, Vector3(1.5, 0.2, 0.06), Vector3(x, 0.66, front - 0.1), Vector3.ZERO, 0.02)

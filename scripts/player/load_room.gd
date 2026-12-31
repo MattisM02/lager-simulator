@@ -106,7 +106,7 @@ static func trace(root: Node3D, band := true) -> void:
 
 ## Der Umriss eines Netzes, null wenn nichts Festes daran ist. Ohne band hängt er nur am Netz: Gleiche Fahrzeuge teilen ihn.
 static func _shape_of(node: MeshInstance3D, band: bool) -> ConcavePolygonShape3D:
-	var shared := not band and node.material_override == null and node.name != &"Shafts" and range(node.get_surface_override_material_count()) \
+	var shared := not band and node.material_override == null and node.name not in [&"Shafts", &"ShaftSpots"] and range(node.get_surface_override_material_count()) \
 			.all(func(i: int) -> bool: return node.get_surface_override_material(i) == null)
 	if shared and node.mesh.has_meta("trace"):
 		return node.mesh.get_meta("trace")
@@ -114,7 +114,7 @@ static func _shape_of(node: MeshInstance3D, band: bool) -> ConcavePolygonShape3D
 	for surface in node.mesh.get_surface_count():
 		var look := node.get_active_material(surface)
 		# Durchscheinendes ist Licht, Farbe am Boden oder Glas mit eigenem Rahmen.
-		if look is BaseMaterial3D and (look as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or node.name == &"Shafts":
+		if look is BaseMaterial3D and (look as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or node.name in [&"Shafts", &"ShaftSpots"]:
 			continue
 		_take_faces(faces, node, surface, band)
 	var shape: ConcavePolygonShape3D = null

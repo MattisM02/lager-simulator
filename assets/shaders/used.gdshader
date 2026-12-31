@@ -14,6 +14,8 @@ uniform float rough = 0.6;
 uniform float metal = 0.0;
 /** Klarlack */
 uniform float coat = 0.0;
+/** Wie stark man Schrammen und Beulen im Glanz sieht, 0 = völlig eben. */
+uniform float relief = 1.0;
 uniform float glow = 0.0;
 /** Was unter dem Lack zum Vorschein kommt. */
 uniform vec3 bare : source_color = vec3(0.6, 0.6, 0.6);
@@ -27,6 +29,8 @@ uniform float soil = 1.0;
 uniform float rubber = 1.0;
 /** Strecke auf der z-Achse, über die der Lack zur Spitze hin ganz verschwindet, etwa bei Gabeln. */
 uniform vec2 rubbed = vec2(0.0);
+/** Grafikstufe: 2 hoch, 1 mittel, 0 niedrig. */
+global uniform float detail;
 /** Damit gleiche Teile verschieden aussehen. */
 uniform float salt = 0.0;
 
@@ -110,4 +114,11 @@ void fragment() {
 	CLEARCOAT = coat * (1.0 - max(open, max(dust, grime)));
 	CLEARCOAT_ROUGHNESS = 0.25 + 0.3 * wear_level * cloud;
 	EMISSION = color * glow * (1.0 - 0.75 * grime);
+
+	// Wo Lack fehlt, ist eine Kante, und keine Fläche ist ganz eben. Das sieht man im Glanz.
+	float near = relief * (1.0 - smoothstep(0.0015, 0.006, pixel));
+	if (detail > 0.5 && near > 0.0) {
+		float height = (cloud * 0.004 + fine * 0.0012 + dot(base, vec3(0.33)) * 0.0008 - open * 0.0007) * near;
+		NORMAL = dented(NORMAL, VERTEX, height);
+	}
 }
